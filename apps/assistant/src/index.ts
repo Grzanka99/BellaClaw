@@ -17,6 +17,7 @@ import {
   startMcpAuthServer,
   stopMcpAuthServer,
 } from "./services/connectors/mcp/auth";
+import { ContactsService } from "./services/contacts";
 import { CronScheduler } from "./services/cron";
 import { DiscordSingleton } from "./services/discord";
 import { EventBus } from "./services/events";
@@ -71,6 +72,7 @@ async function init(): Promise<void> {
     FactDistiller.instance.setup();
     SettingsService.instance.setup();
     ListsService.instance.setup();
+    ContactsService.instance.setup();
     setupAiAuth();
     setupMcpAuth();
     ConnectorService.instance.setup();

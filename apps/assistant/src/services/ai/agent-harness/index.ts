@@ -37,6 +37,7 @@ import { loadConnectors } from "../../connectors/config";
 import { createMcpSamplingRequest, createMcpSamplingResult } from "../../connectors/mcp/sampling";
 import type { TMcpElicit, TMcpSampleParams, TMcpSampleResult } from "../../connectors/mcp/types";
 import { ConnectorRunRegistry, type TConnectorRunStatus } from "../../connectors/runs";
+import { ContactsService } from "../../contacts";
 import { compactConversation } from "../../conversation/compaction";
 import {
   attachmentBlock,
@@ -739,6 +740,20 @@ export class AgentHarness {
           .map((connector) => `${connector.id}: ${connector.description}`)
           .join("\n");
         parts.push(`<scheduled_task_connectors>\n${summary}\n</scheduled_task_connectors>`);
+      }
+    }
+
+    // the agents that address other people: Main, and the agents of reminders and lists
+    const contactAgents = [EAgentName.Main, EAgentName.Scheduling, EAgentName.Lists];
+
+    if (contactAgents.includes(args.name) && args.ownerKey !== undefined) {
+      const contacts = await ContactsService.instance.list(args.ownerKey);
+
+      if (contacts.length > 0) {
+        const listed = contacts.map(({ id, name, aliases }) => ({ id, name, aliases }));
+        parts.push(
+          `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias.\n${JSON.stringify(listed)}\n</contacts>`,
+        );
       }
     }
 

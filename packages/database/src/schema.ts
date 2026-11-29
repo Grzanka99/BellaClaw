@@ -191,6 +191,34 @@ export const connectorsTable = sqliteTable(
   (table) => [primaryKey({ columns: [table.ownerKey, table.id] })],
 );
 
+// the people an owner can address: another owner, reached by a link code that owner handed out.
+// ownerKey: whose contact it is; targetOwnerKey: the person it points at; name: the owner's name
+// for that person, unique per owner without regard to case; aliases: the owner's other names for
+// the person; knownAs: the target's name for the owner, given with the code
+export const contactsTable = sqliteTable(
+  "contacts",
+  {
+    id: text("id").primaryKey(),
+    ownerKey: text("ownerKey").notNull(),
+    targetOwnerKey: text("targetOwnerKey").notNull(),
+    name: text("name").notNull(),
+    aliases: text("aliases", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    knownAs: text("knownAs").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [uniqueIndex("contacts_owner_target_unique").on(table.ownerKey, table.targetOwnerKey)],
+);
+
+// the one-time link codes not yet redeemed; ownerKey: who generated it and becomes reachable by its
+// redeemer; name: the generator's name for that person; a code is deleted on redeem
+export const contactLinkCodesTable = sqliteTable("contact_link_codes", {
+  code: text("code").primaryKey(),
+  ownerKey: text("ownerKey").notNull(),
+  name: text("name").notNull(),
+  expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
+});
+
 export const conversationSummariesTable = sqliteTable("conversation_summaries", {
   chatId: text("chatId").primaryKey(),
   summary: text("summary").notNull(),

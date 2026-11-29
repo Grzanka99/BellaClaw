@@ -9,6 +9,7 @@ import { calendarAddReadCommand, calendarAddWriteCommand } from "./calendar-add"
 import { connectorCommand } from "./connector";
 import { connectorAuthCommand } from "./connector-auth";
 import { appCommand, dashboardCommand } from "./dashboard";
+import { linkCommand } from "./link";
 import { mcpPromptCommand, mcpPromptsCommand } from "./mcp-prompts";
 import { stopCommand } from "./stop";
 import { COMMAND_PREFIX, type TCommand, type TCommandResult } from "./types";
@@ -26,6 +27,7 @@ const REGISTERED_COMMANDS: TCommand[] = [
   updateCommand,
   dashboardCommand,
   appCommand,
+  linkCommand,
 ];
 
 export function formatCommandList(): string {

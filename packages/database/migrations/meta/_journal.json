@@ -204,6 +204,13 @@
       "when": 1795439730431,
       "tag": "0028_light_rictor",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1795994610493,
+      "tag": "0029_contacts",
+      "breakpoints": true
     }
   ]
 }

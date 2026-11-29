@@ -21,6 +21,12 @@ export {
   SConnectorId,
 } from "./connectors";
 export {
+  CONTACT_NAME_TAKEN,
+  CONTACT_NOT_FOUND,
+  LINK_CODE_INVALID,
+  LINK_CODE_OWN,
+} from "./contacts";
+export {
   ADDRESS_LINKED_ELSEWHERE,
   APP_PUSH_MAX_BYTES,
   CONVERSATION_NOT_FOUND,

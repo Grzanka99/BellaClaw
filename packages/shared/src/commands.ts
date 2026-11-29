@@ -85,6 +85,13 @@ export const COMMAND_CATALOG = {
     description: "Get a one-time link that signs the BellaClaw app in with this chat",
     usage: "!app",
   },
+  link: {
+    name: "link",
+    group: "App",
+    description:
+      "Let another person reach you: get a one-time code for them, or redeem a code someone gave you to add them as a contact.",
+    usage: "!link me NAME | !link CODE NAME",
+  },
 } satisfies Record<string, TCommandEntry>;
 
 export const SCommandState = z.enum(["running", "done", "failed"]);

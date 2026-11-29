@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppLogger, LogReader, type TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
-import { EConnectorKind } from "@bellaclaw/database";
+import { contactsTable, EConnectorKind } from "@bellaclaw/database";
 import { logger, type TOption } from "@bellaclaw/shared";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import {
@@ -25,6 +25,7 @@ import type {
 } from "@modelcontextprotocol/sdk/types.js";
 import { ConnectorRunRegistry } from "../../connectors/runs";
 import type { TConversation } from "../../conversation/types";
+import { DatabaseConnector } from "../../database";
 import type { TEventRequester } from "../../events";
 import { testEventRequester } from "../../events/test-utils";
 import { EMessagePlatform } from "../../messaging/types";
@@ -312,6 +313,49 @@ describe("AgentHarness", () => {
     const bella = await prompt(EAgentName.Main, modeSettings);
     expect(bella).toBe(await prompt(EAgentName.Main, settings));
     expect(bella).toContain("You are Bella, assistant Bellatrix.");
+  });
+
+  test("Main, Scheduling and Lists see the owner's contacts; none adds nothing", async () => {
+    const harness = AgentHarness.instance as unknown as {
+      createSystemPrompt(args: TAgentRunArgs): Promise<string>;
+    };
+    const prompt = (name: EAgentName, ownerKey: string) =>
+      harness.createSystemPrompt({
+        name,
+        prompt: "Hello",
+        conversationKey: "bella:acct",
+        ownerKey,
+        settings: DefaultConfigRecord,
+        currentTimeContext: undefined,
+        platform: undefined,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        parentToolCallId: undefined,
+        signal: undefined,
+      });
+    const database = DatabaseConnector.instance.database;
+    await database.delete(contactsTable);
+    await database.insert(contactsTable).values({
+      id: "c1",
+      ownerKey: "account:acct",
+      targetOwnerKey: "account:wiktoria",
+      name: "Wiktoria",
+      aliases: ["Wika"],
+      knownAs: "Cezary",
+      createdAt: new Date(1_000),
+      updatedAt: new Date(1_000),
+    });
+    const listed = '[{"id":"c1","name":"Wiktoria","aliases":["Wika"]}]';
+
+    try {
+      for (const name of [EAgentName.Main, EAgentName.Scheduling, EAgentName.Lists]) {
+        expect(await prompt(name, "account:acct")).toContain(listed);
+      }
+      expect(await prompt(EAgentName.Memory, "account:acct")).not.toContain("<contacts>");
+      expect(await prompt(EAgentName.Main, "account:other")).not.toContain("<contacts>");
+    } finally {
+      await database.delete(contactsTable);
+    }
   });
 
   test("the plain prompt's persona holds the Bella prompt's persona text", async () => {

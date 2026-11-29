@@ -45,6 +45,7 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
   [EAgentName.Main]: [
     "web-search",
     "web-fetch",
+    "update-contact",
     "delegate-calendar",
     "delegate-memory",
     "delegate-settings",
