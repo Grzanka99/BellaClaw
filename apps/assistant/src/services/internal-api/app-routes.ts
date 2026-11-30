@@ -20,10 +20,12 @@ import {
   type TGatewayDevicesRemoved,
   type TGatewayListsChanged,
   type TGatewayMedia,
+  type TGatewayMentions,
   type TGatewayMessageDeleted,
   type TOption,
 } from "@bellaclaw/shared";
 import { AppChannel, imageTypeOf } from "../app";
+import { ContactsService } from "../contacts";
 import { DatabaseConnector } from "../database";
 import { CommandRejectedError, EventBus } from "../events";
 import type { TModelChoice } from "../events/catalog";
@@ -401,4 +403,14 @@ export async function handleListsUpdate(
 
     throw error;
   }
+}
+
+// what the app offers after "@": the account's contacts, oldest first
+export async function handleMentions(account: TAccountKeys): Promise<Response> {
+  const contacts = await ContactsService.instance.list(account.ownerKey);
+  const body: TGatewayMentions = {
+    mentions: contacts.map(({ id, name, aliases }) => ({ kind: "contact", id, name, aliases })),
+  };
+
+  return Response.json(body);
 }

@@ -1,5 +1,11 @@
 import { expect, mock, test } from "bun:test";
-import { EEventType, eventsTable, listHistory } from "@bellaclaw/database";
+import {
+  contactLinkCodesTable,
+  contactsTable,
+  EEventType,
+  eventsTable,
+  listHistory,
+} from "@bellaclaw/database";
 import {
   GATEWAY_STREAM_PATH,
   gatewayAccountConversationMessagesPath,
@@ -11,10 +17,11 @@ import { asc, eq } from "drizzle-orm";
 import type { AgentHarness } from "../ai/agent-harness";
 import { AuthorizationService } from "../authorization";
 import { Commands } from "../commands";
+import { ContactsService } from "../contacts";
 import { DatabaseConnector } from "../database";
 import { linkTestAddress } from "../database/test-utils";
 import { EventBus } from "../events";
-import { publishTestMessage, testMessageOrigin } from "../events/test-utils";
+import { publishTestMessage, testEventRequester, testMessageOrigin } from "../events/test-utils";
 import { IdentityService } from "../identity";
 import { handleInternalApiRequest, setupInternalApi } from "../internal-api";
 import { internalRequest, resetServices, TEST_SECRET } from "../internal-api/test-utils";
@@ -36,6 +43,7 @@ resetServices([
   IdentityService,
   SettingsService,
   ListsService,
+  ContactsService,
   AppStream,
 ]);
 
@@ -64,6 +72,7 @@ async function start(beforeReply = async (_prompt: string) => {}) {
   MessagingAdapter.instance.setup();
   setupInternalApi();
   ListsService.instance.setup();
+  ContactsService.instance.setup();
   AppStream.instance.setup();
   await IdentityService.instance.setup();
   await AuthorizationService.instance.setup();
@@ -521,6 +530,39 @@ test("a change of an account's lists streams a lists event for the account", asy
 
   expect(await stream.drainToMarker()).toEqual([{ type: "lists", accountId }]);
   await stream.close();
+});
+
+test("a contact added to an account streams a contacts event for the account", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  const code = crypto.randomUUID().toUpperCase();
+  const db = DatabaseConnector.instance.database;
+  await db.insert(contactLinkCodesTable).values({
+    code,
+    ownerKey: "account:ola",
+    name: "Cezary",
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  const stream = await openStream();
+
+  try {
+    await testEventRequester.request(
+      EEventType.ContactLinkRequested,
+      { ownerKey: `account:${accountId}`, code, name: "Ola Nowak" },
+      {
+        outcome: EEventType.ContactsChanged,
+        step: undefined,
+        key: undefined,
+        timeoutMs: undefined,
+      },
+    );
+    await EventBus.instance.idle();
+
+    expect(await stream.drainToMarker()).toEqual([{ type: "contacts", accountId }]);
+  } finally {
+    await stream.close();
+    await db.delete(contactsTable).where(eq(contactsTable.ownerKey, `account:${accountId}`));
+  }
 });
 
 test("the stream needs the secret, and an aborted connection releases its listener", async () => {

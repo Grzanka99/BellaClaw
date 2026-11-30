@@ -13,6 +13,7 @@ import {
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
   gatewayAccountListsPath,
+  gatewayAccountMentionsPath,
   gatewayAccountMessagePath,
   gatewayAccountModelPath,
   gatewayAccountModelsPath,
@@ -43,6 +44,7 @@ import {
   handleListsUpdate,
   handleMediaDownload,
   handleMediaUpload,
+  handleMentions,
   handleMessageDelete,
 } from "./app-routes";
 import { createModelCatalog, handleModel, handlePersonality } from "./settings-routes";
@@ -83,7 +85,8 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "media", mediaId] or
   // ["", "internal", "accounts", accountId, "devices"] or
   // ["", "internal", "accounts", accountId, "devices", deviceId],
-  // ["", "internal", "accounts", accountId, "lists"], ["", "internal", "presence"]
+  // ["", "internal", "accounts", accountId, "lists"],
+  // ["", "internal", "accounts", accountId, "mentions"], ["", "internal", "presence"]
   const segments = pathname.split("/");
   const messageId = Number(segments[5]);
   let key = "";
@@ -157,6 +160,8 @@ export async function handleInternalApiRequest(
     request.method === "DELETE" && key.length > 0 && pathname === gatewayAccountDevicesPath(key);
   const listsRoute =
     request.method === "POST" && key.length > 0 && pathname === gatewayAccountListsPath(key);
+  const mentionsRoute =
+    request.method === "GET" && key.length > 0 && pathname === gatewayAccountMentionsPath(key);
 
   if (
     !activationRoute &&
@@ -176,7 +181,8 @@ export async function handleInternalApiRequest(
     !mediaDownloadRoute &&
     !deviceRoute &&
     !accountDevicesRoute &&
-    !listsRoute
+    !listsRoute &&
+    !mentionsRoute
   ) {
     return errorResponse("Not found", 404, undefined);
   }
@@ -248,6 +254,10 @@ export async function handleInternalApiRequest(
 
     if (listsRoute) {
       return await handleListsUpdate(request, account);
+    }
+
+    if (mentionsRoute) {
+      return await handleMentions(account);
     }
 
     if (conversationCreateRoute) {

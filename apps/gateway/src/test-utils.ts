@@ -61,7 +61,8 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // unreachableCalls also counts registerDevice, unregisterDevice and unregisterAccountDevices.
 // presence: every set reportPresence delivered, oldest first; failingPresenceReports: how many
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
-// does without changing rows, except one naming the list id "missing", which answers 404
+// does without changing rows, except one naming the list id "missing", which answers 404.
+// getMentions answers one contact whose id names the account
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -300,6 +301,17 @@ export function createFakeAssistant() {
       listUpdates.push({ accountId, update });
 
       return { data: { lists: [], deletedListIds: [] } };
+    },
+    getMentions: async (accountId) => {
+      calls.push({ method: "getMentions", accountId });
+
+      return {
+        data: {
+          mentions: [
+            { kind: "contact", id: `contact-of-${accountId}`, name: "Ola Nowak", aliases: [] },
+          ],
+        },
+      };
     },
     openStream: async (signal) => {
       const body = new ReadableStream<Uint8Array>({

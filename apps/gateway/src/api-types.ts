@@ -8,6 +8,7 @@ import type {
   TGatewayConversationDeleted,
   TGatewayLinkState,
   TGatewayMedia,
+  TGatewayMentions,
   TGatewayMessageDeleted,
   TListSnapshot,
 } from "@bellaclaw/shared";
@@ -133,6 +134,10 @@ export type THistoryResponse = TConversationRevision & {
 // GET /api/commands answer: the "!" commands the app lists, in palette order
 export type TCommandsResponse = TGatewayCommands;
 
+// GET /api/mentions answer: what the app offers after "@", the account's contacts oldest first.
+// name: unique per account, may hold spaces; a message names a mention as "@" and its name
+export type TMentionsResponse = TGatewayMentions;
+
 // GET /api/stream server-sent events, data as JSON, each of the signed-in account only. check:
 // compare revisions now, sent on connect and whenever the edge's stream to the assistant opens or
 // drops, and stop showing typing; changed: the conversation's transcript changed; typing: a turn of
@@ -141,8 +146,9 @@ export type TCommandsResponse = TGatewayCommands;
 // sessions' streams only, with the command run and the request's clientMessageId when it answers a
 // command; step: a tool call of the conversation's reply turn started, completed or
 // failed, stepId its tool call id, tool the tool's name, startedAt epoch ms, durationMs once it
-// ended; lists: the account's lists changed, read them again. A client that missed a delete finds
-// the chat gone from the list
+// ended; lists: the account's lists changed, read them again; contacts: the account's contacts
+// changed, read GET /api/mentions again. A client that missed a delete finds the chat gone from
+// the list
 export type TAppStreamEvent =
   | { type: "check" }
   | ({ type: "changed"; conversationKey: string } & TConversationRevision)
@@ -166,7 +172,8 @@ export type TAppStreamEvent =
       startedAt: number;
       durationMs?: number;
     }
-  | { type: "lists" };
+  | { type: "lists" }
+  | { type: "contacts" };
 
 // createdAt: epoch ms
 export type TFactNode = { id: number; text: string; createdAt: number };

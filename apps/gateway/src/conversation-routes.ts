@@ -39,8 +39,8 @@ const SHistoryQuery = z
     "Send after or before, not both",
   );
 
-// the routes of the signed-in account's data: its messages, facts, lists, conversations and their
-// media, and its model and personality settings
+// the routes of the signed-in account's data: its messages, facts, lists, mentions, conversations
+// and their media, and its model and personality settings
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -322,6 +322,10 @@ export function registerConversationRoutes(
 
   app.get("/api/commands", requireSession, (c) =>
     c.json<TCommandsResponse>({ commands: Object.values(COMMAND_CATALOG) }),
+  );
+
+  app.get("/api/mentions", requireSession, async (c) =>
+    respond(c, await internalApi.getMentions(c.var.account.publicId)),
   );
 
   app.get("/api/model", requireSession, async (c) =>
