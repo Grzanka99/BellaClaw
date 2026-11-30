@@ -1,5 +1,11 @@
 import { expect, mock, test } from "bun:test";
-import { EEventType, eventsTable, listHistory } from "@bellaclaw/database";
+import {
+  contactLinkCodesTable,
+  contactsTable,
+  EEventType,
+  eventsTable,
+  listHistory,
+} from "@bellaclaw/database";
 import {
   GATEWAY_STREAM_PATH,
   gatewayAccountConversationMessagesPath,
@@ -11,11 +17,13 @@ import { asc, eq } from "drizzle-orm";
 import type { AgentHarness } from "../ai/agent-harness";
 import { AuthorizationService } from "../authorization";
 import { Commands } from "../commands";
+import { ContactsService } from "../contacts";
 import { DatabaseConnector } from "../database";
 import { linkTestAddress } from "../database/test-utils";
 import { EventBus } from "../events";
-import { publishTestMessage, testMessageOrigin } from "../events/test-utils";
+import { publishTestMessage, testEventRequester, testMessageOrigin } from "../events/test-utils";
 import { IdentityService } from "../identity";
+import { EIdentityLinkOwner, EIdentityLinkState } from "../identity/schema";
 import { handleInternalApiRequest, setupInternalApi } from "../internal-api";
 import { internalRequest, resetServices, TEST_SECRET } from "../internal-api/test-utils";
 import { ListsService } from "../lists";
@@ -36,6 +44,7 @@ resetServices([
   IdentityService,
   SettingsService,
   ListsService,
+  ContactsService,
   AppStream,
 ]);
 
@@ -64,6 +73,7 @@ async function start(beforeReply = async (_prompt: string) => {}) {
   MessagingAdapter.instance.setup();
   setupInternalApi();
   ListsService.instance.setup();
+  ContactsService.instance.setup();
   AppStream.instance.setup();
   await IdentityService.instance.setup();
   await AuthorizationService.instance.setup();
@@ -520,6 +530,72 @@ test("a change of an account's lists streams a lists event for the account", asy
   await EventBus.instance.idle();
 
   expect(await stream.drainToMarker()).toEqual([{ type: "lists", accountId }]);
+  await stream.close();
+});
+
+test("a contact added to an account streams a contacts event for the account", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  const code = crypto.randomUUID().toUpperCase();
+  const db = DatabaseConnector.instance.database;
+  await db.insert(contactLinkCodesTable).values({
+    code,
+    ownerKey: "account:ola",
+    name: "Cezary",
+    expiresAt: new Date(Date.now() + 60_000),
+  });
+  const stream = await openStream();
+
+  try {
+    await testEventRequester.request(
+      EEventType.ContactLinkRequested,
+      { ownerKey: `account:${accountId}`, code, name: "Ola Nowak" },
+      {
+        outcome: EEventType.ContactsChanged,
+        step: undefined,
+        key: undefined,
+        timeoutMs: undefined,
+      },
+    );
+    await EventBus.instance.idle();
+
+    expect(await stream.drainToMarker()).toEqual([{ type: "contacts", accountId }]);
+  } finally {
+    await stream.close();
+    await db.delete(contactsTable).where(eq(contactsTable.ownerKey, `account:${accountId}`));
+  }
+});
+
+test("contacts moved to an account by a link stream a contacts event; another owner's move sends nothing", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  // the link being made, which Identity settles as each owner moves its rows
+  await linkTestAddress("+100", accountId, EMessagePlatform.Signal, EIdentityLinkState.Migrating);
+  const stream = await openStream();
+  const publishMoved = (owner: EIdentityLinkOwner) =>
+    EventBus.instance.publish({
+      type: EEventType.IdentityLinkMoved,
+      source: "test",
+      key: "signal:+100",
+      trace: { turnId: "test:moved", chatId: "signal:+100", platform: EMessagePlatform.Signal },
+      payload: {
+        accountId,
+        channel: EMessagePlatform.Signal,
+        address: "+100",
+        chatKey: "signal:+100",
+        conversationKey: `bella:${accountId}`,
+        ownerKey: `account:${accountId}`,
+        owner,
+      },
+      causationId: undefined,
+      dedupeKey: undefined,
+    });
+
+  await publishMoved(EIdentityLinkOwner.Lists);
+  await publishMoved(EIdentityLinkOwner.Contacts);
+  await EventBus.instance.idle();
+
+  expect(await stream.drainToMarker()).toEqual([{ type: "contacts", accountId }]);
   await stream.close();
 });
 

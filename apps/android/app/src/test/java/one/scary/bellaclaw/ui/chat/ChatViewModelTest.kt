@@ -35,6 +35,7 @@ import one.scary.bellaclaw.model.CommandTone
 import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.ImageRefusal
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
@@ -649,6 +650,27 @@ class ChatViewModelTest {
 
         viewModel.uiState.first { it.isStreamOpen }
         assertEquals(2, gateway.streamsOpened)
+    }
+
+    @Test
+    fun `BellaClaw's chat gets the contacts once the stream opens, and reads them again on a contacts event`() = runTest {
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+
+        viewModel.uiState.first { it.mentions == listOf(Mention("Ola Nowak", listOf("Olka"))) }
+
+        gateway.mentions = """{"mentions":[{"kind":"contact","id":"c2","name":"Wika","aliases":[]}]}"""
+        gateway.push("contacts", "{}")
+
+        viewModel.uiState.first { it.mentions == listOf(Mention("Wika", emptyList())) }
+    }
+
+    @Test
+    fun `a plain chat has no contacts to mention`() = runTest {
+        val chatRepository = repository()
+        val viewModel = kotlinChat(chatRepository)
+        chatRepository.mentions.first { it.isNotEmpty() }
+
+        assertEquals(emptyList<Mention>(), viewModel.uiState.value.mentions)
     }
 
     private fun ModelPickerState?.loaded() = (this?.providers as? Loadable.Loaded)?.value

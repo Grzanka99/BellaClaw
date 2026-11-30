@@ -371,7 +371,8 @@ export type TGatewayActivationCheck = z.infer<typeof SGatewayActivationCheck>;
 // command run and the request's clientMessageId when it answers a command; step: a
 // tool call of the reply turn started, completed or failed, stepId its tool call id, tool the
 // tool's name, startedAt epoch ms, durationMs once it ended; lists: the account's lists changed,
-// with no conversation. Nothing replays
+// with no conversation; contacts: the account's contacts changed, with no conversation. Nothing
+// replays
 const SGatewayStreamEventAccount = z.object({ accountId: z.string() });
 const SGatewayStreamEventBase = SGatewayStreamEventAccount.extend({ conversationKey: z.string() });
 
@@ -400,6 +401,7 @@ export const SGatewayStreamEvent = z.discriminatedUnion("type", [
     durationMs: z.number().int().optional(),
   }).strict(),
   SGatewayStreamEventAccount.extend({ type: z.literal("lists") }).strict(),
+  SGatewayStreamEventAccount.extend({ type: z.literal("contacts") }).strict(),
 ]);
 
 export type TGatewayStreamEvent = z.infer<typeof SGatewayStreamEvent>;
@@ -496,4 +498,8 @@ export function gatewayAccountDevicePath(accountId: string, deviceId: string): s
 
 export function gatewayAccountListsPath(accountId: string): string {
   return `${gatewayAccountPath(accountId)}/lists`;
+}
+
+export function gatewayAccountMentionsPath(accountId: string): string {
+  return `${gatewayAccountPath(accountId)}/mentions`;
 }

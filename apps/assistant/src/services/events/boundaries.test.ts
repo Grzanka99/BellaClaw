@@ -93,6 +93,7 @@ const ALLOWED: Record<string, string> = {
   "internal-api -> app":
     "AppChannel.store, open and findAttachments: an upload's bytes, which no event may carry, go to the App channel's store; reads of it. openEdgeConnection and reportPresence: the edge's presence, live state an event cannot carry. listDeviceIds, a cached read model that prepares the unregister commands",
   "internal-api -> messaging/chat-key": "pure functions",
+  "internal-api -> contacts": "ContactsService.list read: the account's contacts as mentions",
   "connectors -> ai/llm": "driver helper",
   "connectors -> identity": "IdentityService.resolve for a connection's trace, a cached read model",
   "memory -> ai/llm": "driver",

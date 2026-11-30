@@ -14,6 +14,7 @@ import one.scary.bellaclaw.model.CommandRow
 import one.scary.bellaclaw.model.CommandRun
 import one.scary.bellaclaw.model.CommandState
 import one.scary.bellaclaw.model.CommandStatus
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
@@ -46,6 +47,8 @@ internal data class ChatState(
     val createdChats: Map<String, String> = emptyMap(),
     /** The command catalog as last read; empty until read. */
     val commands: List<CommandEntry> = emptyList(),
+    /** The contacts to mention as last read; empty until read. */
+    val mentions: List<Mention> = emptyList(),
 ) {
     /**
      * The conversation key of the app's [chatId], or null while the list has none. A new chat's sends are

@@ -18,7 +18,9 @@ import one.scary.bellaclaw.data.remote.ConversationsBody
 import one.scary.bellaclaw.data.remote.EmptyBody
 import one.scary.bellaclaw.data.remote.HistoryBody
 import one.scary.bellaclaw.data.remote.HistoryRowBody
+import one.scary.bellaclaw.data.remote.MentionsBody
 import one.scary.bellaclaw.model.CommandEntry
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.isNewChatId
 
 /**
@@ -110,6 +112,23 @@ internal class ChatSync(
                 current
             } else {
                 current.copy(commands = commands)
+            }
+        }
+    }
+
+    /** Reads the contacts to mention; a failed read keeps the ones held. */
+    suspend fun refreshMentions() {
+        val generation = state.value.generation
+        val result = api.getSignedIn<MentionsBody>("/api/mentions")
+        if (result !is ApiResult.Success) {
+            return
+        }
+        val mentions = result.value.mentions.map { Mention(it.name, it.aliases) }
+        state.update { current ->
+            if (current.generation != generation) {
+                current
+            } else {
+                current.copy(mentions = mentions)
             }
         }
     }

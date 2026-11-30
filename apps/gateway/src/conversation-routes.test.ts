@@ -614,3 +614,21 @@ test("the app reads the command catalog in palette order, and needs a session", 
     usage: "!connector list | !connector approve|reject CONNECTOR",
   });
 });
+
+test("the app reads its account's mentions from the assistant, and needs a session", async () => {
+  const { sendApp, store, assistant } = createTestApp();
+  const alice = await registerApp(sendApp, store, "alice");
+
+  expect((await sendApp("GET", "/api/mentions")).status).toBe(401);
+
+  const response = await sendApp("GET", "/api/mentions", undefined, alice.token);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    mentions: [
+      { kind: "contact", id: `contact-of-${alice.publicId}`, name: "Ola Nowak", aliases: [] },
+    ],
+  });
+  expect(assistant.calls.filter((call) => call.method === "getMentions")).toEqual([
+    { method: "getMentions", accountId: alice.publicId },
+  ]);
+});

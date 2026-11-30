@@ -99,6 +99,10 @@ class FakeGateway : Dispatcher() {
         """{"name":"ai-auth","group":"AI","description":"Sign in to a provider","usage":"!ai-auth login|status|logout PROVIDER"},""" +
         """{"name":"update","group":"App","description":"Update the app","usage":"!update"}]}"""
 
+    /** The answer of `GET /api/mentions`, as JSON. */
+    @Volatile
+    var mentions: String = """{"mentions":[{"kind":"contact","id":"c1","name":"Ola Nowak","aliases":["Olka"]}]}"""
+
     /** Bodies of the list changes that arrived, in order. */
     val listChanges = LinkedBlockingQueue<JsonObject>()
 
@@ -177,6 +181,7 @@ class FakeGateway : Dispatcher() {
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
             request.url.encodedPath == "/api/commands" -> json(commands)
+            request.url.encodedPath == "/api/mentions" -> json(mentions)
             request.url.encodedPath == "/api/lists/changes" -> {
                 listChanges.put(request.json())
                 listChangeFailures.poll()?.let { (code, text) -> failure(code, text) } ?: json(lists)

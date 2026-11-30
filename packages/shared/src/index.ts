@@ -44,6 +44,7 @@ export {
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
   gatewayAccountListsPath,
+  gatewayAccountMentionsPath,
   gatewayAccountMessagePath,
   gatewayAccountModelPath,
   gatewayAccountModelsPath,
@@ -125,6 +126,7 @@ export {
   type TListSnapshot,
 } from "./lists";
 export { createLogger, logger, type TLogger, writeJsonLog } from "./logger";
+export { SGatewayMentions, type TGatewayMentions } from "./mentions";
 export type { TOption } from "./option";
 export { REPOSITORY_ROOT, repositoryPath } from "./paths";
 export {

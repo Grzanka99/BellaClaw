@@ -21,15 +21,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.FinishedList
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.SendState
@@ -38,13 +41,17 @@ import one.scary.bellaclaw.ui.components.MessageText
 
 private val BubbleShape = RoundedCornerShape(20.dp)
 
-/** A user message in a bubble at the end; an assistant reply as plain full-width text with its time below. */
+/** A mention in the user's bubble: bold, since the bubble is the primary colour already. */
+private val MentionStyle = SpanStyle(fontWeight = FontWeight.Bold)
+
+/** A user message in a bubble at the end, its [mentions] in bold; an assistant reply as plain full-width text with its time below. */
 @Composable
 fun MessageItem(
     message: Message,
     onRetry: (String) -> Unit,
     imageLoader: MessageImageLoader,
     onOpenImage: (MessageImage) -> Unit,
+    mentions: List<Mention>,
     modifier: Modifier = Modifier,
 ) {
     if (message.scheduled) {
@@ -92,7 +99,10 @@ fun MessageItem(
                     )
                 }
                 if (message.text.isNotEmpty()) {
-                    Text(text = message.text, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text = remember(message.text, mentions) { mentionText(message.text, mentions, MentionStyle) },
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
                 message.failure?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))

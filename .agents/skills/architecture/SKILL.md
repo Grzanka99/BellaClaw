@@ -208,6 +208,9 @@ The live consumer `app-stream` turns `conversation.changed`, `conversation.delet
 account's conversations into nudges, deletes and typing for the gateway's one stream, tagged with the account id.
 It turns `lists.changed` of an account's owner key into `lists`, which names no conversation: the
 app reads the account's lists again, as it does on every connect.
+It turns `contacts.changed` of an account's owner key, and `identity.link.moved` by Contacts, into
+`contacts`: the app reads `GET /api/mentions` again, which the internal API answers from
+`ContactsService.list`.
 It turns a `reply.ready` marked `confidential` whose channel is the app into a `reply` with its text,
 and a command's run and request `clientMessageId`, which the gateway sends to that account's app
 sessions only: the only copy of the secret, lost when no stream is open.

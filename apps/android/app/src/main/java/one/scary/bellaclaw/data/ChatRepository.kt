@@ -30,6 +30,7 @@ import one.scary.bellaclaw.model.ChatNotification
 import one.scary.bellaclaw.model.CommandEntry
 import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.ImageCheck
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.ModelChoice
 import one.scary.bellaclaw.model.ModelRole
@@ -120,6 +121,9 @@ class ChatRepository(
 
     /** The command catalog as last read on a stream's connect; empty until read. */
     val commands: Flow<List<CommandEntry>> = state.map { it.commands }.distinctUntilChanged()
+
+    /** The contacts to mention as last read on a stream's connect or a `contacts` event; empty until read. */
+    val mentions: Flow<List<Mention>> = state.map { it.mentions }.distinctUntilChanged()
 
     /** Whether the live stream to the server is open. */
     val isStreamOpen: Flow<Boolean> = state.map { it.isStreamOpen }.distinctUntilChanged()

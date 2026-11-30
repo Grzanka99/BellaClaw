@@ -12,6 +12,7 @@ import {
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
   gatewayAccountListsPath,
+  gatewayAccountMentionsPath,
   gatewayAccountMessagePath,
   gatewayAccountModelPath,
   gatewayAccountModelsPath,
@@ -30,6 +31,7 @@ import {
   SGatewayLinkStarted,
   SGatewayListsChanged,
   SGatewayMedia,
+  SGatewayMentions,
   SGatewayMessageDeleted,
   SGatewayModelCatalog,
   SGatewayModelState,
@@ -51,6 +53,7 @@ import {
   type TGatewayListsChanged,
   type TGatewayListsUpdate,
   type TGatewayMedia,
+  type TGatewayMentions,
   type TGatewayMessageDeleted,
   type TGatewayModelCatalog,
   type TGatewayModelState,
@@ -152,6 +155,8 @@ export type TInternalApi = {
     accountId: string,
     update: TGatewayListsUpdate,
   ): Promise<TInternalApiResult<TGatewayListsChanged>>;
+  // what the app offers after "@": the account's contacts
+  getMentions(accountId: string): Promise<TInternalApiResult<TGatewayMentions>>;
 };
 
 // The assistant's internal API. baseUrl has no trailing slash.
@@ -333,6 +338,8 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
       call("DELETE", gatewayAccountDevicesPath(accountId), SGatewayDevicesRemoved, undefined),
     updateLists: (accountId, update) =>
       call("POST", gatewayAccountListsPath(accountId), SGatewayListsChanged, update),
+    getMentions: (accountId) =>
+      call("GET", gatewayAccountMentionsPath(accountId), SGatewayMentions, undefined),
     // NOTE: no timeout: the stream stays open, and the assistant's keep-alives hold it
     openStream: async (signal) => {
       try {
