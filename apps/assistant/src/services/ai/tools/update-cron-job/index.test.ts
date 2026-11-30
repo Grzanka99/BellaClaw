@@ -50,14 +50,12 @@ afterEach(() => {
 
 describe("update-cron-job", () => {
   test("rejects unknown fields", () => {
-    expect(compile(SUpdateCronJobArgs, { formats }).check({ name: "x", unknown: true })).toBe(
-      false,
-    );
+    expect(compile(SUpdateCronJobArgs, { formats }).check({ id: 1, unknown: true })).toBe(false);
   });
 
   test("treats blank cron job updates as absent instead of content edits", () => {
     const update = validateUpdateCronJobArgs({
-      name: "daily-news",
+      id: 1,
       pattern: "",
       fireAt: "  ",
       reminderText: "   ",
@@ -75,7 +73,7 @@ describe("update-cron-job", () => {
   test("rejects both pattern and fireAt", () => {
     expect(() =>
       validateUpdateCronJobArgs({
-        name: "daily-news",
+        id: 1,
         pattern: "0 8 * * *",
         fireAt: "2026-07-13T10:00:00",
       }),
@@ -87,6 +85,8 @@ describe("update-cron-job", () => {
       id: 1,
       name: "daily",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 8 * * *",
       status: ECronJobStatus.Active,
@@ -106,7 +106,7 @@ describe("update-cron-job", () => {
     const tool = updateCronJob.createAgentTool({ ...context, events });
 
     await tool.execute("call", {
-      name: "daily",
+      id: 1,
       reminderText: "New",
     });
 
@@ -124,6 +124,8 @@ describe("update-cron-job", () => {
       id: 1,
       name: "water-plants",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 11 * * 6",
       status: ECronJobStatus.Active,
@@ -166,7 +168,7 @@ describe("update-cron-job", () => {
 
       await expect(
         tool.execute("call", {
-          name: "water-plants",
+          id: 1,
           pattern: "",
           fireAt: "2026-10-10T18:35:06+02:00",
           reminderText: "",
@@ -185,7 +187,7 @@ describe("update-cron-job", () => {
     test("saves the corrected content-only call and keeps the schedule", async () => {
       const { tool, createRecurring } = installJob(recurringJob);
 
-      await tool.execute("call", { name: "water-plants", ...generatedContent });
+      await tool.execute("call", { id: 1, ...generatedContent });
 
       expect(createRecurring).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -201,7 +203,7 @@ describe("update-cron-job", () => {
       const { tool, createRecurring } = installJob(recurringJob);
 
       await tool.execute("call", {
-        name: "water-plants",
+        id: 1,
         pattern: "",
         fireAt: "",
         ...generatedContent,
@@ -215,7 +217,7 @@ describe("update-cron-job", () => {
     test("resolves fireAt for one-time jobs after loading the job", async () => {
       const { tool, createOnce } = installJob(oneTimeJob);
 
-      await tool.execute("call", { name: "water-plants", fireAt: "2026-12-25T03:30:00" });
+      await tool.execute("call", { id: 1, fireAt: "2026-12-25T03:30:00" });
 
       expect(createOnce).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -229,7 +231,7 @@ describe("update-cron-job", () => {
       const { tool, createOnce } = installJob(oneTimeJob);
 
       await expect(
-        tool.execute("call", { name: "water-plants", fireAt: "2026-12-25T03:30:00+01:00" }),
+        tool.execute("call", { id: 1, fireAt: "2026-12-25T03:30:00+01:00" }),
       ).resolves.toMatchObject({
         isError: true,
         details: { errorCode: "invalid-fire-at" },
@@ -241,9 +243,7 @@ describe("update-cron-job", () => {
     test("rejects a pattern on one-time jobs", async () => {
       const { tool, createOnce } = installJob(oneTimeJob);
 
-      await expect(
-        tool.execute("call", { name: "water-plants", pattern: "0 8 * * *" }),
-      ).resolves.toMatchObject({
+      await expect(tool.execute("call", { id: 1, pattern: "0 8 * * *" })).resolves.toMatchObject({
         isError: true,
         details: { errorCode: "pattern-on-one-time-job" },
         content: [{ text: expect.stringContaining("omit pattern for this one-time reminder") }],
@@ -257,6 +257,8 @@ describe("update-cron-job", () => {
       id: 1,
       name: "briefing",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 8 * * *",
       status: ECronJobStatus.Active,
@@ -294,7 +296,7 @@ describe("update-cron-job", () => {
     test("keeps attached automations when the list is omitted", async () => {
       const { tool, createRecurring, resolveNames } = installJob(taskJob);
 
-      await tool.execute("call", { name: "briefing", pattern: "0 9 * * *" });
+      await tool.execute("call", { id: 1, pattern: "0 9 * * *" });
 
       expect(resolveNames).not.toHaveBeenCalled();
       expect(createRecurring).toHaveBeenCalledWith(
@@ -305,7 +307,7 @@ describe("update-cron-job", () => {
     test("replaces the list with the supplied names", async () => {
       const { tool, createRecurring, resolveNames } = installJob(taskJob);
 
-      await tool.execute("call", { name: "briefing", automations: ["news", "weather"] });
+      await tool.execute("call", { id: 1, automations: ["news", "weather"] });
 
       expect(resolveNames).toHaveBeenCalledWith("discord:1", ["news", "weather"]);
       expect(createRecurring).toHaveBeenCalledWith(
@@ -317,7 +319,7 @@ describe("update-cron-job", () => {
       const { tool, createRecurring } = installJob(taskJob);
 
       await expect(
-        tool.execute("call", { name: "briefing", reminderText: "Stretch." }),
+        tool.execute("call", { id: 1, reminderText: "Stretch." }),
       ).resolves.toMatchObject({
         isError: true,
         details: { errorCode: "automations-without-task" },
@@ -325,7 +327,7 @@ describe("update-cron-job", () => {
       });
       expect(createRecurring).not.toHaveBeenCalled();
 
-      await tool.execute("call", { name: "briefing", reminderText: "Stretch.", automations: [] });
+      await tool.execute("call", { id: 1, reminderText: "Stretch.", automations: [] });
 
       expect(createRecurring).toHaveBeenCalledWith(
         expect.objectContaining({ content: { kind: "text", text: "Stretch." }, automationIds: [] }),
@@ -335,9 +337,7 @@ describe("update-cron-job", () => {
     test("rejects clearing every automation of a job without its own content", async () => {
       const { tool, createRecurring } = installJob(automationsJob);
 
-      await expect(
-        tool.execute("call", { name: "briefing", automations: [] }),
-      ).resolves.toMatchObject({
+      await expect(tool.execute("call", { id: 1, automations: [] })).resolves.toMatchObject({
         isError: true,
         details: { errorCode: "missing-content" },
         content: [{ text: expect.stringContaining("removing all automations") }],
@@ -345,7 +345,7 @@ describe("update-cron-job", () => {
       expect(createRecurring).not.toHaveBeenCalled();
 
       await tool.execute("call", {
-        name: "briefing",
+        id: 1,
         automations: [],
         taskPrompt: "Summarize.",
         taskFallbackText: "Nothing.",

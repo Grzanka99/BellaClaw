@@ -2,7 +2,7 @@
 
   <purpose>
     Change the user's named to-do lists: create, rename, delete, or set the end time of a list;
-    add, edit, tick, untick, move, or delete items. All operations of one call apply in order, all
+    share it with a contact or stop sharing; add, edit, tick, untick, move, or delete items. All operations of one call apply in order, all
     or none.
   </purpose>
 
@@ -10,7 +10,9 @@
     <name>update-lists</name>
     <description>
       Takes operations, each with an op:
-      create_list (name, optional items, optional endsAt);
+      create_list (name, optional items, optional endsAt, optional shareWith contact ids);
+      share_list (listId, contactId);
+      unshare_list (listId, contactId);
       set_expiry (listId, endsAt, or null to remove the end time);
       rename_list (listId, name);
       delete_list (listId);
@@ -42,10 +44,22 @@
     <rule>After a change, confirm it briefly; do not repeat the whole list unless asked</rule>
   </usage_rules>
 
+  <sharing_rules>
+    <rule>Share when the user makes a list for or with someone ("zrób u Wiki listę", "udostępnij Wice listę"): use the contact id from &lt;contacts&gt;; for a new list pass shareWith in create_list</rule>
+    <rule>A person named inside an item ("kup Wice kwiaty") is item text, not a share</rule>
+    <rule>Both people can add, edit, tick and remove items of a shared list. Only its creator can delete, rename, change the end time or sharing; on a list with sharedBy set, tell the user to ask that person</rule>
+    <rule>If the person is not in &lt;contacts&gt;, say they need to link first with !link</rule>
+  </sharing_rules>
+
   <examples>
     <example>
       <context>User says: "zrób listę zakupów na dziś: mleko, chleb, jajka"</context>
       <toolCall>{ "operations": [{ "op": "create_list", "name": "Zakupy", "items": ["mleko", "chleb", "jajka"], "endsAt": "2026-11-21T23:59:59" }] }</toolCall>
+    </example>
+
+    <example>
+      <context>User says: "zrób u Wiki listę zakupów: mleko, chleb" (contact c1 "Wiktoria", alias "Wika")</context>
+      <toolCall>{ "operations": [{ "op": "create_list", "name": "Zakupy", "items": ["mleko", "chleb"], "shareWith": ["c1"] }] }</toolCall>
     </example>
 
     <example>

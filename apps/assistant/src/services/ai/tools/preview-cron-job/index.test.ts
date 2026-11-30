@@ -50,6 +50,8 @@ function job(overrides: Partial<TCronJob>): TCronJob {
     id: 1,
     name: "daily",
     scope,
+    createdBy: scope,
+    createdByName: null,
     type: ECronJobType.Recurring,
     pattern: "0 9 * * *",
     status: ECronJobStatus.Active,
@@ -67,8 +69,8 @@ function job(overrides: Partial<TCronJob>): TCronJob {
 
 function installJobs(jobs: TCronJob[]) {
   (CronScheduler as unknown as { _instance: unknown })._instance = {
-    get: mock(async (name: string): Promise<TOption<TCronJob>> => {
-      return jobs.find((item) => item.name === name);
+    get: mock(async (id: number): Promise<TOption<TCronJob>> => {
+      return jobs.find((item) => item.id === id);
     }),
   };
 }
@@ -115,7 +117,7 @@ describe("preview-cron-job", () => {
     const runScheduledTask = installAi("unused");
 
     for (let run = 0; run < 3; run += 1) {
-      const result = await preview({ name: "daily-counter" });
+      const result = await preview({ id: 1 });
 
       expect(result.details).toEqual({
         message: "count 0",
@@ -147,7 +149,7 @@ describe("preview-cron-job", () => {
     ]);
     const runScheduledTask = installAi("Counter is at zero.");
 
-    const result = await preview({ name: "plain-task", automations: ["counter"] });
+    const result = await preview({ id: 1, automations: ["counter"] });
 
     expect(result.details).toMatchObject({ message: "Counter is at zero." });
     expect(runScheduledTask.mock.calls[0]?.[0].withoutConnectors).toBe(true);
@@ -174,7 +176,7 @@ describe("preview-cron-job", () => {
     installJobs([job({ name: "reminder", content: { kind: "text", text: "Stretch." } })]);
     installAi("unused");
 
-    await expect(preview({ name: "reminder", automations: ["counter"] })).resolves.toMatchObject({
+    await expect(preview({ id: 1, automations: ["counter"] })).resolves.toMatchObject({
       isError: true,
       details: { errorCode: "automations-without-task" },
     });
@@ -187,7 +189,7 @@ describe("preview-cron-job", () => {
       isError: true,
       details: { errorCode: "missing-content" },
     });
-    await expect(preview({ name: "nope" })).resolves.toMatchObject({
+    await expect(preview({ id: 99 })).resolves.toMatchObject({
       isError: true,
       details: { errorCode: "job-not-found" },
     });

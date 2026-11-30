@@ -9,20 +9,21 @@
   <tool>
     <name>update-cron-job</name>
     <description>
-      Updates an existing one-time or recurring cron job by name. Omitted fields keep their existing
+      Updates an existing one-time or recurring cron job by id. Omitted fields keep their existing
       values. Recurring reminders can update pattern. One-time reminders can update fireAt.
       Reminder content updates replace the existing reminder content.
     </description>
   </tool>
 
   <usage_rules>
-    <rule>Use list-cron-jobs first when the existing reminder name or type is uncertain</rule>
+    <rule>Take the id from list-cron-jobs or from the result that scheduled the job; call list-cron-jobs first when the id or type is uncertain</rule>
+    <rule>A job the user made for a contact (recipient) stays a plain reminder: reminderText or reminderPromptData</rule>
     <rule>When the delegated request identifies the job and the change, call this tool without asking for confirmation</rule>
     <rule>Use pattern only for existing recurring reminders</rule>
     <rule>Use fireAt only for existing one-time reminders</rule>
     <rule>Provide fireAt as local wall-clock time in the configured timezone, formatted YYYY-MM-DDTHH:mm:ss, with no Z or offset; the server resolves daylight saving time</rule>
     <rule>Never set fireAt in the past</rule>
-    <rule>For a content-only update, send only name and the new content fields; omit pattern and fireAt</rule>
+    <rule>For a content-only update, send only id and the new content fields; omit pattern and fireAt</rule>
     <rule>Omit every field that is not changing; never send the current time or a placeholder</rule>
     <rule>When changing generated reminder content, provide reminderPromptData and reminderFallbackText together</rule>
     <rule>Pass reminderPromptData as a serialized JSON string, not as a nested object</rule>
@@ -44,7 +45,7 @@
     <example>
       <context>User says: "Move my dentist reminder to tomorrow at 10"</context>
       <toolCall>
-        <name>dentist-reminder</name>
+        <id>4</id>
         <fireAt>2026-05-23T10:00:00</fireAt>
       </toolCall>
       <reasoning>The existing one-time reminder keeps its content and only changes fireAt.</reasoning>
@@ -53,7 +54,7 @@
     <example>
       <context>User says: "Change my water reminder to every day at 10 instead"</context>
       <toolCall>
-        <name>drink-water</name>
+        <id>9</id>
         <pattern>0 10 * * *</pattern>
       </toolCall>
       <reasoning>The existing recurring reminder keeps its content and only changes pattern.</reasoning>
@@ -62,7 +63,7 @@
     <example>
       <context>User says: "Change the text of my standup reminder to say prepare notes"</context>
       <toolCall>
-        <name>standup-reminder</name>
+        <id>5</id>
         <reminderText>Reminder: prepare notes for standup.</reminderText>
       </toolCall>
       <reasoning>The reminder schedule stays unchanged and the direct reminder content is replaced.</reasoning>
@@ -71,7 +72,7 @@
     <example>
       <context>User confirmed the preview of adding the weather automation to the morning-briefing task</context>
       <toolCall>
-        <name>morning-briefing</name>
+        <id>2</id>
         <automations>["news-digest", "weather"]</automations>
       </toolCall>
       <reasoning>The supplied list replaces the old one, so it keeps news-digest and adds weather.</reasoning>
@@ -80,7 +81,7 @@
     <example>
       <context>User says: "Make my weekly plant reminder different and more creative every time"</context>
       <toolCall>
-        <name>water-plants</name>
+        <id>8</id>
         <reminderPromptData>{"topic":"watering the plants","style":"creative, different every week"}</reminderPromptData>
         <reminderFallbackText>Time to water the plants.</reminderFallbackText>
       </toolCall>

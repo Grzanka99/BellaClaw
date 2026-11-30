@@ -108,12 +108,12 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
   its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
-- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`
+- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
@@ -188,7 +188,8 @@ Table owners: `memories`, `conversation_summaries`, `conversations` → Conversa
 `fact_distillation_state` → Memory · `cron_engine_jobs` → Cron · `automations`,
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·
 `message_authorizations` → Authorization · `identity_links` → Identity · `app_media`,
-`app_devices` → App channel · `lists`, `list_items` → Lists · `connectors` → Connectors ·
+`app_devices` → App channel · `lists`, `list_items`, `list_members` → Lists · `connectors` → Connectors · `contacts`,
+`contact_link_codes` → Contacts ·
 `events`, `event_deliveries` → EventBus.
 
 Every change of a transcript (`memories`), and a plain chat's title, raises the conversation's
@@ -242,14 +243,23 @@ other failure is retried per its backoff; on `ctx.lastAttempt` it is logged and 
 Lists owns an owner's named to-do lists: its durable consumer `lists` answers
 `lists.update.requested` (an owner key and up to 50 operations, applied in order, all or none) with
 `lists.changed` (the touched lists after the change, the deleted ids), or `command.rejected` with
-`list-not-found` or `item-not-found` for a list or item the owner does not hold; on
-`identity.link.quiet` it moves the address's lists, ids kept, to the account. Item positions stay
+`list-not-found` or `item-not-found` for a list or item the owner cannot access; on
+`identity.link.quiet` it moves the address's lists, ids kept, and its memberships to the account
+(one that would duplicate or equal the owner is dropped). A list is shared with the owner's
+contacts (`shareWith` on create, `share_list`, `unshare_list`; `contact-not-found` otherwise): a
+`list_members` row per member, with `sharedByName` (the contact's `knownAs`, fixed at share time).
+A member changes items; delete, rename, `set_expiry` and sharing are the owner's only
+(`list-owner-only`). The snapshot is per viewer: `sharedWith` (the owner's contact names) and
+`sharedBy`. `lists.changed` goes to every person who can access a touched list, each with their
+own key and view, the requester's first (the request settles on it); a member who lost a list by
+unshare or delete gets its id in `deletedListIds`. Item positions stay
 dense from 0; deleting a list deletes its items first. A list's optional `expiresAt` (epoch ms, set
 on create or by `set_expiry`, null clears it) is kept after it passes: GET /api/lists leaves expired lists out and list-lists marks them `expired`. `listLists` in `@bellaclaw/database` is the read the assistant and the gateway share. The first
 change that leaves a list with items, every one done (`lists.finishedAt` marks it), emits `list.finished` in the same transaction; Conversation forwards it from the owner's lane
 to an account's Bella conversation lane and stores an app-channel display row with `listFinished`
-(name, total) that history carries, sent to no channel and never replayed. An address's own list
-gets none. The operation and snapshot schemas and the two codes live in `@bellaclaw/shared`, which the gateway validates the app's changes with.
+(name, total) that history carries, sent to no channel and never replayed. Each person who can
+access the list gets one `list.finished` with their key; an address gets none. The operation and
+snapshot schemas and the codes live in `@bellaclaw/shared`, which the gateway validates the app's changes with.
 
 Connectors owns an owner's added MCP and UTCP servers: its durable consumer `connectors` answers
 `connector.add.requested`, `connector.update.requested`, `connector.remove.requested` and
@@ -259,6 +269,23 @@ it is deleted), or `command.rejected` with `connector-exists`, `connector-not-fo
 `!connector approve|reject`, a chat command only the user sends, requests the resolve. On
 `identity.link.quiet` it moves the address's rows to the account. `mcp-auth` deletes the owner's
 credentials for a connector on `connectors.changed` with null.
+
+Contacts owns the people an owner can address. Its durable consumer `contacts` answers, on the
+owner's lane, `contact.code.create.requested` (`!link me NAME`) with `contact.code.created`, a
+one-time code valid 10 minutes; `contact.link.requested` (`!link CODE NAME`) with
+`contacts.changed`, a contact of the redeemer pointing at the code's generator (one-way: the code
+is the generator's consent); `contact.update.requested` (update-contact) with `contacts.changed`.
+Rejections: `link-code-invalid`, `link-code-own`, `contact-name-taken`, `contact-not-found`. On
+`identity.link.quiet` it moves the address's contacts, the contacts pointing at it and its codes to
+the account. AgentHarness puts `ContactsService.list` into the prompts of Main, Scheduling and Lists.
+
+A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
+contact's `targetOwnerKey` scope with `createdBy` the sender; an own job has `createdBy` = `scope`.
+Active names are unique per (name, scope, createdBy). Its `createdByName` (the sender contact's
+`knownAs`, fixed at creation, kept by every update) rides on `cron.fired`, and Scheduling prefixes the
+delivered text with `<createdByName>: `; the stored content stays the sender's words. Cron rejects a
+task or automations on it. Cancel and update take a job id; the caller sees the
+jobs of its scope and the ones it created (`CronScheduler.get`, `list`).
 
 ## Adding a fact or command
 

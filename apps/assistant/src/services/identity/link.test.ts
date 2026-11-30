@@ -31,6 +31,7 @@ import { CalendarService } from "../calendar";
 import { Commands } from "../commands";
 import { ConnectorService } from "../connectors";
 import { setupMcpAuth } from "../connectors/mcp/auth";
+import { ContactsService } from "../contacts";
 import { ConversationStore } from "../conversation";
 import type { TConversation } from "../conversation/types";
 import { CronScheduler } from "../cron";
@@ -71,6 +72,7 @@ function reset() {
     CalendarService,
     AutomationService,
     ListsService,
+    ContactsService,
     ConnectorService,
     Memory,
     FactDistiller,
@@ -96,6 +98,8 @@ async function resetOwnerTables() {
     "list_items",
     "lists",
     "connectors",
+    "contacts",
+    "contact_link_codes",
   ]) {
     await database().run(sql.raw(`DELETE FROM ${table}`));
   }
@@ -116,6 +120,7 @@ function setupOwners(drain: (conversationKey: string) => Promise<boolean>) {
   CronScheduler.instance.subscribe();
   AutomationService.instance.setup();
   ListsService.instance.setup();
+  ContactsService.instance.setup();
   ConnectorService.instance.setup();
   Memory.instance.setup();
   FactDistiller.instance.setup();
@@ -243,6 +248,7 @@ async function seedChat(chatId: string, label: string) {
     .values({
       name: "daily",
       scope: chatId,
+      createdBy: chatId,
       type: ECronJobType.OneTime,
       contentKind: "text",
       contentBody: `${label} reminder`,

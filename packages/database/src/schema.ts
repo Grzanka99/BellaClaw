@@ -170,6 +170,23 @@ export const listItemsTable = sqliteTable(
   (table) => [index("list_items_list_position_idx").on(table.listId, table.position)],
 );
 
+// the people a list is shared with beside its owner, who is never a row; memberKey: the member's
+// owner key; sharedByName: the member's name for the list's owner (the owner's contact's knownAs),
+// fixed when shared
+export const listMembersTable = sqliteTable(
+  "list_members",
+  {
+    listId: text("listId").notNull(),
+    memberKey: text("memberKey").notNull(),
+    sharedByName: text("sharedByName").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.listId, table.memberKey] }),
+    index("list_members_member_idx").on(table.memberKey),
+  ],
+);
+
 // the connectors the assistant added for an owner, beside the operator's connectors.json; id: a slug
 // the agent chose, unique per owner; kind: the protocol; url: the server's http or https URL;
 // description: the routing line the delegating agents see; plainChats: the app's plain chats may use
@@ -190,6 +207,34 @@ export const connectorsTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.ownerKey, table.id] })],
 );
+
+// the people an owner can address: another owner, reached by a link code that owner handed out.
+// ownerKey: whose contact it is; targetOwnerKey: the person it points at; name: the owner's name
+// for that person, unique per owner without regard to case; aliases: the owner's other names for
+// the person; knownAs: the target's name for the owner, given with the code
+export const contactsTable = sqliteTable(
+  "contacts",
+  {
+    id: text("id").primaryKey(),
+    ownerKey: text("ownerKey").notNull(),
+    targetOwnerKey: text("targetOwnerKey").notNull(),
+    name: text("name").notNull(),
+    aliases: text("aliases", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+    knownAs: text("knownAs").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [uniqueIndex("contacts_owner_target_unique").on(table.ownerKey, table.targetOwnerKey)],
+);
+
+// the one-time link codes not yet redeemed; ownerKey: who generated it and becomes reachable by its
+// redeemer; name: the generator's name for that person; a code is deleted on redeem
+export const contactLinkCodesTable = sqliteTable("contact_link_codes", {
+  code: text("code").primaryKey(),
+  ownerKey: text("ownerKey").notNull(),
+  name: text("name").notNull(),
+  expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
+});
 
 export const conversationSummariesTable = sqliteTable("conversation_summaries", {
   chatId: text("chatId").primaryKey(),
@@ -233,6 +278,10 @@ export const cronEngineJobsTable = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
     scope: text("scope").notNull(),
+    // the owner key of whoever created the job; equals scope for a person's own job
+    createdBy: text("createdBy").notNull(),
+    // the recipient's name for the sender when the job is someone else's; null for an own job
+    createdByName: text("createdByName"),
     type: text("type").$type<ECronJobType>().notNull(),
     pattern: text("pattern"),
     contentKind: text("contentKind", {
@@ -250,8 +299,8 @@ export const cronEngineJobsTable = sqliteTable(
     automationIds: text("automationIds", { mode: "json" }).$type<number[]>(),
   },
   (table) => [
-    uniqueIndex("cron_engine_jobs_name_scope_unique")
-      .on(table.name, table.scope)
+    uniqueIndex("cron_engine_jobs_name_scope_created_by_unique")
+      .on(table.name, table.scope, table.createdBy)
       .where(sql`${table.status} = 'active'`),
   ],
 );

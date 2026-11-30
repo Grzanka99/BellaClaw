@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from "bun:test";
 import { EEventType } from "@bellaclaw/database";
-import { ITEM_NOT_FOUND } from "@bellaclaw/shared";
+import { ITEM_NOT_FOUND, LIST_OWNER_ONLY } from "@bellaclaw/shared";
 import { compile } from "@earendil-works/pi-schema";
 import { formats } from "@earendil-works/pi-schema/formats";
 import { CommandRejectedError, type TEventRequester } from "../../../events";
@@ -115,6 +115,29 @@ describe("update-lists", () => {
         {
           type: "text",
           text: "No item i1. Nothing was changed; call list-lists for the current ids",
+        },
+      ],
+    });
+  });
+
+  test("tells a member that only the creator can change a shared list", async () => {
+    const request = mock(async () => {
+      throw new CommandRejectedError(
+        ERejectionCode.Invalid,
+        "List l1 was shared with the user; only its creator can delete or rename it, change its end time or who it is shared with",
+        LIST_OWNER_ONLY,
+      );
+    });
+
+    const result = await execute(request, { operations: [{ op: "delete_list", listId: "l1" }] });
+
+    expect(result).toMatchObject({
+      isError: true,
+      details: { errorCode: LIST_OWNER_ONLY },
+      content: [
+        {
+          type: "text",
+          text: "List l1 was shared with the user; only its creator can delete or rename it, change its end time or who it is shared with. Nothing was changed",
         },
       ],
     });

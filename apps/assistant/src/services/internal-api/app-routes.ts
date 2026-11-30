@@ -1,11 +1,13 @@
 import { createMessageTurnId } from "@bellaclaw/behavior-logs";
 import { EConversationKind, EEventType } from "@bellaclaw/database";
 import {
+  CONTACT_NOT_FOUND,
   CONVERSATION_NOT_FOUND,
   DEVICE_NOT_FOUND,
   ITEM_NOT_FOUND,
   isP256PublicKey,
   LIST_NOT_FOUND,
+  LIST_OWNER_ONLY,
   MAX_IMAGE_BYTES,
   SGatewayAppMessage,
   SGatewayDeviceId,
@@ -357,8 +359,9 @@ export async function handleMessageDelete(
   return Response.json(body);
 }
 
-// NOTE: on the owner's lane, so the app's changes and the model's apply in order. A list or an
-// item the owner does not hold is a 404 with its code
+// NOTE: on the owner's lane, so the app's changes and the model's apply in order. A list, an item
+// or a contact the owner does not hold is a 404 with its code; a member's change only the list's
+// owner may make is a 403
 export async function handleListsUpdate(
   request: Request,
   account: TAccountKeys,
@@ -385,9 +388,15 @@ export async function handleListsUpdate(
   } catch (error) {
     if (
       error instanceof CommandRejectedError &&
-      (error.errorCode === LIST_NOT_FOUND || error.errorCode === ITEM_NOT_FOUND)
+      (error.errorCode === LIST_NOT_FOUND ||
+        error.errorCode === ITEM_NOT_FOUND ||
+        error.errorCode === CONTACT_NOT_FOUND)
     ) {
       return errorResponse(error.message, 404, error.errorCode);
+    }
+
+    if (error instanceof CommandRejectedError && error.errorCode === LIST_OWNER_ONLY) {
+      return errorResponse(error.message, 403, error.errorCode);
     }
 
     throw error;

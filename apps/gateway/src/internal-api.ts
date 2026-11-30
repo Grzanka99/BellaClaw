@@ -71,13 +71,13 @@ const UNAVAILABLE = "The assistant is unavailable";
 const logger = createLogger("INTERNAL-API");
 
 // status 400 carries the assistant's own error, and code the stable code of a rejected
-// command; 404 is a conversation the account does not own, or a list or an item it does not
-// hold; 410 an image this conversation does
+// command; 403 is a list change only the list's owner may make; 404 is a conversation the
+// account does not own, or a list or an item it does not hold; 410 an image this conversation does
 // not keep; 413 an image too large, 415 one of an unsupported type or content; 502 is an
 // unreachable or broken assistant
 export type TInternalApiResult<T> =
   | { data: T }
-  | { error: string; status: 400 | 404 | 410 | 413 | 415 | 502; code?: string };
+  | { error: string; status: 400 | 403 | 404 | 410 | 413 | 415 | 502; code?: string };
 
 // accountId: an account's public id; chatKey: an address, as a link token carries it
 export type TInternalApi = {
@@ -146,7 +146,8 @@ export type TInternalApi = {
   ): Promise<TInternalApiResult<TGatewayDevice>>;
   // every device of the account
   unregisterAccountDevices(accountId: string): Promise<TInternalApiResult<TGatewayDevicesRemoved>>;
-  // the account's list changes, all or none; 404 for a list or an item it does not hold
+  // the account's list changes, all or none; 404 for a list or an item it does not hold, 403 for
+  // a change only the list's owner may make
   updateLists(
     accountId: string,
     update: TGatewayListsUpdate,
@@ -206,7 +207,14 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
       }
     }
 
-    if (status === 400 || status === 404 || status === 410 || status === 413 || status === 415) {
+    if (
+      status === 400 ||
+      status === 403 ||
+      status === 404 ||
+      status === 410 ||
+      status === 413 ||
+      status === 415
+    ) {
       const failure = SGatewayError.safeParse(payload);
 
       if (failure.success) {

@@ -4,9 +4,10 @@ import {
   eventsTable,
   listItemsTable,
   listLists,
+  listMembersTable,
   listsTable,
 } from "@bellaclaw/database";
-import { gatewayAccountListsPath, LIST_NOT_FOUND } from "@bellaclaw/shared";
+import { gatewayAccountListsPath, LIST_NOT_FOUND, LIST_OWNER_ONLY } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
 import { EventBus } from "../events";
@@ -24,6 +25,7 @@ async function clearLists() {
   const db = DatabaseConnector.instance.database;
   await db.delete(listItemsTable);
   await db.delete(listsTable);
+  await db.delete(listMembersTable);
 }
 
 beforeEach(async () => {
@@ -105,6 +107,32 @@ test("a change naming a list the account does not hold answers 404 with its code
   expect(
     (await listLists(DatabaseConnector.instance.database, OWNER_KEY)).map((list) => list.name),
   ).toEqual(["Shopping"]);
+});
+
+test("a member's app changes the items of a shared list but gets 403 for a change only its creator may make", async () => {
+  const db = DatabaseConnector.instance.database;
+  const now = new Date();
+  await db.insert(listsTable).values([
+    { id: "shared", ownerKey: "account:creator", name: "Zakupy", createdAt: now, updatedAt: now },
+    { id: "private", ownerKey: "account:creator", name: "Moje", createdAt: now, updatedAt: now },
+  ]);
+  await db
+    .insert(listMembersTable)
+    .values({ listId: "shared", memberKey: OWNER_KEY, sharedByName: "Cezary", createdAt: now });
+
+  const [status, body] = await change({
+    operations: [{ op: "add_items", listId: "shared", items: ["mleko"] }],
+  });
+  expect(status).toBe(200);
+  expect(body).toMatchObject({ lists: [{ id: "shared", sharedBy: "Cezary" }] });
+
+  expect(await change({ operations: [{ op: "delete_list", listId: "shared" }] })).toEqual([
+    403,
+    { error: expect.any(String), code: LIST_OWNER_ONLY },
+  ]);
+  expect(
+    await change({ operations: [{ op: "add_items", listId: "private", items: ["x"] }] }),
+  ).toEqual([404, { error: expect.any(String), code: LIST_NOT_FOUND }]);
 });
 
 test("an invalid change answers 400 and requests nothing", async () => {

@@ -11,6 +11,7 @@ import { CalendarService } from "../calendar";
 import { Commands } from "../commands";
 import { ConnectorService } from "../connectors";
 import { setupMcpAuth } from "../connectors/mcp/auth";
+import { ContactsService } from "../contacts";
 import { CronScheduler } from "../cron";
 import { IdentityService } from "../identity";
 import { setupInternalApi } from "../internal-api";
@@ -49,6 +50,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
   "ai -> identity": "IdentityService.resolve, a cached read model",
   "ai -> lists": "ListsService.list read",
+  "ai -> contacts":
+    "ContactsService.list reads: the owner's contacts in the prompt, a reminder's recipient",
   "ai -> scheduling/cron-automations": "preview dry runs",
   "automation -> ai/tools/automation-summary": "pure mapper",
   "commands -> ai/auth": "status reads",
@@ -144,11 +147,12 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "identity",
     "lists",
     "connectors",
+    "contacts",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked
   scheduling: ["automations", "memory", "identity"],
-  commands: ["mcp-auth", "ai-auth", "calendar", "connectors"],
+  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts"],
   "ai-auth": ["settings"],
   // a message held while its address or account is being linked
   authorization: ["identity"],
@@ -307,6 +311,7 @@ describe("boundaries", () => {
       FactDistiller.instance.setup();
       SettingsService.instance.setup();
       ListsService.instance.setup();
+      ContactsService.instance.setup();
       setupAiAuth();
       setupMcpAuth();
       ConnectorService.instance.setup();
@@ -341,6 +346,7 @@ describe("boundaries", () => {
         "FactDistiller.setup",
         "SettingsService.setup",
         "ListsService.setup",
+        "ContactsService.setup",
         "setupAiAuth",
         "setupMcpAuth",
         "ConnectorService.setup",

@@ -163,6 +163,7 @@ const SCronFired = z
     automationIds: z.array(z.number().int()),
     nextRunAt: z.number().int(),
     timezone: z.string().optional(),
+    createdByName: z.string().optional(),
   })
   .strict();
 
@@ -176,6 +177,8 @@ const SCronJobRecord = z
     id: z.number().int(),
     name: z.string(),
     scope: z.string(),
+    createdBy: z.string(),
+    createdByName: z.string().optional(),
     type: z.enum(ECronJobType),
     pattern: z.string().optional(),
     content: SJobContent,
@@ -195,6 +198,8 @@ export type TCronJobRecord = z.infer<typeof SCronJobRecord>;
 const SCronJobFields = {
   name: z.string(),
   scope: z.string(),
+  createdBy: z.string(),
+  createdByName: z.string().optional(),
   content: SJobContent,
   automationIds: z.array(z.number().int()),
   overwrite: z.boolean().optional(),
@@ -208,7 +213,9 @@ const SCronJobScheduleRequested = z.union([
 
 const SCronJobChanged = z.object({ job: SCronJobRecord }).strict();
 
-const SCronJobCancelRequested = z.object({ name: z.string(), scope: z.string() }).strict();
+const SCronJobCancelRequested = z
+  .object({ name: z.string(), scope: z.string(), createdBy: z.string() })
+  .strict();
 
 const SCronAutomationDetached = z
   .object({
@@ -632,6 +639,50 @@ const SConnectorsChanged = z
   .object({ ownerKey: z.string(), connectorId: z.string(), connector: SConnectorState.nullable() })
   .strict();
 
+// a contact's name, or the name a link code is for: not blank
+const SContactName = z.string().regex(/\S/);
+
+// a one-time link code for the owner; name: the owner's name for the person the code is for
+const SContactCodeCreateRequested = z.object({ ownerKey: z.string(), name: SContactName }).strict();
+
+// expiresAt: epoch ms
+const SContactCodeCreated = z
+  .object({ ownerKey: z.string(), code: z.string(), expiresAt: z.number().int() })
+  .strict();
+
+// redeems a code another owner generated; name: the redeemer's name for that owner
+const SContactLinkRequested = z
+  .object({ ownerKey: z.string(), code: z.string(), name: SContactName })
+  .strict();
+
+// the owner's contact's new name and aliases; an omitted field stays
+const SContactUpdateRequested = z
+  .object({
+    ownerKey: z.string(),
+    contactId: z.string(),
+    name: SContactName.optional(),
+    aliases: z.array(z.string()).optional(),
+  })
+  .strict();
+
+// a contact of the owner after the change; dates as epoch ms
+const SContactsChanged = z
+  .object({
+    ownerKey: z.string(),
+    contact: z
+      .object({
+        id: z.string(),
+        targetOwnerKey: z.string(),
+        name: z.string(),
+        aliases: z.array(z.string()),
+        knownAs: z.string(),
+        createdAt: z.number().int(),
+        updatedAt: z.number().int(),
+      })
+      .strict(),
+  })
+  .strict();
+
 // errorCode: the handler's stable code for an expected failure, such as job-not-found
 const SCommandRejected = z
   .object({
@@ -751,6 +802,11 @@ export type TEventPayloads = {
   [EEventType.ConnectorRemoveRequested]: z.infer<typeof SConnectorRemoveRequested>;
   [EEventType.ConnectorResolveRequested]: z.infer<typeof SConnectorResolveRequested>;
   [EEventType.ConnectorsChanged]: z.infer<typeof SConnectorsChanged>;
+  [EEventType.ContactCodeCreateRequested]: z.infer<typeof SContactCodeCreateRequested>;
+  [EEventType.ContactCodeCreated]: z.infer<typeof SContactCodeCreated>;
+  [EEventType.ContactLinkRequested]: z.infer<typeof SContactLinkRequested>;
+  [EEventType.ContactUpdateRequested]: z.infer<typeof SContactUpdateRequested>;
+  [EEventType.ContactsChanged]: z.infer<typeof SContactsChanged>;
   [EEventType.CommandRejected]: z.infer<typeof SCommandRejected>;
   [EEventType.EventDeadLettered]: z.infer<typeof SEventDeadLettered>;
   [EEventType.AppStarted]: z.infer<typeof SAppStarted>;
@@ -852,6 +908,11 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ConnectorRemoveRequested]: SConnectorRemoveRequested,
   [EEventType.ConnectorResolveRequested]: SConnectorResolveRequested,
   [EEventType.ConnectorsChanged]: SConnectorsChanged,
+  [EEventType.ContactCodeCreateRequested]: SContactCodeCreateRequested,
+  [EEventType.ContactCodeCreated]: SContactCodeCreated,
+  [EEventType.ContactLinkRequested]: SContactLinkRequested,
+  [EEventType.ContactUpdateRequested]: SContactUpdateRequested,
+  [EEventType.ContactsChanged]: SContactsChanged,
   [EEventType.CommandRejected]: SCommandRejected,
   [EEventType.EventDeadLettered]: SEventDeadLettered,
   [EEventType.AppStarted]: SAppStarted,
@@ -951,6 +1012,11 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ConnectorRemoveRequested]: EEventKind.Command,
   [EEventType.ConnectorResolveRequested]: EEventKind.Command,
   [EEventType.ConnectorsChanged]: EEventKind.Event,
+  [EEventType.ContactCodeCreateRequested]: EEventKind.Command,
+  [EEventType.ContactCodeCreated]: EEventKind.Event,
+  [EEventType.ContactLinkRequested]: EEventKind.Command,
+  [EEventType.ContactUpdateRequested]: EEventKind.Command,
+  [EEventType.ContactsChanged]: EEventKind.Event,
   [EEventType.CommandRejected]: EEventKind.Event,
   [EEventType.EventDeadLettered]: EEventKind.Event,
   [EEventType.AppStarted]: EEventKind.Event,

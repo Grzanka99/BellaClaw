@@ -29,6 +29,7 @@ import { searchMemory } from "../tools/search-memory";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
 import { updateCalendarEvent } from "../tools/update-calendar-event";
 import { updateConnector } from "../tools/update-connector";
+import { updateContact } from "../tools/update-contact";
 import { updateCronJob } from "../tools/update-cron-job";
 import { updateLists } from "../tools/update-lists";
 import { updateSettings } from "../tools/update-settings";
@@ -142,7 +143,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     maxIterations: 30,
     base: true,
     instructions: mainInstructions,
-    tools: WEB_TOOLS,
+    tools: [...WEB_TOOLS, updateContact],
     delegates: [
       EAgentName.Calendar,
       EAgentName.Memory,

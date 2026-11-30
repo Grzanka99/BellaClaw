@@ -150,10 +150,12 @@ describe("runCronJobOperation", () => {
   test("returns the flat job result the model sees", async () => {
     const nextRunAt = new Date("2026-08-01T08:00:00.000Z");
     const createdAt = new Date("2026-07-01T08:00:00.000Z");
-    const result = await runCronJobOperation(async () => ({
+    const result = await runCronJobOperation("discord:1", async () => ({
       id: 1,
       name: "daily",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 8 * * *",
       content: { kind: "generated", promptData: "{}", fallback: "Fallback" },
@@ -185,10 +187,12 @@ describe("runCronJobOperation", () => {
   });
 
   test("returns no reminder or task fields for an automations-only job", async () => {
-    const result = await runCronJobOperation(async () => ({
+    const result = await runCronJobOperation("discord:1", async () => ({
       id: 2,
       name: "bus",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 7 * * *",
       content: { kind: "automations" },

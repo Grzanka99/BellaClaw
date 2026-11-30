@@ -1,0 +1,29 @@
+<instructions>
+
+  <purpose>
+    Rename one of the user's contacts, or change the other names the user calls them by (aliases).
+  </purpose>
+
+  <tool>
+    <name>update-contact</name>
+    <description>
+      Takes contactId from &lt;contacts&gt; and name, aliases or both. aliases is the full new set:
+      it replaces the current one. Returns id, name and aliases after the change.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Call it when the user gives a contact a new name or nickname</rule>
+    <rule>To add an alias, send the current aliases plus the new one; to remove one, send the rest</rule>
+    <rule>Store the base form of a name ("Wika"), as the user would write it alone</rule>
+    <rule>On a name-taken error, ask the user for another name</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>User says: "na Wikę mówię też wice" (contact c1 "Wiktoria", aliases ["Wika"])</context>
+      <toolCall>{ "contactId": "c1", "aliases": ["Wika", "wice"] }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

@@ -9,9 +9,10 @@
   <tool>
     <name>list-cron-jobs</name>
     <description>
-      Returns all scheduled cron jobs with their name, scope, type, content mode, pattern, next fire time,
+      Returns all scheduled cron jobs with their id, name, scope, type, content mode, pattern, next fire time,
       last run time, creation time, stored task objective when applicable, and automations: the names
-      of attached automations in run order. Takes no parameters.
+      of attached automations in run order, from: who made a job in the user's chat for them, and
+      recipient: the contact a job the user made for someone else goes to. Takes no parameters.
     </description>
   </tool>
 
@@ -21,7 +22,8 @@
     <rule>For contentMode scheduled-task, summarize the objective from taskPrompt without quoting it verbatim</rule>
     <rule>Quote a stored taskPrompt only when the user explicitly requests the exact prompt</rule>
     <rule>Mention attached automations by name; a job with automations and no taskPrompt sends the automations' text as written</rule>
-    <rule>If the user wants to remove one or more jobs, use the unschedule-cron-job tool with the exact job name</rule>
+    <rule>Say who a job is from or for when from or recipient is set</rule>
+    <rule>If the user wants to remove one or more jobs, use the unschedule-cron-job tool with the job's id</rule>
     <rule>If there are no jobs, inform the user that no scheduled jobs exist</rule>
     <rule>Do not call this tool repeatedly in a short time span — cache the results within a conversation turn</rule>
   </usage_rules>

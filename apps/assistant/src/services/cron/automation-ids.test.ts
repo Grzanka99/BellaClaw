@@ -12,7 +12,7 @@ import { resetCronEngineJobsTable, resetEventTables } from "../database/test-uti
 import { EventBus } from "../events";
 import type { TCronFiredPayload } from "../events/catalog";
 import { CronScheduler } from "./index";
-import { createOnce, createRecurring } from "./test-utils";
+import { createOnce, createRecurring, getActive } from "./test-utils";
 
 async function getRow(id: number) {
   return DatabaseConnector.instance.database
@@ -123,7 +123,7 @@ describe("CronScheduler automationIds", () => {
       }),
     ).rejects.toMatchObject({ errorCode: "missing-automations" });
 
-    expect(await scheduler.get("invalid", "scope-a")).toBeUndefined();
+    expect(await getActive(scheduler, "invalid", "scope-a")).toBeUndefined();
   });
 
   test("automation.deleted updates jobs and cancels emptied ones within scope", async () => {

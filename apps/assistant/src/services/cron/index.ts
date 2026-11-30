@@ -9,7 +9,7 @@ import {
 import type { TOption } from "@bellaclaw/shared";
 import { createLogger } from "@bellaclaw/shared";
 import { Cron } from "croner";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, or } from "drizzle-orm";
 import { sanitizeErrorMessage } from "../app-logger/sanitizers";
 import { DatabaseConnector, type TDatabaseHandle, type TDatabaseTransaction } from "../database";
 import { ESubscriptionMode, EventBus, type TEventContext, type TEventDraft } from "../events";
@@ -102,8 +102,9 @@ export class CronScheduler {
     });
   }
 
-  // NOTE: every job of the address goes to the account; an active one whose name an active job of
-  // the account already has is renamed. Timers find their job by id, so they keep running
+  // NOTE: every job of the address goes to the account, and so does every job it created for
+  // someone else; an active one whose name an active job of the same scope and creator already has
+  // is renamed. Timers find their job by id, so they keep running
   private async handleLinkStarted(
     event: TEvent<EEventType.IdentityLinkQuiet>,
     ctx: TEventContext,
@@ -112,39 +113,60 @@ export class CronScheduler {
 
     await ctx.complete(async (tx, emit) => {
       const active = await tx
-        .select({ name: cronEngineJobsTable.name })
+        .select({
+          name: cronEngineJobsTable.name,
+          scope: cronEngineJobsTable.scope,
+          createdBy: cronEngineJobsTable.createdBy,
+        })
         .from(cronEngineJobsTable)
         .where(
           and(
-            eq(cronEngineJobsTable.scope, ownerKey),
+            or(
+              eq(cronEngineJobsTable.scope, ownerKey),
+              eq(cronEngineJobsTable.createdBy, ownerKey),
+            ),
             eq(cronEngineJobsTable.status, ECronJobStatus.Active),
           ),
         );
-      const taken = new Set(active.map((job) => job.name));
+      const taken = new Set(active.map((job) => `${job.scope}|${job.createdBy}|${job.name}`));
       const moving = await tx
         .select({
           id: cronEngineJobsTable.id,
           name: cronEngineJobsTable.name,
+          scope: cronEngineJobsTable.scope,
+          createdBy: cronEngineJobsTable.createdBy,
           status: cronEngineJobsTable.status,
         })
         .from(cronEngineJobsTable)
-        .where(eq(cronEngineJobsTable.scope, chatKey))
+        .where(
+          or(eq(cronEngineJobsTable.scope, chatKey), eq(cronEngineJobsTable.createdBy, chatKey)),
+        )
         .orderBy(asc(cronEngineJobsTable.id));
 
       for (const job of moving) {
+        let scope = job.scope;
+        let createdBy = job.createdBy;
         let name = job.name;
 
+        if (scope === chatKey) {
+          scope = ownerKey;
+        }
+
+        if (createdBy === chatKey) {
+          createdBy = ownerKey;
+        }
+
         if (job.status === ECronJobStatus.Active) {
-          for (let suffix = 2; taken.has(name); suffix += 1) {
+          for (let suffix = 2; taken.has(`${scope}|${createdBy}|${name}`); suffix += 1) {
             name = `${job.name} (${suffix})`;
           }
 
-          taken.add(name);
+          taken.add(`${scope}|${createdBy}|${name}`);
         }
 
         await tx
           .update(cronEngineJobsTable)
-          .set({ scope: ownerKey, name })
+          .set({ scope, createdBy, name })
           .where(eq(cronEngineJobsTable.id, job.id));
       }
 
@@ -203,12 +225,12 @@ export class CronScheduler {
     event: TEvent<EEventType.CronJobCancelRequested>,
     ctx: TEventContext,
   ): Promise<void> {
-    const { name, scope } = event.payload;
+    const { name, scope, createdBy } = event.payload;
     let cancelled: TCronJob;
 
     try {
       cancelled = await ctx.complete(async (tx, emit) => {
-        const job = await this.cancel(tx, name, scope);
+        const job = await this.cancel(tx, name, scope, createdBy);
         emit(EEventType.CronJobCancelled, { job: toCronJobRecord(job) }, undefined, undefined);
         return job;
       });
@@ -299,6 +321,18 @@ export class CronScheduler {
       );
     }
 
+    // NOTE: a task or an automation would run in the recipient's scope with the recipient's tools
+    if (
+      args.createdBy !== args.scope &&
+      (automationIds.length > 0 || args.content.kind === "task")
+    ) {
+      throw new CronSchedulerError(
+        "delegated-not-reminder",
+        "create",
+        "A reminder for another person can only be a plain reminder (reminderText or reminderPromptData), without taskPrompt or automations",
+      );
+    }
+
     let storedAutomationIds: TOption<number[]>;
 
     if (automationIds.length > 0) {
@@ -311,7 +345,7 @@ export class CronScheduler {
     }
 
     try {
-      const existing = await this.getActiveJob(tx, args.name, args.scope);
+      const existing = await this.getActiveJob(tx, args.name, args.scope, args.createdBy);
 
       if (existing && existing.type !== type) {
         throw this.createCrossTypeCreateError(args.name, existing.type);
@@ -359,9 +393,18 @@ export class CronScheduler {
         contentBody = "";
       }
 
+      // NOTE: the sender's name stays what it was when the job was made; an overwrite keeps it
+      let createdByName = args.createdByName ?? null;
+
+      if (existing) {
+        createdByName = existing.createdByName;
+      }
+
       const rowValues = {
         name: args.name,
         scope: args.scope,
+        createdBy: args.createdBy,
+        createdByName,
         type,
         pattern: pattern ?? null,
         contentKind: args.content.kind,
@@ -412,7 +455,7 @@ export class CronScheduler {
         const row = await tx.insert(cronEngineJobsTable).values(rowValues).returning().get();
         return { job: this.toJob(row), replacedId: undefined };
       } catch (error) {
-        const currentJob = await this.getActiveJob(tx, args.name, args.scope);
+        const currentJob = await this.getActiveJob(tx, args.name, args.scope, args.createdBy);
         if (currentJob) {
           if (currentJob.type !== type) {
             throw this.createCrossTypeCreateError(args.name, currentJob.type);
@@ -433,7 +476,12 @@ export class CronScheduler {
     }
   }
 
-  private async cancel(tx: TDatabaseTransaction, name: string, scope: string): Promise<TCronJob> {
+  private async cancel(
+    tx: TDatabaseTransaction,
+    name: string,
+    scope: string,
+    createdBy: string,
+  ): Promise<TCronJob> {
     let cancelled: TOption<TCronJob>;
 
     try {
@@ -448,6 +496,7 @@ export class CronScheduler {
           and(
             eq(cronEngineJobsTable.name, name),
             eq(cronEngineJobsTable.scope, scope),
+            eq(cronEngineJobsTable.createdBy, createdBy),
             eq(cronEngineJobsTable.status, ECronJobStatus.Active),
           ),
         )
@@ -526,14 +575,18 @@ export class CronScheduler {
     return { updatedJobs, cancelledJobs };
   }
 
-  public async list(scope: string): Promise<TCronJob[]> {
+  // the active jobs of the owner's scope and the ones the owner created for someone else
+  public async list(ownerKey: string): Promise<TCronJob[]> {
     return this.database.run(async (db) => {
       const rows = await db
         .select()
         .from(cronEngineJobsTable)
         .where(
           and(
-            eq(cronEngineJobsTable.scope, scope),
+            or(
+              eq(cronEngineJobsTable.scope, ownerKey),
+              eq(cronEngineJobsTable.createdBy, ownerKey),
+            ),
             eq(cronEngineJobsTable.status, ECronJobStatus.Active),
           ),
         )
@@ -543,9 +596,29 @@ export class CronScheduler {
     });
   }
 
-  public async get(name: string, scope: string): Promise<TOption<TCronJob>> {
+  // an active job of the owner's scope, or one the owner created for someone else
+  public async get(id: number, ownerKey: string): Promise<TOption<TCronJob>> {
     return this.database.run(async (db) => {
-      return this.getActiveJob(db, name, scope);
+      const row = await db
+        .select()
+        .from(cronEngineJobsTable)
+        .where(
+          and(
+            eq(cronEngineJobsTable.id, id),
+            or(
+              eq(cronEngineJobsTable.scope, ownerKey),
+              eq(cronEngineJobsTable.createdBy, ownerKey),
+            ),
+            eq(cronEngineJobsTable.status, ECronJobStatus.Active),
+          ),
+        )
+        .get();
+
+      if (!row) {
+        return undefined;
+      }
+
+      return this.toJob(row);
     });
   }
 
@@ -822,6 +895,7 @@ export class CronScheduler {
         automationIds: job.automationIds,
         nextRunAt: job.nextRunAt.getTime(),
         timezone: job.timezone ?? this.timezone,
+        createdByName: job.createdByName ?? undefined,
       },
     };
   }
@@ -887,6 +961,7 @@ export class CronScheduler {
     db: TDatabaseHandle,
     name: string,
     scope: string,
+    createdBy: string,
   ): Promise<TOption<TCronJob>> {
     const row = await db
       .select()
@@ -895,6 +970,7 @@ export class CronScheduler {
         and(
           eq(cronEngineJobsTable.name, name),
           eq(cronEngineJobsTable.scope, scope),
+          eq(cronEngineJobsTable.createdBy, createdBy),
           eq(cronEngineJobsTable.status, ECronJobStatus.Active),
         ),
       )

@@ -382,6 +382,24 @@ describe("ScheduledDelivery", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  test("names the sender of a reminder someone else made, whatever the text", async () => {
+    const { sendText, internals } = setupAutomationDelivery();
+    internals.llm = { completeText: mock(async () => "Kup dziś kwiaty.") };
+
+    await fire(cron({ createdByName: "Wika", content: { kind: "text", text: "Kup kwiaty" } }));
+    await fire(
+      cron({
+        name: "generated",
+        createdByName: "Wika",
+        content: { kind: "generated", promptData: '{"task":"kup kwiaty"}', fallback: "Kup kwiaty" },
+      }),
+    );
+    await EventBus.instance.idle();
+
+    expect(sendText).toHaveBeenCalledWith("+100", "Wika: Kup kwiaty");
+    expect(sendText).toHaveBeenCalledWith("+100", "Wika: Kup dziś kwiaty.");
+  });
+
   test("skips a task fired during its run and runs one fired after it", async () => {
     (SettingsService as unknown as { _instance: unknown })._instance = {
       getAll: mock(async () => DefaultConfigRecord),

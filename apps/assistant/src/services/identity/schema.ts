@@ -17,6 +17,7 @@ export enum EIdentityLinkOwner {
   McpAuth = "mcp-auth",
   Lists = "lists",
   Connectors = "connectors",
+  Contacts = "contacts",
 }
 
 export const SIdentityLink = z.object({

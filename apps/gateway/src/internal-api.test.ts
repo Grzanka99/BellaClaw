@@ -68,3 +68,29 @@ test("an upload streams to the assistant's media route with its type, and a down
     await server.stop(true);
   }
 });
+
+test("a list change only the list's owner may make passes the assistant's 403 on", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () =>
+      Response.json(
+        { error: "Only the list's owner can delete it", code: "list-owner-only" },
+        { status: 403 },
+      ),
+  });
+
+  try {
+    const api = createInternalApi(`http://127.0.0.1:${server.port}`, "secret");
+
+    expect(
+      await api.updateLists("acct-1", { operations: [{ op: "delete_list", listId: "shared" }] }),
+    ).toEqual({
+      error: "Only the list's owner can delete it",
+      status: 403,
+      code: "list-owner-only",
+    });
+  } finally {
+    await server.stop(true);
+  }
+});

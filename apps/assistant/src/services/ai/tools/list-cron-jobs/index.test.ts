@@ -30,6 +30,8 @@ describe("list-cron-jobs", () => {
       id: 1,
       name: "bus",
       scope: "discord:1",
+      createdBy: "discord:1",
+      createdByName: null,
       type: ECronJobType.Recurring,
       pattern: "0 7 * * *",
       status: ECronJobStatus.Active,
