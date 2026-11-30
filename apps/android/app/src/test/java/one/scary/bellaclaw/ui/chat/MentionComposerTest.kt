@@ -49,6 +49,18 @@ class MentionComposerTest {
     }
 
     @Test
+    fun `a pick closes the picker, and typing on offers the longer name`() {
+        val shorter = Mention("Ola", emptyList())
+        val both = listOf(shorter, ola)
+        val picked = pickMention("@Ol", mentionPickerState("@Ol", both)!!, shorter)
+        assertEquals("@Ola ", picked)
+        assertNull(mentionPickerState(picked, both))
+        val typedOn = mentionPickerState("@Ola N", both)
+        assertEquals(MentionPickerState(0, listOf(ola)), typedOn)
+        assertEquals("@Ola Nowak ", pickMention("@Ola N", typedOn!!, ola))
+    }
+
+    @Test
     fun `spans cover known names after an @ starting a word, the longest name first`() {
         assertEquals(listOf("@Ola Nowak", "@Wiktor"), spans("@Ola Nowak, ask @Wiktor"))
         assertEquals(listOf("@Wika"), spans("Tell @Wika."))

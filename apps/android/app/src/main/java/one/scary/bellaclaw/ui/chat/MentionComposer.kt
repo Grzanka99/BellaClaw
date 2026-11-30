@@ -30,7 +30,7 @@ data class MentionPickerState(val start: Int, val matches: List<Mention>)
 /**
  * The picker for [draft]: the last "@" that starts a word, its query running to the end of the draft, and
  * the [mentions] whose name or an alias starts with the query, ignoring case. Null for a "!" command, with
- * no such "@", or when nothing matches.
+ * no such "@", right after a pick (the query is a name and one space), or when nothing matches.
  */
 fun mentionPickerState(draft: String, mentions: List<Mention>): MentionPickerState? {
     if (draft.startsWith("!")) {
@@ -38,6 +38,9 @@ fun mentionPickerState(draft: String, mentions: List<Mention>): MentionPickerSta
     }
     val start = draft.indices.lastOrNull { draft[it] == '@' && (it == 0 || draft[it - 1].isWhitespace()) } ?: return null
     val query = draft.substring(start + 1)
+    if (mentions.any { query == it.name + " " }) {
+        return null
+    }
     val matches = mentions.filter { mention ->
         (listOf(mention.name) + mention.aliases).any { it.startsWith(query, ignoreCase = true) }
     }
