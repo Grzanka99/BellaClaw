@@ -189,6 +189,34 @@ describe("add-connector", () => {
     }
   });
 
+  test("offers only the token command when a UTCP server asks for authentication", async () => {
+    const server = startUtcpFixture({
+      token: "secret",
+      manual: () => ({ utcp_version: "1.0.0", tools: [] }),
+    });
+
+    try {
+      const result = await execute({
+        id: "weather",
+        kind: "utcp",
+        url: server.url,
+        description: "Weather tools",
+      });
+
+      expect(result?.details).toEqual({
+        id: "weather",
+        status: EConnectorStatus.PendingAdd,
+        authenticationRequired: true,
+        approvalCommand: "!connector approve weather",
+        rejectCommand: "!connector reject weather",
+        tokenCommand: "!connector-auth token weather TOKEN",
+      });
+      expect(await storedRows()).toEqual([{ id: "weather", status: EConnectorStatus.PendingAdd }]);
+    } finally {
+      await server.stop();
+    }
+  });
+
   test("refuses a UTCP connector at a plain http URL to a non-loopback host", async () => {
     const result = await execute({
       id: "weather",

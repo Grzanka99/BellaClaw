@@ -68,8 +68,8 @@ itself rather than the model, so check it before approving. `approve` makes a pe
 active or completes a pending removal; `reject` drops a pending add or keeps a connector that was
 pending removal.
 
-If an MCP server asks for credentials, give them after approval with `!connector-auth`, choosing by
-the command you send: `!connector-auth token CONNECTOR TOKEN` sends that bearer token, and
+If a server asks for credentials, give them after approval with `!connector-auth`:
+`!connector-auth token CONNECTOR TOKEN` sends that bearer token, and, for an MCP server only,
 `!connector-auth connect CONNECTOR` signs in with OAuth through the server's client registration
 (this needs `BELLACLAW_MCP_PUBLIC_URL`, see [Per-chat OAuth](#per-chat-oauth)). `status` and
 `disconnect` work as for other connectors. Send a token only in this command, never in a
@@ -85,7 +85,8 @@ id that `connectors.json` already uses cannot be added.
 A [UTCP](https://www.utcp.io) server publishes a manual: a JSON list of tools, each with a call
 template saying how to call it over HTTP. Add one by asking the assistant and naming UTCP: “add
 the UTCP weather server at https://weather.example.com/utcp”. When you name no protocol, the
-assistant tries MCP first and UTCP if that cannot connect. Approval works as for any added
+assistant takes the one the URL's path names (such as `/utcp`), and otherwise tries MCP first and
+UTCP if that cannot connect. Approval works as for any added
 connector, and `!connector list` shows it as `utcp`. The UTCP SDK sends requests only over
 HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`, so the manual's URL must be one of those.
 
@@ -99,13 +100,18 @@ are refused because the URL is not https. Each tool result is limited to 1 MiB; 
 - Tools use the call templates of the SDK's HTTP plugin: HTTP, SSE and streamable HTTP. CLI,
   Text/File and UTCP-over-MCP call templates are not supported and may be added later; the SDK
   rejects a manual with such a tool, and the connector cannot be added or opened.
-- `!connector-auth` does not apply to UTCP connectors. A server that answers the manual request
-  with an error, including one that asks for credentials, cannot be reached and is not added.
+- The token saved with `!connector-auth token` is sent as a bearer token on the manual request. A
+  server that answers that request with a 401 can still be added and then needs the token; OAuth
+  sign-in does not apply. A server that answers with any other error cannot be reached and is not
+  added.
 - A call template may name variables (`${NAME}` or `$NAME`), such as an API key in a header. The SDK
   reads a variable from the assistant's environment. The environment variable it reads is the
   connector's id with each `-` written as `__`, then `_` and the variable's name: `API_KEY` of
   connector `weather` is `weather_API_KEY`, and of connector `my-notes` it is `my__notes_API_KEY`.
-  A variable that is not set makes the request that names it fail.
+  The saved token, one per connector, fills every variable the environment does not set. The
+  server's manual decides where its tools' calls go, and so where the token goes. The SDK
+  prints a tool's URL, including a token in it, to the assistant's console. With no token, a
+  variable that is not set makes the request that names it fail.
 
 UTCP uses the pinned official TypeScript SDK (`@utcp/sdk`, `@utcp/http`). It has no prompts,
 resources, sampling or elicitation, so `!mcp-prompts` answers "This connector does not expose prompt templates."
