@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { appMediaTable, memoriesTable } from "@bellaclaw/database";
+import { appMediaTable, listMembersTable, memoriesTable } from "@bellaclaw/database";
 import { COMMAND_CATALOG, type TListOperation } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { createAssistantDatabase, createTestApp, PASSWORD, registerApp } from "./test-utils";
@@ -471,7 +471,7 @@ test("history lists a user message's images: an app image while the assistant ke
   }
 });
 
-test("the app reads its own lists that have not ended, items in order, and needs a session", async () => {
+test("the app reads its own lists and those shared with it that have not ended, items in order, and needs a session", async () => {
   const database = await createAssistantDatabase();
 
   try {
@@ -486,6 +486,13 @@ test("the app reads its own lists that have not ended, items in order, and needs
     await database.insertList("trip", `account:${alice.publicId}`, "Trip", later, ["tickets"]);
     await database.insertList("ended", `account:${alice.publicId}`, "Ended", Date.now() - 1, []);
     await database.insertList("bobs", `account:${bob.publicId}`, "Bob's", undefined, ["x"]);
+    await database.insertList("bobs-private", `account:${bob.publicId}`, "Private", undefined, []);
+    await database.db.insert(listMembersTable).values({
+      listId: "bobs",
+      memberKey: `account:${alice.publicId}`,
+      sharedByName: "Bob",
+      createdAt: new Date(1_000),
+    });
 
     const response = await sendApp("GET", "/api/lists", undefined, alice.token);
     expect(response.status).toBe(200);
@@ -493,9 +500,21 @@ test("the app reads its own lists that have not ended, items in order, and needs
     expect(body).toEqual({
       lists: [
         {
+          id: "bobs",
+          name: "Bob's",
+          expiresAt: null,
+          sharedWith: [],
+          sharedBy: "Bob",
+          createdAt: 1_000,
+          updatedAt: 1_000,
+          items: [{ id: "bobs-0", text: "x", done: false, position: 0 }],
+        },
+        {
           id: "shopping",
           name: "Shopping",
           expiresAt: null,
+          sharedWith: [],
+          sharedBy: null,
           createdAt: 1_000,
           updatedAt: 1_000,
           items: [
@@ -507,6 +526,8 @@ test("the app reads its own lists that have not ended, items in order, and needs
           id: "trip",
           name: "Trip",
           expiresAt: later,
+          sharedWith: [],
+          sharedBy: null,
           createdAt: 1_000,
           updatedAt: 1_000,
           items: [{ id: "trip-0", text: "tickets", done: false, position: 0 }],
@@ -544,6 +565,8 @@ test("the app's list changes go to the assistant for its account and answer its 
           id: "shopping",
           name: "Shopping",
           expiresAt: null,
+          sharedWith: [],
+          sharedBy: null,
           createdAt: 1_000,
           updatedAt: 1_000,
           items: [],

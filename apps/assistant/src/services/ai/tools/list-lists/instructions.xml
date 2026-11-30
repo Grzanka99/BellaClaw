@@ -10,7 +10,9 @@
     <description>
       Returns timezone and lists, oldest first. Each list has id, name, endsAt (its end time as
       local date-time in timezone, or null), expired (the end time has passed), allDone (it has
-      items and all are ticked), and items in order, each with id, text, done and position.
+      items and all are ticked), sharedWith (the contact names the user shared it with), sharedBy
+      (who shared it with the user, null on the user's own list), and items in order, each with id,
+      text, done and position.
       Expired lists are included: the user's app hides them, but they still exist. Takes no
       parameters.
     </description>

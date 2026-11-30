@@ -21,12 +21,14 @@ afterEach(() => {
 });
 
 describe("list-lists", () => {
-  test("returns every list with local end times and expired and all-done flags", async () => {
+  test("returns every list with local end times, expired and all-done flags, and who it is shared with or by", async () => {
     const list = mock(async (_ownerKey: string) => [
       {
         id: "l1",
         name: "Zakupy",
         expiresAt: Date.parse("2020-07-13T18:00:00Z"),
+        sharedWith: ["Wiktoria"],
+        sharedBy: null,
         createdAt: 1,
         updatedAt: 1,
         items: [
@@ -38,11 +40,22 @@ describe("list-lists", () => {
         id: "l2",
         name: "Pakowanie",
         expiresAt: Date.parse("2099-01-10T19:00:00Z"),
+        sharedWith: [],
+        sharedBy: "Cezary",
         createdAt: 2,
         updatedAt: 2,
         items: [{ id: "i3", text: "paszport", done: false, position: 0 }],
       },
-      { id: "l3", name: "Sprawy", expiresAt: null, createdAt: 3, updatedAt: 3, items: [] },
+      {
+        id: "l3",
+        name: "Sprawy",
+        expiresAt: null,
+        sharedWith: [],
+        sharedBy: null,
+        createdAt: 3,
+        updatedAt: 3,
+        items: [],
+      },
     ]);
     (ListsService as unknown as { _instance: unknown })._instance = { list };
 
@@ -58,6 +71,8 @@ describe("list-lists", () => {
           endsAt: "2020-07-13T20:00:00",
           expired: true,
           allDone: true,
+          sharedWith: ["Wiktoria"],
+          sharedBy: null,
           items: [
             { id: "i1", text: "mleko", done: true, position: 0 },
             { id: "i2", text: "chleb", done: true, position: 1 },
@@ -69,9 +84,20 @@ describe("list-lists", () => {
           endsAt: "2099-01-10T20:00:00",
           expired: false,
           allDone: false,
+          sharedWith: [],
+          sharedBy: "Cezary",
           items: [{ id: "i3", text: "paszport", done: false, position: 0 }],
         },
-        { id: "l3", name: "Sprawy", endsAt: null, expired: false, allDone: false, items: [] },
+        {
+          id: "l3",
+          name: "Sprawy",
+          endsAt: null,
+          expired: false,
+          allDone: false,
+          sharedWith: [],
+          sharedBy: null,
+          items: [],
+        },
       ],
     });
   });

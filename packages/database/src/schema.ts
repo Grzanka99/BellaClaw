@@ -170,6 +170,23 @@ export const listItemsTable = sqliteTable(
   (table) => [index("list_items_list_position_idx").on(table.listId, table.position)],
 );
 
+// the people a list is shared with beside its owner, who is never a row; memberKey: the member's
+// owner key; sharedByName: the member's name for the list's owner (the owner's contact's knownAs),
+// fixed when shared
+export const listMembersTable = sqliteTable(
+  "list_members",
+  {
+    listId: text("listId").notNull(),
+    memberKey: text("memberKey").notNull(),
+    sharedByName: text("sharedByName").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.listId, table.memberKey] }),
+    index("list_members_member_idx").on(table.memberKey),
+  ],
+);
+
 // the connectors the assistant added for an owner, beside the operator's connectors.json; id: a slug
 // the agent chose, unique per owner; kind: the protocol; url: the server's http or https URL;
 // description: the routing line the delegating agents see; plainChats: the app's plain chats may use

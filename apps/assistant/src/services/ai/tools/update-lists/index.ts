@@ -1,7 +1,9 @@
 import { EEventType } from "@bellaclaw/database";
 import {
+  CONTACT_NOT_FOUND,
   ITEM_NOT_FOUND,
   LIST_NOT_FOUND,
+  LIST_OWNER_ONLY,
   type TListOperation,
   type TOption,
 } from "@bellaclaw/shared";
@@ -27,6 +29,7 @@ const SEndsAt = str({
 });
 const SListId = str({ minLength: 1, description: "List id from list-lists" });
 const SItemId = str({ minLength: 1, description: "Item id from list-lists" });
+const SContactId = str({ minLength: 1, description: "Contact id from <contacts>" });
 
 export const SUpdateListsArgs = obj({
   operations: arr(
@@ -36,7 +39,10 @@ export const SUpdateListsArgs = obj({
         name: SListName,
         items: opt(arr(SItemText)),
         endsAt: opt(SEndsAt),
+        shareWith: opt(arr(SContactId, { description: "Contacts to share the new list with" })),
       }),
+      obj({ op: lit("share_list"), listId: SListId, contactId: SContactId }),
+      obj({ op: lit("unshare_list"), listId: SListId, contactId: SContactId }),
       obj({
         op: lit("set_expiry"),
         listId: SListId,
@@ -71,7 +77,7 @@ export const updateLists = defineTool({
   name: "update-lists",
   label: "Update lists",
   description:
-    "Apply changes to the user's to-do lists in order, all or none: create, rename, set or clear the end time, delete a list; add, edit, tick, move or delete items. Returns the changed lists and the ids of deleted ones.",
+    "Apply changes to the user's to-do lists in order, all or none: create, rename, set or clear the end time, delete, share or stop sharing a list with a contact; add, edit, tick, move or delete items. Returns the changed lists and the ids of deleted ones.",
   schema: SUpdateListsArgs,
   instructions,
   mode: "sequential",
@@ -95,6 +101,7 @@ export const updateLists = defineTool({
           name: operation.name,
           items: operation.items,
           expiresAt,
+          shareWith: operation.shareWith,
         });
       } else if (operation.op === "set_expiry") {
         let expiresAt: number | null = null;
@@ -137,6 +144,13 @@ export const updateLists = defineTool({
           error.errorCode,
           `${error.message}. Nothing was changed; call list-lists for the current ids`,
         );
+      }
+
+      if (
+        error instanceof CommandRejectedError &&
+        (error.errorCode === LIST_OWNER_ONLY || error.errorCode === CONTACT_NOT_FOUND)
+      ) {
+        throw new ToolError(error.errorCode, `${error.message}. Nothing was changed`);
       }
 
       throw error;

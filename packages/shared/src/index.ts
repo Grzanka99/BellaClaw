@@ -113,6 +113,7 @@ export {
 export {
   ITEM_NOT_FOUND,
   LIST_NOT_FOUND,
+  LIST_OWNER_ONLY,
   SGatewayListsChanged,
   SGatewayListsUpdate,
   SListOperation,

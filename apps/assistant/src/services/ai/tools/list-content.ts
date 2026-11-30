@@ -20,6 +20,8 @@ export function toListsResult(lists: TListSnapshot[], timezone: string, now: num
         name: list.name,
         endsAt,
         expired: list.expiresAt !== null && list.expiresAt <= now,
+        sharedWith: list.sharedWith,
+        sharedBy: list.sharedBy,
         allDone: list.items.length > 0 && list.items.every((item) => item.done),
         items: list.items,
       };
