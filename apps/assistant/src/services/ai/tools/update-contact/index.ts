@@ -7,9 +7,16 @@ import instructions from "./instructions.xml" with { type: "text" };
 
 export const SUpdateContactArgs = obj({
   contactId: str({ minLength: 1, description: "Contact id from <contacts>" }),
-  name: opt(str({ minLength: 1, maxLength: 100, pattern: "\\S", description: "New name" })),
+  name: opt(
+    str({
+      minLength: 1,
+      maxLength: 100,
+      pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$",
+      description: "New name",
+    }),
+  ),
   aliases: opt(
-    arr(str({ minLength: 1, maxLength: 100, pattern: "\\S" }), {
+    arr(str({ minLength: 1, maxLength: 100, pattern: "^[^\\r\\n]*\\S[^\\r\\n]*$" }), {
       maxItems: 20,
       description: "Every alias the contact keeps; replaces the current ones",
     }),

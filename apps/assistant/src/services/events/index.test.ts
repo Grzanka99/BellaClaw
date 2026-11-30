@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   EEventType,
   eventDeliveriesTable,
@@ -717,6 +717,61 @@ describe("EventBus", () => {
 
       expect(results[0]).toBeInstanceOf(CommandRejectedError);
       expect(results[0]).toMatchObject({ code: ERejectionCode.Invalid, message: "bad text" });
+    });
+
+    // NOTE: Bun treats a rejection with no handler at the end of a tick as fatal, and under
+    // --watch the process lives on with its timers stopped
+    test("a rejection committed while the waiter reads the log is not unhandled", async () => {
+      const causationId = Bun.randomUUIDv7();
+      const results: unknown[] = [];
+      const connector = DatabaseConnector.instance;
+      const run = connector.run.bind(connector);
+      // a database over the network answers on a later tick
+      const slowRun = spyOn(connector, "run").mockImplementation(async (callback) => {
+        const result = await run(callback);
+        await Bun.sleep(1);
+        return result;
+      });
+
+      bus.subscribe({
+        consumer: "requester",
+        type: EEventType.TestNoted,
+        mode: ESubscriptionMode.Durable,
+        backoffMs: [],
+        handler: async (_event, ctx) => {
+          // queued before the waiter's read, so it commits and settles the waiter during the read
+          const committed = EventBus.instance.transact(async (_tx, emit) => {
+            emit({
+              type: EEventType.CommandRejected,
+              source: "test",
+              key: "chat",
+              trace,
+              payload: {
+                commandType: EEventType.TestRequested,
+                code: ERejectionCode.Invalid,
+                message: "bad text",
+              },
+              causationId,
+              dedupeKey: undefined,
+            });
+          });
+
+          try {
+            await ctx.waitFor(causationId, EEventType.TestSecret, undefined);
+          } catch (error) {
+            results.push(error);
+          }
+
+          await committed;
+        },
+      });
+      await start();
+
+      await bus.publish(noted("chat", 1));
+      await bus.idle();
+      slowRun.mockRestore();
+
+      expect(results[0]).toBeInstanceOf(CommandRejectedError);
     });
 
     test("a command without an outcome times out", async () => {

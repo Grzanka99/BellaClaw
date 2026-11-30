@@ -867,6 +867,9 @@ export class EventBus {
     timeoutMs: TOption<number>,
   ): Promise<TEvent<O>> {
     const { promise, resolve, reject } = Promise.withResolvers<TEvent<O>>();
+    // NOTE: an outcome committed during the log read below settles the promise before the caller
+    // holds it; Bun treats that rejection as unhandled and fatal. The caller still gets it
+    promise.catch(() => undefined);
     let waiters = this.waiters.get(causationId);
 
     if (waiters === undefined) {
