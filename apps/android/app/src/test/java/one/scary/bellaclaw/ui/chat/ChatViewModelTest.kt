@@ -673,7 +673,7 @@ class ChatViewModelTest {
         assertEquals(emptyList<Mention>(), viewModel.uiState.value.mentions)
     }
 
-    private fun ModelPickerState?.loaded() =(this?.providers as? Loadable.Loaded)?.value
+    private fun ModelPickerState?.loaded() = (this?.providers as? Loadable.Loaded)?.value
 
     /** Opens the model picker and waits for its list. */
     private suspend fun ChatViewModel.openedPicker(): ModelPickerState {
