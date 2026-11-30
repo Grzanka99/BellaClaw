@@ -22,6 +22,7 @@ import one.scary.bellaclaw.model.Message
  * [sync]'s failed reads are tried again in the stream's scope. A `deleted` event has the phone [forget]
  * the conversation; a `reply` is dated by [clock]. A `step` is kept until its conversation's typing ends or a `check`.
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
+ * A `check` or `contacts` event reads the contacts to mention.
  */
 internal class ChatStream(
     private val api: ApiClient,
@@ -86,9 +87,11 @@ internal class ChatStream(
                 state.update { it.copy(isStreamOpen = true, typing = emptySet(), steps = emptyMap()) }
                 scope.launch { sync.refreshList() }
                 scope.launch { sync.refreshCommands() }
+                scope.launch { sync.refreshMentions() }
                 onListsChanged()
             }
             "lists" -> onListsChanged()
+            "contacts" -> scope.launch { sync.refreshMentions() }
             "changed" -> scope.launch { sync.refreshList() }
             "typing" -> if (key != null) {
                 state.update {

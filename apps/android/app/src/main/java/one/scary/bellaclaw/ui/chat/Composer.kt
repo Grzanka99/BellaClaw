@@ -44,25 +44,28 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.CommandEntry
 import one.scary.bellaclaw.model.ImageRefusal
+import one.scary.bellaclaw.model.Mention
 
 /**
  * The message box: attach button, text, the picked image or why it was refused above them, and the send
  * button. An empty box has a mic ([onDictate]) instead of send; while [dictation] listens, the box
  * becomes [DictationBar]. Its box floats over the conversation as frosted glass from [hazeState].
  * A draft starting with "!" offers the [commands] palette, and a recognised command its usage and choices.
+ * An "@" starting a word offers the matching [mentions]; a known mention shows in the primary colour.
  */
 @Composable
 fun Composer(
     draft: String,
     commands: List<CommandEntry>,
+    mentions: List<Mention>,
     placeholder: String,
     attachmentUri: String?,
     attachmentRefusal: ImageRefusal?,
@@ -110,10 +113,12 @@ fun Composer(
     val command = commandComposerState(draft, commands)
     val primary = MaterialTheme.colorScheme.primary
     val commandWord = remember(primary) { CommandWordTransformation(primary) }
+    val mentionPicker = mentionPickerState(draft, mentions)
+    val mentionWords = remember(mentions, primary) { MentionTransformation(mentions, SpanStyle(color = primary)) }
     val visualTransformation = if (command is CommandComposerState.Recognised) {
         commandWord
     } else {
-        VisualTransformation.None
+        mentionWords
     }
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         if (command is CommandComposerState.Recognised) {
@@ -147,6 +152,9 @@ fun Composer(
                 Column {
                     if (command is CommandComposerState.Palette) {
                         CommandPalette(palette = command, onPick = { entry -> onDraftChange("!${entry.name} ") })
+                    }
+                    mentionPicker?.let { picker ->
+                        MentionPicker(picker = picker, onPick = { mention -> onDraftChange(pickMention(draft, picker, mention)) })
                     }
                     attachmentUri?.let { uri ->
                         AttachmentPreview(uri = uri, loader = thumbnailLoader, onRemove = onRemoveAttachment)

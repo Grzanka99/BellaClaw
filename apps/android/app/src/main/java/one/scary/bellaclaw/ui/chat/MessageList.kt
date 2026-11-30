@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.SendState
 import java.time.LocalDate
@@ -42,6 +43,7 @@ import java.time.format.FormatStyle
  * otherwise the list stays put.
  * Reaching the oldest row asks for older ones with [onLoadOlder]; a failed send retries on [onRetry];
  * a tapped image opens with [onOpenImage]; a tapped command card folds or unfolds with [onToggleCard].
+ * The user's own messages show their [mentions] in bold.
  * [insets] keep the first and last rows clear of the bars the list scrolls under.
  */
 @Composable
@@ -52,6 +54,7 @@ fun MessageList(
     onLoadOlder: () -> Unit,
     imageLoader: MessageImageLoader,
     onOpenImage: (MessageImage) -> Unit,
+    mentions: List<Mention>,
     insets: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -100,7 +103,7 @@ fun MessageList(
             val animated = Modifier.animateItem(placementSpec = null)
             when (row) {
                 is ChatRow.Day -> DayChip(row.date, animated)
-                is ChatRow.Item -> MessageItem(row.message, onRetry, imageLoader, onOpenImage, animated)
+                is ChatRow.Item -> MessageItem(row.message, onRetry, imageLoader, onOpenImage, mentions, animated)
                 is ChatRow.Activity -> ActivityCard(row.rows, row.seconds, row.isLive, { listState.dispatchRawDelta(it) }, animated)
                 is ChatRow.Command -> CommandCard(row, { onToggleCard(row.key) }, onRetry, { listState.dispatchRawDelta(it) }, animated)
             }

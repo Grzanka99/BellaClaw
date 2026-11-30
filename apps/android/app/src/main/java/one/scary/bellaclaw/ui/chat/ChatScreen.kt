@@ -74,6 +74,7 @@ fun ChatScreen(
             Composer(
                 draft = state.draft,
                 commands = state.commands,
+                mentions = state.mentions,
                 placeholder = if (isBellaClaw) {
                     stringResource(R.string.composer_hint_bellaclaw)
                 } else {
@@ -101,6 +102,7 @@ fun ChatScreen(
             onLoadOlder = onLoadOlder,
             imageLoader = imageLoader,
             onOpenImage = onOpenImage,
+            mentions = state.mentions,
             modifier = Modifier.hazeSource(hazeState),
             insets = padding,
         )

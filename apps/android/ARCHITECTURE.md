@@ -9,8 +9,8 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 
 | Package (`one.scary.bellaclaw.…`) | Holds |
 | --- | --- |
-| `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
-| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them). `ServerUrls.kt`: the server address rule and the login link parser. |
+| `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
+| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them). `ServerUrls.kt`: the server address rule and the login link parser. |
 | `data.remote` | `ApiClient`, the one HTTP client of the gateway's app API (OkHttp, kotlinx.serialization JSON), its request and answer bodies (one file per area: `ApiBodies.kt`, `ChatBodies.kt` for conversations and the stream, `DeviceBodies.kt`, `SettingsBodies.kt`, `ListBodies.kt`), and `ApiResult`. |
 | `data.push` | `PushRepository` (device registration, decrypted pushes as a flow), `PushNotifications` (a notification per push, behind the `Notifier` seam), the device keys (`loadDeviceKeys`, `DeviceKeys`), RFC 8291 decryption (`decryptPush`), `PushTokens` (FCM's token, `FirebasePushTokens`). |
 | `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; and the finished lists swiped away. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes (`ContentPickedImages`, on the `ContentResolver`). |
@@ -233,7 +233,9 @@ Everything it holds is one immutable `ChatState` in a `MutableStateFlow`, change
   conversation. `deleted`: drop the plain chat; an open screen sees `isMissing`. `reply`: an assistant
   message kept in memory only (`ChatState.replies`), shown once in its conversation for as long as the
   session lasts. `step`: a step of the reply in progress (`ChatState.steps`, by step id: `started`, then
-  `completed` or `failed`), kept until that conversation's typing ends or a `check`.
+  `completed` or `failed`), kept until that conversation's typing ends or a `check`. `contacts`, and every `check`: read the contacts
+  to mention (`GET /api/mentions`); a failed read keeps the ones held. BellaClaw's chat alone gets them:
+  an `@` starting a word opens the picker (`MentionComposer.kt`), and known `@Name`s show highlighted.
 - **Activity steps.** A reply's activity is one card, a `ChatRow.Activity` list item. While a reply is in
   progress it is the first row (`isLive`): the typing dots, then its steps appended as they come. Typing
   ends before the reply lands, so the ViewModel keeps the ended turn's card until another message is the
@@ -376,7 +378,7 @@ JVM unit tests in `app/src/test` for every ViewModel: construct it with real rep
 its state (`collectIn`), send events, assert the exposed state. Chat tests run the real
 `ChatRepository` against `FakeGateway` (`TestServer.gateway()`): in-memory conversations behind the
 conversation and media routes, and a stream that opens with `check` and carries what the test pushes;
-the photo picker's files come from `TestServer.pickedImages` (`FakePickedImages`). `FakeGateway` also answers the list routes with its `lists` JSON and records each change (`listChanges`); `TestServer.listsRepository` shows the lists at a time the test sets. A test
+the photo picker's files come from `TestServer.pickedImages` (`FakePickedImages`). `FakeGateway` also answers the list routes with its `lists` JSON and records each change (`listChanges`), and `/api/mentions` with its `mentions` JSON; `TestServer.listsRepository` shows the lists at a time the test sets. A test
 waits for a request off the test thread (`withContext(Dispatchers.IO)`), so the repository's work in
 the test scope keeps running. Account tests use `TestServer`: a
 `MockWebServer` on 127.0.0.1 (not `localhost`, which OkHttp tries as `::1` first) plus the real `SessionStore`, `ApiClient` and `AccountRepository` on a session

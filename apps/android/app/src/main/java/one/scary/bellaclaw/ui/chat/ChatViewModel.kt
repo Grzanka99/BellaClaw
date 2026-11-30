@@ -162,8 +162,14 @@ class ChatViewModel(
         draft,
         local,
         settingsRepository.settings,
-        combine(chatRepository.dictationLanguage, listsRepository.lists, chatRepository.commands, ::Triple),
-    ) { chat, draft, local, settings, (dictationLanguage, lists, commands) ->
+        combine(
+            chatRepository.dictationLanguage,
+            listsRepository.lists,
+            combine(chatRepository.commands, chatRepository.mentions, ::Pair),
+            ::Triple,
+        ),
+    ) { chat, draft, local, settings, (dictationLanguage, lists, catalogs) ->
+        val (commands, mentions) = catalogs
         val picker = if (local.isPickerOpen) {
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
             ModelPickerState(usable, validSelection(local.pickerSelection, settings.chatModels))
@@ -189,6 +195,7 @@ class ChatViewModel(
             dictationLanguage = dictationLanguage,
             lists = lists.orEmpty(),
             commands = if (chat.kind == ChatKind.BELLACLAW) commands else emptyList(),
+            mentions = if (chat.kind == ChatKind.BELLACLAW) mentions else emptyList(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())
 

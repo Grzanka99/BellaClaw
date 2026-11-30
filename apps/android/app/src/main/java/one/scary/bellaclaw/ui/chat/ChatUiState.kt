@@ -9,6 +9,7 @@ import one.scary.bellaclaw.model.CommandState
 import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.ImageRefusal
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
@@ -46,6 +47,8 @@ data class ChatUiState(
     val lists: List<TodoList> = emptyList(),
     /** The command catalog, in BellaClaw's chat only; empty until read. */
     val commands: List<CommandEntry> = emptyList(),
+    /** The contacts to mention, in BellaClaw's chat only; empty until read. */
+    val mentions: List<Mention> = emptyList(),
 ) {
     val canSend: Boolean
         get() = isReadyToSend && !isCheckingAttachment && (draft.isNotBlank() || attachmentUri != null)

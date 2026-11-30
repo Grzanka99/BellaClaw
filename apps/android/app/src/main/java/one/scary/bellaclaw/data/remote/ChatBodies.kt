@@ -64,6 +64,13 @@ data class CommandsBody(val commands: List<CommandEntryBody>)
 @Serializable
 data class CommandEntryBody(val name: String, val group: String, val description: String, val usage: String)
 
+/** GET /api/mentions: the account's contacts, oldest first. */
+@Serializable
+data class MentionsBody(val mentions: List<MentionBody>)
+
+@Serializable
+data class MentionBody(val name: String, val aliases: List<String>)
+
 /** A finished step of a reply; [startedAt] epoch ms. */
 @Serializable
 data class StepBody(
