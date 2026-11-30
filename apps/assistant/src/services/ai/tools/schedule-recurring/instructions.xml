@@ -41,6 +41,9 @@
     <rule>Never combine automations with reminderText or reminderPromptData</rule>
     <rule>Before creating a job with automations, dry-run it with preview-cron-job and wait for the user's confirmation</rule>
     <rule>Inform the user of the next fire time after successfully scheduling</rule>
+    <rule>When the user asks to remind another person, pass that person's contact id from &lt;contacts&gt; as recipient; the reminder fires in their chat, says who it is from, and must be reminderText or reminderPromptData</rule>
+    <rule>A person mentioned inside the user's own reminder ("remind me to buy Wika flowers") is content, not a recipient</rule>
+    <rule>After scheduling for a recipient, tell the user who the reminder is for</rule>
   </usage_rules>
 
   <examples>

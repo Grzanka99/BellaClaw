@@ -752,7 +752,7 @@ export class AgentHarness {
       if (contacts.length > 0) {
         const listed = contacts.map(({ id, name, aliases }) => ({ id, name, aliases }));
         parts.push(
-          `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias.\n${JSON.stringify(listed)}\n</contacts>`,
+          `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one.\n${JSON.stringify(listed)}\n</contacts>`,
         );
       }
     }

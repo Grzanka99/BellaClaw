@@ -270,6 +270,14 @@ Rejections: `link-code-invalid`, `link-code-own`, `contact-name-taken`, `contact
 `identity.link.quiet` it moves the address's contacts, the contacts pointing at it and its codes to
 the account. AgentHarness puts `ContactsService.list` into the prompts of Main, Scheduling and Lists.
 
+A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
+contact's `targetOwnerKey` scope with `createdBy` the sender; an own job has `createdBy` = `scope`.
+Active names are unique per (name, scope, createdBy). Its `createdByName` (the sender contact's
+`knownAs`, fixed at creation, kept by every update) rides on `cron.fired`, and Scheduling prefixes the
+delivered text with `<createdByName>: `; the stored content stays the sender's words. Cron rejects a
+task or automations on it. Cancel and update take a job id; the caller sees the
+jobs of its scope and the ones it created (`CronScheduler.get`, `list`).
+
 ## Adding a fact or command
 
 1. **Catalog**: add the `EEventType` member in `packages/database/src/enums.ts`; in

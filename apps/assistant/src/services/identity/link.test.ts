@@ -248,6 +248,7 @@ async function seedChat(chatId: string, label: string) {
     .values({
       name: "daily",
       scope: chatId,
+      createdBy: chatId,
       type: ECronJobType.OneTime,
       contentKind: "text",
       contentBody: `${label} reminder`,

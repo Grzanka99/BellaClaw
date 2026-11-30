@@ -76,8 +76,7 @@ export class ContactsService {
       backoffMs: [],
       handler: (event, ctx) =>
         this.answer(event, ctx, async (tx, emit) => {
-          const { ownerKey } = event.payload;
-          const name = event.payload.name.trim();
+          const { ownerKey, name } = event.payload;
           const now = Date.now();
           const code = createLinkCode();
           const expiresAt = now + CODE_TTL_MS;
@@ -98,9 +97,8 @@ export class ContactsService {
       backoffMs: [],
       handler: (event, ctx) =>
         this.answer(event, ctx, async (tx, emit) => {
-          const { ownerKey } = event.payload;
-          const name = event.payload.name.trim();
-          const code = event.payload.code.trim().toUpperCase();
+          const { ownerKey, name } = event.payload;
+          const code = event.payload.code.toUpperCase();
           const row = await tx
             .select()
             .from(contactLinkCodesTable)
@@ -167,22 +165,17 @@ export class ContactsService {
           }
 
           if (event.payload.aliases !== undefined) {
-            aliases = event.payload.aliases
-              .map((alias) => alias.trim())
-              .filter((alias) => alias.length > 0);
+            aliases = event.payload.aliases.map((alias) => alias.trim());
           }
 
-          const [contact] = await tx
-            .update(contactsTable)
-            .set({ name, aliases, updatedAt: new Date() })
-            .where(where)
-            .returning();
-
-          if (contact === undefined) {
-            throw new Error(`Contact ${contactId} is gone`);
-          }
-
-          emit(EEventType.ContactsChanged, this.changed(contact), undefined, undefined);
+          const updatedAt = new Date();
+          await tx.update(contactsTable).set({ name, aliases, updatedAt }).where(where);
+          emit(
+            EEventType.ContactsChanged,
+            this.changed({ ...existing, name, aliases, updatedAt }),
+            undefined,
+            undefined,
+          );
         }),
     });
     // NOTE: the address's contacts, the contacts pointing at it and its pending codes go to the

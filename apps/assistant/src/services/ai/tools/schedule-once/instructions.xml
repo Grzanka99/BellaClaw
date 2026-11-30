@@ -37,6 +37,9 @@
     <rule>Never combine automations with reminderText or reminderPromptData</rule>
     <rule>Before creating a job with automations, dry-run it with preview-cron-job and wait for the user's confirmation</rule>
     <rule>Inform the user of the scheduled fire time after successfully scheduling</rule>
+    <rule>When the user asks to remind another person, pass that person's contact id from &lt;contacts&gt; as recipient; the reminder fires in their chat, says who it is from, and must be reminderText or reminderPromptData</rule>
+    <rule>A person mentioned inside the user's own reminder ("remind me to buy Wika flowers") is content, not a recipient</rule>
+    <rule>After scheduling for a recipient, tell the user who the reminder is for</rule>
   </usage_rules>
 
   <examples>
@@ -69,6 +72,17 @@
         <reminderFallbackText>Time to prepare for the meeting.</reminderFallbackText>
       </toolCall>
       <reasoning>User requested generated tone; store prompt data plus fallback.</reasoning>
+    </example>
+
+    <example>
+      <context>User says: "Przypomnij dziadowi, że ma mi dzisiaj kupić kwiaty"; &lt;contacts&gt; lists dziad as an alias of contact c1</context>
+      <toolCall>
+        <name>kwiaty</name>
+        <fireAt>2026-05-22T17:00:00</fireAt>
+        <reminderText>Kup dzisiaj kwiaty.</reminderText>
+        <recipient>c1</recipient>
+      </toolCall>
+      <reasoning>A reminder for a contact, so pass the contact id as recipient.</reasoning>
     </example>
   </examples>
 

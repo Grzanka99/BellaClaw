@@ -136,9 +136,9 @@ export function parseCronContent(
  * Runs a cron command and returns the job in the flat shape the model has
  * always seen; rejections become tool errors with their stable code.
  */
-export async function runCronJobOperation(operation: () => Promise<TCronJob>) {
+export async function runCronJobOperation(ownerKey: string, operation: () => Promise<TCronJob>) {
   try {
-    return toCronJobResult(await operation());
+    return toCronJobResult(await operation(), ownerKey);
   } catch (error) {
     if (error instanceof CommandRejectedError) {
       throw new ToolError(error.errorCode ?? error.code, error.message);
@@ -148,7 +148,9 @@ export async function runCronJobOperation(operation: () => Promise<TCronJob>) {
   }
 }
 
-export function toCronJobResult(job: TCronJob) {
+// ownerKey: the caller; another person's owner key stays out of the result
+export function toCronJobResult(job: TCronJob, ownerKey: string) {
+  let scope: TOption<string>;
   let reminderText: TOption<string>;
   let reminderPromptData: TOption<string>;
   let reminderFallbackText: TOption<string>;
@@ -166,10 +168,14 @@ export function toCronJobResult(job: TCronJob) {
     taskFallbackText = job.content.fallback;
   }
 
+  if (job.scope === ownerKey) {
+    scope = job.scope;
+  }
+
   return {
     id: job.id,
     name: job.name,
-    scope: job.scope,
+    scope,
     type: job.type,
     pattern: job.pattern ?? undefined,
     nextRunAt: job.nextRunAt,

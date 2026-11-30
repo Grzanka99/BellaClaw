@@ -291,6 +291,11 @@ export class ScheduledDelivery {
       return messages;
     }
 
+    // a reminder someone else made for the user names them, whatever text was produced
+    if (job.createdByName !== undefined) {
+      text = `${job.createdByName}: ${text}`;
+    }
+
     // NOTE: the notice is built when the text is produced, not when it is sent
     const firedAt = new Date().toISOString();
     let notice = `reminder "${job.name}" fired at ${firedAt}. The next assistant message is its delivery.`;

@@ -163,6 +163,7 @@ const SCronFired = z
     automationIds: z.array(z.number().int()),
     nextRunAt: z.number().int(),
     timezone: z.string().optional(),
+    createdByName: z.string().optional(),
   })
   .strict();
 
@@ -176,6 +177,8 @@ const SCronJobRecord = z
     id: z.number().int(),
     name: z.string(),
     scope: z.string(),
+    createdBy: z.string(),
+    createdByName: z.string().optional(),
     type: z.enum(ECronJobType),
     pattern: z.string().optional(),
     content: SJobContent,
@@ -195,6 +198,8 @@ export type TCronJobRecord = z.infer<typeof SCronJobRecord>;
 const SCronJobFields = {
   name: z.string(),
   scope: z.string(),
+  createdBy: z.string(),
+  createdByName: z.string().optional(),
   content: SJobContent,
   automationIds: z.array(z.number().int()),
   overwrite: z.boolean().optional(),
@@ -208,7 +213,9 @@ const SCronJobScheduleRequested = z.union([
 
 const SCronJobChanged = z.object({ job: SCronJobRecord }).strict();
 
-const SCronJobCancelRequested = z.object({ name: z.string(), scope: z.string() }).strict();
+const SCronJobCancelRequested = z
+  .object({ name: z.string(), scope: z.string(), createdBy: z.string() })
+  .strict();
 
 const SCronAutomationDetached = z
   .object({

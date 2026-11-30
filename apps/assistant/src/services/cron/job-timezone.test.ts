@@ -12,7 +12,7 @@ import { resetCronEngineJobsTable, resetEventTables } from "../database/test-uti
 import { EventBus } from "../events";
 import type { TCronFiredPayload } from "../events/catalog";
 import { CronScheduler } from "./index";
-import { createOnce, createRecurring } from "./test-utils";
+import { createOnce, createRecurring, getActive } from "./test-utils";
 
 type TSchedulerInternals = {
   fire: (id: number) => Promise<void>;
@@ -55,6 +55,7 @@ async function insertRecurringJobWithoutTimezone() {
     .values({
       name: "default-tz-recurring",
       scope: "scope-a",
+      createdBy: "scope-a",
       type: ECronJobType.Recurring,
       pattern: "0 9 * * *",
       contentKind: "text",
@@ -99,7 +100,7 @@ describe("CronScheduler per-job timezone", () => {
       content: { kind: "text", text: "Hi." },
     });
 
-    const job = await scheduler.get("tz-recurring", "scope-a");
+    const job = await getActive(scheduler, "tz-recurring", "scope-a");
 
     if (!job) {
       throw new Error("Expected scheduled job");
@@ -126,7 +127,7 @@ describe("CronScheduler per-job timezone", () => {
     const ctx = await firedPayload("tz-recurring-fire");
     expect(ctx?.timezone).toBe("America/New_York");
 
-    const job = await scheduler.get("tz-recurring-fire", "scope-a");
+    const job = await getActive(scheduler, "tz-recurring-fire", "scope-a");
 
     if (!job) {
       throw new Error("Expected job after fire");
@@ -148,7 +149,7 @@ describe("CronScheduler per-job timezone", () => {
       const ctx = await firedPayload("default-tz-recurring");
       expect(ctx?.timezone).toBe("Europe/Warsaw");
 
-      const job = await tzScheduler.get("default-tz-recurring", "scope-a");
+      const job = await getActive(tzScheduler, "default-tz-recurring", "scope-a");
 
       if (!job) {
         throw new Error("Expected job after fire");
@@ -172,7 +173,7 @@ describe("CronScheduler per-job timezone", () => {
       content: { kind: "text", text: "Hi." },
     });
 
-    const job = await scheduler.get("tz-onetime", "scope-a");
+    const job = await getActive(scheduler, "tz-onetime", "scope-a");
 
     if (!job) {
       throw new Error("Expected scheduled one-time job");
@@ -190,7 +191,7 @@ describe("CronScheduler per-job timezone", () => {
       content: { kind: "text", text: "Hi." },
     });
 
-    const job = await scheduler.get("no-tz-recurring", "scope-a");
+    const job = await getActive(scheduler, "no-tz-recurring", "scope-a");
 
     if (!job) {
       throw new Error("Expected scheduled job");

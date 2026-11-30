@@ -19,7 +19,7 @@ import type { TCronFiredPayload, TEvent } from "../events/catalog";
 import { IdentityService } from "../identity";
 import { DefaultConfigRecord, EConfigKey } from "../settings/schema";
 import { CronScheduler } from "./index";
-import { cancelJob, createOnce, createRecurring } from "./test-utils";
+import { cancelJob, createOnce, createRecurring, getActive } from "./test-utils";
 import type { TCronJob, TJobContent } from "./types";
 
 type TSchedulerInternals = {
@@ -57,6 +57,7 @@ async function insertOneTimeJob(name: string, scope: string, nextRunAt: Date) {
     .values({
       name,
       scope,
+      createdBy: scope,
       type: ECronJobType.OneTime,
       pattern: null,
       contentKind: "text",
@@ -82,6 +83,7 @@ async function insertRecurringJob(name: string, scope: string, nextRunAt: Date) 
     .values({
       name,
       scope,
+      createdBy: scope,
       type: ECronJobType.Recurring,
       pattern: "*/5 * * * *",
       contentKind: "text",
@@ -146,7 +148,7 @@ describe("CronScheduler", () => {
     await expect(result).rejects.toMatchObject({ errorCode: "create-failed" });
     await expect(result).rejects.toThrow("not-a-cron");
 
-    const job = await scheduler.get("bad-pattern", "scope-a");
+    const job = await getActive(scheduler, "bad-pattern", "scope-a");
     expect(job).toBeUndefined();
   });
 
@@ -161,7 +163,7 @@ describe("CronScheduler", () => {
       }),
     ).rejects.toThrow("Invalid timezone");
 
-    const job = await scheduler.get("bad-timezone", "scope-a");
+    const job = await getActive(scheduler, "bad-timezone", "scope-a");
     expect(job).toBeUndefined();
   });
 
@@ -179,8 +181,8 @@ describe("CronScheduler", () => {
       content: { kind: "text", text: "Hi." },
     });
 
-    const scopeAJob = await scheduler.get("shared-name", "scope-a");
-    const scopeBJob = await scheduler.get("shared-name", "scope-b");
+    const scopeAJob = await getActive(scheduler, "shared-name", "scope-a");
+    const scopeBJob = await getActive(scheduler, "shared-name", "scope-b");
     const scopeAJobs = await scheduler.list("scope-a");
 
     expect(scopeAJob?.pattern).toBe("0 9 * * *");
@@ -246,7 +248,7 @@ describe("CronScheduler", () => {
     await fireJob(scheduler, scheduled.id);
 
     const emitted = await firstFire.promise;
-    const updatedJob = await scheduler.get("recurring-job", "scope-a");
+    const updatedJob = await getActive(scheduler, "recurring-job", "scope-a");
 
     expect(emitted).toMatchObject({
       jobId: scheduled.id,
@@ -282,7 +284,7 @@ describe("CronScheduler", () => {
 
     await fireJob(scheduler, scheduled.id);
 
-    const listed = await scheduler.get("daily-news", "scope-a");
+    const listed = await getActive(scheduler, "daily-news", "scope-a");
     const context = await firstFire.promise;
 
     expect(listed?.content).toEqual(taskContent);
@@ -305,7 +307,7 @@ describe("CronScheduler", () => {
     expect(cancelled.id).toBe(created.id);
 
     expect(internals.timers.has(created.id)).toBe(false);
-    expect(await scheduler.get("race-once", "scope-a")).toBeUndefined();
+    expect(await getActive(scheduler, "race-once", "scope-a")).toBeUndefined();
   });
 
   test("a fire of a linked account's job is traced under its Bella conversation", async () => {
@@ -337,7 +339,7 @@ describe("CronScheduler", () => {
       content: event.payload.content,
     }));
 
-    const remainingJob = await scheduler.get("one-time-job", "scope-a");
+    const remainingJob = await getActive(scheduler, "one-time-job", "scope-a");
     const rowsAfterFire = await getJobRows("one-time-job", "scope-a");
 
     expect(fireEvents).toEqual([
@@ -380,7 +382,7 @@ describe("CronScheduler", () => {
 
     expect(ctx.name).toBe("live-once");
     expect(ctx.jobType).toBe(ECronJobType.OneTime);
-    expect(await scheduler.get("live-once", "scope-a")).toBeUndefined();
+    expect(await getActive(scheduler, "live-once", "scope-a")).toBeUndefined();
   });
 
   test("destroyed scheduler refuses later timer activation", async () => {
@@ -408,7 +410,7 @@ describe("CronScheduler", () => {
 
     const result = await cancelJob("cancel-job", "scope-a");
 
-    const activeJob = await scheduler.get("cancel-job", "scope-a");
+    const activeJob = await getActive(scheduler, "cancel-job", "scope-a");
     const activeJobs = await scheduler.list("scope-a");
     const rowsAfterCancel = await getJobRows("cancel-job", "scope-a");
 
@@ -452,7 +454,7 @@ describe("CronScheduler", () => {
       overwrite: true,
     });
 
-    const activeJob = await scheduler.get("overwrite-job", "scope-a");
+    const activeJob = await getActive(scheduler, "overwrite-job", "scope-a");
     const activeJobs = await scheduler.list("scope-a");
     const rows = await getJobRows("overwrite-job", "scope-a");
     const internals = scheduler as unknown as TSchedulerInternals;
@@ -519,7 +521,7 @@ describe("CronScheduler", () => {
       await overdueScheduler.setup();
 
       const ctx = await firstFire.promise;
-      const job = await overdueScheduler.get("startup-once", "scope-a");
+      const job = await getActive(overdueScheduler, "startup-once", "scope-a");
 
       expect(ctx.name).toBe("startup-once");
       expect(ctx.jobType).toBe(ECronJobType.OneTime);
@@ -541,7 +543,7 @@ describe("CronScheduler", () => {
       await overdueScheduler.setup();
       await EventBus.instance.idle();
 
-      const job = await overdueScheduler.get("startup-recurring", "scope-a");
+      const job = await getActive(overdueScheduler, "startup-recurring", "scope-a");
       const internals = overdueScheduler as unknown as TSchedulerInternals;
 
       expect(fired).toEqual([]);

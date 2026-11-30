@@ -22,6 +22,8 @@ export type TCronJob = Omit<
 type TCreateJobArgs = {
   name: string;
   scope: string;
+  createdBy: string;
+  createdByName?: string;
   content: TJobContent;
   automationIds?: number[];
   overwrite?: boolean;
@@ -39,7 +41,8 @@ export type TCronSchedulerErrorCode =
   | "create-failed"
   | "cancel-failed"
   | "automations-without-task"
-  | "missing-automations";
+  | "missing-automations"
+  | "delegated-not-reminder";
 
 /** A scheduler failure with a stable code; the message is safe to show the model. */
 export class CronSchedulerError extends Error {
@@ -62,6 +65,8 @@ export function toCronJobRecord(job: TCronJob): TCronJobRecord {
     id: job.id,
     name: job.name,
     scope: job.scope,
+    createdBy: job.createdBy,
+    createdByName: job.createdByName ?? undefined,
     type: job.type,
     pattern: job.pattern ?? undefined,
     content: job.content,
@@ -90,6 +95,7 @@ export function fromCronJobRecord(record: TCronJobRecord): TCronJob {
 
   return {
     ...record,
+    createdByName: record.createdByName ?? null,
     pattern: record.pattern ?? null,
     nextRunAt: new Date(record.nextRunAt),
     lastRunAt,

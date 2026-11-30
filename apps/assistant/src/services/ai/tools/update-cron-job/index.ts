@@ -1,5 +1,6 @@
 import { ECronJobType, EEventType } from "@bellaclaw/database";
-import { arr, obj, opt, type Static, str } from "@earendil-works/pi-schema";
+import type { TOption } from "@bellaclaw/shared";
+import { arr, int, obj, opt, type Static, str } from "@earendil-works/pi-schema";
 import { AutomationService } from "../../../automation";
 import { CronScheduler } from "../../../cron";
 import { fromCronJobRecord } from "../../../cron/types";
@@ -13,10 +14,14 @@ import {
   runCronJobOperation,
 } from "../cron-content";
 import { defineTool, requireChatId, ToolError } from "../define-tool";
+import { findRecipient } from "../recipient";
 import instructions from "./instructions.xml" with { type: "text" };
 
 export const SUpdateCronJobArgs = obj({
-  name: str({ description: "Unique name of the existing cron job to update" }),
+  id: int({
+    minimum: 1,
+    description: "Id of the existing cron job to update, from list-cron-jobs",
+  }),
   pattern: opt(
     str({
       description:
@@ -54,7 +59,7 @@ export function validateUpdateCronJobArgs(args: Static<typeof SUpdateCronJobArgs
   }
 
   return {
-    name: args.name,
+    id: args.id,
     pattern,
     fireAt,
     content: parseCronContent(args, false),
@@ -66,7 +71,7 @@ export const updateCronJob = defineTool({
   name: "update-cron-job",
   label: "Update cron job",
   description:
-    "Update an existing reminder or scheduled task by name. Use pattern only for recurring jobs and fireAt only for one-time jobs. A supplied content mode replaces the previous mode. A supplied automations list replaces the attached automations; an empty list removes them. Omit pattern and fireAt for content-only updates.",
+    "Update an existing reminder or scheduled task by id. Use pattern only for recurring jobs and fireAt only for one-time jobs. A supplied content mode replaces the previous mode. A supplied automations list replaces the attached automations; an empty list removes them. Omit pattern and fireAt for content-only updates.",
   schema: SUpdateCronJobArgs,
   instructions,
   mode: "sequential",
@@ -75,10 +80,20 @@ export const updateCronJob = defineTool({
   execute: async (context, parsedArgs) => {
     const chatId = requireChatId(context.ownerKey);
     const validatedArgs = validateUpdateCronJobArgs(parsedArgs);
-    const existing = await CronScheduler.instance.get(validatedArgs.name, chatId);
+    const existing = await CronScheduler.instance.get(validatedArgs.id, chatId);
 
     if (existing === undefined) {
-      throw new ToolError("job-not-found", `No job found with name: ${validatedArgs.name}`);
+      throw new ToolError("job-not-found", `No job found with id: ${validatedArgs.id}`);
+    }
+
+    let recipient: TOption<string>;
+
+    if (existing.scope !== chatId) {
+      const contact = await findRecipient(
+        chatId,
+        (entry) => entry.targetOwnerKey === existing.scope,
+      );
+      recipient = contact.name;
     }
 
     const content = validatedArgs.content ?? existing.content;
@@ -119,12 +134,13 @@ export const updateCronJob = defineTool({
         throw new Error("Existing recurring reminder has no pattern");
       }
 
-      return runCronJobOperation(async () => {
+      const job = await runCronJobOperation(chatId, async () => {
         const scheduled = await context.events.request(
           EEventType.CronJobScheduleRequested,
           {
             name: existing.name,
-            scope: chatId,
+            scope: existing.scope,
+            createdBy: existing.createdBy,
             pattern,
             content,
             automationIds,
@@ -134,13 +150,15 @@ export const updateCronJob = defineTool({
           {
             outcome: EEventType.CronJobScheduled,
             step: undefined,
-            key: chatId,
+            key: existing.scope,
             timeoutMs: undefined,
           },
         );
 
         return fromCronJobRecord(scheduled.payload.job);
       });
+
+      return { ...job, recipient };
     }
 
     if (validatedArgs.pattern !== undefined) {
@@ -159,12 +177,13 @@ export const updateCronJob = defineTool({
       );
     }
 
-    return runCronJobOperation(async () => {
+    const job = await runCronJobOperation(chatId, async () => {
       const scheduled = await context.events.request(
         EEventType.CronJobScheduleRequested,
         {
           name: existing.name,
-          scope: chatId,
+          scope: existing.scope,
+          createdBy: existing.createdBy,
           fireAt: fireAt.getTime(),
           content,
           automationIds,
@@ -174,12 +193,14 @@ export const updateCronJob = defineTool({
         {
           outcome: EEventType.CronJobScheduled,
           step: undefined,
-          key: chatId,
+          key: existing.scope,
           timeoutMs: undefined,
         },
       );
 
       return fromCronJobRecord(scheduled.payload.job);
     });
+
+    return { ...job, recipient };
   },
 });

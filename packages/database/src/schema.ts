@@ -261,6 +261,10 @@ export const cronEngineJobsTable = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
     scope: text("scope").notNull(),
+    // the owner key of whoever created the job; equals scope for a person's own job
+    createdBy: text("createdBy").notNull(),
+    // the recipient's name for the sender when the job is someone else's; null for an own job
+    createdByName: text("createdByName"),
     type: text("type").$type<ECronJobType>().notNull(),
     pattern: text("pattern"),
     contentKind: text("contentKind", {
@@ -278,8 +282,8 @@ export const cronEngineJobsTable = sqliteTable(
     automationIds: text("automationIds", { mode: "json" }).$type<number[]>(),
   },
   (table) => [
-    uniqueIndex("cron_engine_jobs_name_scope_unique")
-      .on(table.name, table.scope)
+    uniqueIndex("cron_engine_jobs_name_scope_created_by_unique")
+      .on(table.name, table.scope, table.createdBy)
       .where(sql`${table.status} = 'active'`),
   ],
 );

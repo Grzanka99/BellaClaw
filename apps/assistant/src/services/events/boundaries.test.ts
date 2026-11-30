@@ -50,7 +50,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
   "ai -> identity": "IdentityService.resolve, a cached read model",
   "ai -> lists": "ListsService.list read",
-  "ai -> contacts": "ContactsService.list read: the owner's contacts in the prompt",
+  "ai -> contacts":
+    "ContactsService.list reads: the owner's contacts in the prompt, a reminder's recipient",
   "ai -> scheduling/cron-automations": "preview dry runs",
   "automation -> ai/tools/automation-summary": "pure mapper",
   "commands -> ai/auth": "status reads",

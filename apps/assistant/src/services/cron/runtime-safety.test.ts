@@ -5,7 +5,7 @@ import { DatabaseConnector } from "../database";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
 import { CronScheduler } from "./index";
-import { createOnce } from "./test-utils";
+import { createOnce, getActive } from "./test-utils";
 
 type TSchedulerInternals = {
   fire: (id: number) => Promise<void>;
@@ -56,6 +56,6 @@ describe("CronScheduler runtime safety", () => {
       .from(eventsTable)
       .where(eq(eventsTable.type, EEventType.CronFired));
     expect(fired.map((row) => row.key)).toEqual(["scope-a|error"]);
-    expect(await scheduler.get("error", "scope-a")).toBeUndefined();
+    expect(await getActive(scheduler, "error", "scope-a")).toBeUndefined();
   });
 });

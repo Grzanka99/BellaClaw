@@ -9,33 +9,42 @@
   <tool>
     <name>unschedule-cron-job</name>
     <description>
-      Deactivates a cron job by its unique name. The job will no longer fire
+      Deactivates a cron job by its id. The job will no longer fire
       after being unscheduled. Returns the cancelled job details.
     </description>
   </tool>
 
   <usage_rules>
     <rule>Always confirm with the user which job they want to cancel before calling this tool</rule>
-    <rule>Use the exact job name that was provided when the job was originally scheduled</rule>
+    <rule>Take the id from list-cron-jobs or from the result that scheduled the job</rule>
+    <rule>The user may cancel their own jobs, jobs someone made for them (from), and jobs they made for a contact (recipient)</rule>
     <rule>Inform the user once the job has been successfully cancelled</rule>
-    <rule>If the job name does not exist, inform the user that no matching job was found</rule>
+    <rule>If no job has that id, inform the user that no matching job was found</rule>
   </usage_rules>
 
   <examples>
     <example>
       <context>User says: "Już nie potrzebuję przypomnienia o paddu"</context>
       <toolCall>
-        <name>paddu-reminder</name>
+        <id>12</id>
       </toolCall>
-      <reasoning>User wants to cancel their paddu reminder by name.</reasoning>
+      <reasoning>list-cron-jobs showed the paddu reminder with id 12.</reasoning>
+    </example>
+
+    <example>
+      <context>User says: "Jednak nie przypominaj dziadowi o kwiatach"</context>
+      <toolCall>
+        <id>31</id>
+      </toolCall>
+      <reasoning>list-cron-jobs showed kwiaty, id 31, with recipient set to that contact.</reasoning>
     </example>
 
     <example>
       <context>User says: "Stop the study check-ins"</context>
       <toolCall>
-        <name>study-checkin</name>
+        <id>7</id>
       </toolCall>
-      <reasoning>User wants to cancel the study check-in job.</reasoning>
+      <reasoning>list-cron-jobs showed the study check-in job with id 7.</reasoning>
     </example>
   </examples>
 

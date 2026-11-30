@@ -1,6 +1,6 @@
 import { ECronJobType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
-import { arr, obj, opt, str } from "@earendil-works/pi-schema";
+import { arr, int, obj, opt, str } from "@earendil-works/pi-schema";
 import { AutomationService } from "../../../automation";
 import { dryRunSavedAutomation } from "../../../automation/runner";
 import { CronScheduler } from "../../../cron";
@@ -15,8 +15,11 @@ import { defineTool, requireChatId, ToolError } from "../define-tool";
 import instructions from "./instructions.xml" with { type: "text" };
 
 export const SPreviewCronJobArgs = obj({
-  name: opt(
-    str({ description: "Existing job to preview; omit to preview a job that is not saved yet" }),
+  id: opt(
+    int({
+      minimum: 1,
+      description: "Id of an existing job to preview; omit to preview a job that is not saved yet",
+    }),
   ),
   taskPrompt: opt(
     str({ description: "Task objective to preview instead of the job's current taskPrompt" }),
@@ -33,7 +36,7 @@ export const previewCronJob = defineTool({
   name: "preview-cron-job",
   label: "Preview cron job",
   description:
-    "Dry-run a job with automations as if it fired now and return the exact message it would send. Nothing is delivered or saved and automation state is not changed. Base it on an existing job by name; taskPrompt and automations override the job's values.",
+    "Dry-run a job with automations as if it fired now and return the exact message it would send. Nothing is delivered or saved and automation state is not changed. Base it on an existing job by id; taskPrompt and automations override the job's values.",
   schema: SPreviewCronJobArgs,
   instructions,
   // Saves nothing, so it can run alongside other calls.
@@ -43,16 +46,15 @@ export const previewCronJob = defineTool({
   execute: async (context, args, signal) => {
     const chatId = requireChatId(context.ownerKey);
     const timezone = context.settings[EConfigKey.AiInstructionsTimezone];
-    const name = absentIfBlank(args.name);
     const taskPrompt = absentIfBlank(args.taskPrompt);
     const automationNames = parseAutomationNames(args.automations);
     let base: TOption<TCronJob>;
 
-    if (name !== undefined) {
-      base = await CronScheduler.instance.get(name, chatId);
+    if (args.id !== undefined) {
+      base = await CronScheduler.instance.get(args.id, chatId);
 
       if (base === undefined) {
-        throw new ToolError("job-not-found", `No job found with name: ${name}`);
+        throw new ToolError("job-not-found", `No job found with id: ${args.id}`);
       }
     }
 

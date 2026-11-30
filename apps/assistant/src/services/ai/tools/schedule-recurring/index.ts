@@ -1,4 +1,5 @@
 import { EEventType } from "@bellaclaw/database";
+import type { TOption } from "@bellaclaw/shared";
 import { arr, bool, obj, opt, type Static, str } from "@earendil-works/pi-schema";
 import { AutomationService } from "../../../automation";
 import { fromCronJobRecord } from "../../../cron/types";
@@ -6,6 +7,7 @@ import { EConfigKey } from "../../../settings/schema";
 import { runAutomationOperation } from "../automation-errors";
 import { parseAutomationNames, parseCronContent, runCronJobOperation } from "../cron-content";
 import { defineTool, requireChatId } from "../define-tool";
+import { findRecipient } from "../recipient";
 import instructions from "./instructions.xml" with { type: "text" };
 
 export const SScheduleRecurringArgs = obj({
@@ -29,6 +31,13 @@ export const SScheduleRecurringArgs = obj({
     }),
   ),
   overwrite: opt(bool({ description: "Replace an existing recurring job with the same name" })),
+  recipient: opt(
+    str({
+      minLength: 1,
+      description:
+        "Contact id from <contacts> when the user asks to remind that person; omit for the user's own reminder",
+    }),
+  ),
 });
 
 export function validateScheduleRecurringArgs(args: Static<typeof SScheduleRecurringArgs>) {
@@ -53,20 +62,39 @@ export const scheduleRecurring = defineTool({
   privateErrors: true,
   execute: async (context, args) => {
     const { automations, ...validatedArgs } = validateScheduleRecurringArgs(args);
-    const scope = requireChatId(context.ownerKey);
+    const ownerKey = requireChatId(context.ownerKey);
     const timezone = context.settings[EConfigKey.AiInstructionsTimezone];
     const automationIds = await runAutomationOperation(() =>
-      AutomationService.instance.resolveNames(scope, automations),
+      AutomationService.instance.resolveNames(ownerKey, automations),
     );
+    let scope = ownerKey;
+    let createdByName: TOption<string>;
+    let recipient: TOption<string>;
 
-    return runCronJobOperation(async () => {
+    if (args.recipient !== undefined) {
+      const contact = await findRecipient(ownerKey, (entry) => entry.id === args.recipient);
+      scope = contact.targetOwnerKey;
+      createdByName = contact.knownAs;
+      recipient = contact.name;
+    }
+
+    const job = await runCronJobOperation(ownerKey, async () => {
       const scheduled = await context.events.request(
         EEventType.CronJobScheduleRequested,
-        { ...validatedArgs, automationIds, scope, timezone },
+        {
+          ...validatedArgs,
+          automationIds,
+          scope,
+          createdBy: ownerKey,
+          createdByName,
+          timezone,
+        },
         { outcome: EEventType.CronJobScheduled, step: undefined, key: scope, timeoutMs: undefined },
       );
 
       return fromCronJobRecord(scheduled.payload.job);
     });
+
+    return { ...job, recipient };
   },
 });

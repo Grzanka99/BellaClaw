@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
 import { CronScheduler } from "./index";
-import { createOnce } from "./test-utils";
+import { createOnce, getActive } from "./test-utils";
 
 describe("CronScheduler scheduleOnce timezone validation", () => {
   let engine: CronScheduler;
@@ -36,7 +36,7 @@ describe("CronScheduler scheduleOnce timezone validation", () => {
       message: "create failed: Error: Invalid timezone: Not/A_Timezone",
     });
 
-    const job = await engine.get("invalid-onetime-timezone", "scope-a");
+    const job = await getActive(engine, "invalid-onetime-timezone", "scope-a");
     expect(job).toBeUndefined();
   });
 });

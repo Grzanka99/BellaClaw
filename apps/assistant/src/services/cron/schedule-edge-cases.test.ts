@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
 import { CommandRejectedError, EventBus } from "../events";
 import { CronScheduler } from "./index";
-import { createOnce, createRecurring } from "./test-utils";
+import { createOnce, createRecurring, getActive } from "./test-utils";
 
 describe("CronScheduler schedule edge cases", () => {
   let engine: CronScheduler;
@@ -35,7 +35,7 @@ describe("CronScheduler schedule edge cases", () => {
       message: "create failed: Cron pattern '0 0 31 2 *' cannot be scheduled",
     });
 
-    const storedJob = await engine.get("impossible-pattern", "scope-a");
+    const storedJob = await getActive(engine, "impossible-pattern", "scope-a");
     expect(storedJob).toBeUndefined();
   });
 
