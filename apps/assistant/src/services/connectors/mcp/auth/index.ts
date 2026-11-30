@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createSystemTurnId } from "@bellaclaw/behavior-logs";
-import { EEventType } from "@bellaclaw/database";
+import { EConnectorKind, EEventType } from "@bellaclaw/database";
 import { AsyncQueue, logger, type TOption } from "@bellaclaw/shared";
 import { auth, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import type {
@@ -219,7 +219,7 @@ export async function getMcpAuthProvider(
     return undefined;
   }
   const key = credentialKey(chatId, connector);
-  // a stored connector uses OAuth once a connect registered a client; otherwise a token or nothing
+  // a stored MCP connector uses OAuth once a connect registered a client; otherwise a token or nothing
   if (
     choosesCredentials(connector) &&
     (await credentialStore.clientInformation(key)) === undefined
@@ -347,6 +347,10 @@ export async function getMcpAuthToken(
     return tokens?.access_token;
   }
   if (tokens === undefined) {
+    // a UTCP server may be public, or take its credentials from the environment
+    if (connector.kind === EConnectorKind.Utcp) {
+      return undefined;
+    }
     throw new Error(
       `Connector ${connector.id} needs a token. Run !connector-auth token ${connector.id} TOKEN`,
     );
@@ -652,7 +656,7 @@ function callbackUrl(): string {
   return new URL(CALLBACK_PATH, `${publicUrl.replace(/\/$/, "")}/`).toString();
 }
 
-// a stored connector: oauth and tokenAuth both set, which a file connector cannot have
+// a stored MCP connector: oauth and tokenAuth both set, which a file connector cannot have
 export function choosesCredentials(connector: TConnector): boolean {
   return (
     connector.transport.type === "http" &&

@@ -1,7 +1,13 @@
-import { createLogger } from "@bellaclaw/shared";
+import { createLogger, type TOption } from "@bellaclaw/shared";
 import "@utcp/http";
-import { type CallTemplate, UtcpClient, UtcpClientConfigSchema } from "@utcp/sdk";
-import { ConnectorUrlError, type TConnectorAdapter, type TConnectorSession } from "../types";
+import { type ApiKeyAuth, type CallTemplate, UtcpClient, UtcpClientConfigSchema } from "@utcp/sdk";
+import { getMcpAuthToken } from "../mcp/auth";
+import {
+  ConnectorAuthRequiredError,
+  ConnectorUrlError,
+  type TConnectorAdapter,
+  type TConnectorSession,
+} from "../types";
 import { remoteTool } from "./tools";
 
 const logger = createLogger("UTCP");
@@ -42,13 +48,43 @@ export const utcpAdapter: TConnectorAdapter = {
       throw new Error("Invalid UTCP client configuration");
     }
 
+    const token = await getMcpAuthToken(args.ownerKey, connector);
+    // the name registerManual would give it; it is also the namespace of the manual's variables
+    const manualName = connector.id.replace(/[^\w]/g, "_");
+    let auth: TOption<ApiKeyAuth>;
+
+    // auth, not headers: the SDK copies a manual's headers into the tools of an OpenAPI document
+    if (token !== undefined) {
+      auth = {
+        auth_type: "api_key",
+        api_key: "Bearer $CONNECTOR_TOKEN",
+        var_name: "Authorization",
+        location: "header",
+      };
+    }
+
     const manualTemplate: CallTemplate = {
-      name: connector.id,
+      name: manualName,
       call_template_type: "http",
       url: url.href,
       allowed_communication_protocols: HTTP_TEMPLATE_TYPES,
+      auth,
     };
     const client = await UtcpClient.create(undefined, config.data);
+
+    // NOTE: set after create, which would substitute a "$" in the token itself
+    if (token !== undefined) {
+      const keys = await client.getRequiredVariablesForManualAndTools({
+        name: manualName,
+        call_template_type: "http",
+        auth,
+      });
+
+      for (const key of keys) {
+        client.config.variables[key] = token;
+      }
+    }
+
     const registered = await client.registerManual(manualTemplate).catch(async (error) => {
       await client.close();
       throw error;
@@ -56,12 +92,38 @@ export const utcpAdapter: TConnectorAdapter = {
 
     if (!registered.success) {
       await client.close();
+
+      // only the text after this prefix is the server's
+      if (
+        registered.errors.some((error) =>
+          error.startsWith(`HTTP 401 discovering tools from '${manualName}': `),
+        )
+      ) {
+        throw new ConnectorAuthRequiredError(
+          `Connector ${connector.id} needs credentials. Run !connector-auth token ${connector.id} TOKEN in the Bella conversation, not in a plain chat`,
+        );
+      }
+
       throw new Error(`UTCP manual registration failed: ${registered.errors.join(", ")}`);
     }
 
-    // registerManual replaced the name's non-word characters; tool names are "<manual>.<tool>"
-    const prefix = `${manualTemplate.name}.`;
+    // tool names are "<manual>.<tool>"
+    const prefix = `${manualName}.`;
     const tools = await client.getTools();
+
+    // a variable the operator's environment sets keeps that value; the manual request's own
+    // variable is gone, so it cannot shadow a tool's
+    if (token !== undefined) {
+      client.config.variables = {};
+
+      for (const tool of tools) {
+        for (const key of await client.getRequiredVariablesForRegisteredTool(tool.name)) {
+          if (!Bun.env[key]) {
+            client.config.variables[key] = token;
+          }
+        }
+      }
+    }
 
     // registerManual and getTools take no signal: an abort during them ends the open here
     signal.throwIfAborted();

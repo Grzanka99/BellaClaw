@@ -19,7 +19,7 @@ export const SAddConnectorArgs = obj({
   }),
   kind: oneOf([EConnectorKind.Mcp, EConnectorKind.Utcp], {
     description:
-      "The protocol the user named; when they named none, try mcp and, if that cannot connect, utcp",
+      "The protocol the user named; otherwise one the URL's path names (such as /utcp); otherwise try mcp and, if that cannot connect, utcp",
   }),
   url: str({
     pattern: "^https?://\\S+$",
@@ -103,16 +103,21 @@ export const addConnector = defineTool({
       rejectCommand: `!connector reject ${args.id}`,
     };
 
-    // after approval the user saves credentials with one of these commands
+    // after approval the user saves credentials with one of these commands; OAuth sign-in is MCP's
     if (probe.status === "auth_required") {
-      return {
+      const authRequired = {
         id: args.id,
         status: EConnectorStatus.PendingAdd,
         authenticationRequired: true,
         ...commands,
         tokenCommand: `!connector-auth token ${args.id} TOKEN`,
-        connectCommand: `!connector-auth connect ${args.id}`,
       };
+
+      if (args.kind === EConnectorKind.Utcp) {
+        return authRequired;
+      }
+
+      return { ...authRequired, connectCommand: `!connector-auth connect ${args.id}` };
     }
 
     return {

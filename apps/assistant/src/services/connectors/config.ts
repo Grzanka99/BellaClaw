@@ -146,14 +146,12 @@ export type TStoredConnectorFields = Pick<
 
 // the connector a stored row gives. An MCP one has oauth and tokenAuth both set, which a file
 // connector cannot have: the user picks a token or OAuth by the !connector-auth command they send.
-// A UTCP one has neither: it takes no credentials
+// A UTCP one takes a token only
 export function storedConnector(row: TStoredConnectorFields): TConnector {
   let oauth: TOption<z.infer<typeof SOAuth>>;
-  let tokenAuth = false;
 
   if (row.kind === EConnectorKind.Mcp) {
     oauth = { scopes: [], authorizationParams: {} };
-    tokenAuth = true;
   }
 
   return {
@@ -161,7 +159,7 @@ export function storedConnector(row: TStoredConnectorFields): TConnector {
     kind: row.kind,
     description: row.description,
     instructions: undefined,
-    transport: { type: "http", url: row.url, headers: {}, oauth, tokenAuth },
+    transport: { type: "http", url: row.url, headers: {}, oauth, tokenAuth: true },
     tools: undefined,
     contextArguments: {},
     resources: true,

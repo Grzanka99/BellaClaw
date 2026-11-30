@@ -1,7 +1,9 @@
 // A UTCP server for tests: it serves a manual at /utcp and the endpoints its tools call.
 
-// manual: the manual's JSON given the server's origin
+// manual: the manual's JSON given the server's origin; token: the bearer token /utcp and /private
+// require
 export type TUtcpFixtureOptions = {
+  token?: string;
   manual: (origin: string) => unknown;
 };
 
@@ -20,6 +22,17 @@ export function startUtcpFixture(options: TUtcpFixtureOptions) {
     hostname: "127.0.0.1",
     fetch: (request) => {
       const url = new URL(request.url);
+      const authorized =
+        options.token === undefined ||
+        request.headers.get("authorization") === `Bearer ${options.token}`;
+
+      if ((url.pathname === "/utcp" || url.pathname === "/private") && !authorized) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+
+      if (url.pathname === "/private") {
+        return Response.json({ secret: "open" });
+      }
 
       if (url.pathname === "/utcp") {
         return Response.json(options.manual(url.origin));
