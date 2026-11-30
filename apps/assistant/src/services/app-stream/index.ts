@@ -3,6 +3,7 @@ import type { TGatewayStreamEvent, TOption } from "@bellaclaw/shared";
 import type { TAgentStep } from "../ai/agent-harness/types";
 import { ESubscriptionMode, EventBus } from "../events";
 import { IdentityService } from "../identity";
+import { EIdentityLinkOwner } from "../identity/schema";
 import { EMessagePlatform } from "../messaging/types";
 
 type TAppStreamListener = (event: TGatewayStreamEvent) => void;
@@ -80,6 +81,21 @@ export class AppStream {
       mode: ESubscriptionMode.Live,
       backoffMs: [],
       handler: async (event) => {
+        this.send(event.payload.ownerKey, (accountId) => ({ type: "contacts", accountId }));
+      },
+    });
+
+    // a linked address's contacts moved to the account, with no contacts.changed: the same read
+    bus.subscribe({
+      consumer: "app-stream",
+      type: EEventType.IdentityLinkMoved,
+      mode: ESubscriptionMode.Live,
+      backoffMs: [],
+      handler: async (event) => {
+        if (event.payload.owner !== EIdentityLinkOwner.Contacts) {
+          return;
+        }
+
         this.send(event.payload.ownerKey, (accountId) => ({ type: "contacts", accountId }));
       },
     });

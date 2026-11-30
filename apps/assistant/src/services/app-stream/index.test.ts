@@ -23,6 +23,7 @@ import { linkTestAddress } from "../database/test-utils";
 import { EventBus } from "../events";
 import { publishTestMessage, testEventRequester, testMessageOrigin } from "../events/test-utils";
 import { IdentityService } from "../identity";
+import { EIdentityLinkOwner, EIdentityLinkState } from "../identity/schema";
 import { handleInternalApiRequest, setupInternalApi } from "../internal-api";
 import { internalRequest, resetServices, TEST_SECRET } from "../internal-api/test-utils";
 import { ListsService } from "../lists";
@@ -563,6 +564,39 @@ test("a contact added to an account streams a contacts event for the account", a
     await stream.close();
     await db.delete(contactsTable).where(eq(contactsTable.ownerKey, `account:${accountId}`));
   }
+});
+
+test("contacts moved to an account by a link stream a contacts event; another owner's move sends nothing", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  // the link being made, which Identity settles as each owner moves its rows
+  await linkTestAddress("+100", accountId, EMessagePlatform.Signal, EIdentityLinkState.Migrating);
+  const stream = await openStream();
+  const publishMoved = (owner: EIdentityLinkOwner) =>
+    EventBus.instance.publish({
+      type: EEventType.IdentityLinkMoved,
+      source: "test",
+      key: "signal:+100",
+      trace: { turnId: "test:moved", chatId: "signal:+100", platform: EMessagePlatform.Signal },
+      payload: {
+        accountId,
+        channel: EMessagePlatform.Signal,
+        address: "+100",
+        chatKey: "signal:+100",
+        conversationKey: `bella:${accountId}`,
+        ownerKey: `account:${accountId}`,
+        owner,
+      },
+      causationId: undefined,
+      dedupeKey: undefined,
+    });
+
+  await publishMoved(EIdentityLinkOwner.Lists);
+  await publishMoved(EIdentityLinkOwner.Contacts);
+  await EventBus.instance.idle();
+
+  expect(await stream.drainToMarker()).toEqual([{ type: "contacts", accountId }]);
+  await stream.close();
 });
 
 test("the stream needs the secret, and an aborted connection releases its listener", async () => {
