@@ -33,6 +33,7 @@ import { FactDistiller } from "./services/memory/distill";
 import { MessageHandler } from "./services/message-handler";
 import { MessagingAdapter } from "./services/messaging";
 import { Notices } from "./services/notices";
+import { ResearchService } from "./services/research";
 import { ScheduledDelivery } from "./services/scheduling/delivery";
 import { SettingsService } from "./services/settings";
 import { SignalSingleton } from "./services/signal";
@@ -73,6 +74,7 @@ async function init(): Promise<void> {
     SettingsService.instance.setup();
     ListsService.instance.setup();
     ContactsService.instance.setup();
+    ResearchService.instance.setup();
     setupAiAuth();
     setupMcpAuth();
     ConnectorService.instance.setup();

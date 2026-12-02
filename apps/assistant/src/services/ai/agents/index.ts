@@ -8,6 +8,7 @@ import { automationPreview } from "../tools/automation-preview";
 import { automationRun } from "../tools/automation-run";
 import { automationSave } from "../tools/automation-save";
 import { automationSetStatus } from "../tools/automation-set-status";
+import { cancelResearch } from "../tools/cancel-research";
 import { createCalendarEvent } from "../tools/create-calendar-event";
 import type { TTool } from "../tools/define-tool";
 import { deleteCalendarEvent } from "../tools/delete-calendar-event";
@@ -26,6 +27,7 @@ import { removeReadonlyCalendar } from "../tools/remove-readonly-calendar";
 import { scheduleOnce } from "../tools/schedule-once";
 import { scheduleRecurring } from "../tools/schedule-recurring";
 import { searchMemory } from "../tools/search-memory";
+import { startResearch } from "../tools/start-research";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
 import { updateCalendarEvent } from "../tools/update-calendar-event";
 import { updateConnector } from "../tools/update-connector";
@@ -44,6 +46,7 @@ import listsInstructions from "./lists.xml" with { type: "text" };
 import mainInstructions from "./main.xml" with { type: "text" };
 import memoryInstructions from "./memory.xml" with { type: "text" };
 import plainInstructions from "./plain.xml" with { type: "text" };
+import researchInstructions from "./research.xml" with { type: "text" };
 import scheduledTaskInstructions from "./scheduled-task.xml" with { type: "text" };
 import schedulingInstructions from "./scheduling.xml" with { type: "text" };
 import settingsInstructions from "./settings.xml" with { type: "text" };
@@ -57,6 +60,7 @@ export enum EAgentName {
   ConnectorManager = "connector-manager",
   Memory = "memory",
   Plain = "plain",
+  Research = "research",
   Settings = "settings",
   Scheduling = "scheduling",
   ScheduledTask = "scheduled-task",
@@ -143,7 +147,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     maxIterations: 30,
     base: true,
     instructions: mainInstructions,
-    tools: [...WEB_TOOLS, updateContact],
+    tools: [...WEB_TOOLS, updateContact, startResearch, cancelResearch],
     delegates: [
       EAgentName.Calendar,
       EAgentName.Memory,
@@ -206,6 +210,17 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     tools: WEB_TOOLS,
     delegates: [],
     connectors: true,
+    delegation: undefined,
+  },
+  // NOTE: a background research run, started outside the chat turn; nothing delegates to it
+  [EAgentName.Research]: {
+    purpose: EModelPurpose.SpecialistAccurate,
+    maxIterations: 40,
+    base: true,
+    instructions: researchInstructions,
+    tools: WEB_TOOLS,
+    delegates: [],
+    connectors: false,
     delegation: undefined,
   },
   [EAgentName.Settings]: {

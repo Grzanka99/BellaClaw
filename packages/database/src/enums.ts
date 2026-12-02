@@ -41,6 +41,16 @@ export enum EConnectorStatus {
   PendingRemoval = "pending_removal",
 }
 
+// running until the run ends: completed with an answer, failed without one, cancelled by the user,
+// or interrupted by a restart
+export enum EResearchState {
+  Running = "running",
+  Completed = "completed",
+  Failed = "failed",
+  Cancelled = "cancelled",
+  Interrupted = "interrupted",
+}
+
 export enum EEventType {
   MessageReceived = "message.received",
   MessageAuthorized = "message.authorized",
@@ -137,6 +147,11 @@ export enum EEventType {
   ContactLinkRequested = "contact.link.requested",
   ContactUpdateRequested = "contact.update.requested",
   ContactsChanged = "contacts.changed",
+  ResearchStartRequested = "research.start.requested",
+  ResearchStarted = "research.started",
+  ResearchRunStarted = "research.run.started",
+  ResearchCancelRequested = "research.cancel.requested",
+  ResearchChanged = "research.changed",
   CommandRejected = "command.rejected",
   EventDeadLettered = "event.dead_lettered",
   AppStarted = "app.started",

@@ -1,3 +1,4 @@
+import type { TOption } from "@bellaclaw/shared";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -18,6 +19,7 @@ import type {
   ECronJobStatus,
   ECronJobType,
   EEventType,
+  EResearchState,
 } from "./enums";
 
 export const EMBEDDING_DIMENSIONS = 768;
@@ -235,6 +237,37 @@ export const contactLinkCodesTable = sqliteTable("contact_link_codes", {
   name: text("name").notNull(),
   expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
 });
+
+// a tool call of a research run, as the agent harness reports it. startedAt: epoch ms; durationMs:
+// once it ended
+export type TResearchStep = {
+  stepId: string;
+  tool: string;
+  label: string;
+  detail: string;
+  state: "started" | "completed" | "failed";
+  startedAt: number;
+  durationMs: TOption<number>;
+};
+
+// the background research runs of a chat, at most one running per conversation. task: what the
+// run was asked to find out about its topic; steps: its tool calls in start order; endedAt: when it
+// left running
+export const researchRunsTable = sqliteTable(
+  "research_runs",
+  {
+    id: text("id").primaryKey(),
+    ownerKey: text("ownerKey").notNull(),
+    conversationKey: text("conversationKey").notNull(),
+    topic: text("topic").notNull(),
+    task: text("task").notNull(),
+    state: text("state").$type<EResearchState>().notNull(),
+    steps: text("steps", { mode: "json" }).$type<TResearchStep[]>().notNull().default(sql`'[]'`),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    endedAt: integer("endedAt", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("research_runs_conversation_idx").on(table.conversationKey, table.state)],
+);
 
 export const conversationSummariesTable = sqliteTable("conversation_summaries", {
   chatId: text("chatId").primaryKey(),

@@ -1,0 +1,26 @@
+<instructions>
+
+  <purpose>
+    Stop the research running in this chat.
+  </purpose>
+
+  <tool>
+    <name>cancel-research</name>
+    <description>
+      Takes no arguments. Returns runId and cancelled.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Call it when the user asks to stop or cancel the research</rule>
+    <rule>After it succeeds, tell the user in one line that the research is cancelled</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>User says: "dobra, odpuść ten research"</context>
+      <toolCall>{}</toolCall>
+    </example>
+  </examples>
+
+</instructions>

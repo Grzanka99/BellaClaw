@@ -21,6 +21,7 @@ import { FactDistiller } from "../memory/distill";
 import { MessageHandler } from "../message-handler";
 import { MessagingAdapter } from "../messaging";
 import { Notices } from "../notices";
+import { ResearchService } from "../research";
 import { ScheduledDelivery } from "../scheduling/delivery";
 import { SettingsService } from "../settings";
 import { EEventKind, EVENT_KINDS } from "./catalog";
@@ -50,6 +51,7 @@ const ALLOWED: Record<string, string> = {
   "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
   "ai -> identity": "IdentityService.resolve, a cached read model",
   "ai -> lists": "ListsService.list read",
+  "ai -> research": "ResearchService.running, a read for Main's prompt",
   "ai -> contacts":
     "ContactsService.list reads: the owner's contacts in the prompt, a reminder's recipient",
   "ai -> scheduling/cron-automations": "preview dry runs",
@@ -119,6 +121,8 @@ const ALLOWED: Record<string, string> = {
   "notices -> identity": "listNoticeRecipients and account, a cached read model",
   "notices -> app":
     "AppChannel.listDeviceAccounts, a cached read model: an account with a device hears global notices",
+  "research -> ai/agent-harness": "runResearch, the stateless engine",
+  "research -> identity": "IdentityService.resolve, a cached read model",
   "scheduling -> ai/agent-harness": "runScheduledTask, the stateless engine",
   "scheduling -> ai/instructions/base-system.xml": "prompt text",
   "scheduling -> ai/instructions/platform": "pure prompt helper",
@@ -149,11 +153,14 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "lists",
     "connectors",
     "contacts",
+    // start-research and cancel-research, inside a chat turn
+    "research",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked
   scheduling: ["automations", "memory", "identity"],
-  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts"],
+  // !stop cancels the chat's research run when no turn is running
+  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts", "research"],
   "ai-auth": ["settings"],
   // a message held while its address or account is being linked
   authorization: ["identity"],
@@ -313,6 +320,7 @@ describe("boundaries", () => {
       SettingsService.instance.setup();
       ListsService.instance.setup();
       ContactsService.instance.setup();
+      ResearchService.instance.setup();
       setupAiAuth();
       setupMcpAuth();
       ConnectorService.instance.setup();
@@ -348,6 +356,7 @@ describe("boundaries", () => {
         "SettingsService.setup",
         "ListsService.setup",
         "ContactsService.setup",
+        "ResearchService.setup",
         "setupAiAuth",
         "setupMcpAuth",
         "ConnectorService.setup",

@@ -15,4 +15,5 @@ export {
 export * from "./enums";
 export { findLists, listAccessibleBy, listLists } from "./lists";
 export { DRIZZLE_TEST_CONFIG_PATH, MIGRATIONS_FOLDER } from "./paths";
+export { findRunningResearch, type TResearchRun } from "./research";
 export * from "./schema";

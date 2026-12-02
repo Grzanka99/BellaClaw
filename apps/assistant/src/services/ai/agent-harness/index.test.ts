@@ -29,6 +29,7 @@ import { DatabaseConnector } from "../../database";
 import type { TEventRequester } from "../../events";
 import { testEventRequester } from "../../events/test-utils";
 import { EMessagePlatform } from "../../messaging/types";
+import { ResearchService } from "../../research";
 import { DefaultConfigRecord, EConfigKey } from "../../settings/schema";
 import { EAgentName } from "../agents";
 import { LlmClient } from "../llm";
@@ -355,6 +356,59 @@ describe("AgentHarness", () => {
       expect(await prompt(EAgentName.Main, "account:other")).not.toContain("<contacts>");
     } finally {
       await database.delete(contactsTable);
+    }
+  });
+
+  test("Main's prompt shows the chat's running research; Plain's does not", async () => {
+    const step = { tool: "web-fetch", startedAt: 1, durationMs: undefined };
+    const running = spyOn(ResearchService.instance, "running").mockResolvedValue({
+      topic: "heat pumps",
+      createdAt: new Date("2026-12-02T10:00:00Z"),
+      steps: [
+        { ...step, stepId: "s1", label: "Web fetch", detail: "a.com", state: "completed" },
+        { ...step, stepId: "s2", label: "Web fetch", detail: "b.com", state: "failed" },
+        { ...step, stepId: "s3", label: "Web fetch", detail: "c.com", state: "started" },
+      ],
+    });
+    const prompts: string[] = [];
+    const reply = (context: TranscriptContext) => {
+      const user = context.messages.find((message) => message.role === "user");
+      prompts.push(
+        (user?.content as Array<{ type: string; text?: string }>)
+          .map((part) => part.text ?? "")
+          .join(""),
+      );
+      return fauxAssistantMessage("reply");
+    };
+    faux.setResponses([reply, reply]);
+    const args = {
+      prompt: "how's the research going?",
+      conversationKey: "signal:+100",
+      ownerKey: "signal:+100",
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Signal,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: undefined,
+    };
+
+    try {
+      await AgentHarness.instance.runMain(args);
+      await AgentHarness.instance.runPlain(args);
+
+      expect(running).toHaveBeenCalledWith("signal:+100");
+      expect(prompts[0]).toContain(
+        `Research running in this chat:\n${JSON.stringify({
+          topic: "heat pumps",
+          startedAt: "2026-12-02T10:00:00.000Z",
+          pagesRead: 1,
+          currentStep: { label: "Web fetch", detail: "c.com" },
+        })}`,
+      );
+      expect(prompts[1]).not.toContain("Research running");
+    } finally {
+      running.mockRestore();
     }
   });
 
@@ -2211,6 +2265,106 @@ describe("AgentHarness", () => {
       { ...step, state: "started", durationMs: undefined },
       { ...step, state: "completed", durationMs: expect.any(Number) },
     ]);
+  });
+
+  test("forces a research run to answer past 20% of the model's window, and never below 100k tokens", async () => {
+    const config = getAiModelConfig(EAiProvider.Openrouter, EModelPurpose.SpecialistAccurate);
+    // the tools the request after one tool call gets, for a brief of this many characters
+    const nextTools = async (contextWindow: number, briefChars: number) => {
+      const toolNames: string[][] = [];
+      faux.setResponses([
+        fauxAssistantMessage(fauxToolCall("missing-tool", {}, { id: "read-1" })),
+        (context) => {
+          toolNames.push(getCurrentTools(context.messages).map((tool) => tool.name));
+          return fauxAssistantMessage("research final");
+        },
+      ]);
+      const result = await AgentHarness.instance.runResearch({
+        prompt: `Research brief\n${"x".repeat(briefChars)}`,
+        conversationKey: "discord:1",
+        ownerKey: "discord:1",
+        settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+        currentTimeContext: undefined,
+        platform: EMessagePlatform.Discord,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        signal: undefined,
+        model: { ...config, model: { ...config.model, contextWindow, maxTokens: 32_000 } },
+      });
+      expect(result).toMatchObject({ text: "research final", stopReason: "completed" });
+      return toolNames[0];
+    };
+
+    // a 200k window: 20% is 40k, so the cap is 100k
+    expect(await nextTools(200_000, 200_000)).toEqual(["web-search", "web-fetch"]);
+    expect(await nextTools(200_000, 500_000)).toEqual([]);
+    // a 1M window: the cap is 200k
+    expect(await nextTools(1_000_000, 500_000)).toEqual(["web-search", "web-fetch"]);
+    expect(await nextTools(1_000_000, 1_000_000)).toEqual([]);
+  });
+
+  test("reports a research run's steps through onStep", async () => {
+    faux.setResponses([
+      fauxAssistantMessage(fauxToolCall("missing-tool", {}, { id: "step-1" })),
+      fauxAssistantMessage("research final"),
+    ]);
+    const steps: TAgentStep[] = [];
+
+    const result = await AgentHarness.instance.runResearch({
+      prompt: "Research brief",
+      conversationKey: "discord:1",
+      ownerKey: "discord:1",
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Discord,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: undefined,
+      onStep: (step) => {
+        steps.push(step);
+      },
+    });
+
+    expect(result.text).toBe("research final");
+    expect(steps.map((step) => [step.stepId, step.state])).toEqual([
+      ["step-1", "started"],
+      ["step-1", "failed"],
+    ]);
+  });
+
+  test("ends a research run cancelled through its signal as aborted", async () => {
+    const controller = new AbortController();
+    let started: () => void = () => undefined;
+    const providerStarted = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    faux.setResponses([
+      async (_context, options) => {
+        started();
+        await new Promise<void>((resolve) => {
+          options?.signal?.addEventListener("abort", () => resolve(), { once: true });
+        });
+        return fauxAssistantMessage("stale after abort");
+      },
+    ]);
+
+    const pending = AgentHarness.instance.runResearch({
+      prompt: "Research brief",
+      conversationKey: "discord:1",
+      ownerKey: "discord:1",
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Discord,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: controller.signal,
+    });
+    await providerStarted;
+    controller.abort();
+    const result = await pending;
+
+    expect(result.text).toBeUndefined();
+    expect(result.stopReason).toBe("aborted");
   });
 });
 
