@@ -184,6 +184,8 @@ and the chat's next completed turn tries again. The backoff retries a database f
 exchange or storing the title; a crash redelivers at boot. A dead title delivery gets no notice: the
 reply was already sent.
 
+Conversation's live consumer `conversation-steer` offers each `turn.requested` to its lane's running turn (`TurnSteering`) when it has the turn's `channel` and `replyAddress`. That turn stores the message as a user row and answers it in its one reply; the lane skips the message's own request (in memory: a restart in between runs it again).
+
 Table owners: `memories`, `conversation_summaries`, `conversations` → Conversation · `facts`,
 `fact_distillation_state` → Memory · `cron_engine_jobs` → Cron · `automations`,
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·

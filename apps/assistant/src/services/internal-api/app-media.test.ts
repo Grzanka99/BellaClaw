@@ -128,6 +128,7 @@ async function start(
       toolCallCount: 0,
       stopReason: "completed",
       messages,
+      steered: [],
     };
   });
   Object.assign(MessageHandler.instance, {
