@@ -370,43 +370,37 @@ describe("AgentHarness", () => {
         { ...step, stepId: "s3", label: "Web fetch", detail: "c.com", state: "started" },
       ],
     });
-    const prompts: string[] = [];
-    const reply = (context: TranscriptContext) => {
-      const user = context.messages.find((message) => message.role === "user");
-      prompts.push(
-        (user?.content as Array<{ type: string; text?: string }>)
-          .map((part) => part.text ?? "")
-          .join(""),
-      );
-      return fauxAssistantMessage("reply");
+    const harness = AgentHarness.instance as unknown as {
+      createSystemPrompt(args: TAgentRunArgs): Promise<string>;
     };
-    faux.setResponses([reply, reply]);
-    const args = {
-      prompt: "how's the research going?",
-      conversationKey: "signal:+100",
-      ownerKey: "signal:+100",
-      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
-      currentTimeContext: undefined,
-      platform: EMessagePlatform.Signal,
-      trace: TEST_TRACE,
-      events: testEventRequester,
-      signal: undefined,
-    };
+    const prompt = (name: EAgentName) =>
+      harness.createSystemPrompt({
+        name,
+        prompt: "how's the research going?",
+        conversationKey: "signal:+100",
+        ownerKey: "signal:+100",
+        settings: DefaultConfigRecord,
+        currentTimeContext: undefined,
+        platform: EMessagePlatform.Signal,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        parentToolCallId: undefined,
+        signal: undefined,
+      });
 
     try {
-      await AgentHarness.instance.runMain(args);
-      await AgentHarness.instance.runPlain(args);
+      const prompts = [await prompt(EAgentName.Main), await prompt(EAgentName.Plain)];
 
       expect(running).toHaveBeenCalledWith("signal:+100");
       expect(prompts[0]).toContain(
-        `Research running in this chat:\n${JSON.stringify({
+        `<running_research>\n${JSON.stringify({
           topic: "heat pumps",
           startedAt: "2026-12-02T10:00:00.000Z",
           pagesRead: 1,
           currentStep: { label: "Web fetch", detail: "c.com" },
         })}`,
       );
-      expect(prompts[1]).not.toContain("Research running");
+      expect(prompts[1]).not.toContain("<running_research>");
     } finally {
       running.mockRestore();
     }

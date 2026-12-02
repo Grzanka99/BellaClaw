@@ -526,25 +526,6 @@ export class AgentHarness {
             prompt += `\n\nPending connector runs awaiting this user's response:\n${JSON.stringify(pendingRuns)}`;
           }
         }
-        if (args.name === EAgentName.Main && args.conversationKey !== undefined) {
-          const research = await ResearchService.instance.running(args.conversationKey);
-          if (research !== undefined) {
-            let currentStep: TOption<{ label: string; detail: string }>;
-            const lastStep = research.steps.at(-1);
-            if (lastStep !== undefined) {
-              currentStep = { label: lastStep.label, detail: lastStep.detail };
-            }
-            const status = {
-              topic: research.topic,
-              startedAt: research.createdAt.toISOString(),
-              pagesRead: research.steps.filter(
-                (step) => step.tool === "web-fetch" && step.state === "completed",
-              ).length,
-              currentStep,
-            };
-            prompt += `\n\nResearch running in this chat:\n${JSON.stringify(status)}`;
-          }
-        }
         await agent.prompt({
           role: "user",
           content: [{ type: "text", text: prompt }, ...promptImages],
@@ -804,6 +785,27 @@ export class AgentHarness {
         parts.push(
           `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one. @Name in a message is the exact name of a contact.\n${JSON.stringify(listed)}\n</contacts>`,
         );
+      }
+    }
+
+    // NOTE: in the system prompt, rebuilt every turn, so the transcript never keeps a stale status
+    if (args.name === EAgentName.Main && args.conversationKey !== undefined) {
+      const research = await ResearchService.instance.running(args.conversationKey);
+      if (research !== undefined) {
+        let currentStep: TOption<{ label: string; detail: string }>;
+        const lastStep = research.steps.at(-1);
+        if (lastStep !== undefined) {
+          currentStep = { label: lastStep.label, detail: lastStep.detail };
+        }
+        const status = {
+          topic: research.topic,
+          startedAt: research.createdAt.toISOString(),
+          pagesRead: research.steps.filter(
+            (step) => step.tool === "web-fetch" && step.state === "completed",
+          ).length,
+          currentStep,
+        };
+        parts.push(`<running_research>\n${JSON.stringify(status)}\n</running_research>`);
       }
     }
 
