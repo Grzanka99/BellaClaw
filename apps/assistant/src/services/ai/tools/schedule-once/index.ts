@@ -6,6 +6,7 @@ import { fromCronJobRecord } from "../../../cron/types";
 import { EConfigKey } from "../../../settings/schema";
 import { runAutomationOperation } from "../automation-errors";
 import {
+  absentIfBlank,
   LOCAL_FIRE_AT_PATTERN,
   parseAutomationNames,
   parseCronContent,
@@ -42,9 +43,8 @@ export const SScheduleOnceArgs = obj({
   overwrite: opt(bool({ description: "Replace an existing one-time job with the same name" })),
   recipient: opt(
     str({
-      minLength: 1,
       description:
-        "Contact id from <contacts> when the user asks to remind that person; omit for the user's own reminder",
+        "Contact id from <contacts> when the user asks to remind that person; omit or leave blank for the user's own reminder",
     }),
   ),
 });
@@ -88,8 +88,10 @@ export const scheduleOnce = defineTool({
     let createdByName: TOption<string>;
     let recipient: TOption<string>;
 
-    if (args.recipient !== undefined) {
-      const contact = await findRecipient(ownerKey, (entry) => entry.id === args.recipient);
+    const recipientId = absentIfBlank(args.recipient);
+
+    if (recipientId !== undefined) {
+      const contact = await findRecipient(ownerKey, (entry) => entry.id === recipientId);
       scope = contact.targetOwnerKey;
       createdByName = contact.knownAs;
       recipient = contact.name;
