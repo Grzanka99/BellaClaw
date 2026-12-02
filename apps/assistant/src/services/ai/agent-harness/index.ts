@@ -792,18 +792,12 @@ export class AgentHarness {
     if (args.name === EAgentName.Main && args.conversationKey !== undefined) {
       const research = await ResearchService.instance.running(args.conversationKey);
       if (research !== undefined) {
-        let currentStep: TOption<{ label: string; detail: string }>;
-        const lastStep = research.steps.at(-1);
-        if (lastStep !== undefined) {
-          currentStep = { label: lastStep.label, detail: lastStep.detail };
-        }
         const status = {
           topic: research.topic,
           startedAt: research.createdAt.toISOString(),
           pagesRead: research.steps.filter(
             (step) => step.tool === "web-fetch" && step.state === "completed",
           ).length,
-          currentStep,
         };
         parts.push(`<running_research>\n${JSON.stringify(status)}\n</running_research>`);
       }

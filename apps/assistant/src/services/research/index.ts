@@ -46,12 +46,13 @@ export class ResearchService {
       backoffMs: [],
       handler: (event, ctx) => this.handleStart(event, ctx),
     });
-    // NOTE: one attempt; a run that dies mid-way is marked interrupted on redelivery, never rerun
+    // NOTE: a run that dies mid-way, or whose result fails to commit, is marked interrupted on
+    // redelivery, never rerun, so no run stays running
     EventBus.instance.subscribe({
       consumer: "research",
       type: EEventType.ResearchStarted,
       mode: ESubscriptionMode.Durable,
-      backoffMs: [],
+      backoffMs: [5_000],
       handler: (event, ctx) => this.handleRun(event, ctx),
     });
     EventBus.instance.subscribe({
@@ -144,7 +145,7 @@ export class ResearchService {
           EEventType.NoticeReady,
           {
             chatId: conversationKey,
-            text: `The research on ${topic} was interrupted by a restart. Ask again to redo it.`,
+            text: `The research on ${topic} was interrupted. Ask again to redo it.`,
           },
           undefined,
           conversationKey,

@@ -244,7 +244,7 @@ describe("ResearchService", () => {
     expect((await eventsOf(EEventType.NoticeReady)).map((event) => event.payload)).toEqual([
       {
         chatId,
-        text: "The research on heat pumps was interrupted by a restart. Ask again to redo it.",
+        text: "The research on heat pumps was interrupted. Ask again to redo it.",
       },
     ]);
   });

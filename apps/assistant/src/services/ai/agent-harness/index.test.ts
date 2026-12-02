@@ -397,7 +397,6 @@ describe("AgentHarness", () => {
           topic: "heat pumps",
           startedAt: "2026-12-02T10:00:00.000Z",
           pagesRead: 1,
-          currentStep: { label: "Web fetch", detail: "c.com" },
         })}`,
       );
       expect(prompts[1]).not.toContain("<running_research>");
