@@ -57,6 +57,7 @@ import { emptyUsage, LlmClient, type TLlmModelConfig } from "../llm";
 import { aiModels } from "../providers/registry";
 import { type TToolExecutionContext, validateToolArguments } from "../tools/define-tool";
 import { EModelPurpose } from "../types";
+import type { TSteeredMessage } from "./steering";
 import type { TAgentRunArgs, TAgentRunResult, TAgentStep, TMainAgentRunResult } from "./types";
 
 const SEQUENTIAL: "sequential" = "sequential";
@@ -126,13 +127,14 @@ export class AgentHarness {
   }
 
   public async runScheduledTask(
-    args: Omit<TAgentRunArgs, "name" | "parentToolCallId" | "onStep">,
+    args: Omit<TAgentRunArgs, "name" | "parentToolCallId" | "onStep" | "steering">,
   ): Promise<TAgentRunResult> {
     return this.run({
       ...args,
       name: EAgentName.ScheduledTask,
       parentToolCallId: undefined,
       onStep: undefined,
+      steering: undefined,
       delegationCount: undefined,
     });
   }
@@ -258,7 +260,10 @@ export class AgentHarness {
     const promptImages = await Promise.all(
       (args.images?.refs ?? []).map((ref) => this.resolveImage(ref, modelConfig.model, args)),
     );
+    // the steered messages, by the message the agent got
+    const steered = new Map<AgentMessage, TSteeredMessage>();
     const agent = new Agent({
+      steeringMode: "all",
       initialState: {
         systemPrompt,
         model: modelConfig.model,
@@ -368,6 +373,19 @@ export class AgentHarness {
     });
 
     agent.subscribe((event) => {
+      if (event.type === "message_end") {
+        const offered = steered.get(event.message);
+        if (offered !== undefined) {
+          AppLogger.instance.record({
+            trace: args.trace,
+            event: "agent.steering.injected",
+            component: "agent-harness",
+            summary: `${args.name} agent took in a message sent while it ran`,
+            metadata: { agentName: args.name, requestId: offered.requestId },
+          });
+        }
+      }
+
       if (
         event.type === "message_end" &&
         event.message.role === "assistant" &&
@@ -511,7 +529,31 @@ export class AgentHarness {
       summary: `${args.name} agent started`,
       metadata: { agentName: args.name, parentToolCallId: args.parentToolCallId ?? null },
     });
-    const abort = () => agent.abort();
+    const steering = args.steering;
+    const closeSteering = () => {
+      steering?.close();
+      agent.clearSteeringQueue();
+    };
+    // NOTE: awaited so the messages offered before the run go in with the prompt; before the abort
+    // check below, so an abort meanwhile still stops the run
+    await steering?.attach(async (offered) => {
+      const images = await Promise.all(
+        offered.refs.map((ref) => this.resolveImage(ref, modelConfig.model, args)),
+      );
+      const message: AgentMessage = {
+        role: "user",
+        content: [{ type: "text", text: offered.text }, ...images],
+        timestamp: offered.timestamp,
+      };
+      if (steering.open) {
+        steered.set(message, offered);
+        agent.steer(message);
+      }
+    });
+    const abort = () => {
+      closeSteering();
+      agent.abort();
+    };
     args.signal?.addEventListener("abort", abort, { once: true });
 
     try {
@@ -536,6 +578,8 @@ export class AgentHarness {
           content: [{ type: "text", text: prompt }, ...promptImages],
           timestamp: Date.now(),
         });
+        // the retry below takes in no steered message
+        closeSteering();
 
         const firstTerminalAssistant = agent.state.messages.toReversed().find((message) => {
           return message.role === "assistant";
@@ -566,6 +610,7 @@ export class AgentHarness {
       });
       throw error;
     } finally {
+      closeSteering();
       args.signal?.removeEventListener("abort", abort);
     }
 
@@ -645,7 +690,26 @@ export class AgentHarness {
         ],
       };
     }
-    return { text: finalText, iterations, toolCallCount, stopReason, messages: transcript };
+    const steeredIndexes: TMainAgentRunResult["steered"] = [];
+    for (const [index, message] of transcript.entries()) {
+      const offered = steered.get(message);
+      if (offered !== undefined) {
+        steeredIndexes.push({ index, requestId: offered.requestId });
+        transcript[index] = {
+          role: "user",
+          content: [{ type: "text", text: offered.text }, ...offered.refs.map(attachmentBlock)],
+          timestamp: offered.timestamp,
+        };
+      }
+    }
+    return {
+      text: finalText,
+      iterations,
+      toolCallCount,
+      stopReason,
+      messages: transcript,
+      steered: steeredIndexes,
+    };
   }
 
   // NOTE: images in the uncompacted history are fetched again on every turn
@@ -896,6 +960,7 @@ export class AgentHarness {
             signal: delegationSignal,
             model: undefined,
             onStep: undefined,
+            steering: undefined,
           });
 
           if (result.text === undefined || result.text.trim().length === 0) {
@@ -1029,6 +1094,7 @@ export class AgentHarness {
                   },
                   model: undefined,
                   onStep: undefined,
+                  steering: undefined,
                 });
                 // Main gets the answer, not the specialist transcript.
                 return {

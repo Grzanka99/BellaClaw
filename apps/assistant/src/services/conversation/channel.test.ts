@@ -142,6 +142,7 @@ test("every transcript write stores its channel", async () => {
     source.id,
     undefined,
     [],
+    new Map(),
   );
   await store.saveDeliveredMessage(
     database,

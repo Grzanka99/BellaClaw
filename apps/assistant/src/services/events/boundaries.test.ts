@@ -104,6 +104,8 @@ const ALLOWED: Record<string, string> = {
   "memory -> identity": "IdentityService.resolve, a cached read model",
   "message-handler -> ai/agent-harness":
     "runMain, runPlain and compactConversation, the stateless engine",
+  "message-handler -> ai/agent-harness/steering":
+    "TurnSteering: the live handoff of messages sent while a turn runs, state no event carries",
   "message-handler -> ai/llm": "driver: the Utility call that writes a plain chat's title",
   "message-handler -> app-stream":
     "AppStream.step: a reply turn's live steps to the open streams, ephemeral UI no event carries",

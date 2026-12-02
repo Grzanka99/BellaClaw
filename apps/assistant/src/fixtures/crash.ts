@@ -90,6 +90,7 @@ Object.assign(AgentHarness.instance, {
         { role: "user", content: args.prompt, timestamp: Date.now() },
         fauxAssistantMessage(text),
       ],
+      steered: [],
     };
   },
   compactConversation: async () => {

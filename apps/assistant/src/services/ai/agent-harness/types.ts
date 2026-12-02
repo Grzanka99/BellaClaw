@@ -9,6 +9,7 @@ import type { EMessagePlatform, TAttachmentRef } from "../../messaging/types";
 import type { TConfigRecord } from "../../settings/schema";
 import type { EAgentName } from "../agents";
 import type { TLlmModelConfig } from "../llm";
+import type { TurnSteering } from "./steering";
 
 export type TAgentRunArgs = {
   name: EAgentName;
@@ -36,6 +37,8 @@ export type TAgentRunArgs = {
   model?: TLlmModelConfig;
   /** The reply turn's tool calls as they start and end; delegated runs report none. */
   onStep?: (step: TAgentStep) => void;
+  /** The user messages sent while the reply turn runs; delegated runs get none. */
+  steering?: TurnSteering;
 };
 
 // a tool call of the reply turn. stepId: the tool call id; tool: the tool's name; label: the
@@ -63,4 +66,8 @@ export type TAgentRunResult = {
   stopReason: string;
 };
 
-export type TMainAgentRunResult = TAgentRunResult & { messages: Message[] };
+// steered: the steered messages the agent took in, by their index in messages
+export type TMainAgentRunResult = TAgentRunResult & {
+  messages: Message[];
+  steered: { index: number; requestId: string }[];
+};
