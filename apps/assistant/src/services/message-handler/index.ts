@@ -49,9 +49,10 @@ const LINK_HOLD_PREFIX = "link-hold|";
 const DIAGNOSE_TIMEOUT_MS = 120_000;
 
 // a running turn that takes the messages sent meanwhile from its channel and reply address.
-// offered: the requests offered to it, by request id
+// seq: its own request's; offered: the requests offered to it, by request id
 type TSteerableTurn = {
   steering: TurnSteering;
+  seq: number;
   channel: EMessagePlatform;
   replyAddress: string;
   settings: TConfigRecord;
@@ -70,6 +71,8 @@ export class MessageHandler {
   private steerable = new Map<string, TSteerableTurn>();
   // the requests a turn took in and stored; their own turn does not run
   private absorbed = new Set<string>();
+  // the seq of each lane's latest request that went into no running turn
+  private unoffered = new Map<string, number>();
 
   private constructor() {}
 
@@ -105,27 +108,27 @@ export class MessageHandler {
       backoffMs: [],
       handler: async (event) => {
         const turn = this.steerable.get(event.key);
-
-        if (turn === undefined) {
-          return;
-        }
-
         const { channel, replyAddress, content, attachments, receivedAt } = event.payload;
 
-        if (channel !== turn.channel || replyAddress !== turn.replyAddress) {
+        // NOTE: a request that waits on the lane behind the running turn keeps every later one
+        // waiting too, so a steered message never overtakes one that did not steer
+        if (
+          turn !== undefined &&
+          (this.unoffered.get(event.key) ?? 0) <= turn.seq &&
+          channel === turn.channel &&
+          replyAddress === turn.replyAddress &&
+          turn.steering.offer({
+            requestId: event.id,
+            text: `${createCurrentTimeContext(turn.settings, new Date(receivedAt))}\n\n${content}`,
+            refs: attachments,
+            timestamp: receivedAt,
+          })
+        ) {
+          turn.offered.set(event.id, event.payload);
           return;
         }
 
-        const offered = turn.steering.offer({
-          requestId: event.id,
-          text: `${createCurrentTimeContext(turn.settings, new Date(receivedAt))}\n\n${content}`,
-          refs: attachments,
-          timestamp: receivedAt,
-        });
-
-        if (offered) {
-          turn.offered.set(event.id, event.payload);
-        }
+        this.unoffered.set(event.key, Math.max(this.unoffered.get(event.key) ?? 0, event.seq));
       },
     });
     bus.subscribe({
@@ -617,6 +620,7 @@ export class MessageHandler {
     let persisted: TOption<TConversation>;
     const turn: TSteerableTurn = {
       steering: new TurnSteering(),
+      seq: event.seq,
       channel,
       replyAddress: requested.replyAddress,
       settings,
@@ -782,7 +786,29 @@ export class MessageHandler {
           }
         }
 
-        await ctx.complete(async (_tx, emit) => {
+        // NOTE: the messages the failed run took in are stored, so their requests do not run it
+        // again; the model never reads them, as it never reads the turn's own message
+        let steered: TMainAgentRunResult["steered"] = [];
+        if (aiRes !== undefined) {
+          steered = aiRes.steered;
+        }
+        const steeredRows = this.steeredRows(turn, steered);
+        await ctx.complete(async (tx, emit) => {
+          for (const row of steeredRows.values()) {
+            await this.conversations.saveUserMessage(
+              tx,
+              conversationKey,
+              row.channel,
+              ERole.User,
+              row.text,
+              row.createdAt,
+              row.clientMessageId,
+              row.attachments,
+            );
+          }
+          if (steeredRows.size > 0) {
+            await this.changed(tx, emit, conversationKey, ownerKey, false, "steered", undefined);
+          }
           emit(
             EEventType.ReplyReady,
             { ...origin, text: fallback, display: { text: fallback } },
@@ -796,6 +822,9 @@ export class MessageHandler {
             undefined,
           );
         });
+        for (const { requestId } of steered) {
+          this.absorbed.add(requestId);
+        }
         span.fail("missing final response", fallback.length);
         return;
       }

@@ -822,6 +822,73 @@ describe("MessageHandler", () => {
     expect(await payloadsOf(EEventType.ReplyReady)).toHaveLength(2);
   });
 
+  test("a message that waits behind the running turn keeps a later one from steering past it", async () => {
+    const chatId = "discord:steered-in-order";
+    const { internals } = await setupHandler(chatId);
+    const { release, delivered } = holdFirstRun(internals, true);
+
+    await requestTurn(chatId, "Check calendar");
+    await waitForCall(internals.ai.runMain, 1);
+    await requestTurn(chatId, "From elsewhere", Date.now(), { replyAddress: "someone-else" });
+    await requestTurn(chatId, "And Friday?");
+    await flushAsyncWork();
+    release.resolve();
+    await EventBus.instance.idle();
+
+    expect(delivered).toEqual([]);
+    expect(internals.ai.runMain.mock.calls.map(([args]) => args.prompt)).toEqual([
+      "Check calendar",
+      "From elsewhere",
+      "And Friday?",
+    ]);
+  });
+
+  test("a failed run stores the message it took in, and that message runs no turn of its own", async () => {
+    const chatId = "discord:steered-failed";
+    const { internals } = await setupHandler(chatId);
+    const release = Promise.withResolvers<void>();
+    const delivered: TSteeredMessage[] = [];
+    internals.ai.runMain = mock(async (args: Parameters<AgentHarness["runMain"]>[0]) => {
+      await args.steering?.attach(async (message) => {
+        delivered.push(message);
+      });
+      await release.promise;
+      args.steering?.close();
+      return {
+        text: undefined,
+        iterations: 1,
+        toolCallCount: 0,
+        stopReason: "error",
+        messages: [],
+        steered: delivered.map((message, index) => ({
+          index: index + 1,
+          requestId: message.requestId,
+        })),
+      };
+    });
+    const receivedAt = Date.now();
+
+    await requestTurn(chatId, "Check calendar");
+    await waitForCall(internals.ai.runMain, 1);
+    await requestTurn(chatId, "And Friday?", receivedAt, { clientMessageId: "client-2" });
+    await waitFor(() => delivered.length === 1);
+    release.resolve();
+    await EventBus.instance.idle();
+
+    expect(internals.ai.runMain).toHaveBeenCalledTimes(1);
+    expect(internals.conversations.saveUserMessage.mock.calls[1]?.slice(1)).toEqual([
+      chatId,
+      EMessagePlatform.Discord,
+      ERole.User,
+      "And Friday?",
+      new Date(receivedAt),
+      "client-2",
+      [],
+    ]);
+    expect(await payloadsOf(EEventType.ReplyReady)).toHaveLength(1);
+    expect(await payloadsOf(EEventType.TurnFailed)).toHaveLength(1);
+  });
+
   test("reply.ready commits before compaction ends, and the next turn.requested starts after it", async () => {
     const chatId = "discord:compaction-order";
     const { internals } = await setupHandler(chatId);
@@ -1105,6 +1172,7 @@ describe("MessageHandler", () => {
       toolCallCount: 0,
       stopReason,
       messages: [fauxAssistantMessage("rejected transcript")],
+      steered: [],
     }));
 
     await turn(chatId, "hello");
@@ -1137,6 +1205,7 @@ describe("MessageHandler", () => {
       toolCallCount: 0,
       stopReason: "error",
       messages: [],
+      steered: [],
     }));
 
     await turn(chatId, "hello");
