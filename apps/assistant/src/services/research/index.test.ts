@@ -145,8 +145,43 @@ describe("ResearchService", () => {
     expect(deliveries[0]?.payload).toMatchObject({
       chatId,
       text: "Brand A wins.",
-      transcript: { text: "Brand A wins.", modelText: "[RESEARCH heat pumps]: Brand A wins." },
+      transcript: {
+        text: "Brand A wins.",
+        modelText: "[RESEARCH heat pumps]: Brand A wins.",
+        researchRunId: started.payload.runId,
+      },
     });
+  });
+
+  test("a run whose answer its tool budget forced ends cut short and still delivers it", async () => {
+    runResearch.mockImplementation(async () => ({
+      ...result("Brand A, from what was read."),
+      stopReason: "iteration-limit",
+    }));
+
+    await start(chatId);
+    await EventBus.instance.idle();
+
+    expect((await runsOf(chatId))[0]?.state).toBe(EResearchState.CutShort);
+    expect((await eventsOf(EEventType.DeliveryReady)).map((event) => event.payload)).toEqual([
+      expect.objectContaining({ text: "Brand A, from what was read." }),
+    ]);
+  });
+
+  test("a run stopped by the context window fails with the notice and delivers nothing", async () => {
+    runResearch.mockImplementation(async () => ({
+      ...result("This conversation got too large for the model to continue, so I stopped."),
+      stopReason: "context-window",
+    }));
+
+    await start(chatId);
+    await EventBus.instance.idle();
+
+    expect((await runsOf(chatId))[0]?.state).toBe(EResearchState.Failed);
+    expect((await eventsOf(EEventType.NoticeReady)).map((event) => event.payload)).toEqual([
+      { chatId, text: "The research on heat pumps failed. Ask again to retry." },
+    ]);
+    expect(await eventsOf(EEventType.DeliveryReady)).toEqual([]);
   });
 
   test("a run without an answer fails and posts the failure notice", async () => {

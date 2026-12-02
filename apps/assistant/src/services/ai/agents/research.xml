@@ -6,7 +6,9 @@
     where freshness matters. Read the pages that matter with web-fetch. Prefer primary,
     authoritative sources. Compare them and note where they disagree.
     Your final message goes to the user's chat as written.
-    Result: findings first, then the sources you cite; as long as the question warrants.
+    Result: findings first, then the sources you cite, each with its link; as long as the
+    question warrants.
+    When told the tool budget is reached, say in the answer that it rests on what you read so far.
     Use only what you read. Say plainly what you could not find.
   </rules>
 </instructions>

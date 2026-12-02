@@ -147,6 +147,7 @@ function mockConversationStore() {
         steps: null,
         listFinished: null,
         command: null,
+        researchRunId: null,
       }),
     ),
     raiseRevision: mock(async () => 1),
@@ -404,6 +405,7 @@ describe("MessageHandler", () => {
           steps: null,
           listFinished: null,
           command: null,
+          researchRunId: null,
         };
         saved.push(row);
         return row;

@@ -169,6 +169,7 @@ test("deleting a delivered message removes it with its notice row and keeps the 
     "Tea time",
     "a reminder",
     3,
+    undefined,
   );
   const ids = await rowIds(chatId);
   // [first, reply, command, command reply, reminder notice, reminder]

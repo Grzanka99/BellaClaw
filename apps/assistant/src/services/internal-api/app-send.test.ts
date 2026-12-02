@@ -275,6 +275,36 @@ test("a notice or a reminder of an account with no linked chat goes to the app's
   expect(await revisions(conversationKey, accountId)).toEqual({ revision: 2, rewriteRevision: 0 });
 });
 
+test("a research run's answer is stored with its run id, and history returns it", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  const { conversationKey } = account(accountId);
+
+  await EventBus.instance.publish({
+    type: EEventType.DeliveryReady,
+    source: "test",
+    key: conversationKey,
+    trace: { turnId: "test:research", chatId: conversationKey, platform: undefined },
+    payload: {
+      chatId: conversationKey,
+      text: "Brand A wins.",
+      transcript: {
+        text: "Brand A wins.",
+        modelText: "[RESEARCH heat pumps]: Brand A wins.",
+        notice: "The research ended.",
+        researchRunId: "run-1",
+      },
+    },
+    causationId: undefined,
+    dedupeKey: undefined,
+  });
+  await EventBus.instance.idle();
+
+  expect(await history(conversationKey)).toEqual([
+    expect.objectContaining({ author: "assistant", text: "Brand A wins.", researchRunId: "run-1" }),
+  ]);
+});
+
 test("a finished list of an account whose main channel is Signal adds a card to its Bella history and nothing to Signal", async () => {
   const accountId = `acct-${crypto.randomUUID()}`;
   const address = `+${Date.now()}`;

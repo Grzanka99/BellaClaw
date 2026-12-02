@@ -29,9 +29,15 @@ export enum ERejectionCode {
   Failed = "failed",
 }
 
-// text: shown to people, as it was sent; modelText: what the model replays
+// text: shown to people, as it was sent; modelText: what the model replays; researchRunId: the
+// research run whose answer it is
 const STranscript = z
-  .object({ text: z.string(), modelText: z.string(), notice: z.string() })
+  .object({
+    text: z.string(),
+    modelText: z.string(),
+    notice: z.string(),
+    researchRunId: z.string().optional(),
+  })
   .strict();
 
 export type TDeliveryTranscript = z.infer<typeof STranscript>;

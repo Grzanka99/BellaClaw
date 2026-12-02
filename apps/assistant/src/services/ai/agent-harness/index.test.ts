@@ -2257,7 +2257,7 @@ describe("AgentHarness", () => {
     ]);
   });
 
-  test("forces a research run to answer past 20% of the model's window, and never below 100k tokens", async () => {
+  test("forces a research run to answer past 20% of the model's window, and never below 100k tokens, as context-cap", async () => {
     const config = getAiModelConfig(EAiProvider.Openrouter, EModelPurpose.SpecialistAccurate);
     // the tools the request after one tool call gets, for a brief of this many characters
     const nextTools = async (contextWindow: number, briefChars: number) => {
@@ -2281,16 +2281,18 @@ describe("AgentHarness", () => {
         signal: undefined,
         model: { ...config, model: { ...config.model, contextWindow, maxTokens: 32_000 } },
       });
-      expect(result).toMatchObject({ text: "research final", stopReason: "completed" });
-      return toolNames[0];
+      expect(result.text).toBe("research final");
+      return { tools: toolNames[0], stopReason: result.stopReason };
     };
+    const uncapped = { tools: ["web-search", "web-fetch"], stopReason: "completed" };
+    const capped = { tools: [], stopReason: "context-cap" };
 
     // a 200k window: 20% is 40k, so the cap is 100k
-    expect(await nextTools(200_000, 200_000)).toEqual(["web-search", "web-fetch"]);
-    expect(await nextTools(200_000, 500_000)).toEqual([]);
+    expect(await nextTools(200_000, 200_000)).toEqual(uncapped);
+    expect(await nextTools(200_000, 500_000)).toEqual(capped);
     // a 1M window: the cap is 200k
-    expect(await nextTools(1_000_000, 500_000)).toEqual(["web-search", "web-fetch"]);
-    expect(await nextTools(1_000_000, 1_000_000)).toEqual([]);
+    expect(await nextTools(1_000_000, 500_000)).toEqual(uncapped);
+    expect(await nextTools(1_000_000, 1_000_000)).toEqual(capped);
   });
 
   test("reports a research run's steps through onStep", async () => {

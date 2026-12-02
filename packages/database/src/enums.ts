@@ -41,11 +41,12 @@ export enum EConnectorStatus {
   PendingRemoval = "pending_removal",
 }
 
-// running until the run ends: completed with an answer, failed without one, cancelled by the user,
-// or interrupted by a restart
+// running until the run ends: completed with an answer, cut short with an answer its tool budget
+// or context cap forced, failed without one, cancelled by the user, or interrupted by a restart
 export enum EResearchState {
   Running = "running",
   Completed = "completed",
+  CutShort = "cut-short",
   Failed = "failed",
   Cancelled = "cancelled",
   Interrupted = "interrupted",

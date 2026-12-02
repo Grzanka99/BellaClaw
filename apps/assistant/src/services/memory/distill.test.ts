@@ -56,6 +56,7 @@ function makeMemory(id: number, author: ERole, message: string): TSelectMemory {
     steps: null,
     listFinished: null,
     command: null,
+    researchRunId: null,
   };
 }
 

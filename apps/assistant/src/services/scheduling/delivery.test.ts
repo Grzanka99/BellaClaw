@@ -369,6 +369,7 @@ describe("ScheduledDelivery", () => {
       "[CRON REMINDER daily]: Take a break.",
       expect.stringContaining('reminder "daily" fired at'),
       expect.any(Number),
+      undefined,
     );
 
     save.mockClear();
@@ -451,6 +452,7 @@ describe("ScheduledDelivery", () => {
       "[CRON TASK daily]: Briefing unavailable.",
       expect.stringContaining('scheduled task "daily" ran at'),
       expect.any(Number),
+      undefined,
     );
 
     await fire(task);
@@ -552,6 +554,7 @@ describe("ScheduledDelivery", () => {
         "[CRON TASK daily]: Tram at 7:10\n\nBus at 7:05",
         expect.stringContaining("text output of its automations, sent as written"),
         expect.any(Number),
+        undefined,
       );
       expect(internals.ai.runScheduledTask).not.toHaveBeenCalled();
     });
@@ -702,6 +705,7 @@ describe("ScheduledDelivery", () => {
         "[CRON TASK daily]: Your briefing.",
         expect.stringContaining("It also used the outputs of the job's automations."),
         expect.any(Number),
+        undefined,
       );
     });
 
@@ -729,6 +733,7 @@ describe("ScheduledDelivery", () => {
         expect.stringMatching(/^\[CRON TASK daily\]: Automation "broken" failed/),
         expect.stringContaining("had an automation fail"),
         expect.any(Number),
+        undefined,
       );
     });
 
@@ -793,6 +798,7 @@ describe("ScheduledDelivery", () => {
         expect.stringMatching(/^\[CRON TASK daily\]: Automation "broken" was paused/),
         expect.stringContaining("paused a failing automation"),
         expect.any(Number),
+        undefined,
       );
     });
   });

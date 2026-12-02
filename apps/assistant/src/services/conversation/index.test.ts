@@ -172,6 +172,7 @@ test("a scheduled delivery replays after a scheduler notice the model cannot mer
     "[CRON REMINDER oven]: Check the oven.",
     'Scheduler notice, not from the user: reminder "oven" fired at 2026-11-10T16:06:00.000Z.',
     deliveredAt,
+    undefined,
   );
 
   const roles = (await store.load(chatId))?.entries.map((entry) => entry.message.role);
@@ -197,6 +198,7 @@ test("history marks scheduled deliveries, not the restart notice", async () => {
     "[CRON REMINDER oven]: Check the oven.",
     "Scheduler notice, not from the user: reminder fired.",
     Date.now(),
+    undefined,
   );
   await store.saveDeliveredMessage(
     database,
@@ -206,6 +208,7 @@ test("history marks scheduled deliveries, not the restart notice", async () => {
     "[CRON TASK weather]: **Weather**\n3°C",
     "Scheduler notice, not from the user: task ran.",
     Date.now(),
+    undefined,
   );
   await store.saveDeliveredMessage(
     database,
@@ -215,6 +218,7 @@ test("history marks scheduled deliveries, not the restart notice", async () => {
     "I was restarted while answering.",
     "System notice, not from the user: restart.",
     Date.now(),
+    undefined,
   );
 
   const history = await listHistory(database, chatId, undefined, 50);

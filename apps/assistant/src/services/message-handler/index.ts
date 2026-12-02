@@ -396,6 +396,7 @@ export class MessageHandler {
             transcript.modelText,
             transcript.notice,
             event.payload.sentAt,
+            transcript.researchRunId,
           );
         }
 

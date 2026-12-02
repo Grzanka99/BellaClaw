@@ -183,6 +183,7 @@ export class ResearchService {
 
       let text: TOption<string>;
       let toolCallCount = 0;
+      let state = EResearchState.Completed;
 
       try {
         const settings = await SettingsService.instance.getAll(ownerKey);
@@ -210,6 +211,14 @@ export class ResearchService {
         });
         text = result.text?.trim();
         toolCallCount = result.toolCallCount;
+        // NOTE: the context-window stop's text is a canned "too large" reply, not an answer
+        if (result.stopReason === "context-window") {
+          text = undefined;
+        }
+        // forced to answer by its tool budget or context cap
+        if (result.stopReason === "iteration-limit" || result.stopReason === "context-cap") {
+          state = EResearchState.CutShort;
+        }
       } catch (error) {
         this.logger.error(`handleRun: run ${runId} failed: ${String(error)}`);
       }
@@ -219,7 +228,7 @@ export class ResearchService {
       await ctx.complete(async (tx, emit) => {
         if (text !== undefined && text.length > 0) {
           // cancelled meanwhile
-          if (!(await this.end(tx, runId, EResearchState.Completed))) {
+          if (!(await this.end(tx, runId, state))) {
             return;
           }
 
@@ -232,6 +241,7 @@ export class ResearchService {
                 text,
                 modelText: `[RESEARCH ${topic}]: ${text}`,
                 notice: `Research notice, not from the user: the research on "${topic}" (task: ${task}) ended at ${new Date().toISOString()} as a separate agent run that made ${toolCallCount} tool calls, such as web searches. The next assistant message is its answer.`,
+                researchRunId: runId,
               },
             },
             undefined,

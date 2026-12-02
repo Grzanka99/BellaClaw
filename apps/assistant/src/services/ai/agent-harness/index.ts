@@ -339,6 +339,9 @@ export class AgentHarness {
           iterations >= agentDefinition.maxIterations - 1
         ) {
           forcedFinalAttempt = true;
+          if (researchContextFull) {
+            stopReason = "context-cap";
+          }
           return {
             context: {
               messages: context.context.messages,

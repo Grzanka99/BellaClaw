@@ -90,6 +90,8 @@ export const memoriesTable = sqliteTable(
     // a command run as JSON (SCommandRun), on the request row and each reply or notice row of the
     // run; the request row's has no rows
     command: text("command"),
+    // the research run whose answer the row holds, on that delivery's assistant row only
+    researchRunId: text("researchRunId"),
   },
   (table) => [index("memories_chat_id_idx").on(table.chatId, table.id)],
 );
