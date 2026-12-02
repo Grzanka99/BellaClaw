@@ -894,7 +894,6 @@ export class MessageHandler {
       return;
     } finally {
       this.steerable.delete(conversationKey);
-      turn.steering.close();
     }
 
     if (persisted === undefined) {
