@@ -11,7 +11,7 @@ export async function findRecipient(
   if (contact === undefined) {
     throw new ToolError(
       "contact-not-found",
-      "recipient is not one of the user's contacts; use a contact id from <contacts>",
+      "recipient is not one of the user's contacts; use a contact id from <contacts>, or leave recipient blank for the user's own reminder",
     );
   }
 

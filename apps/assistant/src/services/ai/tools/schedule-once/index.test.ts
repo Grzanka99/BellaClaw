@@ -139,6 +139,30 @@ describe("schedule-once", () => {
     });
   });
 
+  test("schedules the user's own reminder when a model sends every optional field blank", async () => {
+    const { request, context } = createRequester();
+
+    const result = await scheduleOnce.createAgentTool(context).execute("call", {
+      name: "work-reminder",
+      fireAt: "2026-12-13T20:00:00",
+      reminderText: "Jutro praca 11-19.",
+      reminderPromptData: "",
+      reminderFallbackText: "",
+      taskPrompt: "",
+      taskFallbackText: "",
+      automations: [],
+      overwrite: false,
+      recipient: "",
+    });
+
+    expect(result.isError).toBeUndefined();
+    expect(request).toHaveBeenCalledWith(
+      EEventType.CronJobScheduleRequested,
+      expect.objectContaining({ scope: "discord:1", createdBy: "discord:1" }),
+      expect.anything(),
+    );
+  });
+
   test("resolves automation names to ids for an automations-only job", async () => {
     const { request, context } = createRequester();
     const resolveNames = mock(async (_scope: string, names: string[]) => {

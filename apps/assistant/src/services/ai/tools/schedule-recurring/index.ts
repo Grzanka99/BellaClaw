@@ -5,7 +5,12 @@ import { AutomationService } from "../../../automation";
 import { fromCronJobRecord } from "../../../cron/types";
 import { EConfigKey } from "../../../settings/schema";
 import { runAutomationOperation } from "../automation-errors";
-import { parseAutomationNames, parseCronContent, runCronJobOperation } from "../cron-content";
+import {
+  absentIfBlank,
+  parseAutomationNames,
+  parseCronContent,
+  runCronJobOperation,
+} from "../cron-content";
 import { defineTool, requireChatId } from "../define-tool";
 import { findRecipient } from "../recipient";
 import instructions from "./instructions.xml" with { type: "text" };
@@ -33,9 +38,8 @@ export const SScheduleRecurringArgs = obj({
   overwrite: opt(bool({ description: "Replace an existing recurring job with the same name" })),
   recipient: opt(
     str({
-      minLength: 1,
       description:
-        "Contact id from <contacts> when the user asks to remind that person; omit for the user's own reminder",
+        "Contact id from <contacts> when the user asks to remind that person; omit or leave blank for the user's own reminder",
     }),
   ),
 });
@@ -71,8 +75,10 @@ export const scheduleRecurring = defineTool({
     let createdByName: TOption<string>;
     let recipient: TOption<string>;
 
-    if (args.recipient !== undefined) {
-      const contact = await findRecipient(ownerKey, (entry) => entry.id === args.recipient);
+    const recipientId = absentIfBlank(args.recipient);
+
+    if (recipientId !== undefined) {
+      const contact = await findRecipient(ownerKey, (entry) => entry.id === recipientId);
       scope = contact.targetOwnerKey;
       createdByName = contact.knownAs;
       recipient = contact.name;
