@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { listHistory, memoriesTable } from "@bellaclaw/database";
 import { fauxAssistantMessage, fauxToolCall, type Message } from "@earendil-works/pi-ai";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { ERole } from "../ai/types";
 import { DatabaseConnector } from "../database";
 import { Memory } from "../memory";
@@ -58,6 +58,7 @@ test("replays native messages after restart; compaction preserves fact source hi
     source.id,
     undefined,
     [],
+    new Map(),
   );
   expect((await new ConversationStore().load(chatId))?.entries).toEqual(persisted.entries);
   expect(persisted.entries.map((entry) => entry.message)).toEqual(messages);
@@ -117,6 +118,7 @@ test("appends later turns, skips rows without replay and reloads the retained ta
       source.id,
       state,
       [],
+      new Map(),
     );
   }
   if (state === undefined) {
@@ -155,9 +157,94 @@ test("a missing user row fails the turn", async () => {
       999999,
       undefined,
       [],
+      new Map(),
     ),
   ).rejects.toThrow("missing");
   expect(await store.load(chatId)).toBeUndefined();
+});
+
+test("a message the turn took in while it ran is stored as a user row where the model read it", async () => {
+  const chatId = "conversation-steered";
+  const store = new ConversationStore();
+  const db = DatabaseConnector.instance.database;
+  const source = await store.saveUserMessage(
+    db,
+    chatId,
+    EMessagePlatform.Signal,
+    ERole.User,
+    "Check calendar",
+    new Date(1_000),
+    undefined,
+    [],
+  );
+  const ref = {
+    id: "app-media-1",
+    mimeType: "image/png",
+    channel: EMessagePlatform.App,
+    sourceAddress: "acct-1",
+  };
+  const steered: Message = {
+    role: "user",
+    content: [{ type: "text", text: "And Friday?" }, attachmentBlock(ref)],
+    timestamp: 3_000,
+  };
+  const messages: Message[] = [
+    { role: "user", content: "Check calendar", timestamp: 1_000 },
+    fauxAssistantMessage(fauxToolCall("calendar", {}, { id: "calendar-1" })),
+    {
+      role: "toolResult",
+      toolName: "calendar",
+      toolCallId: "calendar-1",
+      content: [{ type: "text", text: "Free" }],
+      timestamp: 2_000,
+      isError: false,
+    },
+    steered,
+    fauxAssistantMessage("Free today and Friday"),
+  ];
+
+  await store.saveTurn(
+    db,
+    chatId,
+    EMessagePlatform.Signal,
+    messages,
+    source.id,
+    undefined,
+    [],
+    new Map([
+      [
+        3,
+        {
+          channel: EMessagePlatform.App,
+          text: "And Friday? [Image]",
+          createdAt: new Date(3_000),
+          clientMessageId: "client-2",
+          attachments: [ref],
+        },
+      ],
+    ]),
+  );
+
+  const rows = await db
+    .select()
+    .from(memoriesTable)
+    .where(eq(memoriesTable.chatId, chatId))
+    .orderBy(asc(memoriesTable.id));
+  expect(rows.map((row) => [row.author, row.kind, row.channel])).toEqual([
+    ["user", "message", EMessagePlatform.Signal],
+    ["assistant", "tool", EMessagePlatform.Signal],
+    ["toolResult", "tool", EMessagePlatform.Signal],
+    ["user", "message", EMessagePlatform.App],
+    ["assistant", "message", EMessagePlatform.Signal],
+  ]);
+  expect(rows[3]).toMatchObject({
+    message: "And Friday? [Image]",
+    createdAt: new Date(3_000),
+    clientMessageId: "client-2",
+    attachments: JSON.stringify([ref]),
+    modelMessage: JSON.stringify(steered),
+  });
+  expect((await store.load(chatId))?.entries.map((entry) => entry.message)).toEqual(messages);
 });
 
 test("a scheduled delivery replays after a scheduler notice the model cannot merge into its reply", async () => {
@@ -255,6 +342,7 @@ test("after three kept compactions, saveSummary returns the images of the droppe
       row.id,
       undefined,
       [],
+      new Map(),
     );
     ids.push(row.id);
   }

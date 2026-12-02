@@ -8,5 +8,5 @@ export function scriptedReply(args: Parameters<AgentHarness["runMain"]>[0], text
     { role: "user", content: args.prompt, timestamp: Date.now() },
     fauxAssistantMessage(text),
   ];
-  return { text, iterations: 1, toolCallCount: 0, stopReason: "completed", messages };
+  return { text, iterations: 1, toolCallCount: 0, stopReason: "completed", messages, steered: [] };
 }

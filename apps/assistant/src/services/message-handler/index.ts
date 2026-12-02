@@ -9,6 +9,7 @@ import {
 import type { TOption } from "@bellaclaw/shared";
 import { CONVERSATION_NOT_FOUND, createLogger } from "@bellaclaw/shared";
 import { AgentHarness } from "../ai/agent-harness";
+import { TurnSteering } from "../ai/agent-harness/steering";
 import type { TMainAgentRunResult } from "../ai/agent-harness/types";
 import { LlmClient, type TLlmModelConfig } from "../ai/llm";
 import { checkAiModelChoice, EAiModelChoiceProblem } from "../ai/providers/registry";
@@ -17,7 +18,7 @@ import { logHandlerStarted, startHandlerSpan, startMemorySaveSpan } from "../app
 import { startSpan } from "../app-logger/span";
 import { AppStream } from "../app-stream";
 import { ConversationStore } from "../conversation";
-import type { TConversation } from "../conversation/types";
+import type { TConversation, TSteeredRow } from "../conversation/types";
 import type { TDatabaseHandle } from "../database";
 import {
   ESubscriptionMode,
@@ -30,6 +31,7 @@ import { ERejectionCode, type TEvent, type TMessageOrigin } from "../events/cata
 import { IdentityService } from "../identity";
 import { EIdentityLinkOwner } from "../identity/schema";
 import { MessagingAdapter } from "../messaging";
+import type { EMessagePlatform, TAttachmentRef } from "../messaging/types";
 import { SettingsService } from "../settings";
 import { EConfigKey, type TConfigRecord } from "../settings/schema";
 import { setupTitles } from "./title";
@@ -46,6 +48,16 @@ const LINK_HOLD_PREFIX = "link-hold|";
 // one auth check per OAuth provider, each up to 30 s, then the provider switch
 const DIAGNOSE_TIMEOUT_MS = 120_000;
 
+// a running turn that takes the messages sent meanwhile from its channel and reply address.
+// offered: the requests offered to it, by request id
+type TSteerableTurn = {
+  steering: TurnSteering;
+  channel: EMessagePlatform;
+  replyAddress: string;
+  settings: TConfigRecord;
+  offered: Map<string, TEvent<EEventType.TurnRequested>["payload"]>;
+};
+
 export class MessageHandler {
   private static _instance: TOption<MessageHandler>;
   private logger = createLogger("MESSAGE_HANDLER");
@@ -54,6 +66,10 @@ export class MessageHandler {
   private conversations = ConversationStore.instance;
   // the abort controller of each conversation's running model turn; a lane runs one at a time
   private running = new Map<string, AbortController>();
+  // the running turn of each conversation, from before its compaction to its end
+  private steerable = new Map<string, TSteerableTurn>();
+  // the requests a turn took in and stored; their own turn does not run
+  private absorbed = new Set<string>();
 
   private constructor() {}
 
@@ -67,7 +83,7 @@ export class MessageHandler {
 
   // NOTE: the subscriptions of the conversation consumer share its lanes, so one lane per chat
   // orders turns, their compaction, transcript appends and message deletes. Titles run on their
-  // own consumer (title.ts)
+  // own consumer (title.ts), and steering on the live consumer conversation-steer
   public setup(): void {
     const bus = EventBus.instance;
 
@@ -77,6 +93,40 @@ export class MessageHandler {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: (event, ctx) => this.handleTurn(event, ctx),
+    });
+    // NOTE: a message sent while its chat's turn runs, from the turn's channel and reply address,
+    // goes into that turn. Its own request still reaches the lane, which skips it once the turn
+    // stored it. A linked address's message is seen on each lane it passes; only the copy on the
+    // running turn's lane matches
+    bus.subscribe({
+      consumer: "conversation-steer",
+      type: EEventType.TurnRequested,
+      mode: ESubscriptionMode.Live,
+      backoffMs: [],
+      handler: async (event) => {
+        const turn = this.steerable.get(event.key);
+
+        if (turn === undefined) {
+          return;
+        }
+
+        const { channel, replyAddress, content, attachments, receivedAt } = event.payload;
+
+        if (channel !== turn.channel || replyAddress !== turn.replyAddress) {
+          return;
+        }
+
+        const offered = turn.steering.offer({
+          requestId: event.id,
+          text: `${createCurrentTimeContext(turn.settings, new Date(receivedAt))}\n\n${content}`,
+          refs: attachments,
+          timestamp: receivedAt,
+        });
+
+        if (offered) {
+          turn.offered.set(event.id, event.payload);
+        }
+      },
     });
     bus.subscribe({
       consumer: "conversation",
@@ -455,6 +505,11 @@ export class MessageHandler {
     event: TEvent<EEventType.TurnRequested>,
     ctx: TEventContext,
   ): Promise<void> {
+    if (this.absorbed.delete(event.id)) {
+      this.logger.info("handleTurn: an earlier turn took this message in, it does not run again");
+      return;
+    }
+
     const { content, attachments, receivedAt, clientMessageId, model, ...requested } =
       event.payload;
     let origin: TMessageOrigin = requested;
@@ -560,6 +615,14 @@ export class MessageHandler {
     }
 
     let persisted: TOption<TConversation>;
+    const turn: TSteerableTurn = {
+      steering: new TurnSteering(),
+      channel,
+      replyAddress: requested.replyAddress,
+      settings,
+      offered: new Map(),
+    };
+    this.steerable.set(conversationKey, turn);
 
     try {
       let conversation = await this.conversations.load(conversationKey);
@@ -567,9 +630,7 @@ export class MessageHandler {
         conversation = await this.compact(origin, conversation, settings, chosen, trace, ctx);
       }
 
-      const storedText = [content, ...attachments.map(() => IMAGE_MARKER)]
-        .filter((part) => part.length > 0)
-        .join(" ");
+      const storedText = storedTextOf(content, attachments);
       const saveSpan = startMemorySaveSpan(trace, ERole.User, storedText.length);
       let saveFailure: TOption<string>;
       let savedMessage: TSelectMemory;
@@ -616,6 +677,7 @@ export class MessageHandler {
         events: ctx,
         signal: controller.signal,
         model: chosen,
+        steering: turn.steering,
         onStep: (step) => {
           AppStream.instance.step(ownerKey, conversationKey, step);
 
@@ -667,6 +729,7 @@ export class MessageHandler {
           };
         }
 
+        const steeredRows = this.steeredRows(turn, aiRes.steered);
         await ctx.complete(async (tx, emit) => {
           await this.conversations.saveTurn(
             tx,
@@ -676,6 +739,7 @@ export class MessageHandler {
             savedMessage.id,
             conversation,
             steps,
+            steeredRows,
           );
           emit(
             EEventType.TurnCompleted,
@@ -685,6 +749,9 @@ export class MessageHandler {
           );
           await this.changed(tx, emit, conversationKey, ownerKey, false, "completed", undefined);
         });
+        for (const { requestId } of aiRes.steered) {
+          this.absorbed.add(requestId);
+        }
         span.ok("stopped", 0);
         return;
       }
@@ -737,6 +804,7 @@ export class MessageHandler {
 
       const turnSpan = startMemorySaveSpan(trace, ERole.Assistant, text.length);
       let turnFailure: TOption<string>;
+      const steeredRows = this.steeredRows(turn, aiRes.steered);
       try {
         persisted = await ctx.complete(async (tx, emit) => {
           const state = await this.conversations.saveTurn(
@@ -747,6 +815,7 @@ export class MessageHandler {
             savedMessage.id,
             conversation,
             steps,
+            steeredRows,
           );
 
           let replyId: TOption<number>;
@@ -773,6 +842,10 @@ export class MessageHandler {
         turnSpan.end(turnFailure === undefined, {}, turnFailure);
       }
 
+      for (const { requestId } of aiRes.steered) {
+        this.absorbed.add(requestId);
+      }
+
       this.logger.info(
         `handleTurn: done (${(performance.now() - handleMessageStart).toFixed(0)}ms)`,
       );
@@ -790,6 +863,9 @@ export class MessageHandler {
       });
       span.fail("failed", 0, String(error));
       return;
+    } finally {
+      this.steerable.delete(conversationKey);
+      turn.steering.close();
     }
 
     if (persisted === undefined) {
@@ -799,6 +875,32 @@ export class MessageHandler {
     // acked; the chat lane is still held, so the next turn waits for compaction.
     // compact() reports its own failures
     await this.compact(origin, persisted, settings, chosen, trace, ctx);
+  }
+
+  // the rows of the messages a turn took in while it ran, by their index in its messages
+  private steeredRows(
+    turn: TSteerableTurn,
+    steered: TMainAgentRunResult["steered"],
+  ): Map<number, TSteeredRow> {
+    const rows = new Map<number, TSteeredRow>();
+
+    for (const { index, requestId } of steered) {
+      const request = turn.offered.get(requestId);
+
+      if (request === undefined) {
+        throw new Error("A steered message was never offered to the turn");
+      }
+
+      rows.set(index, {
+        channel: request.channel,
+        text: storedTextOf(request.content, request.attachments),
+        createdAt: new Date(request.receivedAt),
+        clientMessageId: request.clientMessageId,
+        attachments: request.attachments,
+      });
+    }
+
+    return rows;
   }
 
   // the revision and the fact commit with the transcript change they report; rewrite: the change
@@ -877,6 +979,13 @@ export class MessageHandler {
       return state;
     }
   }
+}
+
+// a user message as its transcript row shows it: one marker per image
+function storedTextOf(content: string, attachments: TAttachmentRef[]): string {
+  return [content, ...attachments.map(() => IMAGE_MARKER)]
+    .filter((part) => part.length > 0)
+    .join(" ");
 }
 
 function createCurrentTimeContext(settings: TConfigRecord, now: Date) {

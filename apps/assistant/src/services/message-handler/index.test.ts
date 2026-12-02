@@ -6,6 +6,7 @@ import {
   eventsTable,
   listHistory,
   memoriesTable,
+  type THistoryStep,
   type TSelectMemory,
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
@@ -22,13 +23,14 @@ import {
 import { convertResponsesMessages } from "@earendil-works/pi-ai/api/openai-responses-shared";
 import { and, asc, eq } from "drizzle-orm";
 import { AgentHarness } from "../ai/agent-harness";
+import type { TSteeredMessage } from "../ai/agent-harness/steering";
 import { setupAiAuth } from "../ai/auth";
 import { aiCredentials, aiModels } from "../ai/providers/registry";
 import { searchMemory } from "../ai/tools/search-memory";
 import { EAiProvider, ERole } from "../ai/types";
 import { Commands } from "../commands";
 import { ConversationStore } from "../conversation";
-import type { TConversation } from "../conversation/types";
+import type { TConversation, TSteeredRow } from "../conversation/types";
 import { DatabaseConnector, type TDatabaseHandle } from "../database";
 import { resetEventTables } from "../database/test-utils";
 import { EmbeddingClient } from "../embedding";
@@ -157,6 +159,8 @@ function mockConversationStore() {
         messages: Message[],
         _userId?: number,
         previous?: TConversation,
+        _steps?: THistoryStep[],
+        _steered?: Map<number, TSteeredRow>,
       ) => {
         state = structuredClone({
           summary: "",
@@ -182,6 +186,7 @@ function finalResponse(text: string) {
     toolCallCount: 0,
     stopReason: "completed",
     messages: [],
+    steered: [],
   };
 }
 
@@ -210,7 +215,12 @@ async function setupHandler(chatId: string, response = "Final answer") {
   return { handler, internals, settings, memory, distiller };
 }
 
-function requestTurn(chatId: string, content: string, receivedAt = Date.now()) {
+function requestTurn(
+  chatId: string,
+  content: string,
+  receivedAt = Date.now(),
+  overrides: { channel?: EMessagePlatform; replyAddress?: string; clientMessageId?: string } = {},
+) {
   return EventBus.instance.publish({
     type: EEventType.TurnRequested,
     source: "test",
@@ -221,6 +231,7 @@ function requestTurn(chatId: string, content: string, receivedAt = Date.now()) {
       content,
       attachments: [],
       receivedAt,
+      ...overrides,
     },
     causationId: undefined,
     dedupeKey: undefined,
@@ -270,6 +281,49 @@ async function waitFor(condition: () => boolean | Promise<boolean>) {
 
 function waitForCall(mockFunction: ReturnType<typeof mock>, count: number) {
   return waitFor(() => mockFunction.mock.calls.length >= count);
+}
+
+// the first run stays open until released and, like the harness, gets the messages offered to it;
+// take: whether the agent took them in before it ended. Later runs answer at once
+function holdFirstRun(internals: THandlerInternals, take: boolean) {
+  const release = Promise.withResolvers<void>();
+  const delivered: TSteeredMessage[] = [];
+  internals.ai.runMain = mock(async (args: Parameters<AgentHarness["runMain"]>[0]) => {
+    if (internals.ai.runMain.mock.calls.length > 1) {
+      return finalResponse(`Reply to ${args.prompt}`);
+    }
+
+    await args.steering?.attach(async (message) => {
+      delivered.push(message);
+    });
+    await release.promise;
+    args.steering?.close();
+
+    if (!take) {
+      return finalResponse(`Reply to ${args.prompt}`);
+    }
+
+    const messages: Message[] = [
+      { role: "user", content: args.prompt, timestamp: Date.now() },
+      ...delivered.map(
+        (message): Message => ({
+          role: "user",
+          content: [{ type: "text", text: message.text }],
+          timestamp: message.timestamp,
+        }),
+      ),
+      fauxAssistantMessage("Both answered"),
+    ];
+    return {
+      ...finalResponse("Both answered"),
+      messages,
+      steered: delivered.map((message, index) => ({
+        index: index + 1,
+        requestId: message.requestId,
+      })),
+    };
+  });
+  return { release, delivered };
 }
 
 beforeEach(async () => {
@@ -685,6 +739,87 @@ describe("MessageHandler", () => {
         Bun.env.OPENROUTER_API_KEY = previousApiKey;
       }
     }
+  });
+
+  test("a message sent while the turn runs goes into it, and its own request runs no second turn", async () => {
+    const chatId = "discord:steered";
+    const { internals } = await setupHandler(chatId);
+    const { release, delivered } = holdFirstRun(internals, true);
+    const receivedAt = Date.UTC(2026, 6, 24, 10);
+
+    await requestTurn(chatId, "Check calendar");
+    await waitForCall(internals.ai.runMain, 1);
+    await requestTurn(chatId, "And Friday?", receivedAt, { clientMessageId: "client-2" });
+    await waitFor(() => delivered.length === 1);
+    release.resolve();
+    await EventBus.instance.idle();
+
+    expect(delivered[0]?.text).toStartWith("Message received at:\nUTC: 2026-07-24T10:00:00.000Z");
+    expect(delivered[0]?.text).toEndWith("\n\nAnd Friday?");
+    expect(internals.ai.runMain).toHaveBeenCalledTimes(1);
+    expect(internals.conversations.saveTurn.mock.calls[0]?.[7]).toEqual(
+      new Map([
+        [
+          1,
+          {
+            channel: EMessagePlatform.Discord,
+            text: "And Friday?",
+            createdAt: new Date(receivedAt),
+            clientMessageId: "client-2",
+            attachments: [],
+          },
+        ],
+      ]),
+    );
+    expect(await payloadsOf(EEventType.ReplyReady)).toEqual([
+      { ...testMessageOrigin(chatId, EMessagePlatform.Discord), text: "Both answered" },
+    ]);
+    expect(await payloadsOf(EEventType.TurnCompleted)).toHaveLength(1);
+    expect(await deliveryStatus(EEventType.TurnRequested, "conversation")).toEqual([
+      "done",
+      "done",
+    ]);
+  });
+
+  test("a message the run ended without taking in runs as its own turn", async () => {
+    const chatId = "discord:steered-too-late";
+    const { internals } = await setupHandler(chatId);
+    const { release, delivered } = holdFirstRun(internals, false);
+
+    await requestTurn(chatId, "Check calendar");
+    await waitForCall(internals.ai.runMain, 1);
+    await requestTurn(chatId, "And Friday?");
+    await waitFor(() => delivered.length === 1);
+    release.resolve();
+    await EventBus.instance.idle();
+
+    expect(internals.ai.runMain).toHaveBeenCalledTimes(2);
+    expect(internals.ai.runMain.mock.calls[1]?.[0].prompt).toBe("And Friday?");
+    expect(internals.conversations.saveTurn.mock.calls[0]?.[7]).toEqual(new Map());
+    expect(
+      (await payloadsOf(EEventType.ReplyReady)).map((reply) => (reply as { text: string }).text),
+    ).toEqual(["Reply to Check calendar", "Reply to And Friday?"]);
+  });
+
+  test.each([
+    ["channel", { channel: EMessagePlatform.Signal }],
+    ["reply address", { replyAddress: "someone-else" }],
+  ])("a message from another %s is not offered to the running turn", async (_name, overrides) => {
+    const chatId = "discord:steered-elsewhere";
+    const { internals } = await setupHandler(chatId);
+    const { release, delivered } = holdFirstRun(internals, true);
+
+    await requestTurn(chatId, "Check calendar");
+    await waitForCall(internals.ai.runMain, 1);
+    await requestTurn(chatId, "And Friday?", Date.now(), overrides);
+    await flushAsyncWork();
+    release.resolve();
+    await EventBus.instance.idle();
+
+    expect(delivered).toEqual([]);
+    expect(internals.ai.runMain).toHaveBeenCalledTimes(2);
+    expect(internals.ai.runMain.mock.calls[1]?.[0].prompt).toBe("And Friday?");
+    expect(await payloadsOf(EEventType.ReplyReady)).toHaveLength(2);
   });
 
   test("reply.ready commits before compaction ends, and the next turn.requested starts after it", async () => {

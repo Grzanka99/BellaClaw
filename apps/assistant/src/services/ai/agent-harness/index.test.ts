@@ -24,7 +24,7 @@ import type {
   ElicitRequest,
 } from "@modelcontextprotocol/sdk/types.js";
 import { ConnectorRunRegistry } from "../../connectors/runs";
-import type { TConversation } from "../../conversation/types";
+import { attachmentBlock, type TConversation } from "../../conversation/types";
 import { DatabaseConnector } from "../../database";
 import type { TEventRequester } from "../../events";
 import { testEventRequester } from "../../events/test-utils";
@@ -35,6 +35,7 @@ import { LlmClient } from "../llm";
 import { aiModels, getAiModelConfig, getAiModelConfigs } from "../providers/registry";
 import { EAiProvider, EModelPurpose } from "../types";
 import { AgentHarness, isSerializedToolCall, stepDetail } from ".";
+import { TurnSteering } from "./steering";
 import type { TAgentRunArgs, TAgentRunResult, TAgentStep } from "./types";
 
 const OPENROUTER_MODELS = [
@@ -2211,6 +2212,133 @@ describe("AgentHarness", () => {
       { ...step, state: "started", durationMs: undefined },
       { ...step, state: "completed", durationMs: expect.any(Number) },
     ]);
+  });
+
+  describe("steering", () => {
+    const runArgs = {
+      prompt: "hello",
+      conversationKey: "discord:1",
+      ownerKey: "discord:1",
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Discord,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: undefined,
+    };
+    const userMessages = (messages: TranscriptContext["messages"]) => {
+      return messages.filter((message) => message.role === "user");
+    };
+
+    test("hands a message sent during a tool call to the next request, not to the specialist", async () => {
+      const steering = new TurnSteering();
+      const contexts: TranscriptContext["messages"][] = [];
+      const message = { requestId: "request-2", text: "also beta", refs: [], timestamp: 2 };
+      faux.setResponses([
+        fauxAssistantMessage(fauxToolCall("delegate-memory", { task: "Recall" }, { id: "call-1" })),
+        () => {
+          expect(steering.offer(message)).toBe(true);
+          return fauxAssistantMessage(fauxToolCall("missing-tool", {}, { id: "inner-1" }));
+        },
+        (context) => {
+          contexts.push(structuredClone(context.messages));
+          return fauxAssistantMessage("specialist result");
+        },
+        (context) => {
+          contexts.push(structuredClone(context.messages));
+          return fauxAssistantMessage("Root final");
+        },
+      ]);
+
+      const result = await AgentHarness.instance.runMain({ ...runArgs, steering });
+
+      const steered = { role: "user", content: [{ type: "text", text: "also beta" }] };
+      expect(userMessages(contexts[0] ?? [])).not.toContainEqual(expect.objectContaining(steered));
+      expect(contexts[1]?.slice(-2)).toMatchObject([
+        { role: "toolResult", toolCallId: "call-1" },
+        steered,
+      ]);
+      expect(result.text).toBe("Root final");
+      expect(result.steered).toEqual([{ index: 3, requestId: "request-2" }]);
+      expect(result.messages[3]).toEqual({
+        role: "user",
+        content: [{ type: "text", text: "also beta" }],
+        timestamp: 2,
+      });
+      expect(steering.offer({ ...message, requestId: "request-3" })).toBe(false);
+    });
+
+    test("puts a message offered before the run in with the prompt", async () => {
+      const steering = new TurnSteering();
+      const contexts: TranscriptContext["messages"][] = [];
+      steering.offer({ requestId: "request-2", text: "one more thing", refs: [], timestamp: 2 });
+      faux.setResponses([
+        (context) => {
+          contexts.push(structuredClone(context.messages));
+          return fauxAssistantMessage("reply");
+        },
+      ]);
+
+      const result = await AgentHarness.instance.runMain({ ...runArgs, steering });
+
+      expect(userMessages(contexts[0] ?? [])).toMatchObject([
+        { content: [{ type: "text", text: "hello" }] },
+        { content: [{ type: "text", text: "one more thing" }] },
+      ]);
+      expect(result.steered).toEqual([{ index: 1, requestId: "request-2" }]);
+      expect(result.messages).toHaveLength(3);
+      expect(
+        steering.offer({ requestId: "request-3", text: "too late", refs: [], timestamp: 3 }),
+      ).toBe(false);
+    });
+
+    test("keeps an image message ahead of a later text one and stores its image as a reference", async () => {
+      const steering = new TurnSteering();
+      const contexts: TranscriptContext["messages"][] = [];
+      const ref = {
+        id: "image-1",
+        mimeType: "image/png",
+        channel: EMessagePlatform.Discord,
+        sourceAddress: "discord:1",
+      };
+      const images = {
+        refs: [],
+        fetch: async () => {
+          await Bun.sleep(5);
+          return new Uint8Array([1, 2, 3]);
+        },
+      };
+      steering.offer({ requestId: "request-2", text: "this one", refs: [ref], timestamp: 2 });
+      steering.offer({ requestId: "request-3", text: "and why", refs: [], timestamp: 3 });
+      faux.setResponses([
+        (context) => {
+          contexts.push(structuredClone(context.messages));
+          return fauxAssistantMessage("reply");
+        },
+      ]);
+
+      const result = await AgentHarness.instance.runMain({ ...runArgs, images, steering });
+
+      expect(userMessages(contexts[0] ?? [])).toMatchObject([
+        { content: [{ type: "text", text: "hello" }] },
+        {
+          content: [
+            { type: "text", text: "this one" },
+            { type: "image", data: "AQID", mimeType: "image/png" },
+          ],
+        },
+        { content: [{ type: "text", text: "and why" }] },
+      ]);
+      expect(result.steered).toEqual([
+        { index: 1, requestId: "request-2" },
+        { index: 2, requestId: "request-3" },
+      ]);
+      expect(result.messages[1]).toEqual({
+        role: "user",
+        content: [{ type: "text", text: "this one" }, attachmentBlock(ref)],
+        timestamp: 2,
+      });
+    });
   });
 });
 

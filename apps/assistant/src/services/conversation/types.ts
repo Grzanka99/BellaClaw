@@ -1,7 +1,8 @@
 import { IMAGE_MARKER } from "@bellaclaw/database";
+import type { TOption } from "@bellaclaw/shared";
 import type { Message, TextContent } from "@earendil-works/pi-ai";
 import { z } from "zod";
-import { SAttachmentRef, type TAttachmentRef } from "../messaging/types";
+import { type EMessagePlatform, SAttachmentRef, type TAttachmentRef } from "../messaging/types";
 
 // NOTE: a stored user message keeps this block where the image was; each turn fetches the image
 // again, and anything that does not know the block reads it as the marker text
@@ -78,6 +79,15 @@ export type TConversation = {
   summaryTimestamp: number;
   summarizedThroughId: number;
   entries: { id: number; message: Message }[];
+};
+
+// a user message a turn took in while it ran, stored as its own user row. text: the stored text
+export type TSteeredRow = {
+  channel: EMessagePlatform;
+  text: string;
+  createdAt: Date;
+  clientMessageId: TOption<string>;
+  attachments: TAttachmentRef[];
 };
 
 export function conversationMessages(state: TConversation): Message[] {

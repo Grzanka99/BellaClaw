@@ -36,7 +36,7 @@ import { ERole } from "../ai/types";
 import { DatabaseConnector, type TDatabaseHandle } from "../database";
 import type { TDisplay, TFusedSummary } from "../events/catalog";
 import { EMessagePlatform, SAttachmentRef, type TAttachmentRef } from "../messaging/types";
-import { SConversationMessage, type TConversation } from "./types";
+import { SConversationMessage, type TConversation, type TSteeredRow } from "./types";
 
 // NOTE: platform files of the images older than this many compactions are deleted
 const KEPT_COMPACTIONS = 3;
@@ -465,7 +465,8 @@ export class ConversationStore {
   }
 
   // NOTE: the caller's transaction keeps the turn together with its follow-up events. steps: the
-  // turn's tool calls, stored on its final assistant row
+  // turn's tool calls, stored on its final assistant row; steered: the user messages it took in
+  // while it ran, by their index in messages
   public async saveTurn(
     db: TDatabaseHandle,
     chatId: string,
@@ -474,9 +475,11 @@ export class ConversationStore {
     userMessageId: number,
     previous: TOption<TConversation>,
     steps: THistoryStep[],
+    steered: Map<number, TSteeredRow>,
   ): Promise<TConversation> {
     const entries = [...(previous?.entries ?? [])];
-    const pending = messages.slice(entries.length);
+    const start = entries.length;
+    const pending = messages.slice(start);
     for (const [index, message] of pending.entries()) {
       if (index === 0) {
         const updated = await db
@@ -487,6 +490,30 @@ export class ConversationStore {
           throw new Error("Conversation source message is missing");
         }
         entries.push({ id: userMessageId, message });
+        continue;
+      }
+      const steeredRow = steered.get(start + index);
+      if (steeredRow !== undefined) {
+        let attachments: TOption<string>;
+        if (steeredRow.attachments.length > 0) {
+          attachments = JSON.stringify(steeredRow.attachments);
+        }
+        const row = await db
+          .insert(memoriesTable)
+          .values({
+            chatId,
+            channel: steeredRow.channel,
+            kind: "message",
+            author: message.role,
+            message: steeredRow.text,
+            modelMessage: JSON.stringify(message),
+            createdAt: steeredRow.createdAt,
+            clientMessageId: steeredRow.clientMessageId,
+            attachments,
+          })
+          .returning({ id: memoriesTable.id })
+          .get();
+        entries.push({ id: row.id, message });
         continue;
       }
       let kind: TSelectMemory["kind"] = "tool";
