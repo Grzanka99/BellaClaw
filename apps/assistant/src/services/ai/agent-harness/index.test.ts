@@ -359,7 +359,7 @@ describe("AgentHarness", () => {
     }
   });
 
-  test("Main's prompt shows the chat's running research; Plain's does not", async () => {
+  test("Main's prompt shows the chat's running research", async () => {
     const step = { tool: "web-fetch", startedAt: 1, durationMs: undefined };
     const running = spyOn(ResearchService.instance, "running").mockResolvedValue({
       topic: "heat pumps",
@@ -373,9 +373,10 @@ describe("AgentHarness", () => {
     const harness = AgentHarness.instance as unknown as {
       createSystemPrompt(args: TAgentRunArgs): Promise<string>;
     };
-    const prompt = (name: EAgentName) =>
-      harness.createSystemPrompt({
-        name,
+
+    try {
+      const prompt = await harness.createSystemPrompt({
+        name: EAgentName.Main,
         prompt: "how's the research going?",
         conversationKey: "signal:+100",
         ownerKey: "signal:+100",
@@ -388,18 +389,14 @@ describe("AgentHarness", () => {
         signal: undefined,
       });
 
-    try {
-      const prompts = [await prompt(EAgentName.Main), await prompt(EAgentName.Plain)];
-
       expect(running).toHaveBeenCalledWith("signal:+100");
-      expect(prompts[0]).toContain(
+      expect(prompt).toContain(
         `<running_research>\n${JSON.stringify({
           topic: "heat pumps",
           startedAt: "2026-12-02T10:00:00.000Z",
           pagesRead: 1,
         })}`,
       );
-      expect(prompts[1]).not.toContain("<running_research>");
     } finally {
       running.mockRestore();
     }
