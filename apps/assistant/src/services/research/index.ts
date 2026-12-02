@@ -215,8 +215,8 @@ export class ResearchService {
         if (result.stopReason === "context-window") {
           text = undefined;
         }
-        // forced to answer by its tool budget or context cap
-        if (result.stopReason === "iteration-limit" || result.stopReason === "context-cap") {
+        // forced to answer by its tool budget, its context cap or a repeated tool batch
+        if (["iteration-limit", "context-cap", "repeated-tool-calls"].includes(result.stopReason)) {
           state = EResearchState.CutShort;
         }
       } catch (error) {

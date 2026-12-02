@@ -1727,6 +1727,7 @@ describe("AgentHarness", () => {
     });
 
     expect(result.text).toBe("forced final");
+    expect(result.stopReason).toBe("repeated-tool-calls");
     expect(toolNames[0]).toEqual([]);
   });
 

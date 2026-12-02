@@ -341,6 +341,8 @@ export class AgentHarness {
           forcedFinalAttempt = true;
           if (researchContextFull) {
             stopReason = "context-cap";
+          } else if (forceFinalization) {
+            stopReason = "repeated-tool-calls";
           }
           return {
             context: {
