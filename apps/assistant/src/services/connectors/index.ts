@@ -329,11 +329,7 @@ export class ConnectorService {
   // opens the server once as the stored connector would be and counts its own tools; a request for
   // credentials gives auth_required, any other failure throws. `!connector approve` runs it before
   // an add becomes active
-  public async probe(
-    ownerKey: string,
-    fields: TStoredConnectorFields,
-    signal: TOption<AbortSignal>,
-  ): Promise<TConnectorProbe> {
+  public async probe(ownerKey: string, fields: TStoredConnectorFields): Promise<TConnectorProbe> {
     // inputTimeoutMs: the probe asks the user nothing, so a request ends at the request timeout;
     // transport: no credentials, whatever the owner has saved
     const connector: TConnector = {
@@ -355,7 +351,8 @@ export class ConnectorService {
       session = await ADAPTERS[connector.kind].open(connector, {
         ownerKey,
         connectorId: connector.id,
-        signal,
+        // the whole open, which the SDK's per-request timeout does not cover
+        signal: AbortSignal.timeout(connector.requestTimeoutMs),
       });
     } catch (error) {
       if (error instanceof ConnectorAuthRequiredError) {

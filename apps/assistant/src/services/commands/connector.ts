@@ -78,8 +78,15 @@ export const connectorCommand: TCommand = {
         rows: rows.map((row) => {
           let detail = row.url;
 
+          // a pending row shows all the code names, for the user to check before approving
           if (row.status !== EConnectorStatus.Active) {
-            detail = `${row.url} (code ${approvalCode(row)})`;
+            let access = "closed to plain chats";
+
+            if (row.plainChats) {
+              access = "open to plain chats";
+            }
+
+            detail = `${row.url} (${row.kind}, ${access}, code ${approvalCode(row)})`;
           }
 
           return {
@@ -156,7 +163,7 @@ export const connectorCommand: TCommand = {
         }
 
         try {
-          probe = await ConnectorService.instance.probe(chatId, row, undefined);
+          probe = await ConnectorService.instance.probe(chatId, row);
         } catch (error) {
           // our own text, naming no server-supplied detail
           let reason = `Could not connect to ${row.url} as ${SERVER_NAMES[row.kind]}`;

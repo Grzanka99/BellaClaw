@@ -152,12 +152,12 @@ test("list shows the stored connectors in plain words, with a pending one's code
       {
         title: "notes",
         status: { label: "waiting for approval to add", tone: "warning" },
-        detail: "https://notes.example.com/mcp (code 1af9ad)",
+        detail: "https://notes.example.com/mcp (mcp, closed to plain chats, code 1af9ad)",
       },
       {
         title: "calendar",
         status: { label: "waiting for approval to remove", tone: "warning" },
-        detail: "https://calendar.example.com/mcp (code 9fb4cf)",
+        detail: "https://calendar.example.com/mcp (mcp, open to plain chats, code 9fb4cf)",
       },
     ],
   });
