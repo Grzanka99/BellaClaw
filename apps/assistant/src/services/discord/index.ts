@@ -2,7 +2,15 @@ import { createMessageTurnId } from "@bellaclaw/behavior-logs";
 import { EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { createLogger, type TLogger } from "@bellaclaw/shared";
-import { ChannelType, Client, Events, GatewayIntentBits, type Message, Partials } from "discord.js";
+import {
+  ChannelType,
+  Client,
+  DiscordAPIError,
+  Events,
+  GatewayIntentBits,
+  type Message,
+  Partials,
+} from "discord.js";
 import { EventBus, type TEventDraft } from "../events";
 import { IdentityService } from "../identity";
 import { MessagingAdapter } from "../messaging";
@@ -13,6 +21,7 @@ import {
   SUPPORTED_IMAGE_TYPES,
   type TAttachmentRef,
   type TMessageTransport,
+  UndeliverableError,
 } from "../messaging/types";
 
 const DISCORD_MESSAGE_MAX_LENGTH = 2_000;
@@ -142,23 +151,37 @@ export class DiscordSingleton implements TMessageTransport {
     this.logger.info(`Logged in as ${c.user.tag}!`);
   }
 
+  // NOTE: a 4xx answer other than a rate limit, such as closed DMs or an unknown user, is final
   public async sendText(address: string, text: string): Promise<void> {
-    const user = await this.client.users.fetch(address);
+    try {
+      const user = await this.client.users.fetch(address);
 
-    let remainingText = text;
+      let remainingText = text;
 
-    while (remainingText.length > DISCORD_MESSAGE_MAX_LENGTH) {
-      let chunkEnd = remainingText.lastIndexOf("\n", DISCORD_MESSAGE_MAX_LENGTH - 1) + 1;
+      while (remainingText.length > DISCORD_MESSAGE_MAX_LENGTH) {
+        let chunkEnd = remainingText.lastIndexOf("\n", DISCORD_MESSAGE_MAX_LENGTH - 1) + 1;
 
-      if (chunkEnd <= 1) {
-        chunkEnd = DISCORD_MESSAGE_MAX_LENGTH;
+        if (chunkEnd <= 1) {
+          chunkEnd = DISCORD_MESSAGE_MAX_LENGTH;
+        }
+
+        await user.send(remainingText.slice(0, chunkEnd));
+        remainingText = remainingText.slice(chunkEnd);
       }
 
-      await user.send(remainingText.slice(0, chunkEnd));
-      remainingText = remainingText.slice(chunkEnd);
-    }
+      await user.send(remainingText);
+    } catch (error) {
+      if (
+        error instanceof DiscordAPIError &&
+        error.status >= 400 &&
+        error.status < 500 &&
+        error.status !== 429
+      ) {
+        throw new UndeliverableError(error.message);
+      }
 
-    await user.send(remainingText);
+      throw error;
+    }
   }
 
   public async fetchAttachment(

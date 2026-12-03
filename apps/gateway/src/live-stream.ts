@@ -6,11 +6,17 @@ type TAppStreamListener = (event: TAppStreamEvent) => void;
 
 export type TLiveStream = {
   // listener: called with every event of the account while its stream is open; app: whether the
-  // stream is an app session's, which counts toward presence. Returns what closes it
+  // stream is an app session's, which gets replies. Returns what closes it
   subscribe(accountId: string, listener: TAppStreamListener, app: boolean): () => void;
+  // the app stream of listener answered a check or ping: it counts toward presence for ackMs
+  ack(accountId: string, listener: TAppStreamListener): void;
   // sends listener the account's running turns: for each conversation typing, if on, then its steps
   replay(accountId: string, listener: TAppStreamListener): void;
 };
+
+// an open stream: whether it is an app session's, and while it counts toward presence the timer
+// that ends that
+type TStream = { app: boolean; stale: TOption<ReturnType<typeof setTimeout>> };
 
 // a conversation's turn as last seen: whether it is typing, and its steps by stepId in arrival order
 type TTurn = { typing: boolean; steps: Map<string, TAppStreamEvent> };
@@ -24,14 +30,20 @@ const logger = createLogger("LIVE-STREAM");
 // told to check revisions, because events of the time between are lost and typing may have
 // stopped unseen.
 // The assistant learns which accounts have an open app session stream here: the whole set, sent on
-// each connection and whenever an account's first such stream opens or its last one closes, one
-// report at a time; a failed report is sent again after retryMs. retryMs: the wait before
-// connecting or reporting again; silenceMs: how long the stream may send nothing, not even a
-// keep-alive, before it counts as lost
-export function createLiveStream(internalApi: TInternalApi, retryMs: number, silenceMs: number) {
-  // by account public id: each listener with whether its stream is an app session's
-  const listeners = new Map<string, Map<TAppStreamListener, boolean>>();
-  // the number of open app session streams, by account public id
+// each connection and whenever an account's first such stream starts counting or its last one stops, one
+// report at a time; a failed report is sent again after retryMs. An app session stream counts
+// only while its last ack is younger than ackMs: a phone that lost its network sends no close, and
+// an app that never acks counts as absent. retryMs: the wait before connecting or reporting again;
+// silenceMs: how long the stream may send nothing, not even a keep-alive, before it counts as lost
+export function createLiveStream(
+  internalApi: TInternalApi,
+  retryMs: number,
+  silenceMs: number,
+  ackMs: number,
+) {
+  // by account public id: each listener with its stream
+  const listeners = new Map<string, Map<TAppStreamListener, TStream>>();
+  // the number of app session streams that count toward presence, by account public id
   const appStreams = new Map<string, number>();
   const presence = { connected: false, reporting: false, changed: false };
   // by account public id, then conversationKey; a turn's steps are kept until its typing ends
@@ -61,6 +73,20 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
     } while (presence.changed && presence.connected);
 
     presence.reporting = false;
+  }
+
+  function countPresence(accountId: string, change: number): void {
+    const count = (appStreams.get(accountId) ?? 0) + change;
+
+    if (count === 0) {
+      appStreams.delete(accountId);
+    } else {
+      appStreams.set(accountId, count);
+    }
+
+    if (count === 0 || (change > 0 && count === 1)) {
+      void reportPresence();
+    }
   }
 
   function checkAll(): void {
@@ -113,7 +139,7 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
       }
     }
 
-    for (const [listener, app] of listeners.get(accountId) ?? []) {
+    for (const [listener, { app }] of listeners.get(accountId) ?? []) {
       if (event.type !== "reply" || app) {
         listener(event);
       }
@@ -167,17 +193,8 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
         listeners.set(accountId, accountListeners);
       }
 
-      accountListeners.set(listener, app);
-
-      if (app) {
-        const count = appStreams.get(accountId) ?? 0;
-        appStreams.set(accountId, count + 1);
-
-        if (count === 0) {
-          void reportPresence();
-        }
-      }
-
+      const entry: TStream = { app, stale: undefined };
+      accountListeners.set(listener, entry);
       let open = true;
 
       // NOTE: a stream may release its subscription more than once
@@ -193,17 +210,30 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
           listeners.delete(accountId);
         }
 
-        if (app) {
-          const count = (appStreams.get(accountId) ?? 1) - 1;
-
-          if (count === 0) {
-            appStreams.delete(accountId);
-            void reportPresence();
-          } else {
-            appStreams.set(accountId, count);
-          }
+        if (entry.stale !== undefined) {
+          clearTimeout(entry.stale);
+          countPresence(accountId, -1);
         }
       };
+    },
+
+    ack(accountId: string, listener: TAppStreamListener): void {
+      const entry = listeners.get(accountId)?.get(listener);
+
+      if (entry === undefined || !entry.app) {
+        return;
+      }
+
+      if (entry.stale === undefined) {
+        countPresence(accountId, 1);
+      } else {
+        clearTimeout(entry.stale);
+      }
+
+      entry.stale = setTimeout(() => {
+        entry.stale = undefined;
+        countPresence(accountId, -1);
+      }, ackMs);
     },
 
     replay(accountId: string, listener: TAppStreamListener): void {

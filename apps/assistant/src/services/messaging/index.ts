@@ -12,6 +12,7 @@ import {
   type TAttachmentRef,
   type TAttachmentStore,
   type TMessageTransport,
+  UndeliverableError,
 } from "./types";
 
 export class MessagingAdapter {
@@ -143,12 +144,20 @@ export class MessagingAdapter {
 
     // NOTE: the app has nothing to send: the transcript row that message.sent writes is the
     // delivery. Any other channel is retried with the outbound backoff until its transport
-    // registers
+    // registers. A message the channel refused for good is logged and acked, not stored, so it
+    // does not hold the lane through the backoff
     if (destination.channel !== EMessagePlatform.App) {
       const transport = this.registered(this.transports, destination.channel);
-      const failure = await this.sendText(transport, destination.address, text, event.trace);
-      if (failure !== undefined) {
-        throw new Error(failure);
+
+      try {
+        await this.sendText(transport, destination.address, text, event.trace);
+      } catch (error) {
+        if (!(error instanceof UndeliverableError)) {
+          throw error;
+        }
+
+        this.logger.error(`${event.type} ${event.id} to ${destination.channel} given up`);
+        return;
       }
     }
 
@@ -176,7 +185,7 @@ export class MessagingAdapter {
     chatId: string,
     text: string,
     trace: TBehaviorTraceContext,
-  ): Promise<TOption<string>> {
+  ): Promise<void> {
     const span = startSpan(trace, "transport.send.completed", "messaging", {
       summary: `transport send completed platform=${transport.platform}`,
       metadata: {
@@ -192,9 +201,8 @@ export class MessagingAdapter {
         `sendText: failed to send to ${transport.platform} chat ${chatId}: ${failure}`,
       );
       span.fail(failure, { level: EBehaviorLogLevel.Error });
-      return failure;
+      throw error;
     }
     span.ok();
-    return undefined;
   }
 }

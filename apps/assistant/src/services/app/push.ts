@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { ConversationStore } from "../conversation";
 import { DatabaseConnector } from "../database";
 import { ESubscriptionMode, EventBus } from "../events";
-import { IdentityService } from "../identity";
+import { IdentityService, type TChatAddress } from "../identity";
 import { EMessagePlatform } from "../messaging/types";
 import type { AppChannel } from ".";
 import { EPushResult, FcmClient } from "./fcm";
@@ -57,7 +57,8 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
   // NOTE: one push for each reply, delivery or notice row on the app channel, to every device of
   // the account, while it has no app stream open. The row is stored already, whatever FCM does.
   // A token FCM no longer knows unregisters its device and is not tried again; any other failure
-  // is retried, then logged and acked
+  // is retried, then logged and acked. When FCM knew none of the devices, the app is gone: the
+  // row's text goes as a reply to the account's linked chat, if it has one, and is not stored again
   EventBus.instance.subscribe({
     consumer: "app",
     type: EEventType.ConversationChanged,
@@ -104,6 +105,16 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
         }
       }
 
+      let fallback: TOption<TChatAddress>;
+
+      if (gone.length > 0 && gone.length === devices.length) {
+        const destination = (await IdentityService.instance.resolve(conversationKey))?.destination;
+
+        if (destination !== undefined && destination.channel !== EMessagePlatform.App) {
+          fallback = destination;
+        }
+      }
+
       if (gone.length > 0) {
         logger.info(`FCM no longer knows devices ${gone.join(", ")}; unregistering them`);
         await ctx.transact(async (_tx, emit) => {
@@ -113,6 +124,22 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
               { deviceId, accountId },
               deviceId,
               "global",
+            );
+          }
+
+          if (fallback !== undefined) {
+            emit(
+              EEventType.ReplyReady,
+              {
+                conversationKey,
+                ownerKey,
+                channel: fallback.channel,
+                replyAddress: fallback.address,
+                kind: message.kind,
+                text: message.message,
+              },
+              undefined,
+              conversationKey,
             );
           }
         });

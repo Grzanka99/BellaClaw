@@ -150,9 +150,11 @@ export type TMentionsResponse = TGatewayMentions;
 // ended, result once it ended, a short line of what it found; lists: the account's lists changed,
 // read them again; contacts: the account's contacts changed, read GET /api/mentions again;
 // research: a research run of the account's Bella conversation changed, read GET /api/research
-// again. A client that missed a delete finds the chat gone from the list
+// again; ping: sent every 25 s, which an app answers, as it answers a check, with
+// POST /api/stream/ack. A client that missed a delete finds the chat gone from the list
 export type TAppStreamEvent =
   | { type: "check" }
+  | { type: "ping" }
   | ({ type: "changed"; conversationKey: string } & TConversationRevision)
   | { type: "typing"; conversationKey: string; typing: boolean }
   | { type: "deleted"; conversationKey: string }

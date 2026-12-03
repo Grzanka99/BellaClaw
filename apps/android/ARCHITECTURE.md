@@ -108,7 +108,9 @@ whenever it changes, since the app theme can override the device theme.
   its `401`; any other failure keeps it.
 - `streamSignedIn` reads a server-sent event stream (`GET /api/stream`) on the same client, handing
   each event's type and data to its caller on an IO thread until the stream ends; cancelling the
-  caller cancels the call. The 70 s read timeout also ends a stream whose 25 s keep-alive stopped.
+  caller cancels the call. The 70 s read timeout also ends a stream whose 25 s `ping` stopped.
+  `ChatStream` acks each `check` and `ping` (`POST /api/stream/ack`): the server holds pushes back
+  only while the phone acks.
 - Server addresses pass `checkServerUrl`: trimmed, absolute, no trailing slash, no default port, a
   port in 1–65535, `https://`, and `http://` only in a debug build (`BuildConfig.DEBUG`), which alone allows cleartext traffic
   (`src/debug/AndroidManifest.xml`).

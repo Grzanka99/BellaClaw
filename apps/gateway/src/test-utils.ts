@@ -386,12 +386,17 @@ export const PASSWORD = "correct horse battery";
 
 // an app on a store at path, in memory by default, and a fake assistant; reads collects the keys
 // the fake reader got. reader: a real one instead
-export function createTestApp(path = ":memory:", reader?: TChatReader, streamSilenceMs = 60_000) {
+export function createTestApp(
+  path = ":memory:",
+  reader?: TChatReader,
+  streamSilenceMs = 60_000,
+  streamAckMs = 60_000,
+) {
   const reads: string[] = [];
   const assistant = createFakeAssistant();
   const store = new AccountStore(path);
   // reconnects after 1 ms, so a test barely waits
-  const liveStream = createLiveStream(assistant.internalApi, 1, streamSilenceMs);
+  const liveStream = createLiveStream(assistant.internalApi, 1, streamSilenceMs, streamAckMs);
   const app = createApp({
     config: { publicOrigin: ORIGIN, secret: SECRET },
     store,
