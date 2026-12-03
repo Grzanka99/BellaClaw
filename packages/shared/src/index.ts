@@ -36,6 +36,7 @@ export {
   GATEWAY_LINKS_PATH,
   GATEWAY_PRESENCE_PATH,
   GATEWAY_STREAM_PATH,
+  GATEWAY_VAPID_PUBLIC_KEY_PATH,
   gatewayAccountConversationMediaFilePath,
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
@@ -52,6 +53,7 @@ export {
   gatewayAccountPersonalityPath,
   gatewayChatLinkPath,
   isP256PublicKey,
+  isWebPushEndpoint,
   MAX_IMAGE_BYTES,
   SAppPush,
   SGatewayAccount,
@@ -79,6 +81,7 @@ export {
   SGatewayPresence,
   SGatewayPresenceAccepted,
   SGatewayStreamEvent,
+  SGatewayVapidPublicKey,
   type TAppPush,
   type TGatewayAccount,
   type TGatewayActivationCheck,
@@ -109,6 +112,7 @@ export {
   type TGatewayReasoningEffort,
   type TGatewayServiceTier,
   type TGatewayStreamEvent,
+  type TGatewayVapidPublicKey,
   verifyGatewayLinkToken,
 } from "./gateway";
 export {

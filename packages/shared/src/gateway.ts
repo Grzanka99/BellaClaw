@@ -242,19 +242,46 @@ function base64UrlOfLength(length: number) {
     });
 }
 
-// PUT /internal/accounts/:accountId/devices/:deviceId body, and PUT /api/device of the edge.
-// fcmToken: the device's FCM registration token. publicKey: its P-256 public key, an uncompressed
-// point, which isP256PublicKey checks; authSecret: its auth secret; both base64url, as RFC 8291
-// names them
-export const SGatewayDeviceRegistration = z
-  .object({
-    fcmToken: z.string().min(1).max(4096),
-    publicKey: base64UrlOfLength(65),
-    authSecret: base64UrlOfLength(16),
-  })
-  .strict();
+// PUT /internal/accounts/:accountId/devices/:deviceId body, and PUT /api/device of the edge: the
+// Android app's FCM registration token, or a browser's Web Push endpoint, which
+// isWebPushEndpoint checks. publicKey: the device's P-256 public key, an uncompressed point,
+// which isP256PublicKey checks; authSecret: its auth secret; both base64url, as RFC 8291 names
+// them (a browser's subscription calls them p256dh and auth)
+export const SGatewayDeviceRegistration = z.union([
+  z
+    .object({
+      fcmToken: z.string().min(1).max(4096),
+      publicKey: base64UrlOfLength(65),
+      authSecret: base64UrlOfLength(16),
+    })
+    .strict(),
+  z
+    .object({
+      endpoint: z.string(),
+      publicKey: base64UrlOfLength(65),
+      authSecret: base64UrlOfLength(16),
+    })
+    .strict(),
+]);
 
 export type TGatewayDeviceRegistration = z.infer<typeof SGatewayDeviceRegistration>;
+
+// whether endpoint is an https URL of a push service the assistant sends to: Google's, Apple's or
+// Mozilla's. The assistant POSTs to it, so any other address is refused
+export function isWebPushEndpoint(endpoint: string): boolean {
+  if (!URL.canParse(endpoint)) {
+    return false;
+  }
+
+  const { protocol, hostname } = new URL(endpoint);
+
+  return (
+    protocol === "https:" &&
+    (hostname === "fcm.googleapis.com" ||
+      hostname.endsWith(".push.apple.com") ||
+      hostname === "updates.push.services.mozilla.com")
+  );
+}
 
 // whether publicKey, base64url, is an uncompressed point on the P-256 curve
 // NOTE: not WebCrypto: in Bun a WebCrypto import that refuses an off-curve point leaves its error
@@ -292,6 +319,12 @@ export type TGatewayDevice = z.infer<typeof SGatewayDevice>;
 export const SGatewayDevicesRemoved = z.object({ deviceIds: z.array(z.string()) });
 
 export type TGatewayDevicesRemoved = z.infer<typeof SGatewayDevicesRemoved>;
+
+// GET /internal/push/vapid-public-key answer: the assistant's VAPID public key (RFC 8292), an
+// uncompressed P-256 point, base64url, as a browser's subscribe takes it
+export const SGatewayVapidPublicKey = z.object({ publicKey: z.string() });
+
+export type TGatewayVapidPublicKey = z.infer<typeof SGatewayVapidPublicKey>;
 
 // POST /internal/presence body: every account with an open app stream at the edge, the whole set
 export const SGatewayPresence = z.object({ accountIds: z.array(z.string().min(1)) }).strict();
@@ -433,6 +466,8 @@ export const GATEWAY_ACTIVATION_CHECK_PATH = "/internal/activation-code/check";
 export const GATEWAY_LINKS_PATH = "/internal/links";
 
 export const GATEWAY_PRESENCE_PATH = "/internal/presence";
+
+export const GATEWAY_VAPID_PUBLIC_KEY_PATH = "/internal/push/vapid-public-key";
 
 export function gatewayChatLinkPath(chatKey: string): string {
   return `${GATEWAY_LINKS_PATH}/${encodeURIComponent(chatKey)}`;

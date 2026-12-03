@@ -6,6 +6,7 @@ import {
   DEVICE_NOT_FOUND,
   ITEM_NOT_FOUND,
   isP256PublicKey,
+  isWebPushEndpoint,
   LIST_NOT_FOUND,
   LIST_OWNER_ONLY,
   MAX_IMAGE_BYTES,
@@ -22,6 +23,7 @@ import {
   type TGatewayMedia,
   type TGatewayMentions,
   type TGatewayMessageDeleted,
+  type TGatewayVapidPublicKey,
   type TOption,
 } from "@bellaclaw/shared";
 import { AppChannel, imageTypeOf } from "../app";
@@ -218,6 +220,12 @@ export async function handleDevice(
       throw new Error("Expected a P-256 public key");
     }
 
+    if ("endpoint" in registration.data && !isWebPushEndpoint(registration.data.endpoint)) {
+      throw new Error(
+        "The endpoint is not an https URL of fcm.googleapis.com, *.push.apple.com or updates.push.services.mozilla.com",
+      );
+    }
+
     await requestOutcome(
       trace,
       "global",
@@ -250,6 +258,19 @@ export async function handleDevice(
 
     throw error;
   }
+
+  return Response.json(body);
+}
+
+// the VAPID public key the gateway hands to browsers; 503 while Web Push is off
+export function handleVapidPublicKey(): Response {
+  const publicKey = AppChannel.instance.vapidPublicKey();
+
+  if (publicKey === undefined) {
+    return errorResponse("Web Push is off", 503, undefined);
+  }
+
+  const body: TGatewayVapidPublicKey = { publicKey };
 
   return Response.json(body);
 }

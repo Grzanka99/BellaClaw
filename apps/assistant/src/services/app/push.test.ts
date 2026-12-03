@@ -12,7 +12,7 @@ import {
   listHistory,
   memoriesTable,
 } from "@bellaclaw/database";
-import { APP_PUSH_MAX_BYTES, SAppPush, type TAppPush } from "@bellaclaw/shared";
+import { APP_PUSH_MAX_BYTES, SAppPush, type TAppPush, type TOption } from "@bellaclaw/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { AgentHarness } from "../ai/agent-harness";
 import { DatabaseConnector } from "../database";
@@ -176,6 +176,24 @@ describe("AppChannel push", () => {
   // what FCM answers for a token, by token; anything else is accepted
   let answers: Map<string, () => Response>;
   let tokenExchanges: number;
+  // a browser's push service, and the requests it received
+  let pushService: TOption<ReturnType<typeof Bun.serve>>;
+  let received: { request: Request; body: Uint8Array }[];
+
+  // answer: the status the push service answers every request with
+  function startPushService(answer: number) {
+    received = [];
+    pushService = Bun.serve({
+      port: 0,
+      fetch: async (request) => {
+        received.push({ request, body: new Uint8Array(await request.arrayBuffer()) });
+        return new Response(null, { status: answer });
+      },
+    });
+    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = "https://bella.example";
+
+    return `http://127.0.0.1:${pushService.port}/push/subscription-1`;
+  }
 
   function reset() {
     for (const service of [
@@ -295,6 +313,21 @@ describe("AppChannel push", () => {
     await AppChannel.instance.setup();
     await IdentityService.instance.setup();
     await EventBus.instance.start();
+  }
+
+  // a browser's subscription, as the app registers it
+  function subscribe(deviceId: string, endpoint: string, device: TDevice) {
+    return testEventRequester.request(
+      EEventType.AppDeviceRegisterRequested,
+      {
+        deviceId,
+        accountId: "acct-1",
+        endpoint,
+        publicKey: device.publicKey,
+        authSecret: device.authSecret,
+      },
+      { outcome: EEventType.AppDeviceRegistered, step: undefined, key: "global", timeoutMs: 5_000 },
+    );
   }
 
   function register(deviceId: string, fcmToken: string, device: TDevice) {
@@ -425,9 +458,12 @@ describe("AppChannel push", () => {
     await resetIdentityLinksTable();
     await DatabaseConnector.instance.database.delete(appDevicesTable);
     fcm.stop(true);
+    pushService?.stop(true);
+    pushService = undefined;
     await rm(credentialPath, { force: true });
     delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
     delete Bun.env.BELLACLAW_FCM_URL;
+    delete Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
     reset();
   });
 
@@ -675,6 +711,86 @@ describe("AppChannel push", () => {
       ),
     ).toEqual(["phone-1"]);
     expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual(["phone-1"]);
+  });
+
+  test("a Web Push device gets the encrypted push POSTed to its endpoint with a VAPID JWT for the endpoint's origin, with no FCM credential", async () => {
+    delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
+    const endpoint = startPushService(201);
+    await start("Here is your answer");
+    const browser = await createDevice();
+    await subscribe("browser-1", endpoint, browser);
+
+    await ask(EMessagePlatform.App, "What now?");
+
+    const row = await lastAssistantRow();
+    expect(received).toHaveLength(1);
+    const [{ request, body }] = received as [{ request: Request; body: Uint8Array }];
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/push/subscription-1");
+    expect(request.headers.get("Content-Encoding")).toBe("aes128gcm");
+    expect(request.headers.get("TTL")).toBe("86400");
+
+    // vapid t=<JWT>, k=<the public key the internal API hands out>
+    const match = /^vapid t=([^,]+), k=(.+)$/.exec(request.headers.get("Authorization") ?? "");
+    expect(match?.[2]).toBe(AppChannel.instance.vapidPublicKey() ?? "none");
+    const [header, claims, signature] = (match?.[1] ?? "").split(".");
+    const vapidKey = await crypto.subtle.importKey(
+      "raw",
+      Buffer.from(match?.[2] ?? "", "base64url"),
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["verify"],
+    );
+    expect(
+      await crypto.subtle.verify(
+        { name: "ECDSA", hash: "SHA-256" },
+        vapidKey,
+        Buffer.from(signature ?? "", "base64url"),
+        Buffer.from(`${header}.${claims}`),
+      ),
+    ).toBe(true);
+    expect(JSON.parse(Buffer.from(header ?? "", "base64url").toString())).toEqual({
+      typ: "JWT",
+      alg: "ES256",
+    });
+    const jwt = JSON.parse(Buffer.from(claims ?? "", "base64url").toString());
+    expect(jwt.aud).toBe(new URL(endpoint).origin);
+    expect(jwt.sub).toBe("https://bella.example");
+    expect(jwt.exp * 1000).toBeGreaterThan(Date.now());
+    expect(jwt.exp * 1000).toBeLessThanOrEqual(Date.now() + 24 * 3600 * 1000);
+
+    const push = SAppPush.safeParse(
+      JSON.parse(await decrypt(browser, Buffer.from(body).toString("base64url"))),
+    );
+    expect(push.data).toMatchObject({
+      conversationKey: BELLA,
+      kind: "bella",
+      messageId: row?.id ?? 0,
+      text: "Here is your answer",
+      truncated: false,
+    });
+    expect(tokenExchanges).toBe(0);
+  });
+
+  test("an endpoint the push service answers 410 for unregisters its browser; the account's FCM device still rings", async () => {
+    const endpoint = startPushService(410);
+    await start("Reply");
+    const phone = await createDevice();
+    const browser = await createDevice();
+    await register("phone-1", "fcm-token-1", phone);
+    await subscribe("browser-1", endpoint, browser);
+
+    await reminder("Stretch");
+
+    expect(received).toHaveLength(1);
+    expect((await pushesOf(phone)).map((push) => push.text)).toEqual(["Stretch"]);
+    expect(
+      (await DatabaseConnector.instance.database.select().from(appDevicesTable)).map(
+        (device) => device.id,
+      ),
+    ).toEqual(["phone-1"]);
+    expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual(["phone-1"]);
+    expect(await eventsOf([EEventType.EventDeadLettered])).toEqual([]);
   });
 
   test("without a credential nothing is sent and the change is acked", async () => {

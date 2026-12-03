@@ -1,7 +1,26 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+import { z } from "zod";
+import { EPushResult } from "./fcm";
+
 // NOTE: Web Push message encryption (RFC 8291) with the aes128gcm content coding (RFC 8188), as
 // one record for one device, on the platform's WebCrypto
 const RECORD_SIZE = 4096;
+// a VAPID JWT's lifetime; RFC 8292 allows at most 24 hours
+const TOKEN_LIFETIME_S = 12 * 3600;
+// how long the push service keeps a message for a device that is offline: a day, as a
+// notification older than that is stale and the message waits in history anyway
+const TTL_S = 86_400;
+const REQUEST_TIMEOUT_MS = 10_000;
 const encoder = new TextEncoder();
+
+const SVapidKey = z.object({
+  kty: z.literal("EC"),
+  crv: z.literal("P-256"),
+  x: z.string(),
+  y: z.string(),
+  d: z.string(),
+});
 
 async function hkdf(
   salt: Uint8Array<ArrayBuffer>,
@@ -28,7 +47,7 @@ export async function encryptWebPush(
   authSecret: string,
   sender: CryptoKeyPair,
   salt: Uint8Array<ArrayBuffer>,
-): Promise<Uint8Array> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const devicePublic = Buffer.from(publicKey, "base64url");
   const deviceKey = await crypto.subtle.importKey(
     "raw",
@@ -63,22 +82,115 @@ export async function encryptWebPush(
   return Buffer.concat([salt, header, senderPublic, new Uint8Array(record)]);
 }
 
-// The plaintext encrypted for one device with a new key pair and salt, base64url
+// The plaintext encrypted for one device with a new key pair and salt
 export async function encryptForDevice(
   plaintext: string,
   publicKey: string,
   authSecret: string,
-): Promise<string> {
+): Promise<Uint8Array<ArrayBuffer>> {
   const sender = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
     "deriveBits",
   ]);
-  const body = await encryptWebPush(
+  return encryptWebPush(
     encoder.encode(plaintext),
     publicKey,
     authSecret,
     sender,
     crypto.getRandomValues(new Uint8Array(16)),
   );
+}
 
-  return Buffer.from(body).toString("base64url");
+// NOTE: Web Push delivery (RFC 8030) to a browser's endpoint, with VAPID (RFC 8292): a JWT signed
+// with the assistant's P-256 key names the endpoint's origin. The key is kept in one file as a
+// private JWK; a new key would invalidate every browser's subscription
+export class WebPushClient {
+  private constructor(
+    private signingKey: CryptoKey,
+    public readonly publicKey: string,
+    private subject: string,
+  ) {}
+
+  // path: the VAPID key file, created with a new key when missing; subject: the JWT's sub, an
+  // https URL. Throws when the file is not such a key
+  public static async load(path: string, subject: string): Promise<WebPushClient> {
+    if (!(await Bun.file(path).exists())) {
+      const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+        "sign",
+      ]);
+      await mkdir(dirname(path), { recursive: true });
+      // "wx": an existing key is never replaced
+      await writeFile(path, JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)), {
+        mode: 0o600,
+        flag: "wx",
+      });
+    }
+
+    const parsed = SVapidKey.safeParse(await Bun.file(path).json());
+
+    if (!parsed.success) {
+      throw new Error("The file is not a VAPID key");
+    }
+
+    const { x, y, d } = parsed.data;
+    const signingKey = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "EC", crv: "P-256", x, y, d },
+      { name: "ECDSA", namedCurve: "P-256" },
+      false,
+      ["sign"],
+    );
+    const publicKey = Buffer.concat([
+      Uint8Array.of(4),
+      Buffer.from(x, "base64url"),
+      Buffer.from(y, "base64url"),
+    ]).toString("base64url");
+
+    return new WebPushClient(signingKey, publicKey, subject);
+  }
+
+  // The aes128gcm body POSTed to the endpoint, following no redirect. Throws on any failure but an
+  // endpoint the push service no longer knows (404 or 410)
+  public async send(endpoint: string, body: Uint8Array<ArrayBuffer>): Promise<EPushResult> {
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: await this.authorization(endpoint),
+        "Content-Encoding": "aes128gcm",
+        "Content-Type": "application/octet-stream",
+        TTL: String(TTL_S),
+      },
+      body,
+      redirect: "manual",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (response.status === 404 || response.status === 410) {
+      return EPushResult.Unregistered;
+    }
+
+    // NOTE: the answer's text is never kept
+    if (!response.ok) {
+      throw new Error(`The push service answered HTTP ${response.status}`);
+    }
+
+    return EPushResult.Sent;
+  }
+
+  private async authorization(endpoint: string): Promise<string> {
+    const header = Buffer.from(JSON.stringify({ typ: "JWT", alg: "ES256" })).toString("base64url");
+    const claims = Buffer.from(
+      JSON.stringify({
+        aud: new URL(endpoint).origin,
+        exp: Math.floor(Date.now() / 1000) + TOKEN_LIFETIME_S,
+        sub: this.subject,
+      }),
+    ).toString("base64url");
+    const signature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      this.signingKey,
+      encoder.encode(`${header}.${claims}`),
+    );
+
+    return `vapid t=${header}.${claims}.${Buffer.from(signature).toString("base64url")}, k=${this.publicKey}`;
+  }
 }
