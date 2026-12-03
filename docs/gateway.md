@@ -100,12 +100,13 @@ Device, for notifications:
 - `PUT /api/device` with `{ fcmToken, publicKey, authSecret }`: registers the session's device for
   the signed-in account and answers `{ ok: true }`. `fcmToken` is its FCM registration token (at
   most 4096 characters); `publicKey` (the P-256 public key, 65 bytes uncompressed, a point on the
-  curve) and `authSecret` (16 bytes) are the RFC 8291 key material, base64url. A browser registers
-  its push subscription instead, `{ endpoint, publicKey, authSecret }`, with the subscription's
-  `p256dh` and `auth` as the keys. The endpoint must be an `https` URL on `fcm.googleapis.com`, a
-  host ending in `.push.apple.com` or `updates.push.services.mozilla.com`; any other is refused
-  with 400. Registering again replaces the token or endpoint and the keys, as after a refreshed
-  FCM token. Only an app session has a device; the web client gets 403.
+  curve) and `authSecret` (16 bytes) are the RFC 8291 key material, base64url. Registering again
+  replaces the token and keys, as after a refreshed FCM token. Only an app session has a device;
+  the web client gets 403.
+- The assistant's device route also takes `{ endpoint, publicKey, authSecret }`, a browser's push
+  subscription with its `p256dh` and `auth` as the keys. The endpoint must be an `https` URL on
+  `fcm.googleapis.com`, a host ending in `.push.apple.com` or `updates.push.services.mozilla.com`;
+  any other is refused with 400.
 - `DELETE /api/device`: unregisters it and answers `{ ok: true }`; 404 when it is not registered.
   The web client gets 403.
 - Logout unregisters the session's device before it ends the session; when the assistant cannot
@@ -130,7 +131,7 @@ browser when it has a gateway public URL; see [Configuration](configuration.md#p
   the payload encrypted for that one device with RFC 8291 (`aes128gcm`, one record), base64url.
   Nothing else in the message is readable.
 - A Web Push message (RFC 8030) is that encrypted body, POSTed to the browser's endpoint with
-  `Content-Encoding: aes128gcm`, `TTL: 86400` and a VAPID `Authorization` (RFC 8292): a JWT for
+  `Content-Encoding: aes128gcm`, `TTL: 86400`, `Urgency: high` and a VAPID `Authorization` (RFC 8292): a JWT for
   the endpoint's origin whose `sub` is the gateway's public URL. The send follows no redirect.
 - The VAPID public key, for a browser's subscribe: `GET /internal/push/vapid-public-key` on the
   internal listener answers `{ publicKey }`, an uncompressed P-256 point, base64url; 503 while

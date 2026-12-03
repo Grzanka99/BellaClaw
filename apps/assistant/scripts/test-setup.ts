@@ -12,7 +12,7 @@ Bun.env.BELLACLAW_AI_CREDENTIALS_PATH = join(
 // tests that push start their own fake FCM
 delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
 delete Bun.env.BELLACLAW_FCM_URL;
-// a VAPID key never lands in the repository's .secrets
+// tests keep their VAPID key in a temporary file, out of the repository's .secrets
 Bun.env.BELLACLAW_VAPID_KEY_PATH = join(
   tmpdir(),
   `bellaclaw-test-vapid-key-${crypto.randomUUID()}.json`,

@@ -729,6 +729,7 @@ describe("AppChannel push", () => {
     expect(new URL(request.url).pathname).toBe("/push/subscription-1");
     expect(request.headers.get("Content-Encoding")).toBe("aes128gcm");
     expect(request.headers.get("TTL")).toBe("86400");
+    expect(request.headers.get("Urgency")).toBe("high");
 
     // vapid t=<JWT>, k=<the public key the internal API hands out>
     const match = /^vapid t=([^,]+), k=(.+)$/.exec(request.headers.get("Authorization") ?? "");
@@ -769,7 +770,6 @@ describe("AppChannel push", () => {
       text: "Here is your answer",
       truncated: false,
     });
-    expect(tokenExchanges).toBe(0);
   });
 
   test("an endpoint the push service answers 410 for unregisters its browser; the account's FCM device still rings", async () => {

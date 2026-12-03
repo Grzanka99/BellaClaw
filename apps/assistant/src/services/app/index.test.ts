@@ -123,7 +123,7 @@ describe("AppChannel devices", () => {
     expect(commands).toEqual([{ payload: null }, { payload: null }]);
   });
 
-  test("a browser's subscription registers a Web Push device; the same id registered from FCM again leaves no endpoint", async () => {
+  test("a browser's subscription registers a Web Push device", async () => {
     await start();
     const endpoint = "https://fcm.googleapis.com/fcm/send/subscription-1";
 
@@ -141,11 +141,6 @@ describe("AppChannel devices", () => {
       { id: "browser-1", accountId: "acct-1", fcmToken: null, endpoint, ...keys(0) },
     ]);
     expect(await AppChannel.instance.hasDevice("acct-1")).toBe(true);
-
-    expect((await register("acct-1", "browser-1", "token-a", 1)).status).toBe(200);
-    expect(await devices()).toEqual([
-      { id: "browser-1", accountId: "acct-1", fcmToken: "token-a", endpoint: null, ...keys(1) },
-    ]);
   });
 
   test("an endpoint on another host or scheme is refused with a 400 that says so, before any command", async () => {

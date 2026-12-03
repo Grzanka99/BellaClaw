@@ -118,10 +118,8 @@ export class WebPushClient {
         "sign",
       ]);
       await mkdir(dirname(path), { recursive: true });
-      // "wx": an existing key is never replaced
       await writeFile(path, JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)), {
         mode: 0o600,
-        flag: "wx",
       });
     }
 
@@ -158,6 +156,8 @@ export class WebPushClient {
         "Content-Encoding": "aes128gcm",
         "Content-Type": "application/octet-stream",
         TTL: String(TTL_S),
+        // as Android's HIGH priority: a phone in Doze shows it at once
+        Urgency: "high",
       },
       body,
       redirect: "manual",

@@ -155,9 +155,9 @@ See [Gateway](gateway.md).
 
 Only the assistant reads them. Compose sets the path to
 `/app/.secrets/fcm-service-account.json`, so the key goes to `.secrets/fcm-service-account.json`;
-the gateway and log-viewer containers get neither the variable nor the `.secrets` mount.
+the gateway and log-viewer containers get none of these variables and no `.secrets` mount.
 
 FCM push reaches the Android app and needs the FCM credential. Web Push reaches browsers and needs
-`BELLACLAW_GATEWAY_PUBLIC_URL`, which signs each message as its sender. Keep the VAPID key file: a
+`BELLACLAW_GATEWAY_PUBLIC_URL`, which names the sender in each message's VAPID JWT. Keep the VAPID key file: a
 new key ends every browser's subscription. The assistant logs at boot whether each is on. See
 [Gateway](gateway.md#the-app).
