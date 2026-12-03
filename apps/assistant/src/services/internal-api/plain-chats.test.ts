@@ -373,6 +373,10 @@ test("a plain chat's failed turn answers the failure reply and leaves the accoun
     expect(await eventsOf(EEventType.AiAuthDiagnoseRequested)).toEqual([]);
     expect((await history(chat)).map((row) => [row.author, row.text])).toEqual([
       ["user", "Hello"],
+      [
+        "assistant",
+        "This turn failed before it finished, and the user got an error message instead of a reply.",
+      ],
       ["assistant", "Something went wrong."],
     ]);
   } finally {
