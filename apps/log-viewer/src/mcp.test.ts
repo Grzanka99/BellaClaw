@@ -128,7 +128,7 @@ describe("behavior log MCP server", () => {
 
     const result = await client?.callTool({
       name: "recent_failures",
-      arguments: {},
+      arguments: { chatId: "discord:missing-chat" },
     });
 
     expect(result?.isError).toBe(true);

@@ -239,15 +239,15 @@ can match the masked log IDs. Compose forwards it to the viewer.
 
 The server reuses the read-only `@bellaclaw/behavior-logs` reader. Its operations are:
 
-- `recent_failures`: failed operations or error-level events, default last hour.
+- `recent_failures`: the current chat's failed operations or error-level events, default last hour.
 - `latest_turn_latency`: the latest completed conversational turn and its event timeline.
 - `cache_hit_rate`: the previous ten completed user turns for the current chat, including
   specialist model calls. It reports totals and usage coverage. The rate is
   `100 × sum(cacheRead) / sum(inputTokens)`, not an average of percentages.
 - `logs://schema`, `logs://turn/{turnId}`, and the `diagnose-turn` prompt.
 
-The default connector injects `chatId` and `excludeTurnId` into tools. This is a query convenience,
-not an additional access restriction. Current diagnostic work is excluded from its own results.
+The default connector injects `chatId` and `excludeTurnId` into tools, so through the assistant each
+owner sees only their own chat's events. The endpoint itself has no such restriction. Current diagnostic work is excluded from its own results.
 Overlapping model, tool and delegation durations must not be added together. Provider-internal
 latency cannot be explained beyond what the recorded spans measure.
 

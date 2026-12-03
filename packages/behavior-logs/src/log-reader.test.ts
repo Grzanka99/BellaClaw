@@ -166,8 +166,14 @@ describe("LogReader diagnostics", () => {
     await context.reader.close();
   });
 
-  test("finds false-success and error-bearing failures while honoring the excluded turn", async () => {
+  test("finds the chat's false-success and error-bearing failures while honoring the excluded turn", async () => {
     const context = createContext();
+    context.logger.record({
+      trace: { turnId: "other-chat", chatId: "discord:other-chat", platform: "discord" },
+      event: "tool.completed",
+      component: "tools",
+      success: false,
+    });
     context.logger.record({
       trace: { turnId: "false", chatId: context.chatId, platform: "discord" },
       event: "tool.completed",
@@ -190,6 +196,7 @@ describe("LogReader diagnostics", () => {
     await context.logger.close();
 
     const result = await context.reader.readRecentFailures({
+      chatId: context.chatId,
       sinceMs: Date.now() - 60_000,
       limit: 50,
       excludeTurnId: "excluded",
@@ -244,6 +251,7 @@ describe("LogReader diagnostics", () => {
       excludeTurnId: "diagnostic",
     });
     const failures = await context.reader.readRecentFailures({
+      chatId: context.chatId,
       sinceMs: Date.now() - 60_000,
       limit: 50,
       excludeTurnId: "diagnostic",

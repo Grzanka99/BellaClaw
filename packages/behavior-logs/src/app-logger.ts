@@ -21,6 +21,7 @@ type TAppLoggerOptions = {
 };
 
 const SCHEMA_VERSION = 1;
+const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 export class AppLogger {
   private static _instance: TOption<AppLogger>;
@@ -131,6 +132,8 @@ export class AppLogger {
 
     this.ensureDatabaseDirectory();
     this.db = new Database(this.dbPath, { create: true, readwrite: true });
+    // waits out the viewer's read lock instead of dropping the event
+    this.db.exec("PRAGMA busy_timeout = 5000");
 
     return this.db;
   }
@@ -194,6 +197,14 @@ export class AppLogger {
         searchableText
       );
     `);
+
+    const cutoff = Date.now() - RETENTION_MS;
+    db.transaction(() => {
+      db.query(
+        "DELETE FROM app_event_logs_fts WHERE rowid IN (SELECT id FROM app_event_logs WHERE createdAt < ?)",
+      ).run(cutoff);
+      db.query("DELETE FROM app_event_logs WHERE createdAt < ?").run(cutoff);
+    })();
 
     this.initialized = true;
   }
