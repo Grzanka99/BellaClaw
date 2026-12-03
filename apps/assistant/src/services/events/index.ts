@@ -404,6 +404,12 @@ export class EventBus {
     });
 
     this.sweeper = setInterval(() => {
+      // a replaced bus (tests reset the singleton) must not dispatch through its old subscriptions
+      if (EventBus._instance !== this) {
+        clearInterval(this.sweeper);
+        return;
+      }
+
       this.sweep().catch((error) => {
         this.logger.error(`Sweep failed: ${error}`);
       });
