@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import {
   cronEngineJobsTable,
   ECronFinishedReason,
@@ -368,6 +368,25 @@ describe("CronScheduler", () => {
       ECronJobStatus.Completed,
       ECronJobStatus.Active,
     ]);
+  });
+
+  test("a one-time fire that fails fires again while the job is due", async () => {
+    const id = await insertOneTimeJob("medicine", "scope-a", new Date(Date.now() - 1_000));
+    Object.assign(scheduler, { fireRetryMs: 10 });
+    const conversationKeyOf = spyOn(IdentityService.instance, "conversationKeyOf");
+    conversationKeyOf.mockRejectedValueOnce(new Error("database is locked"));
+
+    try {
+      await fireJob(scheduler, id);
+      expect(fired).toEqual([]);
+
+      const ctx = await firstFire.promise;
+
+      expect(ctx.name).toBe("medicine");
+      expect(await getActive(scheduler, "medicine", "scope-a")).toBeUndefined();
+    } finally {
+      conversationKeyOf.mockRestore();
+    }
   });
 
   test("future one-time timer fires without polling", async () => {

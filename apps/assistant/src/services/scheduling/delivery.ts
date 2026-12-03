@@ -6,7 +6,7 @@ import { AgentHarness } from "../ai/agent-harness";
 import { LlmClient } from "../ai/llm";
 import { logHandlerStarted, startHandlerSpan, type THandlerSpan } from "../app-logger/operations";
 import { AUTOMATION_RUN_TIMEOUT_MS, EAutomationRunMode } from "../automation/runner";
-import { ESubscriptionMode, EventBus, type TEventContext } from "../events";
+import { CommandTimeoutError, ESubscriptionMode, EventBus, type TEventContext } from "../events";
 import type {
   TAutomationRunReport,
   TCronFiredPayload,
@@ -34,8 +34,8 @@ export class ScheduledDelivery {
   private logger: TLogger = createLogger("SCHEDULING");
   private ai = AgentHarness.instance;
   private llm = LlmClient.instance;
-  // end of the last heavy run per lane key (scope|name)
-  private lastRunEndedAt = new Map<string, number>();
+  // the last heavy run per lane key (scope|name): its fire and when it ended
+  private lastRun = new Map<string, { eventId: string; endedAt: number }>();
 
   private constructor() {}
 
@@ -52,7 +52,8 @@ export class ScheduledDelivery {
       consumer: "scheduling",
       type: EEventType.CronFired,
       mode: ESubscriptionMode.Durable,
-      backoffMs: [],
+      // a retried task sends its fallback, and a retried automation run reuses its stored report
+      backoffMs: [1_000, 5_000, 30_000],
       handler: (event, ctx) => this.handleCronFire(event, ctx),
     });
   }
@@ -92,10 +93,14 @@ export class ScheduledDelivery {
     if (job.content.kind === "task" || job.automationIds.length > 0) {
       // NOTE: accepted risk: keyed by scope|name, so a run that outlasts its interval can overlap
       // the next fire once when a link re-keys the job mid-run
-      const previousEnd = this.lastRunEndedAt.get(event.key);
+      const previous = this.lastRun.get(event.key);
 
-      // fired while the previous run of this job was still going
-      if (previousEnd !== undefined && event.occurredAt < previousEnd) {
+      // fired while the previous run of this job was still going; a retry of that fire runs
+      if (
+        previous !== undefined &&
+        previous.eventId !== event.id &&
+        event.occurredAt < previous.endedAt
+      ) {
         this.logger.warning(`handleCronFire: task "${job.name}" is already running, skipping`);
         span.ok("task overlap skipped", 0);
         return;
@@ -126,7 +131,7 @@ export class ScheduledDelivery {
           ctx,
         );
       } finally {
-        this.lastRunEndedAt.set(event.key, Date.now());
+        this.lastRun.set(event.key, { eventId: event.id, endedAt: Date.now() });
       }
     } else {
       messages = await this.createCronMessages(
@@ -191,24 +196,39 @@ export class ScheduledDelivery {
           this.ai,
           ctx,
           async (automation, options) => {
-            const completed = await ctx.request(
-              EEventType.AutomationRunRequested,
-              {
-                scope: job.scope,
-                automationId: automation.id,
-                mode: EAutomationRunMode.Cron,
-                timezone: options.timezone,
-              },
-              {
-                outcome: EEventType.AutomationRunCompleted,
-                // a replayed fire gets the stored report of a finished run
-                step: String(automation.id),
-                key: job.scope,
-                timeoutMs: AUTOMATION_RUN_TIMEOUT_MS,
-              },
-            );
+            // NOTE: the run can queue on the owner's lane behind other jobs' runs and still commit
+            // its state later, so a timeout waits again for the same command. The sandbox bounds
+            // the run itself, and a dead command answers with command.rejected
+            for (;;) {
+              try {
+                const completed = await ctx.request(
+                  EEventType.AutomationRunRequested,
+                  {
+                    scope: job.scope,
+                    automationId: automation.id,
+                    mode: EAutomationRunMode.Cron,
+                    timezone: options.timezone,
+                  },
+                  {
+                    outcome: EEventType.AutomationRunCompleted,
+                    // a replayed fire gets the stored report of a finished run
+                    step: String(automation.id),
+                    key: job.scope,
+                    timeoutMs: AUTOMATION_RUN_TIMEOUT_MS,
+                  },
+                );
 
-            return completed.payload.report;
+                return completed.payload.report;
+              } catch (error) {
+                if (!(error instanceof CommandTimeoutError)) {
+                  throw error;
+                }
+
+                this.logger.info(
+                  `handleCronFire: automation "${automation.name}" of job "${job.name}" has not answered yet, waiting again`,
+                );
+              }
+            }
           },
           trace,
         );

@@ -13,9 +13,10 @@ import { EAutomationRunMode, EAutomationRunOutcome } from "../automation/runner"
 import { conversationMessages, type TConversation } from "../conversation/types";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
-import { EventBus } from "../events";
+import { CommandTimeoutError, EventBus } from "../events";
 import type { TCronFiredPayload } from "../events/catalog";
 import { testMessageOrigin } from "../events/test-utils";
+import { IdentityService } from "../identity";
 import { Memory } from "../memory";
 import { MessageHandler } from "../message-handler";
 import { scriptedReply } from "../message-handler/test-utils";
@@ -383,6 +384,22 @@ describe("ScheduledDelivery", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  test("retries a reminder whose first attempt failed", async () => {
+    const { sendText } = setupAutomationDelivery();
+    const resolve = spyOn(IdentityService.instance, "resolve");
+    resolve.mockRejectedValueOnce(new Error("database is locked"));
+
+    try {
+      await fire(cron({ content: { kind: "text", text: "Take medicine." } }));
+      await EventBus.instance.idle();
+    } finally {
+      resolve.mockRestore();
+    }
+
+    expect(sendText).toHaveBeenCalledTimes(1);
+    expect(sendText).toHaveBeenCalledWith("+100", "Take medicine.");
+  });
+
   test("names the sender of a reminder someone else made, whatever the text", async () => {
     const { sendText, internals } = setupAutomationDelivery();
     internals.llm = { completeText: mock(async () => "Kup dziś kwiaty.") };
@@ -623,6 +640,37 @@ describe("ScheduledDelivery", () => {
       expect(sendText).toHaveBeenCalledWith(chatId, "stored run");
       expect((await AutomationService.instance.get(scope, "counter"))?.state).toBeNull();
       expect(await eventsOf(EEventType.AutomationRunCompleted)).toHaveLength(1);
+    });
+
+    test("sends the output of a run that answers after its wait timed out", async () => {
+      const feed = await saveAutomation(
+        scope,
+        "feed",
+        "export default async () => ({ kind: 'text', text: 'New post', state: { seen: 1 } })",
+      );
+      const { sendText } = setupAutomationDelivery();
+      const bus = EventBus.instance as unknown as {
+        waitFor: (causationId: string, type: EEventType, timeoutMs: number) => Promise<unknown>;
+      };
+      const waitFor = bus.waitFor.bind(bus);
+      let timedOut = false;
+      // the first wait ends while the run is still queued on the owner's lane
+      bus.waitFor = async (causationId, type, timeoutMs) => {
+        if (type === EEventType.AutomationRunCompleted && !timedOut) {
+          timedOut = true;
+          throw new CommandTimeoutError("No automation.run.completed within 60000 ms");
+        }
+
+        return waitFor(causationId, type, timeoutMs);
+      };
+
+      await fire(cron({ scope, content: { kind: "automations" }, automationIds: [feed.id] }));
+      await EventBus.instance.idle();
+
+      expect(timedOut).toBe(true);
+      expect(sendText).toHaveBeenCalledTimes(1);
+      expect(sendText).toHaveBeenCalledWith(chatId, "New post");
+      expect(await eventsOf(EEventType.AutomationRunRequested)).toHaveLength(1);
     });
 
     test("sends nothing when no automation returns text", async () => {
