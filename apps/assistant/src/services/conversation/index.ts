@@ -482,8 +482,6 @@ export class ConversationStore {
     const start = entries.length;
     const pending = messages.slice(start);
     const rows: TInsertMemory[] = [];
-    // the messages of rows, in order
-    const inserted: Message[] = [];
     for (const [index, message] of pending.entries()) {
       if (index === 0) {
         const updated = await db
@@ -513,7 +511,6 @@ export class ConversationStore {
           clientMessageId: steeredRow.clientMessageId,
           attachments,
         });
-        inserted.push(message);
         continue;
       }
       let kind: TSelectMemory["kind"] = "tool";
@@ -542,7 +539,6 @@ export class ConversationStore {
         createdAt: new Date(message.timestamp),
         steps: storedSteps,
       });
-      inserted.push(message);
     }
     // NOTE: one statement for all of the turn's rows: Turso ends an interactive transaction after
     // 5 s, and a round trip per row outlasts that on a long turn. Ids rise in insertion order
@@ -550,7 +546,7 @@ export class ConversationStore {
       const ids = (await db.insert(memoriesTable).values(rows).returning({ id: memoriesTable.id }))
         .map((row) => row.id)
         .toSorted((left, right) => left - right);
-      for (const [index, message] of inserted.entries()) {
+      for (const [index, message] of pending.slice(1).entries()) {
         const id = ids[index];
         if (id === undefined) {
           throw new Error("A conversation row was not saved");

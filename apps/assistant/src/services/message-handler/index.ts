@@ -1076,8 +1076,10 @@ function endedWith(messages: Message[], note: string): Message[] {
   const last = ended.at(-1);
 
   if (last?.role === "assistant") {
+    // the provider's error text stays out of the stored history
+    const { errorMessage: _errorMessage, ...kept } = last;
     ended[ended.length - 1] = {
-      ...last,
+      ...kept,
       content: [{ type: "text", text: note }],
       stopReason: "stop",
     };
