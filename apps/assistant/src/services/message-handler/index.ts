@@ -785,9 +785,9 @@ export class MessageHandler {
         }
 
         // NOTE: a failed run keeps what it did, as a stopped one does: its rows and steps are
-        // stored, so the model knows which tool calls ran, and its last message becomes a note that
-        // it failed. The messages it took in are stored with it, so their requests do not run it
-        // again
+        // stored, so the model knows which tool calls ran, and its last message, when the
+        // assistant's, becomes a note that it failed. The messages it took in are stored with it,
+        // so their requests do not run it again
         const ran = aiRes;
         let steered: TMainAgentRunResult["steered"] = [];
         if (ran !== undefined) {
@@ -1069,8 +1069,8 @@ function createCurrentTimeContext(settings: TConfigRecord, now: Date) {
   ].join("\n");
 }
 
-// a turn's messages with its last assistant message, which a stopped or failed run never ended
-// and the model is never sent, replaced by a note on how the turn ended
+// a turn's messages with its last message, when it is an assistant message that a stopped or
+// failed run never ended and the model is never sent, replaced by a note on how the turn ended
 function endedWith(messages: Message[], note: string): Message[] {
   const ended = [...messages];
   const last = ended.at(-1);
