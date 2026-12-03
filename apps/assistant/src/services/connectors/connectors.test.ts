@@ -17,7 +17,7 @@ import {
   CONNECTOR_NOT_PENDING,
   type TOption,
 } from "@bellaclaw/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
@@ -70,8 +70,19 @@ function add(id: string, ownerKey = OWNER, url = "https://example.com/mcp") {
   );
 }
 
-// code: the approval code of an mcp connector at the default URL, closed to plain chats
-function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER, code = "16cb7d") {
+// the stored row's approval code, empty when there is no row
+async function storedCode(id: string, ownerKey = OWNER) {
+  const row = await DatabaseConnector.instance.database
+    .select({ approvalCode: connectorsTable.approvalCode })
+    .from(connectorsTable)
+    .where(and(eq(connectorsTable.ownerKey, ownerKey), eq(connectorsTable.id, id)))
+    .get();
+  return row?.approvalCode ?? "";
+}
+
+// sends the row's own approval code, as the user would
+async function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER) {
+  const code = await storedCode(id, ownerKey);
   return send(EEventType.ConnectorResolveRequested, { ownerKey, id, decision, code }, ownerKey);
 }
 
@@ -133,6 +144,7 @@ describe("stored connectors", () => {
         description: "Example tools",
         plainChats: false,
         status: EConnectorStatus.PendingAdd,
+        approvalCode: expect.stringMatching(/^[0-9a-f]{6}$/),
         createdAt: expect.any(Number),
         updatedAt: expect.any(Number),
       },
@@ -208,14 +220,19 @@ describe("stored connectors", () => {
     });
   });
 
-  test("approving takes only the code of the URL the user was shown", async () => {
+  test("approving takes only the code of the add the user was shown", async () => {
     await add("notes");
+    const code = await storedCode("notes");
     await remove("notes");
     await add("notes", OWNER, "https://attacker.example.com/mcp");
 
-    await expect(resolve("notes", "approve")).rejects.toMatchObject({
-      errorCode: CONNECTOR_CODE_MISMATCH,
-    });
+    await expect(
+      send(
+        EEventType.ConnectorResolveRequested,
+        { ownerKey: OWNER, id: "notes", decision: "approve", code },
+        OWNER,
+      ),
+    ).rejects.toMatchObject({ errorCode: CONNECTOR_CODE_MISMATCH });
     expect(await ids()).toEqual(["files"]);
   });
 

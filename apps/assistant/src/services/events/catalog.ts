@@ -633,7 +633,8 @@ const SConnectorResolveRequested = z
   })
   .strict();
 
-// a stored connector after a change; dates as epoch ms
+// a stored connector after a change; approvalCode: the code of its pending add or removal, empty
+// while active; dates as epoch ms
 const SConnectorState = z
   .object({
     kind: z.enum(EConnectorKind),
@@ -641,6 +642,7 @@ const SConnectorState = z
     description: z.string(),
     plainChats: z.boolean(),
     status: z.enum(EConnectorStatus),
+    approvalCode: z.string(),
     createdAt: z.number().int(),
     updatedAt: z.number().int(),
   })

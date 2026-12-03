@@ -48,6 +48,7 @@ describe("remove-connector", () => {
           description: "Personal notes",
           plainChats: false,
           status: EConnectorStatus.PendingRemoval,
+          approvalCode: "1af9ad",
           createdAt: 1,
           updatedAt: 2,
         },

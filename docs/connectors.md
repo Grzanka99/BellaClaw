@@ -64,8 +64,8 @@ that too. You approve with a chat command you send yourself:
 
 `list` shows each of your added connectors with its kind (`mcp` or `utcp`), status, whether plain
 chats may use it, its URL and description, and a pending one's code, written by the command
-itself rather than the model, so check it before approving. The code names the connector's kind,
-URL and plain-chats access: a code for one URL never approves another. `approve` checks a pending
+itself rather than the model, so check it before approving. Each pending add or removal gets a new
+random code, so a code you were shown never approves another request. `approve` checks a pending
 add's server once, then makes it active and says how many tools it offers or which command gives
 its credentials; a server that cannot be reached stays pending. `approve` also completes a pending
 removal; `reject` drops a pending add or keeps a connector that was pending removal. `plain` opens

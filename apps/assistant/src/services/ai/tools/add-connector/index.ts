@@ -1,8 +1,8 @@
 import { EConnectorKind, EConnectorStatus, EEventType } from "@bellaclaw/database";
 import { CONNECTOR_EXISTS } from "@bellaclaw/shared";
 import { bool, obj, oneOf, opt, str } from "@earendil-works/pi-schema";
-import { approvalCode } from "../../../connectors";
 import { CommandRejectedError } from "../../../events";
+import type { TEvent } from "../../../events/catalog";
 import { defineTool, requireChatId, ToolError } from "../define-tool";
 import instructions from "./instructions.xml" with { type: "text" };
 
@@ -42,8 +42,10 @@ export const addConnector = defineTool({
   execute: async (context, args) => {
     const ownerKey = requireChatId(context.ownerKey);
     const plainChats = args.plainChats ?? false;
+    let changed: TEvent<EEventType.ConnectorsChanged>;
+
     try {
-      await context.events.request(
+      changed = await context.events.request(
         EEventType.ConnectorAddRequested,
         {
           ownerKey,
@@ -71,10 +73,14 @@ export const addConnector = defineTool({
       throw error;
     }
 
+    if (changed.payload.connector === null) {
+      throw new Error(`Connector ${args.id} is gone`);
+    }
+
     return {
       id: args.id,
       status: EConnectorStatus.PendingAdd,
-      approvalCommand: `!connector approve ${args.id} ${approvalCode({ kind: args.kind, url: args.url, plainChats })}`,
+      approvalCommand: `!connector approve ${args.id} ${changed.payload.connector.approvalCode}`,
       rejectCommand: `!connector reject ${args.id}`,
     };
   },

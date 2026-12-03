@@ -7,7 +7,7 @@ import {
   type TCommandTone,
   type TOption,
 } from "@bellaclaw/shared";
-import { approvalCode, ConnectorService, type TConnectorProbe } from "../connectors";
+import { ConnectorService, type TConnectorProbe } from "../connectors";
 import { ConnectorUrlError } from "../connectors/types";
 import { CommandRejectedError } from "../events";
 import type { TEvent } from "../events/catalog";
@@ -64,7 +64,7 @@ export const connectorCommand: TCommand = {
           }
 
           if (row.status !== EConnectorStatus.Active) {
-            access = `${access}, code ${approvalCode(row)}`;
+            access = `${access}, code ${row.approvalCode}`;
           }
 
           return `- ${row.id} (${row.kind}, ${STATUS_TEXT[row.status]}${access}): ${row.url} — ${row.description}`;
@@ -86,7 +86,7 @@ export const connectorCommand: TCommand = {
               access = "open to plain chats";
             }
 
-            detail = `${row.url} (${row.kind}, ${access}, code ${approvalCode(row)})`;
+            detail = `${row.url} (${row.kind}, ${access}, code ${row.approvalCode})`;
           }
 
           return {
@@ -158,7 +158,7 @@ export const connectorCommand: TCommand = {
       );
 
       if (row !== undefined && row.status === EConnectorStatus.PendingAdd) {
-        if (value !== approvalCode(row)) {
+        if (value !== row.approvalCode) {
           return codeMismatch(id, value);
         }
 

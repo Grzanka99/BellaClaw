@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { connectorsTable, EConnectorKind, EConnectorStatus } from "@bellaclaw/database";
+import { connectorsTable, EConnectorStatus } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
-import { approvalCode, ConnectorService } from "../../../connectors";
+import { ConnectorService } from "../../../connectors";
 import { DatabaseConnector } from "../../../database";
 import { resetEventTables } from "../../../database/test-utils";
 import { EventBus } from "../../../events";
@@ -40,7 +40,11 @@ function execute(args: unknown) {
 
 function storedRows() {
   return DatabaseConnector.instance.database
-    .select({ id: connectorsTable.id, status: connectorsTable.status })
+    .select({
+      id: connectorsTable.id,
+      status: connectorsTable.status,
+      approvalCode: connectorsTable.approvalCode,
+    })
     .from(connectorsTable);
 }
 
@@ -88,10 +92,16 @@ describe("add-connector", () => {
       expect(result?.details).toEqual({
         id: "notes",
         status: EConnectorStatus.PendingAdd,
-        approvalCommand: `!connector approve notes ${approvalCode({ kind: EConnectorKind.Mcp, url, plainChats: false })}`,
+        approvalCommand: `!connector approve notes ${(await storedRows())[0]?.approvalCode}`,
         rejectCommand: "!connector reject notes",
       });
-      expect(await storedRows()).toEqual([{ id: "notes", status: EConnectorStatus.PendingAdd }]);
+      expect(await storedRows()).toEqual([
+        {
+          id: "notes",
+          status: EConnectorStatus.PendingAdd,
+          approvalCode: expect.stringMatching(/^[0-9a-f]{6}$/),
+        },
+      ]);
       expect(requests).toBe(0);
     } finally {
       await http.stop(true);

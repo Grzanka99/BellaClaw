@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { connectorsTable, EConnectorKind, EConnectorStatus, EEventType } from "@bellaclaw/database";
 import {
   CONNECTOR_CODE_MISMATCH,
@@ -42,17 +42,10 @@ const ADAPTERS: Record<EConnectorKind, TConnectorAdapter> = {
 
 export type TStoredConnector = typeof connectorsTable.$inferSelect;
 
-// the code the user approves a pending change with. It names the kind, URL and plain-chats access,
-// so a row added again under the same id with other values does not take the user's approval
-export function approvalCode(connector: {
-  kind: EConnectorKind;
-  url: string;
-  plainChats: boolean;
-}): string {
-  return createHash("sha256")
-    .update(`${connector.kind} ${connector.plainChats} ${connector.url}`)
-    .digest("hex")
-    .slice(0, 6);
+// a new code for a pending add or removal: six hex digits, easy to type on a phone, and drawn at
+// random so a row added again under the same id cannot take the code the user was shown
+function newApprovalCode(): string {
+  return randomBytes(3).toString("hex");
 }
 
 // an expected refusal of a connector command; errorCode: undefined for invalid input
@@ -163,6 +156,7 @@ export class ConnectorService {
               description: description.trim(),
               plainChats,
               status: EConnectorStatus.PendingAdd,
+              approvalCode: newApprovalCode(),
               createdAt: now,
               updatedAt: now,
             })
@@ -221,7 +215,13 @@ export class ConnectorService {
             return row;
           }
 
-          return this.setStatus(tx, ownerKey, id, EConnectorStatus.PendingRemoval);
+          return this.setStatus(
+            tx,
+            ownerKey,
+            id,
+            EConnectorStatus.PendingRemoval,
+            newApprovalCode(),
+          );
         });
       },
     });
@@ -244,7 +244,7 @@ export class ConnectorService {
             );
           }
 
-          if (decision === "approve" && code !== approvalCode(row)) {
+          if (decision === "approve" && code !== row.approvalCode) {
             throw new ConnectorRejection(
               CONNECTOR_CODE_MISMATCH,
               `Code ${code} is not connector ${id}'s approval code`,
@@ -255,7 +255,7 @@ export class ConnectorService {
           const added = row.status === EConnectorStatus.PendingAdd;
 
           if (added === (decision === "approve")) {
-            return this.setStatus(tx, ownerKey, id, EConnectorStatus.Active);
+            return this.setStatus(tx, ownerKey, id, EConnectorStatus.Active, "");
           }
 
           await this.delete(tx, ownerKey, id);
@@ -412,6 +412,7 @@ export class ConnectorService {
             description: row.description,
             plainChats: row.plainChats,
             status: row.status,
+            approvalCode: row.approvalCode,
             createdAt: row.createdAt.getTime(),
             updatedAt: row.updatedAt.getTime(),
           };
@@ -481,10 +482,11 @@ export class ConnectorService {
     ownerKey: string,
     id: string,
     status: EConnectorStatus,
+    approvalCode: string,
   ): Promise<TOption<TStoredConnector>> {
     const [row] = await tx
       .update(connectorsTable)
-      .set({ status, updatedAt: new Date() })
+      .set({ status, approvalCode, updatedAt: new Date() })
       .where(and(eq(connectorsTable.ownerKey, ownerKey), eq(connectorsTable.id, id)))
       .returning();
     return row;

@@ -13,8 +13,8 @@
       server's protocol), url (http or https),
       description (one line saying when to use the server) and optional plainChats (true lets the
       app's plain chats use it; false when omitted).
-      Returns id, status pending_add, approvalCommand (with a code naming the kind, URL and
-      plainChats) and rejectCommand. Fails with nothing added when the id is taken.
+      Returns id, status pending_add, approvalCommand (with this request's code) and
+      rejectCommand. Fails with nothing added when the id is taken.
     </description>
   </tool>
 

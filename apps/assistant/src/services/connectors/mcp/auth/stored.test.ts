@@ -5,11 +5,12 @@ import { join } from "node:path";
 import { connectorsTable, EConnectorKind, EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { eq } from "drizzle-orm";
 import { DatabaseConnector } from "../../../database";
 import { resetEventTables } from "../../../database/test-utils";
 import { EventBus } from "../../../events";
 import { testEventRequester } from "../../../events/test-utils";
-import { approvalCode, ConnectorService } from "../..";
+import { ConnectorService } from "../..";
 import { createFixtureServer } from "../fixtures/server";
 import { beginMcpAuth, getMcpAuthStatus, saveMcpAuthToken, setupMcpAuth } from ".";
 
@@ -44,13 +45,21 @@ async function send<T extends EEventType>(
   await EventBus.instance.idle();
 }
 
+async function storedCode(id: string) {
+  const row = await DatabaseConnector.instance.database
+    .select({ approvalCode: connectorsTable.approvalCode })
+    .from(connectorsTable)
+    .where(eq(connectorsTable.id, id))
+    .get();
+  return row?.approvalCode ?? "";
+}
+
 async function addApproved(id: string) {
-  const url = `http://127.0.0.1:${server.port}/mcp`;
   await send(EEventType.ConnectorAddRequested, {
     ownerKey: OWNER,
     id,
     kind: EConnectorKind.Mcp,
-    url,
+    url: `http://127.0.0.1:${server.port}/mcp`,
     description: "Private tools",
     plainChats: false,
   });
@@ -58,7 +67,7 @@ async function addApproved(id: string) {
     ownerKey: OWNER,
     id,
     decision: "approve",
-    code: approvalCode({ kind: EConnectorKind.Mcp, url, plainChats: false }),
+    code: await storedCode(id),
   });
 }
 
@@ -175,11 +184,7 @@ test("approving the removal deletes the owner's credentials for the connector", 
     ownerKey: OWNER,
     id: "private",
     decision: "approve",
-    code: approvalCode({
-      kind: EConnectorKind.Mcp,
-      url: `http://127.0.0.1:${server.port}/mcp`,
-      plainChats: false,
-    }),
+    code: await storedCode("private"),
   });
 
   expect(JSON.parse(await readFile(join(directory, "credentials.json"), "utf8"))).toEqual({});

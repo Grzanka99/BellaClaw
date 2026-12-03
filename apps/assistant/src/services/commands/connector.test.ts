@@ -12,7 +12,7 @@ import {
 import type { TOption } from "@bellaclaw/shared";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { asc, eq } from "drizzle-orm";
-import { approvalCode, ConnectorService } from "../connectors";
+import { ConnectorService } from "../connectors";
 import { loadConnectors } from "../connectors/config";
 import { createFixtureServer } from "../connectors/mcp/fixtures/server";
 import { DatabaseConnector } from "../database";
@@ -61,6 +61,7 @@ async function store(
   status: EConnectorStatus,
   createdAt: number,
   url = `https://${id}.example.com/mcp`,
+  approvalCode = { notes: "1af9ad", calendar: "9fb4cf" }[id] ?? "",
 ) {
   await DatabaseConnector.instance.database.insert(connectorsTable).values({
     ownerKey: chatId,
@@ -70,6 +71,7 @@ async function store(
     description: `The ${id} tools`,
     plainChats: id === "calendar",
     status,
+    approvalCode,
     createdAt: new Date(createdAt),
     updatedAt: new Date(createdAt),
   });
@@ -93,13 +95,13 @@ function serve(response: () => Response) {
   return server;
 }
 
-// stores notes as a pending add at url, in place of the default one
+// stores notes again as a pending add at url, with a new code
 async function storeNotes(url: string) {
   await DatabaseConnector.instance.database
     .delete(connectorsTable)
     .where(eq(connectorsTable.id, "notes"));
-  await store("notes", EConnectorStatus.PendingAdd, 1_000, url);
-  return approvalCode({ kind: EConnectorKind.Mcp, url, plainChats: false });
+  await store("notes", EConnectorStatus.PendingAdd, 1_000, url, "c0ffee");
+  return "c0ffee";
 }
 
 async function usableIds() {
@@ -193,8 +195,8 @@ test("approve checks a pending add's server, reports its tools and removes a pen
   }
 });
 
-// the user was shown notes at its default URL; the row now names another server
-test("approve with the code of another URL contacts nothing and leaves the add waiting", async () => {
+// the user was shown notes at its default URL with code 1af9ad; the row now names another server
+test("approve with the code of a replaced add contacts nothing and leaves the add waiting", async () => {
   const server = serve(() => new Response());
 
   try {
