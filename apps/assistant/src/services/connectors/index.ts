@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { connectorsTable, EConnectorKind, EConnectorStatus, EEventType } from "@bellaclaw/database";
 import {
+  CONNECTOR_CODE_MISMATCH,
   CONNECTOR_EXISTS,
   CONNECTOR_NOT_FOUND,
   CONNECTOR_NOT_PENDING,
@@ -39,6 +41,19 @@ const ADAPTERS: Record<EConnectorKind, TConnectorAdapter> = {
 };
 
 export type TStoredConnector = typeof connectorsTable.$inferSelect;
+
+// the code the user approves a pending change with. It names the kind, URL and plain-chats access,
+// so a row added again under the same id with other values does not take the user's approval
+export function approvalCode(connector: {
+  kind: EConnectorKind;
+  url: string;
+  plainChats: boolean;
+}): string {
+  return createHash("sha256")
+    .update(`${connector.kind} ${connector.plainChats} ${connector.url}`)
+    .digest("hex")
+    .slice(0, 6);
+}
 
 // an expected refusal of a connector command; errorCode: undefined for invalid input
 class ConnectorRejection extends Error {
@@ -217,7 +232,7 @@ export class ConnectorService {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: async (event, ctx) => {
-        const { ownerKey, id, decision } = event.payload;
+        const { ownerKey, id, decision, code } = event.payload;
 
         await this.answer(ctx, event.type, ownerKey, id, async (tx) => {
           const row = await this.owned(tx, ownerKey, id);
@@ -226,6 +241,13 @@ export class ConnectorService {
             throw new ConnectorRejection(
               CONNECTOR_NOT_PENDING,
               `Connector ${id} has nothing pending`,
+            );
+          }
+
+          if (decision === "approve" && code !== approvalCode(row)) {
+            throw new ConnectorRejection(
+              CONNECTOR_CODE_MISMATCH,
+              `Code ${code} is not connector ${id}'s approval code`,
             );
           }
 
@@ -305,7 +327,8 @@ export class ConnectorService {
   }
 
   // opens the server once as the stored connector would be and counts its own tools; a request for
-  // credentials gives auth_required, any other failure throws
+  // credentials gives auth_required, any other failure throws. `!connector approve` runs it before
+  // an add becomes active
   public async probe(
     ownerKey: string,
     fields: TStoredConnectorFields,

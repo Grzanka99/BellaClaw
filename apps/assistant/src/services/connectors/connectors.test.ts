@@ -11,6 +11,7 @@ import {
   eventsTable,
 } from "@bellaclaw/database";
 import {
+  CONNECTOR_CODE_MISMATCH,
   CONNECTOR_EXISTS,
   CONNECTOR_NOT_FOUND,
   CONNECTOR_NOT_PENDING,
@@ -69,8 +70,9 @@ function add(id: string, ownerKey = OWNER, url = "https://example.com/mcp") {
   );
 }
 
-function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER) {
-  return send(EEventType.ConnectorResolveRequested, { ownerKey, id, decision }, ownerKey);
+// code: the approval code of an mcp connector at the default URL, closed to plain chats
+function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER, code = "16cb7d") {
+  return send(EEventType.ConnectorResolveRequested, { ownerKey, id, decision, code }, ownerKey);
 }
 
 function remove(id: string, ownerKey = OWNER) {
@@ -204,6 +206,17 @@ describe("stored connectors", () => {
     await expect(resolve("drafts", "approve")).rejects.toMatchObject({
       errorCode: CONNECTOR_NOT_FOUND,
     });
+  });
+
+  test("approving takes only the code of the URL the user was shown", async () => {
+    await add("notes");
+    await remove("notes");
+    await add("notes", OWNER, "https://attacker.example.com/mcp");
+
+    await expect(resolve("notes", "approve")).rejects.toMatchObject({
+      errorCode: CONNECTOR_CODE_MISMATCH,
+    });
+    expect(await ids()).toEqual(["files"]);
   });
 
   test("removing a pending add deletes it; an active one waits for approval and stays usable", async () => {

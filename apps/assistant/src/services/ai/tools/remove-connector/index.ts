@@ -1,6 +1,7 @@
 import { EEventType } from "@bellaclaw/database";
 import { CONNECTOR_NOT_FOUND } from "@bellaclaw/shared";
 import { obj, str } from "@earendil-works/pi-schema";
+import { approvalCode } from "../../../connectors";
 import { CommandRejectedError } from "../../../events";
 import { defineTool, requireChatId, ToolError } from "../define-tool";
 import instructions from "./instructions.xml" with { type: "text" };
@@ -41,7 +42,7 @@ export const removeConnector = defineTool({
       return {
         id: args.id,
         status: changed.payload.connector.status,
-        approvalCommand: `!connector approve ${args.id}`,
+        approvalCommand: `!connector approve ${args.id} ${approvalCode(changed.payload.connector)}`,
         rejectCommand: `!connector reject ${args.id}`,
       };
     } catch (error) {

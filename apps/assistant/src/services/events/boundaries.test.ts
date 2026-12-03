@@ -44,7 +44,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
-  "ai -> connectors": "ConnectorService.open: live sockets; probe and listStored reads",
+  "ai -> connectors":
+    "ConnectorService.open: live sockets; listStored reads; approvalCode, a pure function",
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
   "ai -> connectors/mcp/sampling": "pure request and result mappers",
@@ -63,7 +64,7 @@ const ALLOWED: Record<string, string> = {
   "commands -> message-handler":
     "MessageHandler.stop: a running turn's abort controller, live state an event cannot carry",
   "commands -> connectors":
-    "status reads: lists a connector's prompts and the owner's stored connectors",
+    "status reads: lists a connector's prompts and the owner's stored connectors; approvalCode, a pure function; probe, one credential-free open of an add the user approves",
   "commands -> messaging": "deleteAttachment: a driver call, no stored state",
   "commands -> connectors/mcp/auth": "status read",
   "commands -> connectors/config": "connector config reads",

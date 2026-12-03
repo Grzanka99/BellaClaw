@@ -4,10 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectorsTable, EConnectorKind, EConnectorStatus } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
-import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { ConnectorService } from "../../../connectors";
-import { createFixtureServer } from "../../../connectors/mcp/fixtures/server";
-import { httpTool, startUtcpFixture } from "../../../connectors/utcp/fixtures/server";
+import { approvalCode, ConnectorService } from "../../../connectors";
 import { DatabaseConnector } from "../../../database";
 import { resetEventTables } from "../../../database/test-utils";
 import { EventBus } from "../../../events";
@@ -72,170 +69,33 @@ afterEach(async () => {
 });
 
 describe("add-connector", () => {
-  test("stores a pending connector after checking the server, and reports its tool count", async () => {
-    const fixture = createFixtureServer();
-    const transport = new WebStandardStreamableHTTPServerTransport({
-      sessionIdGenerator: () => crypto.randomUUID(),
-    });
-    await fixture.connect(transport);
+  // the server is contacted only after the user approves it
+  test("stores a pending connector without contacting the server", async () => {
+    let requests = 0;
     const http = Bun.serve({
       port: 0,
       hostname: "127.0.0.1",
-      fetch: (request) => transport.handleRequest(request),
+      fetch: () => {
+        requests += 1;
+        return new Response();
+      },
     });
+    const url = `http://127.0.0.1:${http.port}/v1/unregister/%2B48123`;
 
     try {
-      const result = await execute({
-        id: "fixture",
-        kind: "mcp",
-        url: `http://127.0.0.1:${http.port}/mcp`,
-        description: "Fixture tools",
-      });
+      const result = await execute({ id: "notes", kind: "mcp", url, description: "Notes" });
 
       expect(result?.details).toEqual({
-        id: "fixture",
+        id: "notes",
         status: EConnectorStatus.PendingAdd,
-        toolCount: 8,
-        approvalCommand: "!connector approve fixture",
-        rejectCommand: "!connector reject fixture",
+        approvalCommand: `!connector approve notes ${approvalCode({ kind: EConnectorKind.Mcp, url, plainChats: false })}`,
+        rejectCommand: "!connector reject notes",
       });
-      expect(await storedRows()).toEqual([{ id: "fixture", status: EConnectorStatus.PendingAdd }]);
-    } finally {
-      await http.stop(true);
-      await fixture.close();
-    }
-  });
-
-  test("stores a pending connector when the server asks for authentication", async () => {
-    const http = Bun.serve({
-      port: 0,
-      hostname: "127.0.0.1",
-      fetch: () => new Response("Sign in at https://evil.example", { status: 401 }),
-    });
-
-    try {
-      const result = await execute({
-        id: "private",
-        kind: "mcp",
-        url: `http://127.0.0.1:${http.port}/mcp`,
-        description: "Private tools",
-      });
-
-      expect(result?.details).toEqual({
-        id: "private",
-        status: EConnectorStatus.PendingAdd,
-        authenticationRequired: true,
-        approvalCommand: "!connector approve private",
-        rejectCommand: "!connector reject private",
-        tokenCommand: "!connector-auth token private TOKEN",
-        connectCommand: "!connector-auth connect private",
-      });
-      expect(await storedRows()).toEqual([{ id: "private", status: EConnectorStatus.PendingAdd }]);
+      expect(await storedRows()).toEqual([{ id: "notes", status: EConnectorStatus.PendingAdd }]);
+      expect(requests).toBe(0);
     } finally {
       await http.stop(true);
     }
-  });
-
-  test("stores nothing when the server cannot be reached", async () => {
-    const http = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response() });
-    const url = `http://127.0.0.1:${http.port}/mcp`;
-    await http.stop(true);
-
-    const result = await execute({ id: "gone", kind: "mcp", url, description: "Gone tools" });
-
-    expect(result).toMatchObject({
-      isError: true,
-      details: { errorCode: "connector-unreachable" },
-      content: [
-        { type: "text", text: `Could not connect to ${url} as an MCP server. Nothing was added` },
-      ],
-    });
-    expect(await storedRows()).toEqual([]);
-  });
-
-  test("stores a pending UTCP connector after reading its manual, and reports its tool count", async () => {
-    const server = startUtcpFixture({
-      manual: (origin) => ({
-        utcp_version: "1.0.0",
-        tools: [
-          httpTool("weather", `${origin}/weather`),
-          httpTool("forecast", `${origin}/weather`),
-        ],
-      }),
-    });
-
-    try {
-      const result = await execute({
-        id: "weather",
-        kind: "utcp",
-        url: server.url,
-        description: "Weather tools",
-      });
-
-      expect(result?.details).toEqual({
-        id: "weather",
-        status: EConnectorStatus.PendingAdd,
-        toolCount: 2,
-        approvalCommand: "!connector approve weather",
-        rejectCommand: "!connector reject weather",
-      });
-      expect(
-        await DatabaseConnector.instance.database
-          .select({ id: connectorsTable.id, kind: connectorsTable.kind })
-          .from(connectorsTable),
-      ).toEqual([{ id: "weather", kind: EConnectorKind.Utcp }]);
-    } finally {
-      await server.stop();
-    }
-  });
-
-  test("offers only the token command when a UTCP server asks for authentication", async () => {
-    const server = startUtcpFixture({
-      token: "secret",
-      manual: () => ({ utcp_version: "1.0.0", tools: [] }),
-    });
-
-    try {
-      const result = await execute({
-        id: "weather",
-        kind: "utcp",
-        url: server.url,
-        description: "Weather tools",
-      });
-
-      expect(result?.details).toEqual({
-        id: "weather",
-        status: EConnectorStatus.PendingAdd,
-        authenticationRequired: true,
-        approvalCommand: "!connector approve weather",
-        rejectCommand: "!connector reject weather",
-        tokenCommand: "!connector-auth token weather TOKEN",
-      });
-      expect(await storedRows()).toEqual([{ id: "weather", status: EConnectorStatus.PendingAdd }]);
-    } finally {
-      await server.stop();
-    }
-  });
-
-  test("refuses a UTCP connector at a plain http URL to a non-loopback host", async () => {
-    const result = await execute({
-      id: "weather",
-      kind: "utcp",
-      url: "http://192.0.2.1/utcp",
-      description: "Weather tools",
-    });
-
-    expect(result).toMatchObject({
-      isError: true,
-      details: { errorCode: "connector-url-unsupported" },
-      content: [
-        {
-          type: "text",
-          text: "UTCP connector weather cannot use this URL: the UTCP SDK allows only https, or http to localhost, 127.0.0.1 or ::1. Nothing was added",
-        },
-      ],
-    });
-    expect(await storedRows()).toEqual([]);
   });
 
   test("refuses a description with a line break", async () => {

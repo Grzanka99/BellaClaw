@@ -9,7 +9,7 @@ import { DatabaseConnector } from "../../../database";
 import { resetEventTables } from "../../../database/test-utils";
 import { EventBus } from "../../../events";
 import { testEventRequester } from "../../../events/test-utils";
-import { ConnectorService } from "../..";
+import { approvalCode, ConnectorService } from "../..";
 import { createFixtureServer } from "../fixtures/server";
 import { beginMcpAuth, getMcpAuthStatus, saveMcpAuthToken, setupMcpAuth } from ".";
 
@@ -45,15 +45,21 @@ async function send<T extends EEventType>(
 }
 
 async function addApproved(id: string) {
+  const url = `http://127.0.0.1:${server.port}/mcp`;
   await send(EEventType.ConnectorAddRequested, {
     ownerKey: OWNER,
     id,
     kind: EConnectorKind.Mcp,
-    url: `http://127.0.0.1:${server.port}/mcp`,
+    url,
     description: "Private tools",
     plainChats: false,
   });
-  await send(EEventType.ConnectorResolveRequested, { ownerKey: OWNER, id, decision: "approve" });
+  await send(EEventType.ConnectorResolveRequested, {
+    ownerKey: OWNER,
+    id,
+    decision: "approve",
+    code: approvalCode({ kind: EConnectorKind.Mcp, url, plainChats: false }),
+  });
 }
 
 beforeEach(async () => {
@@ -169,6 +175,11 @@ test("approving the removal deletes the owner's credentials for the connector", 
     ownerKey: OWNER,
     id: "private",
     decision: "approve",
+    code: approvalCode({
+      kind: EConnectorKind.Mcp,
+      url: `http://127.0.0.1:${server.port}/mcp`,
+      plainChats: false,
+    }),
   });
 
   expect(JSON.parse(await readFile(join(directory, "credentials.json"), "utf8"))).toEqual({});

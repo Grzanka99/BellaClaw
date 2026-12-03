@@ -59,7 +59,7 @@ describe("remove-connector", () => {
     expect(result?.details).toEqual({
       id: "notes",
       status: EConnectorStatus.PendingRemoval,
-      approvalCommand: "!connector approve notes",
+      approvalCommand: "!connector approve notes 1af9ad",
       rejectCommand: "!connector reject notes",
     });
   });

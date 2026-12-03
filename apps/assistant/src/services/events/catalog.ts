@@ -622,9 +622,15 @@ const SConnectorUpdateRequested = z
 // removes the owner's stored connector: a pending add at once, an active one once the user approves
 const SConnectorRemoveRequested = z.object({ ownerKey: z.string(), id: z.string() }).strict();
 
-// the user's decision on the owner's pending add or removal
+// the user's decision on the owner's pending add or removal; code: the approval code the user sent,
+// for an approve
 const SConnectorResolveRequested = z
-  .object({ ownerKey: z.string(), id: z.string(), decision: z.enum(["approve", "reject"]) })
+  .object({
+    ownerKey: z.string(),
+    id: z.string(),
+    decision: z.enum(["approve", "reject"]),
+    code: z.string().optional(),
+  })
   .strict();
 
 // a stored connector after a change; dates as epoch ms

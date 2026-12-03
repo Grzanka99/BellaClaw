@@ -157,7 +157,7 @@ A call across services is allowed only when it changes no state:
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free
-  open of a server before add-connector stores it).
+  open of a server once `!connector approve` names its add).
 
 Every other cross-service interaction is a message. The exact import list, with a reason per pair,
 is `ALLOWED` in `events/boundaries.test.ts`.
@@ -280,8 +280,11 @@ Connectors owns an owner's added MCP and UTCP servers: its durable consumer `con
 `connector.add.requested`, `connector.update.requested`, `connector.remove.requested` and
 `connector.resolve.requested` on the owner's lane with `connectors.changed` (the row, or null once
 it is deleted), or `command.rejected` with `connector-exists`, `connector-not-found` or
-`connector-not-pending`. An add waits in `pending_add` and a removal in `pending_removal` until
-`!connector approve|reject`, a chat command only the user sends, requests the resolve. On
+`connector-not-pending` or `connector-code-mismatch`. An add waits in `pending_add` and a removal
+in `pending_removal` until `!connector approve|reject`, a chat command only the user sends,
+requests the resolve. An approve carries `approvalCode` of the row's kind, URL and plainChats, so
+a row added again under the same id does not take it; it probes a pending add first, and only then
+does anything contact the server. Only `!connector plain` sets plainChats on a stored row. On
 `identity.link.quiet` it moves the address's rows to the account. `mcp-auth` deletes the owner's
 credentials for a connector on `connectors.changed` with null.
 
