@@ -39,7 +39,12 @@ class ChatResearchTest {
     private suspend fun TestScope.repositories(): Pair<ChatRepository, ResearchRepository> {
         val store = testServer.signedInStore()
         val research = testServer.researchRepository(store, backgroundScope)
-        return testServer.chatRepository(store, backgroundScope, onResearchChanged = research::refresh) to research
+        return testServer.chatRepository(
+            store,
+            backgroundScope,
+            onResearchChanged = research::refresh,
+            onBellaChanged = research::refreshMissingAnswer,
+        ) to research
     }
 
     private fun TestScope.viewModel(chatId: String, chats: ChatRepository, research: ResearchRepository): ChatViewModel {
@@ -69,6 +74,21 @@ class ChatResearchTest {
 
         val pill = viewModel.uiState.first { it.research?.runId == "r1" }.research
         assertEquals(ResearchPhase.Starting, (pill as ResearchPillState.Running).phase)
+    }
+
+    @Test
+    fun theAnswerPostedAfterTheRunEndedIsReadOnItsChange() = runTest {
+        val endedAt = FakeGateway.CREATED_AT + 60_000
+        gateway.research = researchAnswer(state = "completed", endedAt = endedAt)
+        val (chats, research) = repositories()
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
+        viewModel.uiState.first { it.isReadyToSend && it.research is ResearchPillState.Done }
+
+        gateway.research = researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7")
+        gateway.push("changed", """{"conversationKey":"${FakeGateway.BELLA_KEY}"}""")
+
+        val done = viewModel.uiState.first { (it.research as? ResearchPillState.Done)?.answerMessageId != null }.research
+        assertEquals("7", (done as ResearchPillState.Done).answerMessageId)
     }
 
     @Test

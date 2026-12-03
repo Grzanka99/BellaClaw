@@ -366,7 +366,8 @@ sets `error` (the lists screen shows it under the progress until the next change
 
 `ResearchRepository` holds BellaClaw's chat's latest research run (`GET /api/research`) in memory for the session,
 dropped when it changes. The stream's `check` and `research` events have it read the run again (`ChatRepository`
-takes its `refresh` as `onResearchChanged`). Reads and the cancel go one request at a time, in the application scope.
+takes its `refresh` as `onResearchChanged`), and so does a `changed` of BellaClaw's conversation while the held run
+completed without its answer, whose row is written after the run ends (`onBellaChanged`). Reads and the cancel go one request at a time, in the application scope.
 Cancel (`POST /api/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
 clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id), on this phone only.
 

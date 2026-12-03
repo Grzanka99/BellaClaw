@@ -49,7 +49,7 @@ import one.scary.bellaclaw.model.isNewChatId
  * work runs in it, so leaving a screen does not stop a send. A dropped stream and a failed read are
  * tried again after [retryMillis], doubling to 30 s. A send's image is read with [pickedImages];
  * history's images are kept in [imageCache] for the signed-in account only. The stream's `check` and `lists`
- * events call [onListsChanged]; its `check` and `research` events call [onResearchChanged].
+ * events call [onListsChanged]; its `check` and `research` events call [onResearchChanged]; a `changed` of BellaClaw's conversation calls [onBellaChanged].
  */
 class ChatRepository(
     private val api: ApiClient,
@@ -64,10 +64,11 @@ class ChatRepository(
     private val retryMillis: Long = FIRST_RETRY_MILLIS,
     onListsChanged: () -> Unit,
     onResearchChanged: () -> Unit,
+    onBellaChanged: () -> Unit,
 ) {
     private val state = MutableStateFlow(ChatState())
     private val sync = ChatSync(api, state, scope, retryMillis, MAX_RETRY_MILLIS)
-    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged)
+    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onBellaChanged)
     private val images = ChatImages(api, session, pickedImages, imageCache)
     private val sends = ChatSends(api, state, scope, sync, images, chatStore, clock) { key ->
         modelOf(key, chatStore.chats.value, settings.value)

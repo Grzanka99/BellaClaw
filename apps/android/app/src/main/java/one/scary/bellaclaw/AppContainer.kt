@@ -55,6 +55,7 @@ class AppContainer(context: Context) {
         scope = applicationScope,
         onListsChanged = listsRepository::refresh,
         onResearchChanged = researchRepository::refresh,
+        onBellaChanged = researchRepository::refreshMissingAnswer,
     )
     val accountRepository = AccountRepository(apiClient, sessionStore, allowCleartext = BuildConfig.DEBUG, deviceLock)
     val pushRepository = PushRepository(

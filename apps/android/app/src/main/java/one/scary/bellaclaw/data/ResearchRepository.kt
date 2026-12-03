@@ -25,7 +25,8 @@ import one.scary.bellaclaw.model.Session
 
 /**
  * BellaClaw's chat's latest research run from the gateway, held in memory for the current [session]. It is read again
- * whenever [refresh] is called: the live stream's `check` and `research` events. Reads and the cancel go one request at
+ * whenever [refresh] is called: the live stream's `check` and `research` events; and, while a completed run has no
+ * answer yet, on a change of BellaClaw's conversation ([refreshMissingAnswer]). Reads and the cancel go one request at
  * a time in the application [scope]. A Done pill dismissed is remembered through [chatStore], on this phone only.
  */
 class ResearchRepository(
@@ -64,6 +65,17 @@ class ResearchRepository(
     /** Reads the run again. */
     fun refresh() {
         scope.launch { requests.withLock { read() } }
+    }
+
+    /**
+     * Reads the run again if it completed without its answer: the answer's row is written after the run ends, and
+     * BellaClaw's conversation changes then.
+     */
+    fun refreshMissingAnswer() {
+        val run = state.value.run ?: return
+        if (run.state == ResearchState.COMPLETED && run.answerMessageId == null) {
+            refresh()
+        }
     }
 
     /** Asks the server to cancel the running run; a refusal or failure reads it again. */

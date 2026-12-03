@@ -23,7 +23,7 @@ import one.scary.bellaclaw.model.Message
  * the conversation; a `reply` is dated by [clock]. A `step` is kept until its conversation's typing ends or a `check`.
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
  * A `check` or `contacts` event reads the contacts to mention. A `check` or `research` event calls [onResearchChanged],
- * so the research run is read again.
+ * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged].
  */
 internal class ChatStream(
     private val api: ApiClient,
@@ -36,6 +36,7 @@ internal class ChatStream(
     private val maxRetryMillis: Long,
     private val onListsChanged: () -> Unit,
     private val onResearchChanged: () -> Unit,
+    private val onBellaChanged: () -> Unit,
 ) {
     /**
      * Keeps the stream open, reconnecting after a drop with a growing delay, until cancelled (background, a
@@ -96,7 +97,12 @@ internal class ChatStream(
             "lists" -> onListsChanged()
             "research" -> onResearchChanged()
             "contacts" -> scope.launch { sync.refreshMentions() }
-            "changed" -> scope.launch { sync.refreshList() }
+            "changed" -> {
+                scope.launch { sync.refreshList() }
+                if (key != null && state.value.conversation(key)?.kind == ChatState.BELLA) {
+                    onBellaChanged()
+                }
+            }
             "typing" -> if (key != null) {
                 state.update {
                     if (event.typing) it.copy(typing = it.typing + key) else it.copy(typing = it.typing - key, steps = it.steps - key)

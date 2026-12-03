@@ -121,6 +121,7 @@ class TestServer : ExternalResource() {
         retryMillis: Long = 1_000L,
         onListsChanged: () -> Unit = {},
         onResearchChanged: () -> Unit = {},
+        onBellaChanged: () -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
         store.session,
@@ -133,6 +134,7 @@ class TestServer : ExternalResource() {
         retryMillis = retryMillis,
         onListsChanged = onListsChanged,
         onResearchChanged = onResearchChanged,
+        onBellaChanged = onBellaChanged,
     )
 
     /** The real lists repository on [store]'s session, shown at the times [now] ticks, [LISTS_NOW] unless the test passes its own. */
