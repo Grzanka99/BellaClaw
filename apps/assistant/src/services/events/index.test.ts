@@ -692,7 +692,7 @@ describe("EventBus", () => {
     for (const [count, age] of [
       [2, 0],
       [3, 60 * 60 * 1000],
-    ]) {
+    ] as const) {
       const [row] = await db
         .insert(eventsTable)
         .values({
