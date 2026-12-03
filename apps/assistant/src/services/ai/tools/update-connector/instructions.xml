@@ -2,8 +2,7 @@
 
   <purpose>
     Change the description of one of the user's own connectors. For a new URL, remove the
-    connector and add the new one. Whether the app's plain chats may use a connector is the user's
-    to set with the chat command !connector plain ID on|off.
+    connector and add the new one.
   </purpose>
 
   <tool>

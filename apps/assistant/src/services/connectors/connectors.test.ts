@@ -70,14 +70,13 @@ function add(id: string, ownerKey = OWNER, url = "https://example.com/mcp") {
   );
 }
 
-// the stored row's approval code, empty when there is no row
 async function storedCode(id: string, ownerKey = OWNER) {
   const row = await DatabaseConnector.instance.database
     .select({ approvalCode: connectorsTable.approvalCode })
     .from(connectorsTable)
     .where(and(eq(connectorsTable.ownerKey, ownerKey), eq(connectorsTable.id, id)))
     .get();
-  return row?.approvalCode ?? "";
+  return row?.approvalCode;
 }
 
 // sends the row's own approval code, as the user would

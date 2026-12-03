@@ -33,9 +33,9 @@ const STATUS_TONE: Record<EConnectorStatus, TCommandTone> = {
   [EConnectorStatus.PendingRemoval]: "warning",
 };
 
-function codeMismatch(id: string, code: string): TCommandReply {
+function codeMismatch(id: string): TCommandReply {
   return {
-    text: `Code ${code} does not match connector ${id}. Check its code with !connector list.`,
+    text: `That code does not match connector ${id}. Check its code with !connector list.`,
     state: "failed",
     outcome: "code mismatch",
   };
@@ -152,14 +152,14 @@ export const connectorCommand: TCommand = {
     let probe: TOption<TConnectorProbe>;
 
     // the server is contacted only once the user approves the add, at the URL the code names
-    if (action === "approve" && value !== undefined) {
+    if (approving) {
       const row = (await ConnectorService.instance.listStored(chatId)).find(
         (stored) => stored.id === id,
       );
 
       if (row !== undefined && row.status === EConnectorStatus.PendingAdd) {
         if (value !== row.approvalCode) {
-          return codeMismatch(id, value);
+          return codeMismatch(id);
         }
 
         try {
@@ -199,12 +199,8 @@ export const connectorCommand: TCommand = {
         return { text: `You have no connector ${id}.`, state: "failed", outcome: "not found" };
       }
 
-      if (
-        error instanceof CommandRejectedError &&
-        error.errorCode === CONNECTOR_CODE_MISMATCH &&
-        value !== undefined
-      ) {
-        return codeMismatch(id, value);
+      if (error instanceof CommandRejectedError && error.errorCode === CONNECTOR_CODE_MISMATCH) {
+        return codeMismatch(id);
       }
 
       if (error instanceof CommandRejectedError && error.errorCode === CONNECTOR_NOT_PENDING) {

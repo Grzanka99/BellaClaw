@@ -283,8 +283,8 @@ it is deleted), or `command.rejected` with `connector-exists`, `connector-not-fo
 `connector-not-pending` or `connector-code-mismatch`. An add waits in `pending_add` and a removal
 in `pending_removal` until `!connector approve|reject`, a chat command only the user sends,
 requests the resolve. An approve names the row's `approvalCode`, random and new for each pending
-add or removal, so a row added again under the same id does not take it; it probes a pending add first, and only then
-does anything contact the server. Only `!connector plain` sets plainChats on a stored row. On
+add or removal, so a row added again under the same id does not take it; it probes a pending add
+first, and only then does anything contact the server. Only `!connector plain` sets plainChats on a stored row. On
 `identity.link.quiet` it moves the address's rows to the account. `mcp-auth` deletes the owner's
 credentials for a connector on `connectors.changed` with null.
 

@@ -51,7 +51,7 @@ async function storedCode(id: string) {
     .from(connectorsTable)
     .where(eq(connectorsTable.id, id))
     .get();
-  return row?.approvalCode ?? "";
+  return row?.approvalCode;
 }
 
 async function addApproved(id: string) {

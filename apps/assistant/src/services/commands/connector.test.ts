@@ -60,8 +60,8 @@ async function store(
   id: string,
   status: EConnectorStatus,
   createdAt: number,
+  approvalCode: string,
   url = `https://${id}.example.com/mcp`,
-  approvalCode = { notes: "1af9ad", calendar: "9fb4cf" }[id] ?? "",
 ) {
   await DatabaseConnector.instance.database.insert(connectorsTable).values({
     ownerKey: chatId,
@@ -100,7 +100,7 @@ async function storeNotes(url: string) {
   await DatabaseConnector.instance.database
     .delete(connectorsTable)
     .where(eq(connectorsTable.id, "notes"));
-  await store("notes", EConnectorStatus.PendingAdd, 1_000, url, "c0ffee");
+  await store("notes", EConnectorStatus.PendingAdd, 1_000, "c0ffee", url);
   return "c0ffee";
 }
 
@@ -121,8 +121,8 @@ beforeEach(async () => {
   Commands.instance.setup();
   ConnectorService.instance.setup();
   await bus.start();
-  await store("notes", EConnectorStatus.PendingAdd, 1_000);
-  await store("calendar", EConnectorStatus.PendingRemoval, 2_000);
+  await store("notes", EConnectorStatus.PendingAdd, 1_000, "1af9ad");
+  await store("calendar", EConnectorStatus.PendingRemoval, 2_000, "9fb4cf");
 });
 
 afterEach(async () => {
@@ -203,7 +203,7 @@ test("approve with the code of a replaced add contacts nothing and leaves the ad
     await storeNotes(server.url);
 
     expect(await send("!connector approve notes 1af9ad")).toBe(
-      "Code 1af9ad does not match connector notes. Check its code with !connector list.",
+      "That code does not match connector notes. Check its code with !connector list.",
     );
     expect(server.requests).toBe(0);
     expect(await usableIds()).toEqual(["calendar"]);
