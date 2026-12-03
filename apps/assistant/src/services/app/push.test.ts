@@ -695,6 +695,23 @@ describe("AppChannel push", () => {
     expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual([]);
     const history = await listHistory(DatabaseConnector.instance.database, BELLA, undefined, 50);
     expect(history.map((message) => message.text)).toEqual(["Stretch"]);
+
+    // a finished list's card is the app's only
+    answers.set("fcm-token-2", unregistered);
+    await register("phone-2", "fcm-token-2", phone);
+    await EventBus.instance.publish({
+      type: EEventType.ListFinished,
+      source: "test",
+      key: OWNER,
+      trace: { turnId: "test:list", chatId: undefined, platform: undefined },
+      payload: { ownerKey: OWNER, listId: "list-1", name: "Groceries", total: 2, finishedAt: 1 },
+      causationId: undefined,
+      dedupeKey: undefined,
+    });
+    await EventBus.instance.idle();
+
+    expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual([]);
+    expect(signal.mock.calls).toEqual([["+100", "Stretch"]]);
   });
 
   test("without a credential nothing is sent and the change is acked", async () => {

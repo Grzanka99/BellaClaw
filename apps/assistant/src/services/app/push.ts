@@ -58,7 +58,8 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
   // the account, while it has no app stream open. The row is stored already, whatever FCM does.
   // A token FCM no longer knows unregisters its device and is not tried again; any other failure
   // is retried, then logged and acked. When FCM knew none of the devices, the app is gone: the
-  // row's text goes as a reply to the account's linked chat, if it has one, and is not stored again
+  // row's text goes as a reply to the account's linked chat, if it has one, and is not stored
+  // again. A finished list's card is the app's only and goes nowhere else
   EventBus.instance.subscribe({
     consumer: "app",
     type: EEventType.ConversationChanged,
@@ -107,7 +108,7 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
 
       let fallback: TOption<TChatAddress>;
 
-      if (gone.length > 0 && gone.length === devices.length) {
+      if (gone.length > 0 && gone.length === devices.length && message.listFinished === null) {
         const destination = (await IdentityService.instance.resolve(conversationKey))?.destination;
 
         if (destination !== undefined && destination.channel !== EMessagePlatform.App) {
