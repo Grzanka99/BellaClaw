@@ -556,7 +556,8 @@ export class ConversationStore {
     };
   }
 
-  // text: stored for people; modelText: replayed to the model. Returns the delivery's row id
+  // text: stored for people; modelText: replayed to the model; researchRunId: the research run
+  // whose answer it is. Returns the delivery's row id
   public async saveDeliveredMessage(
     db: TDatabaseHandle,
     chatId: string,
@@ -565,6 +566,7 @@ export class ConversationStore {
     modelText: string,
     notice: string,
     deliveredAt: number,
+    researchRunId: TOption<string>,
   ): Promise<number> {
     const message: AssistantMessage = {
       role: "assistant",
@@ -599,6 +601,7 @@ export class ConversationStore {
         message: text,
         modelMessage: JSON.stringify(message),
         createdAt: new Date(deliveredAt),
+        researchRunId,
       })
       .returning({ id: memoriesTable.id })
       .get();

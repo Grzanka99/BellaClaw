@@ -152,6 +152,7 @@ test("every transcript write stores its channel", async () => {
     "Reminder",
     "notice",
     Date.now(),
+    undefined,
   );
 
   const rows = await database

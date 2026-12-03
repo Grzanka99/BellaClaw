@@ -46,6 +46,7 @@ import {
   type TConversation,
 } from "../../conversation/types";
 import type { TAttachmentRef } from "../../messaging/types";
+import { ResearchService } from "../../research";
 import { EConfigKey, type TConfigRecord } from "../../settings/schema";
 import { AGENTS, EAgentName } from "../agents";
 import baseInstructions from "../instructions/base-system.xml" with { type: "text" };
@@ -68,6 +69,10 @@ const REPLY_RESERVE_TOKENS = 16_384;
 const CONTEXT_WINDOW_REPLY =
   "This conversation got too large for the model to continue, so I stopped. " +
   "Please try again, asking for less at once.";
+// how much context a research run fills before it must answer: this share of the model's window,
+// and never less than the minimum
+const RESEARCH_CONTEXT_SHARE = 0.2;
+const RESEARCH_MIN_CONTEXT_TOKENS = 100_000;
 
 export class AgentHarness {
   private static _instance: TOption<AgentHarness>;
@@ -130,6 +135,18 @@ export class AgentHarness {
       parentToolCallId: undefined,
       onStep: undefined,
       steering: undefined,
+      delegationCount: undefined,
+    });
+  }
+
+  // a background research run; onStep reports its steps and signal cancels it
+  public async runResearch(
+    args: Omit<TAgentRunArgs, "name" | "parentToolCallId">,
+  ): Promise<TAgentRunResult> {
+    return this.run({
+      ...args,
+      name: EAgentName.Research,
+      parentToolCallId: undefined,
       delegationCount: undefined,
     });
   }
@@ -311,8 +328,27 @@ export class AgentHarness {
           return undefined;
         }
 
-        if (forceFinalization || iterations >= agentDefinition.maxIterations - 1) {
+        // NOTE: a research run reads many long pages; past its share of the window it answers with
+        // what it has read instead of growing towards the context-window stop
+        const researchContextFull =
+          args.name === EAgentName.Research &&
+          estimateContextTokens(context.context.messages).tokens >
+            Math.max(
+              RESEARCH_CONTEXT_SHARE * modelConfig.model.contextWindow,
+              RESEARCH_MIN_CONTEXT_TOKENS,
+            );
+
+        if (
+          forceFinalization ||
+          researchContextFull ||
+          iterations >= agentDefinition.maxIterations - 1
+        ) {
           forcedFinalAttempt = true;
+          if (researchContextFull) {
+            stopReason = "context-cap";
+          } else if (forceFinalization) {
+            stopReason = "repeated-tool-calls";
+          }
           return {
             context: {
               messages: context.context.messages,
@@ -818,6 +854,21 @@ export class AgentHarness {
         parts.push(
           `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one. @Name in a message is the exact name of a contact.\n${JSON.stringify(listed)}\n</contacts>`,
         );
+      }
+    }
+
+    // NOTE: in the system prompt, rebuilt every turn, so the transcript never keeps a stale status
+    if (args.name === EAgentName.Main && args.conversationKey !== undefined) {
+      const research = await ResearchService.instance.running(args.conversationKey);
+      if (research !== undefined) {
+        const status = {
+          topic: research.topic,
+          startedAt: research.createdAt.toISOString(),
+          pagesRead: research.steps.filter(
+            (step) => step.tool === "web-fetch" && step.state === "completed",
+          ).length,
+        };
+        parts.push(`<running_research>\n${JSON.stringify(status)}\n</running_research>`);
       }
     }
 

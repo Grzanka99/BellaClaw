@@ -46,6 +46,8 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "web-search",
     "web-fetch",
     "update-contact",
+    "start-research",
+    "cancel-research",
     "delegate-calendar",
     "delegate-memory",
     "delegate-settings",
@@ -63,6 +65,7 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
   ],
   [EAgentName.Memory]: ["search-memory", "remember-memory", "forget-memory"],
   [EAgentName.Plain]: ["web-search", "web-fetch"],
+  [EAgentName.Research]: ["web-search", "web-fetch"],
   [EAgentName.Settings]: ["get-settings", "update-settings"],
   [EAgentName.Scheduling]: [
     "list-cron-jobs",

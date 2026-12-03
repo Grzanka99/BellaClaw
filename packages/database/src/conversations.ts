@@ -56,7 +56,7 @@ export type THistoryListFinished = z.infer<typeof SStoredListFinished>;
 // a reply's turn, by start, none when the turn used no tools; scheduled: a delivery of a scheduled
 // job, such as a reminder or an automation's output; listFinished: on a finished list's card only,
 // the list's name and its item count; command: on the request row and each reply or notice row of a
-// command run, the run
+// command run, the run; researchRunId: on a research run's answer only, the run
 export type THistoryMessage = {
   id: number;
   author: "user" | "assistant";
@@ -70,6 +70,7 @@ export type THistoryMessage = {
   scheduled: boolean;
   listFinished: TOption<THistoryListFinished>;
   command: TOption<TCommandRun>;
+  researchRunId: TOption<string>;
 };
 
 // NOTE: a user message's attachment references as the assistant stores them, as much of them as
@@ -256,6 +257,7 @@ export async function listHistory(
       steps: memoriesTable.steps,
       listFinished: memoriesTable.listFinished,
       command: memoriesTable.command,
+      researchRunId: memoriesTable.researchRunId,
       createdAt: memoriesTable.createdAt,
       clientMessageId: memoriesTable.clientMessageId,
       // NOTE: the scheduler saves a delivery with the model scheduled-delivery and a model text
@@ -372,6 +374,7 @@ export async function listHistory(
         scheduled: row.scheduled === 1,
         listFinished,
         command,
+        researchRunId: row.researchRunId ?? undefined,
       });
     }
   }

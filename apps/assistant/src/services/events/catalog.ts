@@ -29,9 +29,15 @@ export enum ERejectionCode {
   Failed = "failed",
 }
 
-// text: shown to people, as it was sent; modelText: what the model replays
+// text: shown to people, as it was sent; modelText: what the model replays; researchRunId: the
+// research run whose answer it is
 const STranscript = z
-  .object({ text: z.string(), modelText: z.string(), notice: z.string() })
+  .object({
+    text: z.string(),
+    modelText: z.string(),
+    notice: z.string(),
+    researchRunId: z.string().optional(),
+  })
   .strict();
 
 export type TDeliveryTranscript = z.infer<typeof STranscript>;
@@ -683,6 +689,41 @@ const SContactsChanged = z
   })
   .strict();
 
+// a background research run for the chat; topic: what it is about, in a few words; task: what to
+// find out
+const SResearchStartRequested = z
+  .object({
+    ownerKey: z.string(),
+    conversationKey: z.string(),
+    topic: z.string(),
+    task: z.string(),
+  })
+  .strict();
+
+// the run's row is saved as running; on the run's own lane (research|<runId>)
+const SResearchStarted = z
+  .object({
+    runId: z.string(),
+    ownerKey: z.string(),
+    conversationKey: z.string(),
+    topic: z.string(),
+    task: z.string(),
+  })
+  .strict();
+
+// checkpoint: the agent run of research.started began
+const SResearchRunStarted = z.object({ runId: z.string() }).strict();
+
+// cancels the chat's running research run
+const SResearchCancelRequested = z
+  .object({ ownerKey: z.string(), conversationKey: z.string() })
+  .strict();
+
+// the run's row changed: its state or its steps
+const SResearchChanged = z
+  .object({ ownerKey: z.string(), conversationKey: z.string(), runId: z.string() })
+  .strict();
+
 // errorCode: the handler's stable code for an expected failure, such as job-not-found
 const SCommandRejected = z
   .object({
@@ -807,6 +848,11 @@ export type TEventPayloads = {
   [EEventType.ContactLinkRequested]: z.infer<typeof SContactLinkRequested>;
   [EEventType.ContactUpdateRequested]: z.infer<typeof SContactUpdateRequested>;
   [EEventType.ContactsChanged]: z.infer<typeof SContactsChanged>;
+  [EEventType.ResearchStartRequested]: z.infer<typeof SResearchStartRequested>;
+  [EEventType.ResearchStarted]: z.infer<typeof SResearchStarted>;
+  [EEventType.ResearchRunStarted]: z.infer<typeof SResearchRunStarted>;
+  [EEventType.ResearchCancelRequested]: z.infer<typeof SResearchCancelRequested>;
+  [EEventType.ResearchChanged]: z.infer<typeof SResearchChanged>;
   [EEventType.CommandRejected]: z.infer<typeof SCommandRejected>;
   [EEventType.EventDeadLettered]: z.infer<typeof SEventDeadLettered>;
   [EEventType.AppStarted]: z.infer<typeof SAppStarted>;
@@ -913,6 +959,11 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ContactLinkRequested]: SContactLinkRequested,
   [EEventType.ContactUpdateRequested]: SContactUpdateRequested,
   [EEventType.ContactsChanged]: SContactsChanged,
+  [EEventType.ResearchStartRequested]: SResearchStartRequested,
+  [EEventType.ResearchStarted]: SResearchStarted,
+  [EEventType.ResearchRunStarted]: SResearchRunStarted,
+  [EEventType.ResearchCancelRequested]: SResearchCancelRequested,
+  [EEventType.ResearchChanged]: SResearchChanged,
   [EEventType.CommandRejected]: SCommandRejected,
   [EEventType.EventDeadLettered]: SEventDeadLettered,
   [EEventType.AppStarted]: SAppStarted,
@@ -1017,6 +1068,11 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ContactLinkRequested]: EEventKind.Command,
   [EEventType.ContactUpdateRequested]: EEventKind.Command,
   [EEventType.ContactsChanged]: EEventKind.Event,
+  [EEventType.ResearchStartRequested]: EEventKind.Command,
+  [EEventType.ResearchStarted]: EEventKind.Event,
+  [EEventType.ResearchRunStarted]: EEventKind.Event,
+  [EEventType.ResearchCancelRequested]: EEventKind.Command,
+  [EEventType.ResearchChanged]: EEventKind.Event,
   [EEventType.CommandRejected]: EEventKind.Event,
   [EEventType.EventDeadLettered]: EEventKind.Event,
   [EEventType.AppStarted]: EEventKind.Event,

@@ -1,0 +1,28 @@
+<instructions>
+
+  <purpose>
+    Hand a research question to a background researcher. Its answer arrives later in this chat as
+    its own message.
+  </purpose>
+
+  <tool>
+    <name>start-research</name>
+    <description>
+      Takes topic (a short label the user sees) and task (the full brief). Returns runId and topic.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>The researcher sees only task: write in it the question, what to compare or find, and every name, constraint and preference from the conversation it needs</rule>
+    <rule>Write topic in the user's language, a few words</rule>
+    <rule>On a research-running error, tell the user the running research's topic</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>User says: "porównaj porządnie Pixel 9 i iPhone 16 pod kątem aparatu, budżet do 4000 zł"</context>
+      <toolCall>{ "topic": "Pixel 9 vs iPhone 16: aparat", "task": "Compare the cameras of Google Pixel 9 and iPhone 16: photo and video quality, low light, zoom, reviewers' verdicts. The user's budget is up to 4000 PLN; include current Polish prices. Answer in Polish." }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

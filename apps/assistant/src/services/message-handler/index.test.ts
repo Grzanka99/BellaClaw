@@ -40,6 +40,7 @@ import { Memory } from "../memory";
 import { FactDistiller } from "../memory/distill";
 import { MessagingAdapter } from "../messaging";
 import { EMessagePlatform, type TAttachmentRef } from "../messaging/types";
+import { ResearchService } from "../research";
 import { SettingsService } from "../settings";
 import { DefaultConfigRecord, EConfigKey } from "../settings/schema";
 import { MessageHandler } from ".";
@@ -148,6 +149,7 @@ function mockConversationStore() {
         steps: null,
         listFinished: null,
         command: null,
+        researchRunId: null,
       }),
     ),
     raiseRevision: mock(async () => 1),
@@ -457,6 +459,7 @@ describe("MessageHandler", () => {
           steps: null,
           listFinished: null,
           command: null,
+          researchRunId: null,
         };
         saved.push(row);
         return row;
@@ -647,6 +650,7 @@ describe("MessageHandler", () => {
   test("!stop ends a turn inside a delegated agent without a failure, and the next message is answered", async () => {
     const chatId = "discord:stop-turn";
     Commands.instance.setup();
+    ResearchService.instance.setup();
     const { internals, settings } = await setupHandler(chatId);
     settings[EConfigKey.AiProvider] = EAiProvider.Openrouter;
     const previousApiKey = Bun.env.OPENROUTER_API_KEY;

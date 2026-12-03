@@ -10,6 +10,7 @@ for (const [path, name] of [
   ["../services/discord", "DiscordSingleton"],
   ["../services/messaging", "MessagingAdapter"],
   ["../services/notices", "Notices"],
+  ["../services/research", "ResearchService"],
   ["../services/scheduling/delivery", "ScheduledDelivery"],
   ["../services/signal", "SignalSingleton"],
 ]) {
