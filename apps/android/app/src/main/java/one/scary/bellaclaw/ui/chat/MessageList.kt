@@ -1,5 +1,6 @@
 package one.scary.bellaclaw.ui.chat
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -44,7 +45,8 @@ import java.time.format.FormatStyle
  * Reaching the oldest row asks for older ones with [onLoadOlder]; a failed send retries on [onRetry];
  * a tapped image opens with [onOpenImage]; a tapped command card folds or unfolds with [onToggleCard].
  * The user's own messages show their [mentions] in bold.
- * [insets] keep the first and last rows clear of the bars the list scrolls under.
+ * [insets] keep the first and last rows clear of the bars the list scrolls under. A message id in [jumpTo] scrolls
+ * that message's top to just below the top bars, then [onJumped] runs.
  */
 @Composable
 fun MessageList(
@@ -56,6 +58,8 @@ fun MessageList(
     onOpenImage: (MessageImage) -> Unit,
     mentions: List<Mention>,
     insets: PaddingValues,
+    jumpTo: String?,
+    onJumped: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -84,6 +88,22 @@ fun MessageList(
     LaunchedEffect(bottomKey) {
         if (follow) {
             listState.scrollToItem(0)
+        }
+    }
+    LaunchedEffect(jumpTo) {
+        if (jumpTo != null) {
+            val index = rows.indexOfFirst { it is ChatRow.Item && it.message.id == jumpTo }
+            if (index >= 0) {
+                listState.animateScrollToItem(index)
+                // The item now ends at the list's bottom edge; move its top to the top edge instead.
+                val layout = listState.layoutInfo
+                val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                if (item != null) {
+                    val room = layout.viewportSize.height - layout.beforeContentPadding - layout.afterContentPadding
+                    listState.animateScrollBy((item.size - room).toFloat())
+                }
+            }
+            onJumped()
         }
     }
     LazyColumn(

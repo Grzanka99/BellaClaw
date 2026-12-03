@@ -21,7 +21,7 @@ export const stopCommand: TCommand = {
     try {
       await ctx.request(
         EEventType.ResearchCancelRequested,
-        { ownerKey, conversationKey },
+        { ownerKey, conversationKey, notice: false },
         {
           outcome: EEventType.ResearchChanged,
           step: undefined,

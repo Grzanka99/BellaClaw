@@ -206,7 +206,7 @@ private fun Spinner() {
 }
 
 /** The icon of a done step, by its [tool]'s name. */
-private fun toolIcon(tool: String): ImageVector = when (tool) {
+internal fun toolIcon(tool: String): ImageVector = when (tool) {
     "web-search" -> Icons.Outlined.TravelExplore
     "web-fetch" -> Icons.Outlined.Language
     "delegate-memory" -> Icons.Outlined.Psychology

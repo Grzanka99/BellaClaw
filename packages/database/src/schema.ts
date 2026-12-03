@@ -241,12 +241,13 @@ export const contactLinkCodesTable = sqliteTable("contact_link_codes", {
 });
 
 // a tool call of a research run, as the agent harness reports it. startedAt: epoch ms; durationMs:
-// once it ended
+// once it ended; result: once it ended, a short line of what it found, such as "8 results"
 export type TResearchStep = {
   stepId: string;
   tool: string;
   label: string;
   detail: string;
+  result: TOption<string>;
   state: "started" | "completed" | "failed";
   startedAt: number;
   durationMs: TOption<number>;

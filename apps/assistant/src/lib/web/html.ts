@@ -1,3 +1,4 @@
+import type { TOption } from "@bellaclaw/shared";
 import { decodeHTML } from "entities";
 import TurndownService from "turndown";
 import type { TWebContentFormat } from "./types";
@@ -76,6 +77,34 @@ export async function extractVisibleText(html: string): Promise<string> {
   }
 
   return documentChunks.join(" ").replace(/\s+/g, " ").trim();
+}
+
+// the page's first <title>, on one line; undefined when it has none
+export async function extractTitle(html: string): Promise<TOption<string>> {
+  let titles = 0;
+  let title = "";
+
+  await new HTMLRewriter()
+    .on("title", {
+      element() {
+        titles += 1;
+      },
+      text(text) {
+        if (titles === 1) {
+          title += text.text;
+        }
+      },
+    })
+    .transform(new Response(html, { headers: { "content-type": "text/html" } }))
+    .text();
+
+  const line = decodeHTML(title).replace(/\s+/g, " ").trim();
+
+  if (line.length === 0) {
+    return undefined;
+  }
+
+  return line;
 }
 
 async function stripHiddenMarkup(html: string): Promise<string> {

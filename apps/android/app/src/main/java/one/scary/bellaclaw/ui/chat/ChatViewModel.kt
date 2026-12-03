@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
+import one.scary.bellaclaw.data.ResearchRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.Author
@@ -61,6 +62,7 @@ class ChatViewModel(
     private val chatRepository: ChatRepository,
     private val settingsRepository: SettingsRepository,
     private val listsRepository: ListsRepository,
+    private val researchRepository: ResearchRepository,
     private val savedStateHandle: SavedStateHandle,
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** How long an ended turn waits for its reply. Tests pass [Duration.INFINITE]: their virtual clock skips ahead while they wait for the stream. */
@@ -70,7 +72,8 @@ class ChatViewModel(
      * What only this screen knows besides the draft: the picked image or why the last pick was refused,
      * whether a pick is being checked, the image open full screen, whether the picker is open and
      * its selection as last set; the picker shows it made valid for the model list. [cardFolds] holds,
-     * by row key, whether each command card the reader tapped is folded.
+     * by row key, whether each command card the reader tapped is folded. [openResearch] is the research run whose
+     * pill is unwrapped.
      */
     private data class LocalState(
         val attachment: PickedImage? = null,
@@ -81,6 +84,7 @@ class ChatViewModel(
         val isPickerOpen: Boolean = false,
         val pickerSelection: ModelChoice? = null,
         val cardFolds: Map<String, Boolean> = emptyMap(),
+        val openResearch: String? = null,
     )
 
     /** The composer's text, kept in [savedStateHandle] across process death. */
@@ -164,11 +168,13 @@ class ChatViewModel(
         settingsRepository.settings,
         combine(
             chatRepository.dictationLanguage,
-            listsRepository.lists,
+            combine(listsRepository.lists, researchRepository.research, ::Pair),
             combine(chatRepository.commands, chatRepository.mentions, ::Pair),
             ::Triple,
         ),
-    ) { chat, draft, local, settings, (dictationLanguage, lists, catalogs) ->
+    ) { chat, draft, local, settings, (dictationLanguage, pills, catalogs) ->
+        val (lists, research) = pills
+        val pill = if (chat.kind == ChatKind.BELLACLAW) researchPill(research) else null
         val (commands, mentions) = catalogs
         val picker = if (local.isPickerOpen) {
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
@@ -194,6 +200,8 @@ class ChatViewModel(
             picker = picker,
             dictationLanguage = dictationLanguage,
             lists = lists.orEmpty(),
+            research = pill,
+            isResearchOpen = pill != null && pill.runId == local.openResearch,
             commands = if (chat.kind == ChatKind.BELLACLAW) commands else emptyList(),
             mentions = if (chat.kind == ChatKind.BELLACLAW) mentions else emptyList(),
         )
@@ -256,6 +264,22 @@ class ChatViewModel(
     /** Hides the finished list [list] until it changes again. */
     fun dismissList(list: TodoList) {
         listsRepository.dismiss(list)
+    }
+
+    /** Unwraps the research pill into its card, or folds it back. */
+    fun toggleResearch() {
+        val runId = uiState.value.research?.runId ?: return
+        local.update { it.copy(openResearch = if (it.openResearch == runId) null else runId) }
+    }
+
+    /** Asks the server to stop the running research. */
+    fun cancelResearch() {
+        researchRepository.cancel()
+    }
+
+    /** Hides the research run [runId]'s Done pill on this phone. */
+    fun dismissResearch(runId: String) {
+        researchRepository.dismiss(runId)
     }
 
     /** Sends the failed message [messageId] again. */
@@ -345,6 +369,7 @@ class ChatViewModel(
                     chatRepository = container.chatRepository,
                     settingsRepository = container.settingsRepository,
                     listsRepository = container.listsRepository,
+                    researchRepository = container.researchRepository,
                     savedStateHandle = savedStateHandle,
                 )
             }

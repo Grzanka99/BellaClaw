@@ -1,0 +1,101 @@
+package one.scary.bellaclaw.ui.chat
+
+import androidx.lifecycle.SavedStateHandle
+import kotlin.time.Duration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
+import one.scary.bellaclaw.data.ChatRepository
+import one.scary.bellaclaw.data.FakeGateway
+import one.scary.bellaclaw.data.ResearchRepository
+import one.scary.bellaclaw.data.TestServer
+import one.scary.bellaclaw.data.researchAnswer
+import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.ui.MainDispatcherRule
+import one.scary.bellaclaw.ui.collectIn
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import java.time.ZoneOffset
+
+class ChatResearchTest {
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    @get:Rule
+    val testServer = TestServer()
+
+    private lateinit var gateway: FakeGateway
+
+    @Before
+    fun setUp() {
+        gateway = testServer.gateway()
+    }
+
+    private suspend fun TestScope.repositories(): Pair<ChatRepository, ResearchRepository> {
+        val store = testServer.signedInStore()
+        val research = testServer.researchRepository(store, backgroundScope)
+        return testServer.chatRepository(store, backgroundScope, onResearchChanged = research::refresh) to research
+    }
+
+    private fun TestScope.viewModel(chatId: String, chats: ChatRepository, research: ResearchRepository): ChatViewModel {
+        val viewModel = ChatViewModel(
+            chatId,
+            chats,
+            testServer.settingsRepository(scope = backgroundScope),
+            testServer.listsRepository(testServer.store(), backgroundScope),
+            research,
+            SavedStateHandle(),
+            ZoneOffset.UTC,
+            Duration.INFINITE,
+        )
+        collectIn(viewModel.uiState)
+        return viewModel
+    }
+
+    @Test
+    fun theStreamHasTheRunReadAgain() = runTest {
+        gateway.research = researchAnswer("r0", state = "completed", endedAt = FakeGateway.CREATED_AT + 60_000)
+        val (chats, research) = repositories()
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
+        assertTrue(viewModel.uiState.first { it.research != null }.research is ResearchPillState.Done)
+
+        gateway.research = researchAnswer("r1")
+        gateway.push("research", """{"type":"research"}""")
+
+        val pill = viewModel.uiState.first { it.research?.runId == "r1" }.research
+        assertEquals(ResearchPhase.Starting, (pill as ResearchPillState.Running).phase)
+    }
+
+    @Test
+    fun aPlainChatShowsNoResearch() = runTest {
+        gateway.research = researchAnswer()
+        gateway.addChat("plain:ada:k1", "Kotlin")
+        val (chats, research) = repositories()
+        val bella = viewModel(BELLACLAW_CHAT_ID, chats, research)
+        val plain = viewModel("plain:ada:k1", chats, research)
+
+        bella.uiState.first { it.research != null }
+
+        assertNull(plain.uiState.first { it.title == "Kotlin" }.research)
+    }
+
+    @Test
+    fun theCardOpensForItsRunOnly() = runTest {
+        gateway.research = researchAnswer("r1")
+        val (chats, research) = repositories()
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
+        viewModel.uiState.first { it.research != null }
+
+        viewModel.toggleResearch()
+        viewModel.uiState.first { it.isResearchOpen }
+
+        gateway.research = researchAnswer("r2")
+        gateway.push("research", """{"type":"research"}""")
+        assertFalse(viewModel.uiState.first { it.research?.runId == "r2" }.isResearchOpen)
+    }
+}

@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import one.scary.bellaclaw.data.AccountRepository
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
+import one.scary.bellaclaw.data.ResearchRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.local.ChatStore
 import one.scary.bellaclaw.data.local.ContentPickedImages
@@ -42,6 +43,7 @@ class AppContainer(context: Context) {
     )
     private val chatStore = ChatStore(File(context.filesDir, "chats.json"))
     val listsRepository = ListsRepository(apiClient, sessionStore.session, chatStore, applicationScope)
+    val researchRepository = ResearchRepository(apiClient, sessionStore.session, chatStore, applicationScope)
     val chatRepository = ChatRepository(
         api = apiClient,
         session = sessionStore.session,
@@ -52,6 +54,7 @@ class AppContainer(context: Context) {
         imageCache = ImageCache(File(context.cacheDir, "images")),
         scope = applicationScope,
         onListsChanged = listsRepository::refresh,
+        onResearchChanged = researchRepository::refresh,
     )
     val accountRepository = AccountRepository(apiClient, sessionStore, allowCleartext = BuildConfig.DEBUG, deviceLock)
     val pushRepository = PushRepository(

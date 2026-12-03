@@ -35,7 +35,7 @@ import { EAgentName } from "../agents";
 import { LlmClient } from "../llm";
 import { aiModels, getAiModelConfig, getAiModelConfigs } from "../providers/registry";
 import { EAiProvider, EModelPurpose } from "../types";
-import { AgentHarness, isSerializedToolCall, stepDetail } from ".";
+import { AgentHarness, isSerializedToolCall, stepDetail, stepResult } from ".";
 import { TurnSteering } from "./steering";
 import type { TAgentRunArgs, TAgentRunResult, TAgentStep } from "./types";
 
@@ -361,7 +361,7 @@ describe("AgentHarness", () => {
   });
 
   test("Main's prompt shows the chat's running research", async () => {
-    const step = { tool: "web-fetch", startedAt: 1, durationMs: undefined };
+    const step = { tool: "web-fetch", result: undefined, startedAt: 1, durationMs: undefined };
     const running = spyOn(ResearchService.instance, "running").mockResolvedValue({
       topic: "heat pumps",
       createdAt: new Date("2026-12-02T10:00:00Z"),
@@ -2254,8 +2254,8 @@ describe("AgentHarness", () => {
       startedAt: expect.any(Number),
     };
     expect(steps).toEqual([
-      { ...step, state: "started", durationMs: undefined },
-      { ...step, state: "completed", durationMs: expect.any(Number) },
+      { ...step, result: undefined, state: "started", durationMs: undefined },
+      { ...step, result: undefined, state: "completed", durationMs: expect.any(Number) },
     ]);
   });
 
@@ -2506,6 +2506,27 @@ describe("stepDetail", () => {
       "vault",
       "Move the dentist to Friday",
     ]);
+  });
+});
+
+describe("stepResult", () => {
+  test("counts a search's results and shows a fetched page's title; other tools and failures show none", () => {
+    const searched = (count: number) => ({
+      content: [],
+      details: { query: "q", results: Array.from({ length: count }, () => ({ title: "t" })) },
+    });
+
+    expect(stepResult("web-search", searched(8))).toBe("8 results");
+    expect(stepResult("web-search", searched(1))).toBe("1 result");
+    expect(stepResult("web-search", searched(0))).toBe("0 results");
+    expect(stepResult("web-search", { content: [], details: { errorCode: "x" } })).toBeUndefined();
+    expect(
+      stepResult("web-fetch", { content: [], details: { url: "https://a.com", title: "A page" } }),
+    ).toBe("A page");
+    expect(
+      stepResult("web-fetch", { content: [], details: { url: "https://a.com" } }),
+    ).toBeUndefined();
+    expect(stepResult("calendar", { content: [], details: { title: "x" } })).toBeUndefined();
   });
 });
 

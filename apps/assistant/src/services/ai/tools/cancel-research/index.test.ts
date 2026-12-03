@@ -33,7 +33,7 @@ describe("cancel-research", () => {
 
     expect(request).toHaveBeenCalledWith(
       EEventType.ResearchCancelRequested,
-      { ownerKey: "account:owner", conversationKey: "signal:+100" },
+      { ownerKey: "account:owner", conversationKey: "signal:+100", notice: false },
       expect.objectContaining({ outcome: EEventType.ResearchChanged, key: "signal:+100" }),
     );
     expect(result?.details).toEqual({ runId: "r1", cancelled: true });

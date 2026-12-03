@@ -62,7 +62,9 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // presence: every set reportPresence delivered, oldest first; failingPresenceReports: how many
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
 // does without changing rows, except one naming the list id "missing", which answers 404.
-// getMentions answers one contact whose id names the account
+// getMentions answers one contact whose id names the account. researching: the accounts whose
+// research a cancel finds running, by account id, with the run id; a cancel takes the account out
+// without changing rows, and answers 409 research-not-running for any other
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -98,6 +100,7 @@ export function createFakeAssistant() {
   >();
   const presence: string[][] = [];
   const listUpdates: { accountId: string; update: TGatewayListsUpdate }[] = [];
+  const researching = new Map<string, string>();
   const encoder = new TextEncoder();
 
   function reachable(): boolean {
@@ -313,6 +316,22 @@ export function createFakeAssistant() {
         },
       };
     },
+    cancelResearch: async (accountId) => {
+      calls.push({ method: "cancelResearch", accountId });
+      const runId = researching.get(accountId);
+
+      if (runId === undefined) {
+        return {
+          error: "No research run is running in this chat.",
+          status: 409,
+          code: "research-not-running",
+        };
+      }
+
+      researching.delete(accountId);
+
+      return { data: { runId } };
+    },
     openStream: async (signal) => {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
@@ -344,6 +363,7 @@ export function createFakeAssistant() {
     devices,
     presence,
     listUpdates,
+    researching,
     push(event: TGatewayStreamEvent) {
       streams.at(-1)?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
     },
@@ -393,6 +413,11 @@ export function createTestApp(path = ":memory:", reader?: TChatReader, streamSil
         reads.push(ownerKey);
 
         return [];
+      },
+      findResearch: async (conversationKey) => {
+        reads.push(conversationKey);
+
+        return undefined;
       },
     },
     internalApi: assistant.internalApi,

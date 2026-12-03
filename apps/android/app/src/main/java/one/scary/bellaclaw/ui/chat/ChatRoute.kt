@@ -123,6 +123,9 @@ fun ChatRoute(
         },
         onOpenList = onOpenList,
         onDismissList = viewModel::dismissList,
+        onToggleResearch = viewModel::toggleResearch,
+        onCancelResearch = viewModel::cancelResearch,
+        onDismissResearch = viewModel::dismissResearch,
     )
 }
 

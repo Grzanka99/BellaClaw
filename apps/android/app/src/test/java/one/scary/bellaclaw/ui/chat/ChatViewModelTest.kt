@@ -79,7 +79,7 @@ class ChatViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         settings: SettingsRepository = testServer.settingsRepository(scope = backgroundScope),
         lists: ListsRepository = testServer.listsRepository(testServer.store(), backgroundScope),
-    ) = ChatViewModel(chatId, chatRepository, settings, lists, savedStateHandle, ZoneOffset.UTC, Duration.INFINITE).also { collectIn(it.uiState) }
+    ) = ChatViewModel(chatId, chatRepository, settings, lists, testServer.researchRepository(testServer.store(), backgroundScope), savedStateHandle, ZoneOffset.UTC, Duration.INFINITE).also { collectIn(it.uiState) }
 
     /** A plain chat titled Kotlin, ready to send, on [chatRepository] and [settings]. */
     private suspend fun TestScope.kotlinChat(

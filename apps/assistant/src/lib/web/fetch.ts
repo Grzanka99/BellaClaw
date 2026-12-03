@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { formatWebContent, isSupportedTextContentType } from "./html";
+import { extractTitle, formatWebContent, isSupportedTextContentType } from "./html";
 import { fetchTextWithLimit } from "./http";
 import type { TFetchWebArgs, TFetchWebResult, TWebContentFormat } from "./types";
 
@@ -45,6 +45,11 @@ export async function fetchWeb(
   const isHtml =
     normalizedContentType === "text/html" || normalizedContentType === "application/xhtml+xml";
   let formatted = text;
+  let title: TOption<string>;
+
+  if (isHtml) {
+    title = await extractTitle(text);
+  }
 
   if (isHtml || format !== "text") {
     let html = text;
@@ -74,6 +79,7 @@ export async function fetchWeb(
     totalChars: formatted.length,
     truncated: nextStart !== undefined,
     nextStart,
+    title,
     content: formatted.slice(start, end),
   };
 }
