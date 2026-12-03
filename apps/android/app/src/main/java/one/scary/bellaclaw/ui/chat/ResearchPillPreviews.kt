@@ -23,7 +23,7 @@ private fun ResearchPillPreview(pill: ResearchPillState, isOpen: Boolean = false
 
 private fun previewSteps(now: Instant): List<ResearchStep> {
     fun step(id: Int, tool: String, detail: String, result: String?, state: ResearchStepState, durationMs: Long?) =
-        ResearchStep("s$id", tool, tool, detail, result, state, now.minusSeconds(60L - id), durationMs)
+        ResearchStep("s$id", tool, detail, result, state, now.minusSeconds(60L - id), durationMs)
     return List(7) { step(it, WEB_FETCH, "example.com", "A page", ResearchStepState.COMPLETED, 2_000) } + listOf(
         step(8, WEB_SEARCH, "AI Act enforcement fines 2026", "8 results", ResearchStepState.COMPLETED, 1_800),
         step(9, WEB_FETCH, "euractiv.com", "AI Office opens first information requests", ResearchStepState.COMPLETED, 4_100),

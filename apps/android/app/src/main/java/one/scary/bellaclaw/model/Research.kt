@@ -27,7 +27,6 @@ enum class ResearchStepState {
 data class ResearchStep(
     val id: String,
     val tool: String,
-    val label: String,
     val detail: String,
     val result: String?,
     val state: ResearchStepState,

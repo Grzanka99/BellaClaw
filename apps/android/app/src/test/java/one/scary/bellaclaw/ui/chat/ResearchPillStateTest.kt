@@ -14,7 +14,7 @@ class ResearchPillStateTest {
     private val start = Instant.ofEpochMilli(1_000_000)
 
     private fun step(id: String, tool: String, detail: String, state: ResearchStepState) =
-        ResearchStep(id, tool, "Label of $tool", detail, null, state, start, if (state == ResearchStepState.STARTED) null else 1_000)
+        ResearchStep(id, tool, detail, null, state, start, if (state == ResearchStepState.STARTED) null else 1_000)
 
     private fun run(state: ResearchState = ResearchState.RUNNING, steps: List<ResearchStep> = emptyList(), endedAt: Instant? = null) =
         ResearchRun("r1", "EU AI Act fines", state, start, endedAt, "42", steps)
@@ -35,7 +35,6 @@ class ResearchPillStateTest {
 
         assertEquals(ResearchPhase.Searching("AI Act fines"), phaseOf(searched, step("s2", WEB_SEARCH, "AI Act fines", ResearchStepState.STARTED)))
         assertEquals(ResearchPhase.Reading("euractiv.com"), phaseOf(searched, step("s2", WEB_FETCH, "euractiv.com", ResearchStepState.STARTED)))
-        assertEquals(ResearchPhase.Tool("calc", "Label of calc"), phaseOf(searched, step("s2", "calc", "", ResearchStepState.STARTED)))
     }
 
     @Test

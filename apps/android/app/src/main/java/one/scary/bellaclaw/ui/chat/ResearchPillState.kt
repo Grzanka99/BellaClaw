@@ -41,9 +41,6 @@ sealed interface ResearchPhase {
 
     data class Reading(val site: String) : ResearchPhase
 
-    /** Another tool runs, named by its [label]. */
-    data class Tool(val tool: String, val label: String) : ResearchPhase
-
     /** No tool runs: the answer is being written. */
     data object Writing : ResearchPhase
 
@@ -66,8 +63,7 @@ fun researchPill(research: Research): ResearchPillState? {
                 run.steps.isEmpty() -> ResearchPhase.Starting
                 running == null -> ResearchPhase.Writing
                 running.tool == WEB_SEARCH -> ResearchPhase.Searching(running.detail)
-                running.tool == WEB_FETCH -> ResearchPhase.Reading(running.detail)
-                else -> ResearchPhase.Tool(running.tool, running.label)
+                else -> ResearchPhase.Reading(running.detail)
             }
             ResearchPillState.Running(run.id, run.topic, phase, run.startedAt, sources, run.steps)
         }

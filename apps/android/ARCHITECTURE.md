@@ -371,7 +371,7 @@ Cancel (`POST /api/research/cancel`) marks the run cancelling until a read shows
 clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id), on this phone only.
 
 - **What shows** (`researchPill`, BellaClaw's chat only): a running run, its phase from its latest started step
-  (Starting with no step, Searching or Reading by tool, another tool's label, Writing while no tool runs, Stopping
+  (Starting with no step, Searching or Reading by tool, Writing while no tool runs, Stopping
   while cancelling); a completed run not dismissed, as Done. A run ended any other way shows nothing.
 - **The pill** (`ResearchPill`), under the list pill: a 40 dp strip that a tap unwraps into a card floating over
   the conversation (the bar keeps the strip's height). One element morphs between strip, card and Done pill: one

@@ -615,10 +615,11 @@ test("the app reads the latest research run of its Bella conversation with its a
       const response = await sendApp("GET", "/api/research", undefined, token);
       return [response.status, await response.json()];
     };
-    const run = (id: string, key: string, createdAt: number) => ({
+    // a run of the account's Bella conversation
+    const run = (id: string, accountId: string, createdAt: number) => ({
       id,
-      ownerKey: `account:${alice.publicId}`,
-      conversationKey: key,
+      ownerKey: `account:${accountId}`,
+      conversationKey: `bella:${accountId}`,
       topic: `topic ${id}`,
       task: "Compare brands.",
       state: EResearchState.Completed,
@@ -630,9 +631,9 @@ test("the app reads the latest research run of its Bella conversation with its a
     expect(await read(alice.token)).toEqual([200, { run: null }]);
 
     await database.db.insert(researchRunsTable).values([
-      run("older", conversationKey, 1_000),
+      run("older", alice.publicId, 1_000),
       {
-        ...run("latest", conversationKey, 3_000),
+        ...run("latest", alice.publicId, 3_000),
         steps: [
           {
             stepId: "call-1",
@@ -656,7 +657,7 @@ test("the app reads the latest research run of its Bella conversation with its a
           },
         ],
       },
-      run("bobs", `bella:${bob.publicId}`, 9_000),
+      run("bobs", bob.publicId, 9_000),
     ]);
     const answer = await database.db
       .insert(memoriesTable)

@@ -27,7 +27,6 @@ data class ResearchRunBody(
 data class ResearchStepBody(
     val stepId: String,
     val tool: String,
-    val label: String,
     val detail: String = "",
     val result: String? = null,
     val state: ResearchStepState,

@@ -295,8 +295,6 @@ fun researchAnswer(
 }
 
 /** A step of [researchAnswer]: [tool] on [detail], in [state]. */
-fun researchStep(id: String, tool: String, detail: String, state: String, durationMs: Long? = null): String {
-    val result = if (state == "started") "null" else "\"8 results\""
-    return """{"stepId":"$id","tool":"$tool","label":"$tool","detail":"$detail","result":$result,"state":"$state",""" +
-        """"startedAt":${FakeGateway.CREATED_AT},"durationMs":${durationMs ?: "null"}}"""
-}
+fun researchStep(id: String, tool: String, detail: String, state: String): String =
+    """{"stepId":"$id","tool":"$tool","label":"$tool","detail":"$detail","result":null,"state":"$state",""" +
+        """"startedAt":${FakeGateway.CREATED_AT},"durationMs":null}"""

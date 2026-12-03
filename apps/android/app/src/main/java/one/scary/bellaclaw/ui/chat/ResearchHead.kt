@@ -92,7 +92,6 @@ internal fun phaseLine(phase: ResearchPhase?, done: ResearchPillState.Done?, wei
     val word = when (phase) {
         is ResearchPhase.Searching -> stringResource(R.string.research_searching)
         is ResearchPhase.Reading -> stringResource(R.string.research_reading)
-        is ResearchPhase.Tool -> phase.label
         ResearchPhase.Writing -> stringResource(R.string.research_writing)
         ResearchPhase.Stopping -> stringResource(R.string.research_stopping)
         ResearchPhase.Starting, null -> stringResource(R.string.research_starting)
@@ -118,7 +117,6 @@ internal fun phaseLine(phase: ResearchPhase?, done: ResearchPillState.Done?, wei
 internal fun phaseIcon(phase: ResearchPhase?): ImageVector = when (phase) {
     is ResearchPhase.Searching -> Icons.Outlined.Search
     is ResearchPhase.Reading -> Icons.AutoMirrored.Outlined.Article
-    is ResearchPhase.Tool -> toolIcon(phase.tool)
     ResearchPhase.Writing -> Icons.Outlined.EditNote
     ResearchPhase.Stopping -> Icons.Outlined.StopCircle
     ResearchPhase.Starting, null -> Icons.Outlined.TravelExplore

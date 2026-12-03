@@ -158,20 +158,16 @@ private fun ResearchStepRow(step: ResearchStep) {
     }
 }
 
-/** "Searched “query”", "Read site", or while it runs "Searching “query”", "Reading site"; another tool's own label. */
+/** "Searched “query”", "Read site", or while it runs "Searching “query”", "Reading site". */
 @Composable
 private fun stepLabel(step: ResearchStep): AnnotatedString {
     val running = step.state == ResearchStepState.STARTED
-    val (word, detail) = when (step.tool) {
-        WEB_SEARCH -> {
-            val word = if (running) R.string.research_searching else R.string.research_searched
-            stringResource(word) to query(step.detail)
-        }
-        WEB_FETCH -> {
-            val word = if (running) R.string.research_reading else R.string.research_read
-            stringResource(word) to AnnotatedString(step.detail)
-        }
-        else -> return AnnotatedString(step.label)
+    val (word, detail) = if (step.tool == WEB_SEARCH) {
+        val word = if (running) R.string.research_searching else R.string.research_searched
+        stringResource(word) to query(step.detail)
+    } else {
+        val word = if (running) R.string.research_reading else R.string.research_read
+        stringResource(word) to AnnotatedString(step.detail)
     }
     return buildAnnotatedString {
         append(word)
@@ -180,10 +176,10 @@ private fun stepLabel(step: ResearchStep): AnnotatedString {
     }
 }
 
-private fun stepIcon(tool: String) = when (tool) {
-    WEB_SEARCH -> Icons.Outlined.Search
-    WEB_FETCH -> Icons.AutoMirrored.Outlined.Article
-    else -> toolIcon(tool)
+private fun stepIcon(tool: String) = if (tool == WEB_SEARCH) {
+    Icons.Outlined.Search
+} else {
+    Icons.AutoMirrored.Outlined.Article
 }
 
 /** A search query, in quotes and italic. */

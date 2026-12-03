@@ -105,7 +105,7 @@ class ResearchRepository(
             Instant.ofEpochMilli(run.startedAt),
             run.endedAt?.let(Instant::ofEpochMilli),
             run.answerMessageId,
-            run.steps.map { ResearchStep(it.stepId, it.tool, it.label, it.detail, it.result, it.state, Instant.ofEpochMilli(it.startedAt), it.durationMs) },
+            run.steps.map { ResearchStep(it.stepId, it.tool, it.detail, it.result, it.state, Instant.ofEpochMilli(it.startedAt), it.durationMs) },
         )
     }
 }
