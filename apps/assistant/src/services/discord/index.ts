@@ -151,7 +151,8 @@ export class DiscordSingleton implements TMessageTransport {
     this.logger.info(`Logged in as ${c.user.tag}!`);
   }
 
-  // NOTE: a 4xx answer other than a rate limit, such as closed DMs or an unknown user, is final
+  // NOTE: a Discord API error, such as closed DMs or an unknown user, is final: discord.js waits
+  // out a rate limit and throws a server error as an HTTPError
   public async sendText(address: string, text: string): Promise<void> {
     try {
       const user = await this.client.users.fetch(address);
@@ -171,12 +172,7 @@ export class DiscordSingleton implements TMessageTransport {
 
       await user.send(remainingText);
     } catch (error) {
-      if (
-        error instanceof DiscordAPIError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 429
-      ) {
+      if (error instanceof DiscordAPIError) {
         throw new UndeliverableError(error.message);
       }
 

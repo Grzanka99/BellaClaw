@@ -220,7 +220,7 @@ export function createLiveStream(
     ack(accountId: string, listener: TAppStreamListener): void {
       const entry = listeners.get(accountId)?.get(listener);
 
-      if (entry === undefined || !entry.app) {
+      if (entry === undefined) {
         return;
       }
 

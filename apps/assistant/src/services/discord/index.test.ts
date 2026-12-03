@@ -131,9 +131,8 @@ describe("DiscordSingleton", () => {
     expect(setupMock).toHaveBeenCalledTimes(0);
   });
 
-  test("a DM Discord refuses, as for closed DMs, is undeliverable; a server error stays retryable", async () => {
+  test("a DM Discord refuses, as for closed DMs, is undeliverable", async () => {
     const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
-    let status = 403;
     discord.client = {
       users: {
         fetch: async () => ({
@@ -141,7 +140,7 @@ describe("DiscordSingleton", () => {
             throw new DiscordAPIError(
               { code: 50007, message: "Cannot send messages to this user" },
               50007,
-              status,
+              403,
               "POST",
               "/channels/1/messages",
               {},
@@ -154,10 +153,6 @@ describe("DiscordSingleton", () => {
     await expect(DiscordSingleton.instance.sendText("1", "Hi")).rejects.toBeInstanceOf(
       UndeliverableError,
     );
-
-    status = 500;
-    const failure = await DiscordSingleton.instance.sendText("1", "Hi").catch((error) => error);
-    expect(failure).toBeInstanceOf(DiscordAPIError);
   });
 
   test("publishes an inbound Discord message as message.received", async () => {

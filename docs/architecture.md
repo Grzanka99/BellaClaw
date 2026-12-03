@@ -51,9 +51,8 @@ Requesters are conversation tools, slash commands, scheduling and the internal A
    records it at once. A reply goes back to the channel its message came from. A reminder,
    scheduled task result or notice of an account goes to its main channel, decided at each
    attempt: the app while the account has a registered device, else its oldest linked chat, else
-   the app. A send the channel refuses for good (a Discord 4xx other than a rate limit, as
-   for closed DMs) is logged and acked at once, so it never holds the chat's lane through the
-   backoff.
+   the app. A send the channel refuses for good (a Discord API error, as for closed DMs) is
+   logged and acked at once, so it never holds the chat's lane through the backoff.
    From it Conversation stores a command with
    its reply, a notice or a failure reply as display-only rows, shown in history and never
    replayed to the model; a confidential reply, such as a login link, is marked `confidential`
