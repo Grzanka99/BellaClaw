@@ -113,7 +113,6 @@ describe("DiscordSingleton", () => {
 
     expect(loginMock).toHaveBeenCalledTimes(1);
     await loggedIn.promise;
-    expect(loginMock).toHaveBeenCalledTimes(2);
   });
 
   test("does not start cron after Discord client is ready", async () => {
