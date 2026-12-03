@@ -152,6 +152,8 @@ describe("AppChannel devices", () => {
       "https://fcm.googleapis.com.example.com/push/1",
       "https://push.apple.com.example.com/push/1",
       "https://127.0.0.1/push/1",
+      "https://fcm.googleapis.com:8443/fcm/send/1",
+      "https://user:pass@fcm.googleapis.com/fcm/send/1",
       "not a url",
     ]) {
       const response = await internalRequest(

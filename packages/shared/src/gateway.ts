@@ -267,16 +267,20 @@ export const SGatewayDeviceRegistration = z.union([
 export type TGatewayDeviceRegistration = z.infer<typeof SGatewayDeviceRegistration>;
 
 // whether endpoint is an https URL of a push service the assistant sends to: Google's, Apple's or
-// Mozilla's. The assistant POSTs to it, so any other address is refused
+// Mozilla's, on the default port and with no credentials. The assistant POSTs to it, so any other
+// address is refused
 export function isWebPushEndpoint(endpoint: string): boolean {
   if (!URL.canParse(endpoint)) {
     return false;
   }
 
-  const { protocol, hostname } = new URL(endpoint);
+  const { protocol, hostname, port, username, password } = new URL(endpoint);
 
   return (
     protocol === "https:" &&
+    port === "" &&
+    username === "" &&
+    password === "" &&
     (hostname === "fcm.googleapis.com" ||
       hostname.endsWith(".push.apple.com") ||
       hostname === "updates.push.services.mozilla.com")

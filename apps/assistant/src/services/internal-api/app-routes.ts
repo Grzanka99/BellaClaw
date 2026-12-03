@@ -220,17 +220,24 @@ export async function handleDevice(
       throw new Error("Expected a P-256 public key");
     }
 
-    if ("endpoint" in registration.data && !isWebPushEndpoint(registration.data.endpoint)) {
-      throw new Error(
-        "The endpoint is not an https URL of fcm.googleapis.com, *.push.apple.com or updates.push.services.mozilla.com",
-      );
+    let device = registration.data;
+
+    if ("endpoint" in device) {
+      if (!isWebPushEndpoint(device.endpoint)) {
+        throw new Error(
+          "The endpoint is not an https URL of fcm.googleapis.com, *.push.apple.com or updates.push.services.mozilla.com, with no port or credentials",
+        );
+      }
+
+      // the parsed URL is what is stored and sent to
+      device = { ...device, endpoint: new URL(device.endpoint).href };
     }
 
     await requestOutcome(
       trace,
       "global",
       EEventType.AppDeviceRegisterRequested,
-      { deviceId: deviceId.data, accountId, ...registration.data },
+      { deviceId: deviceId.data, accountId, ...device },
       EEventType.AppDeviceRegistered,
       () => undefined,
       COMMAND_TIMEOUT_MS,
