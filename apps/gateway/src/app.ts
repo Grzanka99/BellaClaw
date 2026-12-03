@@ -5,14 +5,45 @@ import type { TApiError } from "./api-types";
 import { registerConversationRoutes } from "./conversation-routes";
 import { registerLinkRoutes } from "./link-routes";
 import {
-  isAppRequest,
   MAX_JSON_BODY_BYTES,
+  sessionKind,
   type TEnv,
   type TGatewayDependencies,
 } from "./route-support";
 import { registerStreamRoute } from "./stream-route";
 
 const MEDIA_UPLOAD_PATH = /^\/api\/conversations\/[^/]+\/media$/;
+const API_PATH = /^\/api(\/|$)/;
+// an API answer opened as a page runs nothing and cannot be framed
+const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'; sandbox";
+// powerful features no page of the gateway uses
+const PERMISSIONS_POLICY = [
+  "accelerometer",
+  "ambient-light-sensor",
+  "autoplay",
+  "bluetooth",
+  "camera",
+  "display-capture",
+  "encrypted-media",
+  "gamepad",
+  "geolocation",
+  "gyroscope",
+  "hid",
+  "idle-detection",
+  "local-fonts",
+  "magnetometer",
+  "microphone",
+  "midi",
+  "payment",
+  "picture-in-picture",
+  "publickey-credentials-get",
+  "screen-wake-lock",
+  "serial",
+  "usb",
+  "xr-spatial-tracking",
+]
+  .map((feature) => `${feature}=()`)
+  .join(", ");
 
 const logger = createLogger("GATEWAY");
 
@@ -26,12 +57,37 @@ export function createApp(dependencies: TGatewayDependencies) {
     c.header("X-Frame-Options", "DENY");
     // the link token sits in the URL of the page
     c.header("Referrer-Policy", "no-referrer");
+    c.header("Cross-Origin-Opener-Policy", "same-origin");
+    c.header("Cross-Origin-Resource-Policy", "same-origin");
+    c.header("Permissions-Policy", PERMISSIONS_POLICY);
+
+    if (config.publicOrigin.startsWith("https:")) {
+      c.header("Strict-Transport-Security", "max-age=63072000");
+    }
+
+    if (API_PATH.test(c.req.path)) {
+      c.header("Cache-Control", "no-store");
+      c.header("Content-Security-Policy", API_CONTENT_SECURITY_POLICY);
+    }
   });
 
+  // NOTE: every /api request of the PWA, reads included, whose Sec-Fetch-Site is present and not
+  // same-origin is refused
   app.use(async (c, next) => {
     const reads = c.req.method === "GET" || c.req.method === "HEAD";
+    const kind = sessionKind(c);
+    const fetchSite = c.req.header("Sec-Fetch-Site");
 
-    if (!reads && !isAppRequest(c) && c.req.header("Origin") !== config.publicOrigin) {
+    if (!reads && kind !== "bearer" && c.req.header("Origin") !== config.publicOrigin) {
+      return c.json<TApiError>({ error: "Forbidden" }, 403);
+    }
+
+    if (
+      kind === "pwa" &&
+      API_PATH.test(c.req.path) &&
+      fetchSite !== undefined &&
+      fetchSite !== "same-origin"
+    ) {
       return c.json<TApiError>({ error: "Forbidden" }, 403);
     }
 

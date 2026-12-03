@@ -7,14 +7,23 @@ import { createMiddleware } from "hono/factory";
 import type { CookieOptions } from "hono/utils/cookie";
 import { z } from "zod";
 import { ACCOUNT_HEADER } from "./account-header";
-import { type AccountStore, SESSION_TTL_MS, type TAccount } from "./account-store";
+import {
+  type AccountStore,
+  PWA_SESSION_TTL_MS,
+  SESSION_TTL_MS,
+  type TAccount,
+  type TSessionKind,
+} from "./account-store";
 import type { TApiError, TMeResponse } from "./api-types";
 import type { TChatReader } from "./chat-reader";
 import type { TInternalApi, TInternalApiResult } from "./internal-api";
 import type { TLiveStream } from "./live-stream";
 
 export const SESSION_COOKIE = "bellaclaw_dashboard_session";
-// "app" on a request that starts a session asks for a bearer token instead of the cookie
+// the PWA's app session
+export const PWA_COOKIE = "__Host-bellaclaw_app";
+// on a request that starts a session, "app" asks for a bearer token instead of the cookie, and
+// "pwa" for an app session in the PWA's cookie
 export const CLIENT_HEADER = "X-BellaClaw-Client";
 
 export const SESSION_COOKIE_OPTIONS: CookieOptions = {
@@ -23,6 +32,14 @@ export const SESSION_COOKIE_OPTIONS: CookieOptions = {
   sameSite: "Lax",
   path: "/",
   maxAge: SESSION_TTL_MS / 1000,
+};
+
+export const PWA_COOKIE_OPTIONS: CookieOptions = {
+  httpOnly: true,
+  secure: true,
+  sameSite: "Strict",
+  path: "/",
+  maxAge: PWA_SESSION_TTL_MS / 1000,
 };
 // every body but an image upload is a small JSON object
 export const MAX_JSON_BODY_BYTES = 65_536;
@@ -97,11 +114,23 @@ export function bearerToken(c: Context): TOption<string> {
   return /^Bearer (\S+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
 }
 
-// NOTE: a request of the app carries a bearer token or the client header, and never uses the
-// cookie. A browser sends neither header across sites without a preflight, which the gateway
-// does not answer, so app requests are exempt from the Origin rule.
-export function isAppRequest(c: Context): boolean {
-  return bearerToken(c) !== undefined || c.req.header(CLIENT_HEADER) === "app";
+// NOTE: the kind of session that serves the request, and the kind a request that starts one gets.
+// One carrier serves a request, never a mix: a bearer token or the client header "app" first, then
+// the PWA's cookie under the client header "pwa", which every request of the PWA carries, then the
+// dashboard's cookie. A cookie alone names no carrier, so a browser that holds both cookies still
+// opens the dashboard as its own session. A browser sends neither header across sites without a
+// preflight, which the gateway does not answer; the app never uses a cookie, so only bearer
+// requests are exempt from the Origin rule.
+export function sessionKind(c: Context): TSessionKind {
+  if (bearerToken(c) !== undefined || c.req.header(CLIENT_HEADER) === "app") {
+    return "bearer";
+  }
+
+  if (c.req.header(CLIENT_HEADER) === "pwa") {
+    return "pwa";
+  }
+
+  return "cookie";
 }
 
 // the answer to a failed assistant request, passed on
@@ -136,11 +165,14 @@ export async function describeAccount(
   return c.json<TMeResponse>({ username: account.username, chats: result.data.links });
 }
 
-// NOTE: an app request is served by its bearer token alone, and names no account: the account
-// header guards pages of the browser, which share one cookie
+// NOTE: an app request, the PWA's included, is served by its session alone, and names no account:
+// the account header guards pages of the dashboard, which share one cookie. A cookie session, the
+// PWA's or the dashboard's, slides.
 export function createRequireSession(store: AccountStore) {
   return createMiddleware<TEnv>(async (c, next) => {
-    if (isAppRequest(c)) {
+    const kind = sessionKind(c);
+
+    if (kind === "bearer") {
       const bearer = bearerToken(c);
       let appAccount: TOption<TAccount>;
 
@@ -157,10 +189,20 @@ export function createRequireSession(store: AccountStore) {
       return;
     }
 
-    const token = getCookie(c, SESSION_COOKIE);
+    let cookie = SESSION_COOKIE;
+    let cookieOptions = SESSION_COOKIE_OPTIONS;
+
+    if (kind === "pwa") {
+      cookie = PWA_COOKIE;
+      cookieOptions = PWA_COOKIE_OPTIONS;
+    }
+
+    const token = getCookie(c, cookie);
     let account: TOption<TAccount>;
 
-    if (token !== undefined) {
+    if (token !== undefined && kind === "pwa") {
+      account = store.touchPwaSession(token, Date.now());
+    } else if (token !== undefined) {
       account = store.touchSession(token, Date.now());
     }
 
@@ -171,12 +213,12 @@ export function createRequireSession(store: AccountStore) {
     // a page names the account it shows; a session of another account is refused for it
     const shownAccount = c.req.header(ACCOUNT_HEADER);
 
-    if (shownAccount !== undefined && shownAccount !== account.username) {
+    if (kind === "cookie" && shownAccount !== undefined && shownAccount !== account.username) {
       return c.json<TApiError>({ error: OTHER_ACCOUNT, code: "otherAccount" }, 409);
     }
 
     // the session slides: the cookie lives as long as its row
-    setCookie(c, SESSION_COOKIE, token, SESSION_COOKIE_OPTIONS);
+    setCookie(c, cookie, token, cookieOptions);
     c.set("account", account);
     await next();
   });

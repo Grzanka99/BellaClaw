@@ -435,6 +435,32 @@ export function createTestApp(path = ":memory:", reader?: TChatReader, streamSil
     return app.request(path, { method, headers: appHeaders, body: JSON.stringify(body) });
   }
 
+  // a request of the PWA, as its own page sends it: the public Origin, Sec-Fetch-Site same-origin,
+  // the client header, and the PWA's cookie when given; headers add to or replace these
+  function sendPwa(
+    method: string,
+    path: string,
+    body?: unknown,
+    cookie?: string,
+    headers: Record<string, string> = {},
+  ) {
+    const pwaHeaders = new Headers({
+      Origin: ORIGIN,
+      "Sec-Fetch-Site": "same-origin",
+      [CLIENT_HEADER]: "pwa",
+    });
+
+    if (cookie !== undefined) {
+      pwaHeaders.set("Cookie", cookie);
+    }
+
+    for (const [name, value] of Object.entries(headers)) {
+      pwaHeaders.set(name, value);
+    }
+
+    return app.request(path, { method, headers: pwaHeaders, body: JSON.stringify(body) });
+  }
+
   function cookieOf(response: Response) {
     return response.headers.get("Set-Cookie")?.split(";")[0] ?? "";
   }
@@ -481,6 +507,7 @@ export function createTestApp(path = ":memory:", reader?: TChatReader, streamSil
     app,
     send,
     sendApp,
+    sendPwa,
     register,
     token,
     cookieOf,

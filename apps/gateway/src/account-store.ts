@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { TGatewayLinkToken, TOption } from "@bellaclaw/shared";
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const PWA_SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 // id: the row id, which never leaves the gateway; publicId: the account's id for the assistant
 export type TAccount = { id: number; publicId: string; username: string };
@@ -11,8 +12,9 @@ export type TAccount = { id: number; publicId: string; username: string };
 export type TRegistration = { account: TAccount } | { failure: "usernameTaken" | "linkUsed" };
 
 // cookie: a session of the web client, which ends SESSION_TTL_MS after its last request; bearer: a
-// session of the app, which lasts until logout or a new password, and has its own device id
-export type TSessionKind = "cookie" | "bearer";
+// session of the app, which lasts until logout or a new password, and has its own device id; pwa: an
+// app session held in the PWA's cookie, which also ends PWA_SESSION_TTL_MS after its last request
+export type TSessionKind = "cookie" | "bearer" | "pwa";
 
 // a row of account_chats: its chat, and its account's row id and public id
 export type TImportRow = { chatId: string; accountId: number; publicId: string };
@@ -50,7 +52,8 @@ export class AccountStore {
         tokenHash TEXT PRIMARY KEY,
         accountId INTEGER NOT NULL,
         createdAt INTEGER NOT NULL,
-        deviceId TEXT NOT NULL
+        deviceId TEXT NOT NULL,
+        expiresAt INTEGER
       );
       CREATE TABLE IF NOT EXISTS used_link_tokens (
         nonce TEXT PRIMARY KEY,
@@ -73,6 +76,14 @@ export class AccountStore {
     }
 
     this.db.run("CREATE UNIQUE INDEX IF NOT EXISTS accounts_public_id ON accounts (publicId)");
+
+    const appSessionColumns = this.db
+      .query<{ name: string }, []>("PRAGMA table_info(app_sessions)")
+      .all();
+
+    if (!appSessionColumns.some((column) => column.name === "expiresAt")) {
+      this.db.run("ALTER TABLE app_sessions ADD COLUMN expiresAt INTEGER");
+    }
   }
 
   // username matches in any letter case; the answer carries it as stored
@@ -160,8 +171,8 @@ export class AccountStore {
         this.db.query("DELETE FROM app_sessions WHERE accountId = ?").run(accountId);
       }
 
-      if (kind === "bearer") {
-        return this.createAppSession(accountId, now);
+      if (kind !== "cookie") {
+        return this.createAppSession(accountId, kind, now);
       }
 
       return this.createSession(accountId, now);
@@ -277,31 +288,76 @@ export class AccountStore {
     this.db.query("DELETE FROM sessions WHERE tokenHash = ?").run(hashSessionToken(token));
   }
 
-  // Returns the bearer token of a new app session, which has no expiry, and makes its device id,
-  // which only the assistant learns
-  public createAppSession(accountId: number, now: number): string {
+  // Returns the token of a new app session and makes its device id, which only the assistant
+  // learns. A bearer session has no expiry; a PWA session has one, and only its expiry tells the
+  // two apart.
+  public createAppSession(
+    accountId: number,
+    kind: Exclude<TSessionKind, "cookie">,
+    now: number,
+  ): string {
     const token = randomBytes(32).toString("base64url");
+    let expiresAt: number | null = null;
+
+    if (kind === "pwa") {
+      expiresAt = now + PWA_SESSION_TTL_MS;
+    }
 
     this.db
       .query(
-        "INSERT INTO app_sessions (tokenHash, accountId, createdAt, deviceId) VALUES (?, ?, ?, ?)",
+        `INSERT INTO app_sessions (tokenHash, accountId, createdAt, deviceId, expiresAt)
+         VALUES (?, ?, ?, ?, ?)`,
       )
-      .run(hashSessionToken(token), accountId, now, randomBytes(32).toString("base64url"));
+      .run(
+        hashSessionToken(token),
+        accountId,
+        now,
+        randomBytes(32).toString("base64url"),
+        expiresAt,
+      );
 
     return token;
   }
 
-  // The account of an app session that has not been ended.
+  // The account of a bearer app session that has not been ended.
   public findAppSession(token: string): TOption<TAccount> {
     return (
       this.db
         .query<TAccount, [string]>(
           `SELECT accounts.id, accounts.publicId, accounts.username FROM app_sessions
            JOIN accounts ON accounts.id = app_sessions.accountId
-           WHERE app_sessions.tokenHash = ?`,
+           WHERE app_sessions.tokenHash = ? AND app_sessions.expiresAt IS NULL`,
         )
         .get(hashSessionToken(token)) ?? undefined
     );
+  }
+
+  // The account of a live PWA session; its expiry stays as it is.
+  public findPwaSession(token: string, now: number): TOption<TAccount> {
+    return (
+      this.db
+        .query<TAccount, [string, number]>(
+          `SELECT accounts.id, accounts.publicId, accounts.username FROM app_sessions
+           JOIN accounts ON accounts.id = app_sessions.accountId
+           WHERE app_sessions.tokenHash = ? AND app_sessions.expiresAt > ?`,
+        )
+        .get(hashSessionToken(token), now) ?? undefined
+    );
+  }
+
+  // The account of a live PWA session, whose expiry moves a full lifetime ahead.
+  public touchPwaSession(token: string, now: number): TOption<TAccount> {
+    const account = this.findPwaSession(token, now);
+
+    if (account === undefined) {
+      return undefined;
+    }
+
+    this.db
+      .query("UPDATE app_sessions SET expiresAt = ? WHERE tokenHash = ?")
+      .run(now + PWA_SESSION_TTL_MS, hashSessionToken(token));
+
+    return account;
   }
 
   // The device id of an app session that has not been ended

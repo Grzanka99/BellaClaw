@@ -8,7 +8,7 @@ import {
 import type { Context, Hono } from "hono";
 import { setCookie } from "hono/cookie";
 import { z } from "zod";
-import type { TAccount, TSessionKind } from "./account-store";
+import type { TAccount } from "./account-store";
 import type {
   TApiError,
   TAppSessionResponse,
@@ -24,12 +24,14 @@ import {
   createRequireSession,
   describeAccount,
   invalidBody,
-  isAppRequest,
   LINKED_ELSEWHERE,
+  PWA_COOKIE,
+  PWA_COOKIE_OPTIONS,
   parseBody,
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
   SNewPassword,
+  sessionKind,
   type TEnv,
   type TGatewayDependencies,
   WRONG_CREDENTIALS,
@@ -231,11 +233,7 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       passwordHash = await Bun.password.hash(body.data.password);
     }
 
-    let kind: TSessionKind = "cookie";
-
-    if (isAppRequest(c)) {
-      kind = "bearer";
-    }
+    const kind = sessionKind(c);
 
     // a new password ends every app session, so the account's devices go first: when the
     // assistant cannot remove them nothing changes, and the reset can be tried again
@@ -271,7 +269,11 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       });
     }
 
-    setCookie(c, SESSION_COOKIE, session, SESSION_COOKIE_OPTIONS);
+    if (kind === "pwa") {
+      setCookie(c, PWA_COOKIE, session, PWA_COOKIE_OPTIONS);
+    } else {
+      setCookie(c, SESSION_COOKIE, session, SESSION_COOKIE_OPTIONS);
+    }
 
     return c.json<TMeResponse>({ username: account.username, chats: described.data.links });
   });

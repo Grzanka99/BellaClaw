@@ -10,7 +10,11 @@ import {
 
 // a phone's event stream: next reads the next events; state.ended: the stream ended
 async function openAppStream(sendApp: ReturnType<typeof createTestApp>["sendApp"], bearer: string) {
-  const response = await sendApp("GET", "/api/stream", undefined, bearer);
+  return readStream(await sendApp("GET", "/api/stream", undefined, bearer));
+}
+
+// the events of an opened stream: next reads the next events; state.ended: the stream ended
+function readStream(response: Response) {
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Type")).toBe("text/event-stream");
   const reader = response.body?.getReader();
@@ -681,6 +685,40 @@ test("a second stream of an app session ends the first; once it closes the accou
   await reconnected.close();
   await waitUntil(() => assistant.presence.length === 3);
   expect(assistant.presence).toEqual([[], [alice.publicId], []]);
+
+  await stopFollowing();
+});
+
+test("a PWA session's stream gets confidential replies, counts toward presence, and its second stream ends the first", async () => {
+  const { sendPwa, cookieOf, assistant, store, startFollowing } = createTestApp();
+  const alice = cookieOf(
+    await sendPwa("POST", "/api/register", {
+      username: "alice",
+      password: PASSWORD,
+      activationCode: "open-sesame",
+    }),
+  );
+  const publicId = store.findCredentials("alice")?.publicId ?? "";
+  const stopFollowing = await startFollowing();
+  await waitUntil(() => assistant.presence.length === 1);
+
+  const first = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
+  await waitUntil(() => assistant.presence.length === 2);
+  expect(assistant.presence[1]).toEqual([publicId]);
+  const second = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
+  expect(await first.next(2)).toEqual([{ type: "check" }]);
+  expect(first.state.ended).toBe(true);
+  expect(await second.next(1)).toEqual([{ type: "check" }]);
+
+  const conversationKey = `bella:${publicId}`;
+  assistant.push({ type: "reply", accountId: publicId, conversationKey, text: "https://x.test" });
+  expect(await second.next(1)).toEqual([
+    { type: "reply", conversationKey, text: "https://x.test" },
+  ]);
+
+  await second.close();
+  await waitUntil(() => assistant.presence.length === 3);
+  expect(assistant.presence).toEqual([[], [publicId], []]);
 
   await stopFollowing();
 });

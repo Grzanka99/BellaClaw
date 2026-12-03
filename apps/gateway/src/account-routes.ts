@@ -34,13 +34,15 @@ import {
   createRequireSession,
   describeAccount,
   invalidBody,
-  isAppRequest,
   LINKED_ELSEWHERE,
   OTHER_ACCOUNT,
+  PWA_COOKIE,
+  PWA_COOKIE_OPTIONS,
   parseBody,
   SESSION_COOKIE,
   SESSION_COOKIE_OPTIONS,
   SNewPassword,
+  sessionKind,
   type TEnv,
   type TGatewayDependencies,
   WRONG_CREDENTIALS,
@@ -94,7 +96,7 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
 
   // NOTE: the account is read first, so a failed read starts no session. verifiedHash: the password
   // hash a login verified; when the stored hash is another one by then, the login is refused. An
-  // app request gets a bearer token in the answer, the web client the cookie.
+  // app request gets a bearer token in the answer, the PWA and the web client their cookie.
   async function startSession(
     c: Context,
     account: TAccount,
@@ -114,20 +116,31 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
       return c.json<TApiError>({ error: WRONG_CREDENTIALS }, 401);
     }
 
-    if (isAppRequest(c)) {
+    const kind = sessionKind(c);
+
+    if (kind === "bearer") {
       return c.json<TAppSessionResponse>({
         username: account.username,
         chats: result.data.links,
-        token: store.createAppSession(account.id, Date.now()),
+        token: store.createAppSession(account.id, kind, Date.now()),
       });
     }
 
-    setCookie(
-      c,
-      SESSION_COOKIE,
-      store.createSession(account.id, Date.now()),
-      SESSION_COOKIE_OPTIONS,
-    );
+    if (kind === "pwa") {
+      setCookie(
+        c,
+        PWA_COOKIE,
+        store.createAppSession(account.id, kind, Date.now()),
+        PWA_COOKIE_OPTIONS,
+      );
+    } else {
+      setCookie(
+        c,
+        SESSION_COOKIE,
+        store.createSession(account.id, Date.now()),
+        SESSION_COOKIE_OPTIONS,
+      );
+    }
 
     return c.json<TMeResponse>({ username: account.username, chats: result.data.links });
   }
@@ -319,16 +332,30 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
 
   // NOTE: an app session's device is unregistered first, so the main channel is back on the linked
   // chat once logout answers. When the assistant cannot do it the session stays, and the app can
-  // log out again
+  // log out again. The PWA's logout also clears its cookie and asks the browser to clear the
+  // site's cache and storage
   app.post("/api/logout", async (c) => {
-    if (isAppRequest(c)) {
-      const bearer = bearerToken(c);
+    const kind = sessionKind(c);
+
+    if (kind !== "cookie") {
+      let token: TOption<string>;
       let deviceId: TOption<string>;
       let account: TOption<TAccount>;
 
-      if (bearer !== undefined) {
-        deviceId = store.findAppSessionDevice(bearer);
-        account = store.findAppSession(bearer);
+      if (kind === "bearer") {
+        token = bearerToken(c);
+      } else {
+        token = getCookie(c, PWA_COOKIE);
+      }
+
+      if (token !== undefined) {
+        deviceId = store.findAppSessionDevice(token);
+      }
+
+      if (token !== undefined && kind === "bearer") {
+        account = store.findAppSession(token);
+      } else if (token !== undefined) {
+        account = store.findPwaSession(token, Date.now());
       }
 
       if (deviceId !== undefined && account !== undefined) {
@@ -340,8 +367,13 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
         }
       }
 
-      if (bearer !== undefined) {
-        store.deleteAppSession(bearer);
+      if (token !== undefined) {
+        store.deleteAppSession(token);
+      }
+
+      if (kind === "pwa") {
+        deleteCookie(c, PWA_COOKIE, PWA_COOKIE_OPTIONS);
+        c.header("Clear-Site-Data", '"cache", "storage"');
       }
 
       return c.json<TLogoutResponse>({ ok: true });

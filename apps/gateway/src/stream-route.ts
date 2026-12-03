@@ -5,8 +5,9 @@ import type { TAppStreamEvent } from "./api-types";
 import {
   bearerToken,
   createRequireSession,
-  isAppRequest,
+  PWA_COOKIE,
   SESSION_COOKIE,
+  sessionKind,
   type TEnv,
   type TGatewayDependencies,
 } from "./route-support";
@@ -17,8 +18,8 @@ const MAX_ACCOUNT_STREAMS = 4;
 
 export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGatewayDependencies) {
   const requireSession = createRequireSession(store);
-  // what ends each open stream, with the bearer token of its app session, by account public id,
-  // oldest first
+  // what ends each open stream, with the token of its app session, by account public id, oldest
+  // first
   const streamEnds = new Map<string, { end: () => void; appSession: TOption<string> }[]>();
 
   // NOTE: the app's live stream: nudges, typing and steps of the signed-in account only, keys and
@@ -30,8 +31,9 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
   // and the timer. HEAD opens no stream. An account holds MAX_ACCOUNT_STREAMS at most: one more
   // ends its oldest, so a phone that reconnects past dead connections is served and no account
   // holds connections without bound. An app session holds one stream: a new one ends the older,
-  // which a phone that changed network may have left dead and counting toward presence. Browser
-  // tabs share their session, so a cookie stream is not replaced this way
+  // which a phone that changed network may have left dead and counting toward presence. The PWA's
+  // session is an app session here too. Dashboard tabs share their session, so a stream of the
+  // dashboard's cookie is not replaced this way
   app.get("/api/stream", requireSession, (c) => {
     const headers = { "Content-Type": "text/event-stream", "Cache-Control": "no-store" };
 
@@ -41,11 +43,16 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
 
     let sessionLive: () => boolean;
     let appSession: TOption<string>;
+    const kind = sessionKind(c);
 
-    if (isAppRequest(c)) {
+    if (kind === "bearer") {
       const bearer = bearerToken(c) ?? "";
       appSession = bearer;
       sessionLive = () => store.findAppSession(bearer) !== undefined;
+    } else if (kind === "pwa") {
+      const token = getCookie(c, PWA_COOKIE) ?? "";
+      appSession = token;
+      sessionLive = () => store.findPwaSession(token, Date.now()) !== undefined;
     } else {
       const token = getCookie(c, SESSION_COOKIE) ?? "";
       sessionLive = () => store.findSession(token, Date.now()) !== undefined;
@@ -79,7 +86,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
         const send = ({ type, ...data }: TAppStreamEvent) => {
           write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
         };
-        const close = liveStream.subscribe(accountId, send, isAppRequest(c));
+        const close = liveStream.subscribe(accountId, send, appSession !== undefined);
         const keepAlive = setInterval(() => {
           write(": keep-alive\n\n");
         }, STREAM_KEEP_ALIVE_MS);

@@ -47,10 +47,11 @@ The assistant publishes no port for the internal listener.
 
 Bun serves plain HTTP. Terminate TLS in a reverse proxy and forward `443` to `127.0.0.1:8988`.
 
-- The session cookie is `Secure`, so `BELLACLAW_GATEWAY_PUBLIC_URL` must be HTTPS, or
+- The session cookies are `Secure`, so `BELLACLAW_GATEWAY_PUBLIC_URL` must be HTTPS, or
   `http://localhost` in development.
 - Changes from the browser are accepted only when its `Origin` matches the public URL. Use the
-  exact origin users open. Requests of the app are exempt; see [The App](#the-app).
+  exact origin users open. Requests of the app are exempt; see [The App](#the-app). The PWA's
+  are not.
 - Set the proxy's read timeout to at least 255 seconds. A model change waits while the assistant
   verifies the model with the provider, which can take minutes.
 - Do not buffer `text/event-stream`: the app's live stream sends each event at once and a
@@ -88,7 +89,7 @@ it.
 The Android app talks only to the gateway and uses the same `/api` routes as the web client.
 
 Its requests carry `Authorization: Bearer <token>`, or, to start a session,
-`X-BellaClaw-Client: app`. They never use the cookie and need no `Origin`. Register, login and
+`X-BellaClaw-Client: app`. They never use a cookie and need no `Origin`. Register, login and
 link login then answer with the account and `token`, the bearer token of a new app session. An app
 session has no idle expiry. `POST /api/logout` with the token ends it, and a new password set
 through a login link ends it too.
@@ -101,10 +102,10 @@ Device, for notifications:
   the signed-in account and answers `{ ok: true }`. `fcmToken` is its FCM registration token (at
   most 4096 characters); `publicKey` (the P-256 public key, 65 bytes uncompressed, a point on the
   curve) and `authSecret` (16 bytes) are the RFC 8291 key material, base64url. Registering again
-  replaces the token and keys, as after a refreshed FCM token. Only an app session has a device;
-  the web client gets 403.
+  replaces the token and keys, as after a refreshed FCM token. Only a bearer session registers a
+  device; the PWA and the web client get 403.
 - `DELETE /api/device`: unregisters it and answers `{ ok: true }`; 404 when it is not registered.
-  The web client gets 403.
+  The PWA and the web client get 403.
 - Logout unregisters the session's device before it ends the session; when the assistant cannot
   be reached, logout answers 502 and the session stays, so the app can try again. A new password
   set through a login link first unregisters every device of the account; when the assistant
@@ -260,8 +261,8 @@ Live stream, while the app is in the foreground:
 - While that stream is open, the gateway tells the assistant which accounts have an app stream
   open (`POST /internal/presence` with `{ accountIds }`, the whole set): on each connection, and
   when an account's first app stream opens or its last one closes. A failed report is sent again
-  after 2 seconds until one succeeds. Only app sessions' streams count; a browser's stream still
-  gets every event but `reply`. The assistant keeps it in memory: when the stream drops, or the
+  after 2 seconds until one succeeds. Only app sessions' streams count, the PWA's included; a
+  dashboard stream still gets every event but `reply`. The assistant keeps it in memory: when the stream drops, or the
   assistant restarts, every account reads closed until the next report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that
@@ -284,6 +285,36 @@ Personality, the same settings as the Personality tab:
   any other text, `{{commands}}` included, stays as written. A change to any setting that leaves
   them unresolvable is refused. `plainChatsPersona` may be empty. An invalid change answers 400 and changes nothing. Values are
   trimmed.
+
+## The PWA
+
+The PWA, the installable web app for phones, holds an app session in a cookie instead of a bearer
+token. It is an app session like the Android app's, with its own device id: its stream gets
+`reply`, counts toward presence and ends the session's older stream, and a new password set
+through a login link ends it.
+
+- Every request of the PWA carries `X-BellaClaw-Client: pwa`, the stream and images included, which
+  it reads with `fetch`. The header names the carrier, and a browser cannot add it across sites
+  without a preflight, which the gateway does not answer.
+- Register, login and link login with the header answer with the account, without
+  `token`, and set the cookie `__Host-bellaclaw_app` (`HttpOnly; Secure; SameSite=Strict;
+  Path=/`). No script reads it.
+- The session ends 90 days after its last request. Each request moves the end, and the cookie's
+  `Max-Age` with it.
+- A write needs `Origin` equal to the public URL, as for the dashboard.
+- Every `/api` request of the PWA, reads included, whose `Sec-Fetch-Site` is present and not
+  `same-origin` answers 403.
+- `POST /api/logout` unregisters the session's device as the app's logout does, ends the session,
+  clears the cookie and answers `Clear-Site-Data: "cache", "storage"`.
+
+One session serves a request, never a mix:
+
+1. A bearer token or `X-BellaClaw-Client: app`: the app's session. Cookies are ignored.
+2. Else `X-BellaClaw-Client: pwa`: the PWA's cookie. The dashboard's cookie is ignored.
+3. Else the dashboard's cookie. The PWA's cookie is ignored.
+
+A request that starts a session gets one of the same kind. A browser that holds both cookies opens
+the dashboard as its own session.
 
 ## Tabs
 
@@ -338,11 +369,20 @@ State:
 
 | Data | Location |
 | --- | --- |
-| Accounts, password hashes, web and app sessions (with each app session's device id), chat links, used link tokens | Gateway SQLite file, `BELLACLAW_GATEWAY_DB_PATH` |
+| Accounts, password hashes, web and app sessions (the app's and the PWA's, each with its device id), chat links, used link tokens | Gateway SQLite file, `BELLACLAW_GATEWAY_DB_PATH` |
 | Messages, facts, settings | Assistant database |
 | App devices: FCM token and RFC 8291 key material | Assistant database, `app_devices` |
 | FCM service-account key | Assistant only, `BELLACLAW_FCM_CREDENTIALS_PATH` |
 | Images uploaded from the app | Assistant's data volume, `BELLACLAW_APP_MEDIA_DIR`, listed in the assistant database |
 
-Web sessions last 30 days from the last request; app sessions last until logout. Only a hash of
-each session token is stored. After five failed logins, a username is locked for 15 minutes.
+Web sessions last 30 days from the last request, PWA sessions 90 days; the app's bearer sessions
+last until logout. Only a hash of each session token is stored. After five failed logins, a
+username is locked for 15 minutes.
+
+Every answer carries `Cross-Origin-Opener-Policy: same-origin`,
+`Cross-Origin-Resource-Policy: same-origin`, a `Permissions-Policy` that turns off camera,
+microphone, geolocation and the other powerful features no page uses, `X-Content-Type-Options:
+nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. With an HTTPS public URL it
+also carries `Strict-Transport-Security: max-age=63072000`. Every `/api` answer
+also carries `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none';
+frame-ancestors 'none'; sandbox`, so an API address opened as a page runs nothing.
