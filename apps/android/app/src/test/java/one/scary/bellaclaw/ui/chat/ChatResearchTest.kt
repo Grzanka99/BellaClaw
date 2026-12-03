@@ -2,9 +2,12 @@ package one.scary.bellaclaw.ui.chat
 
 import androidx.lifecycle.SavedStateHandle
 import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.FakeGateway
 import one.scary.bellaclaw.data.ResearchRepository
@@ -78,14 +81,22 @@ class ChatResearchTest {
 
     @Test
     fun theAnswerPostedAfterTheRunEndedIsReadOnItsChange() = runTest {
-        val endedAt = FakeGateway.CREATED_AT + 60_000
-        gateway.research = researchAnswer(state = "completed", endedAt = endedAt)
+        gateway.research = researchAnswer()
         val (chats, research) = repositories()
         val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
-        viewModel.uiState.first { it.isReadyToSend && it.research is ResearchPillState.Done }
+        viewModel.uiState.first { it.isReadyToSend && it.research is ResearchPillState.Running }
+        withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/research") }
 
-        gateway.research = researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7")
+        // The run completes, and its answer's row lands while that read is still on its way.
+        val endedAt = FakeGateway.CREATED_AT + 60_000
+        val completion = CompletableDeferred<Unit>()
+        testServer.route("GET", "/api/research", 200, researchAnswer(state = "completed", endedAt = endedAt), until = completion)
+        gateway.push("research", """{"type":"research"}""")
+        withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/research") }
         gateway.push("changed", """{"conversationKey":"${FakeGateway.BELLA_KEY}"}""")
+        withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/conversations") }
+        testServer.route("GET", "/api/research", 200, researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7"))
+        completion.complete(Unit)
 
         val done = viewModel.uiState.first { (it.research as? ResearchPillState.Done)?.answerMessageId != null }.research
         assertEquals("7", (done as ResearchPillState.Done).answerMessageId)

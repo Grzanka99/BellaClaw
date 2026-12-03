@@ -69,12 +69,16 @@ class ResearchRepository(
 
     /**
      * Reads the run again if it completed without its answer: the answer's row is written after the run ends, and
-     * BellaClaw's conversation changes then.
+     * BellaClaw's conversation changes then. Checked after a read on its way, which may bring the completion.
      */
     fun refreshMissingAnswer() {
-        val run = state.value.run ?: return
-        if (run.state == ResearchState.COMPLETED && run.answerMessageId == null) {
-            refresh()
+        scope.launch {
+            requests.withLock {
+                val run = state.value.run
+                if (run != null && run.state == ResearchState.COMPLETED && run.answerMessageId == null) {
+                    read()
+                }
+            }
         }
     }
 
