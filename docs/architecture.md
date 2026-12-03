@@ -100,7 +100,8 @@ small payload (`SAppPush` in `@bellaclaw/shared`) for each of the account's devi
 only by the assistant). A token FCM no longer knows becomes an `app.device.unregister.requested`.
 When FCM knew none of the account's devices, the app is gone: the row's text goes as a
 `reply.ready` with neither transcript nor display to Identity's destination, the oldest active
-link, so it alerts there and is not stored twice; with no link it stays in the app.
+link, so it alerts there and is not stored twice; with no link it stays in the app. A finished
+list's card is the app's only and never falls back.
 Any other failure is retried with the consumer's backoff; the last attempt logs and acks, so a
 push never ends as a dead letter, and Notices ignores a dead `conversation.changed` anyway.
 
