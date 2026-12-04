@@ -17,13 +17,15 @@ type TChatScreenProps = {
   onBack: () => void;
   // no chat has this screen's id, e.g. a chat deleted meanwhile
   onChatMissing: () => void;
+  // opens a list's screen
+  onOpenList: (listId: string) => void;
 };
 
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
 // BellaClaw's bar is frosted glass and its list pill floats. An image opens full screen, and Back
 // closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
 // stays above the keyboard, which on iPhone resizes only that viewport
-export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
+export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatScreenProps) {
   const ui = useStateValue(state.uiState);
   const screen = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
@@ -113,7 +115,11 @@ export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
         <div class="chat-header-glass">
           <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onBack={onBack} />
         </div>
-        <ListPill lists={ui.lists} onDismiss={(list) => state.dismissList(list)} />
+        <ListPill
+          lists={ui.lists}
+          onOpen={onOpenList}
+          onDismiss={(list) => state.dismissList(list)}
+        />
       </div>
     );
   } else {

@@ -32,13 +32,15 @@ function pillSubtitle(list: TTodoList): TOption<string> {
 
 // The account's lists under BellaClaw's bar: the first of lists with its progress ring, its end and
 // its count, and "+N" for the others. Green once every item is ticked; then a swipe either way
-// dismisses it
+// dismisses it. A tap opens it
 export function ListPill({
   lists,
   onDismiss,
+  onOpen,
 }: {
   lists: TTodoList[];
   onDismiss: (list: TTodoList) => void;
+  onOpen: (listId: string) => void;
 }) {
   const list = lists[0];
 
@@ -52,6 +54,7 @@ export function ListPill({
       list={list}
       others={lists.length - 1}
       onDismiss={() => onDismiss(list)}
+      onOpen={() => onOpen(list.id)}
     />
   );
 }
@@ -60,16 +63,19 @@ function Pill({
   list,
   others,
   onDismiss,
+  onOpen,
 }: {
   list: TTodoList;
   others: number;
   onDismiss: () => void;
+  onOpen: () => void;
 }) {
   const pill = useRef<HTMLButtonElement>(null);
-  // the swipe under way
-  const [swipe] = useState<{ current: TOption<{ pointerId: number; startX: number; dx: number }> }>(
-    () => ({ current: undefined }),
-  );
+  // the swipe under way; swiped: the last gesture moved the pill
+  const [swipe] = useState<{
+    current: TOption<{ pointerId: number; startX: number; dx: number }>;
+    swiped: boolean;
+  }>(() => ({ current: undefined, swiped: false }));
   const finished = isFinished(list);
   const done = doneCount(list);
   const subtitle = pillSubtitle(list);
@@ -130,7 +136,15 @@ function Pill({
         ref={pill}
         class={classes}
         type="button"
+        onClick={() => {
+          // a swipe ends in a click, which is no tap
+          if (!swipe.swiped) {
+            onOpen();
+          }
+        }}
         onPointerDown={(event: PointerEvent) => {
+          swipe.swiped = false;
+
           if (finished) {
             swipe.current = { pointerId: event.pointerId, startX: event.clientX, dx: 0 };
           }
@@ -146,6 +160,7 @@ function Pill({
           current.dx = event.clientX - current.startX;
 
           if (Math.abs(current.dx) > 8) {
+            swipe.swiped = true;
             element.setPointerCapture(event.pointerId);
           }
 

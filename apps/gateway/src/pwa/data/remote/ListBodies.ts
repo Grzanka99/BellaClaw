@@ -13,3 +13,5 @@ export const SListBody = z.object({
 
 // GET /api/lists: the lists that have not ended, oldest first
 export const SListsBody = z.object({ lists: z.array(SListBody) });
+
+export type TListsBody = z.infer<typeof SListsBody>;

@@ -1,0 +1,345 @@
+/** @jsxImportSource hono/jsx/dom */
+import type { TOption } from "@bellaclaw/shared";
+import { flushSync, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
+import { isUnsaved, type TTodoItem } from "../../model/TodoList";
+import { strings } from "../../strings";
+import { EMPHASIZED } from "../chat/FoldingCard";
+import { Icon } from "../components/Icon";
+import type { TItemEdit } from "./ListsState";
+
+// a finger moves this far before a swipe or a drag starts, as Compose's touch slop
+const TOUCH_SLOP = 8;
+// a swipe released this far from its start deletes the item, as SwipeToDismissBox's threshold
+const DISMISS_DISTANCE = 56;
+
+// The events of the lists screen
+export type TListsEvents = {
+  onSelect: (listId: string) => void;
+  onToggle: (item: TTodoItem) => void;
+  onStartEdit: (item: TTodoItem) => void;
+  onEditChange: (text: string) => void;
+  onCommitEdit: () => void;
+  onDelete: (item: TTodoItem) => void;
+  onAddDraftChange: (text: string) => void;
+  onAdd: () => void;
+  onOpenRename: () => void;
+  onRenameChange: (text: string) => void;
+  onConfirmRename: () => void;
+  onOpenDelete: () => void;
+  onConfirmDelete: () => void;
+  onDismissDialog: () => void;
+};
+
+// An item: its checkbox, its text (a tap edits it in place; Done or leaving the field saves it)
+// and a handle to drag it. A swipe either way deletes it. The dragged row is drawn dragOffset off
+// its place, above the others; the drag follows the pointer anywhere on the page. An item the
+// server has not answered yet takes no tick, swipe or drag
+export function ItemRow({
+  item,
+  edit,
+  isDragged,
+  dragOffset,
+  events,
+  onDragStart,
+  onDrag,
+  onDragEnd,
+}: {
+  item: TTodoItem;
+  edit: TOption<TItemEdit>;
+  isDragged: boolean;
+  dragOffset: number;
+  events: TListsEvents;
+  onDragStart: () => void;
+  onDrag: (dy: number) => void;
+  onDragEnd: () => void;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
+  // the swipe under way; swiped: the last gesture was a swipe, so its click is no tap
+  const [swipe] = useState<{
+    current: TOption<{ pointerId: number; startX: number; startY: number; dx: number }>;
+    isSwiping: boolean;
+    swiped: boolean;
+  }>(() => ({ current: undefined, isSwiping: false, swiped: false }));
+
+  // a custom transform set through the CSSOM, which the CSP allows
+  useLayoutEffect(() => {
+    const element = slot.current;
+
+    if (element === null) {
+      return;
+    }
+
+    if (isDragged) {
+      element.style.transform = `translateY(${dragOffset}px)`;
+    } else {
+      element.style.transform = "";
+    }
+  }, [isDragged, dragOffset]);
+
+  const settle = (dx: number) => {
+    const element = row.current;
+    swipe.current = undefined;
+    swipe.isSwiping = false;
+
+    if (element === null) {
+      return;
+    }
+
+    if (Math.abs(dx) < DISMISS_DISTANCE) {
+      element.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], {
+        duration: 200,
+        easing: EMPHASIZED,
+      });
+      element.style.transform = "";
+      return;
+    }
+
+    const away = Math.sign(dx) * element.offsetWidth;
+    element.animate(
+      [{ transform: `translateX(${dx}px)` }, { transform: `translateX(${away}px)` }],
+      {
+        duration: 200,
+        easing: EMPHASIZED,
+        fill: "forwards",
+      },
+    ).onfinish = () => events.onDelete(item);
+  };
+
+  const unsaved = isUnsaved(item);
+
+  const startDrag = (event: PointerEvent) => {
+    const pointerId = event.pointerId;
+    const startY = event.clientY;
+    let lastY = startY;
+    let isDragging = false;
+    event.preventDefault();
+
+    const onMove = (moved: PointerEvent) => {
+      if (moved.pointerId !== pointerId) {
+        return;
+      }
+
+      if (!isDragging && Math.abs(moved.clientY - startY) > TOUCH_SLOP) {
+        isDragging = true;
+        onDragStart();
+      }
+
+      if (isDragging) {
+        onDrag(moved.clientY - lastY);
+        lastY = moved.clientY;
+      }
+    };
+    const onEnd = (ended: PointerEvent) => {
+      if (ended.pointerId !== pointerId) {
+        return;
+      }
+
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+
+      if (isDragging) {
+        onDragEnd();
+      }
+    };
+
+    // on the window, as the row's element may move in the page while it is dragged
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+  };
+
+  let slotClasses = "list-row-slot";
+
+  if (isDragged) {
+    slotClasses += " dragged";
+  }
+
+  let textClasses = "list-row-text body-large";
+
+  if (item.done) {
+    textClasses += " done";
+  }
+
+  let text = (
+    <button
+      class={textClasses}
+      type="button"
+      onClick={() => {
+        // the editor is drawn and focused in the tap's own handler, else iPhone shows no keyboard
+        flushSync(() => events.onStartEdit(item));
+        slot.current?.querySelector<HTMLInputElement>(".list-row-edit")?.focus();
+      }}
+    >
+      {item.text}
+    </button>
+  );
+
+  if (edit !== undefined) {
+    text = <EditField text={edit.text} events={events} />;
+  }
+
+  return (
+    <div ref={slot} class={slotClasses} data-item-id={item.id}>
+      <span class="list-row-behind" aria-hidden="true">
+        <Icon name="delete" />
+      </span>
+      <div
+        ref={row}
+        class="list-row"
+        onPointerDown={(event: PointerEvent) => {
+          if (edit === undefined && !isDragged && !unsaved && swipe.current === undefined) {
+            swipe.swiped = false;
+            swipe.current = {
+              pointerId: event.pointerId,
+              startX: event.clientX,
+              startY: event.clientY,
+              dx: 0,
+            };
+          }
+        }}
+        onPointerMove={(event: PointerEvent) => {
+          const current = swipe.current;
+          const element = row.current;
+
+          if (current === undefined || current.pointerId !== event.pointerId || element === null) {
+            return;
+          }
+
+          current.dx = event.clientX - current.startX;
+
+          if (
+            !swipe.isSwiping &&
+            Math.abs(current.dx) > TOUCH_SLOP &&
+            Math.abs(current.dx) > Math.abs(event.clientY - current.startY)
+          ) {
+            swipe.isSwiping = true;
+            swipe.swiped = true;
+            element.setPointerCapture(event.pointerId);
+          }
+
+          if (swipe.isSwiping) {
+            element.style.transform = `translateX(${current.dx}px)`;
+          }
+        }}
+        onPointerUp={(event: PointerEvent) => {
+          const current = swipe.current;
+
+          if (current?.pointerId !== event.pointerId) {
+            return;
+          }
+
+          if (swipe.isSwiping) {
+            settle(current.dx);
+          } else {
+            swipe.current = undefined;
+          }
+        }}
+        onPointerCancel={() => {
+          if (swipe.isSwiping) {
+            settle(0);
+          } else {
+            swipe.current = undefined;
+          }
+        }}
+        onClickCapture={(event: MouseEvent) => {
+          // a swipe ends in a click on what it started on, which is no tap
+          if (swipe.swiped) {
+            swipe.swiped = false;
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
+        <input
+          class="checkbox"
+          type="checkbox"
+          checked={item.done}
+          disabled={unsaved}
+          aria-label={item.text}
+          onChange={() => events.onToggle(item)}
+        />
+        {text}
+        <button
+          class="list-row-handle"
+          type="button"
+          aria-label={strings.list_reorder}
+          title={strings.list_reorder}
+          onPointerDown={(event: PointerEvent) => {
+            event.stopPropagation();
+
+            if (!unsaved) {
+              startDrag(event);
+            }
+          }}
+        >
+          <Icon name="drag_handle" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// "Add…": Done adds the typed item and keeps the field open for the next
+export function AddRow({
+  draft,
+  onDraftChange,
+  onAdd,
+}: {
+  draft: string;
+  onDraftChange: (text: string) => void;
+  onAdd: () => void;
+}) {
+  return (
+    <label class="list-add">
+      <Icon name="add" />
+      <input
+        class="list-text-field body-large"
+        type="text"
+        value={draft}
+        placeholder={strings.list_add}
+        enterkeyhint="done"
+        autocapitalize="sentences"
+        autocomplete="off"
+        onInput={(event: InputEvent) => {
+          if (event.currentTarget instanceof HTMLInputElement) {
+            onDraftChange(event.currentTarget.value);
+          }
+        }}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onAdd();
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+// the item's text being edited; leaving it saves like Done
+function EditField({ text, events }: { text: string; events: TListsEvents }) {
+  return (
+    <input
+      class="list-text-field list-row-edit body-large"
+      type="text"
+      value={text}
+      enterkeyhint="done"
+      autocapitalize="sentences"
+      autocomplete="off"
+      onInput={(event: InputEvent) => {
+        if (event.currentTarget instanceof HTMLInputElement) {
+          events.onEditChange(event.currentTarget.value);
+        }
+      }}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          events.onCommitEdit();
+        }
+      }}
+      onBlur={() => events.onCommitEdit()}
+    />
+  );
+}
