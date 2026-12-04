@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { EEventType, eventsTable } from "@bellaclaw/database";
-import { ChannelType } from "discord.js";
+import { ChannelType, Client } from "discord.js";
 import { CronScheduler } from "../cron";
 import { DatabaseConnector } from "../database";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
@@ -27,7 +27,10 @@ type TDiscordSingletonInternals = {
     attachments: Map<string, { id: string; contentType: string | null }>;
   }) => Promise<void>;
   onReady: (client: { user: { tag: string } }) => Promise<void>;
-  logger: { error: (message: string) => void };
+  logger: { error: (message: string) => void; warning: (message: string) => void };
+  retryDelayMs: number;
+  setupBootGraceMs: number;
+  publishRetryDelaysMs: number[];
 };
 
 type TDiscordSingletonStatic = {
@@ -43,6 +46,7 @@ type TMessagingAdapterStatic = {
 };
 
 const originalDiscordToken = Bun.env.DISCORD_TOKEN;
+const originalLogin = Client.prototype.login;
 
 function cleanupSingletons() {
   const CronSchedulerWithInternals = CronScheduler as unknown as TCronSchedulerStatic;
@@ -68,6 +72,7 @@ describe("DiscordSingleton", () => {
   });
 
   afterEach(() => {
+    Client.prototype.login = originalLogin;
     cleanupSingletons();
     Bun.env.DISCORD_TOKEN = originalDiscordToken;
   });
@@ -83,6 +88,31 @@ describe("DiscordSingleton", () => {
     await DiscordSingleton.instance.setup();
 
     expect(loginMock).toHaveBeenCalledTimes(0);
+  });
+
+  test("a failing login does not hold boot and is retried in the background", async () => {
+    Bun.env.DISCORD_TOKEN = "revoked";
+    const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
+    discord.setupBootGraceMs = 1;
+    discord.retryDelayMs = 20;
+    discord.logger = { error: mock(() => undefined), warning: mock(() => undefined) };
+    const loggedIn = Promise.withResolvers<void>();
+    let calls = 0;
+    const loginMock = mock(async () => {
+      calls += 1;
+      if (calls === 1) {
+        throw new Error("An invalid token was provided.");
+      }
+
+      loggedIn.resolve();
+      return "token";
+    });
+    Client.prototype.login = loginMock;
+
+    await DiscordSingleton.instance.setup();
+
+    expect(loginMock).toHaveBeenCalledTimes(1);
+    await loggedIn.promise;
   });
 
   test("does not start cron after Discord client is ready", async () => {
@@ -174,16 +204,45 @@ describe("DiscordSingleton", () => {
     });
   });
 
+  test("retries a publish that fails once", async () => {
+    const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
+    const bus = EventBus.instance;
+    const publish = bus.publish.bind(bus);
+    const publishMock = mock(async (draft: Parameters<typeof publish>[0]) => {
+      if (publishMock.mock.calls.length === 1) {
+        throw new Error("Turso returned 502");
+      }
+
+      await publish(draft);
+    });
+    Object.assign(bus, { publish: publishMock });
+    discord.publishRetryDelaysMs = [1];
+    discord.client = { user: { id: "bot-1" } } as never;
+
+    await discord.handleMessage({
+      id: "message-1",
+      author: { id: "user-1" },
+      channel: { type: ChannelType.DM },
+      content: "hello",
+      attachments: new Map(),
+    });
+
+    expect(publishMock).toHaveBeenCalledTimes(2);
+    const rows = await DatabaseConnector.instance.database.select().from(eventsTable);
+    expect(rows).toHaveLength(1);
+  });
+
   test("swallows and logs a publish failure instead of rejecting", async () => {
     const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
     const errorMock = mock(() => undefined);
+    discord.publishRetryDelaysMs = [1];
 
     Object.assign(EventBus.instance, {
       publish: mock(async () => {
         throw new Error("database is gone");
       }),
     });
-    discord.logger = { error: errorMock };
+    discord.logger = { error: errorMock, warning: mock(() => undefined) };
     discord.client = { user: { id: "bot-1" } } as never;
 
     expect(

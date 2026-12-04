@@ -2,7 +2,7 @@ import { createMessageTurnId } from "@bellaclaw/behavior-logs";
 import { EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { createLogger, type TLogger } from "@bellaclaw/shared";
-import { ESubscriptionMode, EventBus } from "../events";
+import { ESubscriptionMode, EventBus, type TEventDraft } from "../events";
 import { IdentityService, type TChatAddress } from "../identity";
 import { MessagingAdapter } from "../messaging";
 import { createCanonicalChatKey } from "../messaging/chat-key";
@@ -16,6 +16,7 @@ export class SignalSingleton implements TMessageTransport {
   private setupPromise: TOption<Promise<void>>;
   private retryDelayMs = 2000;
   private setupBootGraceMs = 30_000;
+  private publishRetryDelaysMs = [1_000, 5_000, 30_000];
   public platform = EMessagePlatform.Signal;
 
   private constructor() {}
@@ -190,16 +191,6 @@ export class SignalSingleton implements TMessageTransport {
     }
 
     const receivedAt = Date.now();
-    const client = this.client;
-    if (client !== undefined) {
-      if (message.timestamp !== undefined) {
-        void client.sendReadReceipt(message.sourceNumber, message.timestamp).catch((error) => {
-          this.logger.error(`sendReadReceipt failed: ${String(error)}`);
-        });
-      } else {
-        this.logger.warning("sendReadReceipt skipped: Signal message timestamp missing");
-      }
-    }
 
     // NOTE: a sender retrying after a network drop re-delivers the same message under the
     // same timestamp, and signal-cli passes every copy through
@@ -211,7 +202,7 @@ export class SignalSingleton implements TMessageTransport {
     const chatId = createCanonicalChatKey(EMessagePlatform.Signal, message.sourceNumber);
     // the trace names the conversation: an address with an active link means its account's
     const conversationKey = await IdentityService.instance.conversationKeyOf(chatId);
-    await EventBus.instance.publish({
+    const draft: TEventDraft<EEventType.MessageReceived> = {
       type: EEventType.MessageReceived,
       source: "signal",
       key: chatId,
@@ -232,7 +223,39 @@ export class SignalSingleton implements TMessageTransport {
       },
       causationId: undefined,
       dedupeKey,
-    });
+    };
+
+    // NOTE: signal-cli has already taken the message off the server, so a failed publish loses
+    // it. The dedupe key makes a retry after a commit whose answer was lost store nothing
+    let attempt = 0;
+    while (true) {
+      try {
+        await EventBus.instance.publish(draft);
+        break;
+      } catch (error) {
+        const delayMs = this.publishRetryDelaysMs[attempt];
+        if (delayMs === undefined) {
+          this.logger.error(`Inbound Signal message lost: ${String(error)}`);
+          return;
+        }
+
+        attempt += 1;
+        this.logger.warning(`Inbound Signal message publish failed, retrying: ${String(error)}`);
+        await Bun.sleep(delayMs);
+      }
+    }
+
+    // the receipt tells the sender the message is stored
+    const client = this.client;
+    if (client !== undefined) {
+      if (message.timestamp !== undefined) {
+        void client.sendReadReceipt(message.sourceNumber, message.timestamp).catch((error) => {
+          this.logger.error(`sendReadReceipt failed: ${String(error)}`);
+        });
+      } else {
+        this.logger.warning("sendReadReceipt skipped: Signal message timestamp missing");
+      }
+    }
   }
 
   private async setTyping(destination: TOption<TChatAddress>, typing: boolean): Promise<void> {

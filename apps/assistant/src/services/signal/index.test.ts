@@ -19,6 +19,7 @@ type TSignalSingletonStatic = {
 type TSignalSingletonInternals = {
   retryDelayMs: number;
   setupBootGraceMs: number;
+  publishRetryDelaysMs: number[];
   client: Pick<SignalClient, "sendReadReceipt" | "showTyping" | "hideTyping"> | undefined;
   handleInboundMessage: (message: {
     sourceNumber: string;
@@ -173,6 +174,71 @@ describe("SignalSingleton", () => {
       attachments: [],
       receivedAt: expect.any(Number),
     });
+  });
+
+  test("a publish that fails once is retried, and the read receipt follows the stored message", async () => {
+    Bun.env.SIGNAL_PHONE_NUMBER = "+100";
+    await resetEventTables();
+    const signal = SignalSingleton.instance as unknown as TSignalSingletonInternals;
+    const bus = EventBus.instance;
+    const publish = bus.publish.bind(bus);
+    const calls: string[] = [];
+    signal.publishRetryDelaysMs = [1];
+    Object.assign(bus, {
+      publish: mock(async (draft: Parameters<typeof publish>[0]) => {
+        if (calls.length === 0) {
+          calls.push("publish failed");
+          throw new Error("Turso returned 502");
+        }
+
+        await publish(draft);
+        calls.push("published");
+      }),
+    });
+    signal.client = {
+      sendReadReceipt: mock(async () => {
+        calls.push("receipt");
+      }),
+      showTyping: mock(async () => {}),
+      hideTyping: mock(async () => {}),
+    };
+
+    await signal.handleInboundMessage({
+      sourceNumber: "+200",
+      message: "hello",
+      attachments: [],
+      timestamp: 123,
+    });
+
+    expect(calls).toEqual(["publish failed", "published", "receipt"]);
+    expect(await receivedRows()).toHaveLength(1);
+  });
+
+  test("a message that cannot be stored gets no read receipt", async () => {
+    Bun.env.SIGNAL_PHONE_NUMBER = "+100";
+    const signal = SignalSingleton.instance as unknown as TSignalSingletonInternals;
+    const sendReadReceiptMock = mock(async () => {});
+    signal.publishRetryDelaysMs = [1];
+    Object.assign(EventBus.instance, {
+      publish: mock(async () => {
+        throw new Error("Turso returned 502");
+      }),
+    });
+    signal.client = {
+      sendReadReceipt: sendReadReceiptMock,
+      showTyping: mock(async () => {}),
+      hideTyping: mock(async () => {}),
+    };
+
+    await signal.handleInboundMessage({
+      sourceNumber: "+200",
+      message: "hello",
+      attachments: [],
+      timestamp: 123,
+    });
+
+    expect(EventBus.instance.publish).toHaveBeenCalledTimes(2);
+    expect(sendReadReceiptMock).toHaveBeenCalledTimes(0);
   });
 
   test("an inbound message is traced under its conversation: the account's of a linked address", async () => {

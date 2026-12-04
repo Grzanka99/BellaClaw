@@ -225,7 +225,6 @@ export class SignalClient {
     onMessage: (message: TSignalInboundMessage) => void | Promise<void>,
   ): Promise<TOption<() => void>> {
     const receiveUrl = new URL(`/v1/receive/${this.phoneNumber}`, this.baseUrl);
-    receiveUrl.searchParams.set("send_read_receipts", "true");
     if (receiveUrl.protocol === "http:") {
       receiveUrl.protocol = "ws:";
     } else if (receiveUrl.protocol === "https:") {
