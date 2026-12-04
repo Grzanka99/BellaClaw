@@ -229,6 +229,18 @@ describe("ModelsViewModelTest", () => {
     expect(state.uiState.value.editor?.model).toBe("glm-5");
   });
 
+  test("a reload with the same models keeps the role sheet open", async () => {
+    const { state } = await loadedModels();
+    state.openRole(EModelRole.Main);
+    state.onEditorEffort(EEffort.High);
+
+    state.retry();
+    // the gateway's answer reaches the settings within a few milliseconds
+    await Bun.sleep(50);
+
+    expect(state.uiState.value.editor?.effort).toBe(EEffort.High);
+  });
+
   test("a failed reload closes the role sheet, and the reload after it does not reopen it", async () => {
     const { pwa, state } = await loadedModels();
     state.openRole(EModelRole.Main);

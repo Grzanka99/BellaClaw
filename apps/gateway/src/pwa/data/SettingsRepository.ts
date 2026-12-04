@@ -71,7 +71,14 @@ export class SettingsRepository {
         return it;
       }
 
-      return { ...it, models: toLoadable(result, toModelSettings) };
+      const models = toLoadable(result, toModelSettings);
+
+      // an answer equal to the models held keeps their object, so the screens see no change
+      if (JSON.stringify(models) === JSON.stringify(it.models)) {
+        return it;
+      }
+
+      return { ...it, models };
     });
   }
 
