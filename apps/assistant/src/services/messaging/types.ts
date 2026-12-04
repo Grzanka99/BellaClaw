@@ -31,6 +31,10 @@ export type TAttachmentStore = {
   deleteAttachment(ref: TAttachmentRef): Promise<void>;
 };
 
+// NOTE: thrown by sendText when the channel refused the message for good, as Discord refuses a user
+// whose DMs are closed: Outbound gives it up at once instead of retrying
+export class UndeliverableError extends Error {}
+
 export type TMessageTransport = TAttachmentStore & {
   sendText(address: string, text: string): Promise<void>;
 };

@@ -157,7 +157,7 @@ A call across services is allowed only when it changes no state:
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free
-  open of a server before add-connector stores it).
+  open of a server once `!connector approve` names its add).
 
 Every other cross-service interaction is a message. The exact import list, with a reason per pair,
 is `ALLOWED` in `events/boundaries.test.ts`.
@@ -249,10 +249,12 @@ of the account's devices (RFC 8291, `app/web-push.ts`) and sends it, outside any
 the conversation's lane: to FCM HTTP v1 for an FCM token (`app/fcm.ts`), or POSTed with a VAPID
 JWT to a Web Push endpoint, following no redirect (`app/web-push.ts`). A token FCM reports as
 unregistered, or an endpoint answering 404 or 410, becomes an `app.device.unregister.requested` on
-`global`, emitted with `ctx.transact`, never requested. Any other failure is retried per its
-backoff; on `ctx.lastAttempt` it is logged and acked. FCM is off without
-`BELLACLAW_FCM_CREDENTIALS_PATH` (or its file); Web Push is off without
-`BELLACLAW_GATEWAY_PUBLIC_URL` or a usable VAPID key (`.secrets/vapid-key.json`, or
+`global`, emitted with `ctx.transact`, never requested. When every device, of either kind, was
+unregistered that way, the same transaction emits a `reply.ready` of the row's text, with neither
+transcript nor display, to Identity's destination when that is not the app; a finished list's card
+never falls back. Any other failure is retried per its backoff; on `ctx.lastAttempt` it is logged
+and acked. FCM is off without `BELLACLAW_FCM_CREDENTIALS_PATH` (or its file); Web Push is off
+without `BELLACLAW_GATEWAY_PUBLIC_URL` or a usable VAPID key (`.secrets/vapid-key.json`, or
 `BELLACLAW_VAPID_KEY_PATH`; created when the assistant starts with a public URL and no file); a
 device whose kind is off is skipped.
 
@@ -285,8 +287,11 @@ Connectors owns an owner's added MCP and UTCP servers: its durable consumer `con
 `connector.add.requested`, `connector.update.requested`, `connector.remove.requested` and
 `connector.resolve.requested` on the owner's lane with `connectors.changed` (the row, or null once
 it is deleted), or `command.rejected` with `connector-exists`, `connector-not-found` or
-`connector-not-pending`. An add waits in `pending_add` and a removal in `pending_removal` until
-`!connector approve|reject`, a chat command only the user sends, requests the resolve. On
+`connector-not-pending` or `connector-code-mismatch`. An add waits in `pending_add` and a removal
+in `pending_removal` until `!connector approve|reject`, a chat command only the user sends,
+requests the resolve. An approve names the row's `approvalCode`, random and new for each pending
+add or removal, so a row added again under the same id does not take it; it probes a pending add
+first, and only then does anything contact the server. Only `!connector plain` sets plainChats on a stored row. On
 `identity.link.quiet` it moves the address's rows to the account. `mcp-auth` deletes the owner's
 credentials for a connector on `connectors.changed` with null.
 

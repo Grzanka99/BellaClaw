@@ -11,7 +11,7 @@ import { eq } from "drizzle-orm";
 import { ConversationStore } from "../conversation";
 import { DatabaseConnector } from "../database";
 import { ESubscriptionMode, EventBus } from "../events";
-import { IdentityService } from "../identity";
+import { IdentityService, type TChatAddress } from "../identity";
 import { EMessagePlatform } from "../messaging/types";
 import type { AppChannel } from ".";
 import { EPushResult, FcmClient } from "./fcm";
@@ -70,7 +70,9 @@ export function setupPush(
   // the account, while it has no app stream open: FCM for an Android device, Web Push for a
   // browser. The row is stored already, whatever the push service does. A token or endpoint the
   // push service no longer knows unregisters its device and is not tried again; any other failure
-  // is retried, then logged and acked
+  // is retried, then logged and acked. When the push services knew none of the devices, of either
+  // kind, the app is gone: the row's text goes as a reply to the account's linked chat, if it has
+  // one, and is not stored again. A finished list's card is the app's only and goes nowhere else
   EventBus.instance.subscribe({
     consumer: "app",
     type: EEventType.ConversationChanged,
@@ -131,6 +133,16 @@ export function setupPush(
         }
       }
 
+      let fallback: TOption<TChatAddress>;
+
+      if (gone.length > 0 && gone.length === devices.length && message.listFinished === null) {
+        const destination = (await IdentityService.instance.resolve(conversationKey))?.destination;
+
+        if (destination !== undefined && destination.channel !== EMessagePlatform.App) {
+          fallback = destination;
+        }
+      }
+
       if (gone.length > 0) {
         logger.info(
           `The push service no longer knows devices ${gone.join(", ")}; unregistering them`,
@@ -142,6 +154,22 @@ export function setupPush(
               { deviceId, accountId },
               deviceId,
               "global",
+            );
+          }
+
+          if (fallback !== undefined) {
+            emit(
+              EEventType.ReplyReady,
+              {
+                conversationKey,
+                ownerKey,
+                channel: fallback.channel,
+                replyAddress: fallback.address,
+                kind: message.kind,
+                text: message.message,
+              },
+              undefined,
+              conversationKey,
             );
           }
         });

@@ -5,6 +5,7 @@ import {
   findConversationKind,
   memoriesTable,
   type THistoryStep,
+  type TInsertMemory,
   type TSelectMemory,
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
@@ -179,15 +180,23 @@ export class ConversationStore {
     });
   }
 
-  // The channel and text of one row of the chat, with the chat's kind; undefined when the chat has
-  // no such row
+  // The channel, text and finished-list card of one row of the chat, with the chat's kind;
+  // undefined when the chat has no such row
   public findMessage(
     chatId: string,
     messageId: number,
-  ): Promise<TOption<Pick<TSelectMemory, "channel" | "message"> & { kind: EConversationKind }>> {
+  ): Promise<
+    TOption<
+      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & { kind: EConversationKind }
+    >
+  > {
     return this.database.run(async (db) => {
       const message = await db
-        .select({ channel: memoriesTable.channel, message: memoriesTable.message })
+        .select({
+          channel: memoriesTable.channel,
+          message: memoriesTable.message,
+          listFinished: memoriesTable.listFinished,
+        })
         .from(memoriesTable)
         .where(and(eq(memoriesTable.id, messageId), eq(memoriesTable.chatId, chatId)))
         .get();
@@ -480,6 +489,7 @@ export class ConversationStore {
     const entries = [...(previous?.entries ?? [])];
     const start = entries.length;
     const pending = messages.slice(start);
+    const rows: TInsertMemory[] = [];
     for (const [index, message] of pending.entries()) {
       if (index === 0) {
         const updated = await db
@@ -498,22 +508,17 @@ export class ConversationStore {
         if (steeredRow.attachments.length > 0) {
           attachments = JSON.stringify(steeredRow.attachments);
         }
-        const row = await db
-          .insert(memoriesTable)
-          .values({
-            chatId,
-            channel: steeredRow.channel,
-            kind: "message",
-            author: message.role,
-            message: steeredRow.text,
-            modelMessage: JSON.stringify(message),
-            createdAt: steeredRow.createdAt,
-            clientMessageId: steeredRow.clientMessageId,
-            attachments,
-          })
-          .returning({ id: memoriesTable.id })
-          .get();
-        entries.push({ id: row.id, message });
+        rows.push({
+          chatId,
+          channel: steeredRow.channel,
+          kind: "message",
+          author: message.role,
+          message: steeredRow.text,
+          modelMessage: JSON.stringify(message),
+          createdAt: steeredRow.createdAt,
+          clientMessageId: steeredRow.clientMessageId,
+          attachments,
+        });
         continue;
       }
       let kind: TSelectMemory["kind"] = "tool";
@@ -532,21 +537,30 @@ export class ConversationStore {
       } else {
         text = contentText(message.content);
       }
-      const row = await db
-        .insert(memoriesTable)
-        .values({
-          chatId,
-          channel,
-          kind,
-          author: message.role,
-          message: text,
-          modelMessage: JSON.stringify(message),
-          createdAt: new Date(message.timestamp),
-          steps: storedSteps,
-        })
-        .returning({ id: memoriesTable.id })
-        .get();
-      entries.push({ id: row.id, message });
+      rows.push({
+        chatId,
+        channel,
+        kind,
+        author: message.role,
+        message: text,
+        modelMessage: JSON.stringify(message),
+        createdAt: new Date(message.timestamp),
+        steps: storedSteps,
+      });
+    }
+    // NOTE: one statement for all of the turn's rows: Turso ends an interactive transaction after
+    // 5 s, and a round trip per row outlasts that on a long turn. Ids rise in insertion order
+    if (rows.length > 0) {
+      const ids = (await db.insert(memoriesTable).values(rows).returning({ id: memoriesTable.id }))
+        .map((row) => row.id)
+        .toSorted((left, right) => left - right);
+      for (const [index, message] of pending.slice(1).entries()) {
+        const id = ids[index];
+        if (id === undefined) {
+          throw new Error("A conversation row was not saved");
+        }
+        entries.push({ id, message });
+      }
     }
     return {
       summary: previous?.summary ?? "",

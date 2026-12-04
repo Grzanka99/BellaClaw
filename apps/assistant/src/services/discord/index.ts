@@ -2,8 +2,16 @@ import { createMessageTurnId } from "@bellaclaw/behavior-logs";
 import { EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { createLogger, type TLogger } from "@bellaclaw/shared";
-import { ChannelType, Client, Events, GatewayIntentBits, type Message, Partials } from "discord.js";
-import { EventBus } from "../events";
+import {
+  ChannelType,
+  Client,
+  DiscordAPIError,
+  Events,
+  GatewayIntentBits,
+  type Message,
+  Partials,
+} from "discord.js";
+import { EventBus, type TEventDraft } from "../events";
 import { IdentityService } from "../identity";
 import { MessagingAdapter } from "../messaging";
 import { createCanonicalChatKey } from "../messaging/chat-key";
@@ -13,6 +21,7 @@ import {
   SUPPORTED_IMAGE_TYPES,
   type TAttachmentRef,
   type TMessageTransport,
+  UndeliverableError,
 } from "../messaging/types";
 
 const DISCORD_MESSAGE_MAX_LENGTH = 2_000;
@@ -21,15 +30,27 @@ export class DiscordSingleton implements TMessageTransport {
   private static _instance: DiscordSingleton;
   private logger: TLogger = createLogger("DISCORD");
   private client: Client;
-  private readyPromise: TOption<Promise<void>>;
-  private messageHandlerRegistered = false;
+  private retryDelayMs = 30_000;
+  private setupBootGraceMs = 30_000;
+  private publishRetryDelaysMs = [1_000, 5_000, 30_000];
   public platform = EMessagePlatform.Discord;
 
   private constructor() {
-    this.client = new Client({
+    this.client = this.createClient();
+  }
+
+  // NOTE: a client whose login failed is destroyed and cannot log in again
+  private createClient(): Client {
+    const client = new Client({
       intents: [GatewayIntentBits.MessageContent, GatewayIntentBits.DirectMessages],
       partials: [Partials.Channel],
     });
+    client.once(Events.ClientReady, (ready) => {
+      void this.onReady(ready);
+    });
+    client.on(Events.MessageCreate, this.handleMessage.bind(this));
+
+    return client;
   }
 
   public static get instance() {
@@ -82,31 +103,47 @@ export class DiscordSingleton implements TMessageTransport {
     // the trace names the conversation: an address with an active link means its account's
     const conversationKey = await IdentityService.instance.conversationKeyOf(chatId);
 
-    try {
-      await EventBus.instance.publish({
-        type: EEventType.MessageReceived,
-        source: "discord",
-        key: chatId,
-        trace: {
-          turnId: createMessageTurnId(),
-          chatId: conversationKey,
-          platform: EMessagePlatform.Discord,
-        },
-        // the chat key is the conversation and the owner
-        payload: {
-          conversationKey: chatId,
-          ownerKey: chatId,
-          channel: EMessagePlatform.Discord,
-          replyAddress: message.author.id,
-          content: message.content,
-          attachments,
-          receivedAt,
-        },
-        causationId: undefined,
-        dedupeKey: `discord:${message.id}`,
-      });
-    } catch (error) {
-      this.logger.error(`handleMessage: inbound Discord message failed: ${String(error)}`);
+    const draft: TEventDraft<EEventType.MessageReceived> = {
+      type: EEventType.MessageReceived,
+      source: "discord",
+      key: chatId,
+      trace: {
+        turnId: createMessageTurnId(),
+        chatId: conversationKey,
+        platform: EMessagePlatform.Discord,
+      },
+      // the chat key is the conversation and the owner
+      payload: {
+        conversationKey: chatId,
+        ownerKey: chatId,
+        channel: EMessagePlatform.Discord,
+        replyAddress: message.author.id,
+        content: message.content,
+        attachments,
+        receivedAt,
+      },
+      causationId: undefined,
+      dedupeKey: `discord:${message.id}`,
+    };
+
+    // NOTE: Discord delivers a message once. The dedupe key makes a retry after a commit whose
+    // answer was lost store nothing
+    let attempt = 0;
+    while (true) {
+      try {
+        await EventBus.instance.publish(draft);
+        return;
+      } catch (error) {
+        const delayMs = this.publishRetryDelaysMs[attempt];
+        if (delayMs === undefined) {
+          this.logger.error(`handleMessage: inbound Discord message failed: ${String(error)}`);
+          return;
+        }
+
+        attempt += 1;
+        this.logger.warning(`Inbound Discord message publish failed, retrying: ${String(error)}`);
+        await Bun.sleep(delayMs);
+      }
     }
   }
 
@@ -114,23 +151,33 @@ export class DiscordSingleton implements TMessageTransport {
     this.logger.info(`Logged in as ${c.user.tag}!`);
   }
 
+  // NOTE: a Discord API error, such as closed DMs or an unknown user, is final: discord.js waits
+  // out a rate limit and throws a server error as an HTTPError
   public async sendText(address: string, text: string): Promise<void> {
-    const user = await this.client.users.fetch(address);
+    try {
+      const user = await this.client.users.fetch(address);
 
-    let remainingText = text;
+      let remainingText = text;
 
-    while (remainingText.length > DISCORD_MESSAGE_MAX_LENGTH) {
-      let chunkEnd = remainingText.lastIndexOf("\n", DISCORD_MESSAGE_MAX_LENGTH - 1) + 1;
+      while (remainingText.length > DISCORD_MESSAGE_MAX_LENGTH) {
+        let chunkEnd = remainingText.lastIndexOf("\n", DISCORD_MESSAGE_MAX_LENGTH - 1) + 1;
 
-      if (chunkEnd <= 1) {
-        chunkEnd = DISCORD_MESSAGE_MAX_LENGTH;
+        if (chunkEnd <= 1) {
+          chunkEnd = DISCORD_MESSAGE_MAX_LENGTH;
+        }
+
+        await user.send(remainingText.slice(0, chunkEnd));
+        remainingText = remainingText.slice(chunkEnd);
       }
 
-      await user.send(remainingText.slice(0, chunkEnd));
-      remainingText = remainingText.slice(chunkEnd);
-    }
+      await user.send(remainingText);
+    } catch (error) {
+      if (error instanceof DiscordAPIError) {
+        throw new UndeliverableError(error.message);
+      }
 
-    await user.send(remainingText);
+      throw error;
+    }
   }
 
   public async fetchAttachment(
@@ -168,39 +215,38 @@ export class DiscordSingleton implements TMessageTransport {
     return;
   }
 
-  public setup(): Promise<void> {
-    if (this.readyPromise !== undefined) {
-      return this.readyPromise;
-    }
-
+  public async setup(): Promise<void> {
     const token = Bun.env.DISCORD_TOKEN;
     if (token === undefined || token.trim().length === 0) {
       this.logger.info("Discord disabled");
-      return Promise.resolve();
+      return;
     }
 
     MessagingAdapter.instance.registerTransport(this);
 
-    this.readyPromise = new Promise((resolve, reject) => {
-      const readyListener = (client: Client<true>) => {
-        void this.onReady(client);
-        resolve();
-      };
+    const loggedIn = await Promise.race([
+      this.loginWithRetries(token).then(() => true),
+      Bun.sleep(this.setupBootGraceMs).then(() => false),
+    ]);
 
-      this.client.once(Events.ClientReady, readyListener);
-
-      this.client.login(token).catch((error) => {
-        this.client.off(Events.ClientReady, readyListener);
-        this.readyPromise = undefined;
-        reject(error);
-      });
-    });
-
-    if (!this.messageHandlerRegistered) {
-      this.client.on(Events.MessageCreate, this.handleMessage.bind(this));
-      this.messageHandlerRegistered = true;
+    if (!loggedIn) {
+      this.logger.warning(
+        `Discord is not connected after ${this.setupBootGraceMs}ms; continuing boot and retrying in the background`,
+      );
     }
+  }
 
-    return this.readyPromise;
+  private async loginWithRetries(token: string) {
+    while (true) {
+      try {
+        await this.client.login(token);
+        return;
+      } catch (error) {
+        this.logger.error(`Discord login failed: ${String(error)}`);
+      }
+
+      await Bun.sleep(this.retryDelayMs);
+      this.client = this.createClient();
+    }
   }
 }

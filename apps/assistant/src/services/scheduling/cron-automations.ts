@@ -70,7 +70,26 @@ export async function runCronJobAutomations(
       continue;
     }
 
-    reports.push(await runAutomation(automation, { timezone, trace }));
+    // a failed run keeps the reports of the runs before it, whose state is already committed
+    try {
+      reports.push(await runAutomation(automation, { timezone, trace }));
+    } catch (error) {
+      logger.error(
+        `runCronJobAutomations: automation "${automation.name}" of job "${ctx.name}" failed: ${String(error)}`,
+      );
+      reports.push({
+        name: automation.name,
+        instructions: automation.instructions ?? undefined,
+        outcome: EAutomationRunOutcome.Failed,
+        text: undefined,
+        data: undefined,
+        error: String(error),
+        fetches: [],
+        logs: [],
+        durationMs: 0,
+        paused: false,
+      });
+    }
   }
 
   if (ctx.content.kind === "task") {

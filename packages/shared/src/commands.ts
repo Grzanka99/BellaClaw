@@ -18,8 +18,10 @@ export const COMMAND_CATALOG = {
   connector: {
     name: "connector",
     group: "Connectors",
-    description: "List your added connectors, or approve or reject a pending add or removal.",
-    usage: "!connector list | !connector approve|reject CONNECTOR",
+    description:
+      "List your added connectors, approve or reject a pending add or removal, or open one to plain chats.",
+    usage:
+      "!connector list | !connector approve CONNECTOR CODE | !connector reject CONNECTOR | !connector plain CONNECTOR on|off",
   },
   "connector-auth": {
     name: "connector-auth",

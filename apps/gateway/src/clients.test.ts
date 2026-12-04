@@ -40,7 +40,7 @@ test("the API is the API; every other path is the PWA", async () => {
 });
 
 test("every PWA answer carries its CSP, and no API answer does", async () => {
-  const { app } = createTestApp(":memory:", undefined, 60_000, { servePwa });
+  const { app } = createTestApp(":memory:", undefined, 60_000, 60_000, { servePwa });
   const paths = [
     "/",
     "/app?token=t",
@@ -62,7 +62,7 @@ test("every PWA answer carries its CSP, and no API answer does", async () => {
 });
 
 test("the page and the service worker are checked again on every load; hashed assets are cached for good", async () => {
-  const { app } = createTestApp(":memory:", undefined, 60_000, { servePwa });
+  const { app } = createTestApp(":memory:", undefined, 60_000, 60_000, { servePwa });
   const page = await app.request("/");
   const worker = await app.request(SW_PATH);
   const script = await app.request(pathOf(/^\/chunk-.*\.js$/));

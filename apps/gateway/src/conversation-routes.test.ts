@@ -782,7 +782,8 @@ test("the app reads the command catalog in palette order, and needs a session", 
     name: "connector",
     group: "Connectors",
     description: COMMAND_CATALOG.connector.description,
-    usage: "!connector list | !connector approve|reject CONNECTOR",
+    usage:
+      "!connector list | !connector approve CONNECTOR CODE | !connector reject CONNECTOR | !connector plain CONNECTOR on|off",
   });
 });
 

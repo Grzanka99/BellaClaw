@@ -71,6 +71,12 @@ async function loginApp(sendApp: ReturnType<typeof createTestApp>["sendApp"], us
   return String((await response.json()).token);
 }
 
+// the phone's answer to its stream's check or ping
+async function ack(sendApp: ReturnType<typeof createTestApp>["sendApp"], bearer: string) {
+  const response = await sendApp("POST", "/api/stream/ack", undefined, bearer);
+  expect(response.status).toBe(200);
+}
+
 // counts the open subscriptions of the edge's fan-out
 function countSubscriptions(liveStream: ReturnType<typeof createLiveStream>) {
   const counter = { open: 0 };
@@ -683,20 +689,24 @@ test("a second stream of an app session ends the first; once it closes the accou
 
   // the phone left Wi-Fi: its old connection died without a close, and it reconnects
   const dead = await openAppStream(sendApp, alice.token);
+  await ack(sendApp, alice.token);
   await waitUntil(() => assistant.presence.length === 2);
   const reconnected = await openAppStream(sendApp, alice.token);
   expect(await dead.next(2)).toEqual([{ type: "check" }]);
   expect(dead.state.ended).toBe(true);
+  await waitUntil(() => assistant.presence.length === 3);
   expect(await reconnected.next(1)).toEqual([{ type: "check" }]);
+  await ack(sendApp, alice.token);
+  await waitUntil(() => assistant.presence.length === 4);
 
   await reconnected.close();
-  await waitUntil(() => assistant.presence.length === 3);
-  expect(assistant.presence).toEqual([[], [alice.publicId], []]);
+  await waitUntil(() => assistant.presence.length === 5);
+  expect(assistant.presence).toEqual([[], [alice.publicId], [], [alice.publicId], []]);
 
   await stopFollowing();
 });
 
-test("a PWA session's stream gets confidential replies, counts toward presence, and its second stream ends the first", async () => {
+test("a PWA session's stream gets confidential replies, counts toward presence once acked, and its second stream ends the first; its ack keeps the PWA's Origin rules", async () => {
   const { sendPwa, cookieOf, assistant, store, startFollowing } = createTestApp();
   const alice = cookieOf(
     await sendPwa("POST", "/api/register", {
@@ -706,16 +716,29 @@ test("a PWA session's stream gets confidential replies, counts toward presence, 
     }),
   );
   const publicId = store.findCredentials("alice")?.publicId ?? "";
+  const ackPwa = async (headers: Record<string, string> = {}) =>
+    (await sendPwa("POST", "/api/stream/ack", undefined, alice, headers)).status;
   const stopFollowing = await startFollowing();
   await waitUntil(() => assistant.presence.length === 1);
 
   const first = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
+  expect(await first.next(1)).toEqual([{ type: "check" }]);
+  // another site's ack, or one the address bar started, is refused and counts nothing
+  expect(await ackPwa({ Origin: "https://evil.test" })).toBe(403);
+  expect(await ackPwa({ "Sec-Fetch-Site": "cross-site" })).toBe(403);
+  await Bun.sleep(20);
+  expect(assistant.presence).toHaveLength(1);
+
+  expect(await ackPwa()).toBe(200);
   await waitUntil(() => assistant.presence.length === 2);
   expect(assistant.presence[1]).toEqual([publicId]);
   const second = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
-  expect(await first.next(2)).toEqual([{ type: "check" }]);
+  expect(await first.next(1)).toEqual([]);
   expect(first.state.ended).toBe(true);
+  await waitUntil(() => assistant.presence.length === 3);
   expect(await second.next(1)).toEqual([{ type: "check" }]);
+  expect(await ackPwa()).toBe(200);
+  await waitUntil(() => assistant.presence.length === 4);
 
   const conversationKey = `bella:${publicId}`;
   assistant.push({ type: "reply", accountId: publicId, conversationKey, text: "https://x.test" });
@@ -724,8 +747,8 @@ test("a PWA session's stream gets confidential replies, counts toward presence, 
   ]);
 
   await second.close();
-  await waitUntil(() => assistant.presence.length === 3);
-  expect(assistant.presence).toEqual([[], [publicId], []]);
+  await waitUntil(() => assistant.presence.length === 5);
+  expect(assistant.presence).toEqual([[], [publicId], [], [publicId], []]);
 
   await stopFollowing();
 });
@@ -741,20 +764,24 @@ test("HEAD of the stream opens no stream and no subscription", async () => {
   expect(subscriptions.open).toBe(0);
 });
 
-test("the edge reports every account with an open stream on each connection and when an account's first stream opens or last closes", async () => {
+test("the edge reports every account with an acked stream on each connection and when an account's first stream is acked or last closes", async () => {
   const { sendApp, assistant, store, startFollowing } = createTestApp();
   const alice = await registerApp(sendApp, store, "alice");
   const bob = await registerApp(sendApp, store, "bob");
   // no connection yet: nothing is reported
   const early = await openAppStream(sendApp, alice.token);
+  await ack(sendApp, alice.token);
   expect(assistant.presence).toEqual([]);
 
   const stopFollowing = await startFollowing();
   await waitUntil(() => assistant.presence.length === 1);
   expect(assistant.presence).toEqual([[alice.publicId]]);
 
-  const second = await openAppStream(sendApp, alice.token);
+  const secondToken = await loginApp(sendApp, "alice");
+  const second = await openAppStream(sendApp, secondToken);
+  await ack(sendApp, secondToken);
   const other = await openAppStream(sendApp, bob.token);
+  await ack(sendApp, bob.token);
   await waitUntil(() => assistant.presence.length === 2);
   expect(assistant.presence[1]).toEqual([alice.publicId, bob.publicId]);
 
@@ -786,10 +813,41 @@ test("a failed presence report is sent again until one succeeds", async () => {
 
   assistant.state.failingPresenceReports = 1;
   const stream = await openAppStream(sendApp, alice.token);
+  await ack(sendApp, alice.token);
   await waitUntil(() => assistant.presence.length === 2);
   expect(assistant.presence[1]).toEqual([alice.publicId]);
   expect(assistant.state.failingPresenceReports).toBe(0);
 
   await stream.close();
+  await stopFollowing();
+});
+
+test("a phone that stops acking stops counting toward presence while its stream stays open; an app that never acks never counts", async () => {
+  const { sendApp, assistant, store, startFollowing } = createTestApp(
+    ":memory:",
+    undefined,
+    60_000,
+    50,
+  );
+  const alice = await registerApp(sendApp, store, "alice");
+  const bob = await registerApp(sendApp, store, "bob");
+  const stopFollowing = await startFollowing();
+  await waitUntil(() => assistant.presence.length === 1);
+
+  // the phone lost its network: no close reaches the edge, and no more acks
+  const lost = await openAppStream(sendApp, alice.token);
+  await ack(sendApp, alice.token);
+  await waitUntil(() => assistant.presence.length === 2);
+  expect(assistant.presence[1]).toEqual([alice.publicId]);
+  await waitUntil(() => assistant.presence.length === 3);
+  expect(assistant.presence[2]).toEqual([]);
+  expect(lost.state.ended).toBe(false);
+
+  const older = await openAppStream(sendApp, bob.token);
+  await Bun.sleep(100);
+  expect(assistant.presence).toHaveLength(3);
+
+  await lost.close();
+  await older.close();
   await stopFollowing();
 });

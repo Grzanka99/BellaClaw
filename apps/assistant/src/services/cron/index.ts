@@ -35,6 +35,7 @@ export class CronScheduler {
   private timezone: TOption<string>;
   private timers = new Map<number, Cron>();
   private destroyed = false;
+  private fireRetryMs = 30_000;
 
   public constructor(options: TCronSchedulerOptions) {
     this.timezone = options.timezone;
@@ -873,6 +874,13 @@ export class CronScheduler {
       this.logger.info(`fired job '${firedJob.name}' (id: ${firedJob.id}, type: ${firedJob.type})`);
     } catch (error) {
       this.logger.error(`Failed to fire job ${id}: ${String(error)}`);
+      // NOTE: a one-time timer never fires again, and a recurring one would skip this run; the
+      // retry fires the job only while it is still active and due
+      setTimeout(() => {
+        if (!this.destroyed) {
+          void this.fire(id);
+        }
+      }, this.fireRetryMs);
     }
   }
 

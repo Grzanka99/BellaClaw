@@ -15,6 +15,7 @@ export {
   type TGatewayCommands,
 } from "./commands";
 export {
+  CONNECTOR_CODE_MISMATCH,
   CONNECTOR_EXISTS,
   CONNECTOR_NOT_FOUND,
   CONNECTOR_NOT_PENDING,

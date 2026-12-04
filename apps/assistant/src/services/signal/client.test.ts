@@ -266,7 +266,7 @@ describe("SignalClient", () => {
     if (socket === undefined) {
       throw new Error("expected websocket");
     }
-    expect(String(socket.url)).toBe("ws://127.0.0.1:8080/v1/receive/+100?send_read_receipts=true");
+    expect(String(socket.url)).toBe("ws://127.0.0.1:8080/v1/receive/+100");
 
     socket.onopen?.();
 

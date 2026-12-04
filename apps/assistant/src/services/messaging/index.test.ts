@@ -18,7 +18,7 @@ import { MessageHandler } from "../message-handler";
 import { SettingsService } from "../settings";
 import { DefaultConfigRecord } from "../settings/schema";
 import { MessagingAdapter } from ".";
-import { EMessagePlatform, readAttachment } from "./types";
+import { EMessagePlatform, readAttachment, UndeliverableError } from "./types";
 
 beforeEach(async () => {
   Object.assign(MessagingAdapter, { _instance: undefined });
@@ -133,6 +133,41 @@ describe("MessagingAdapter outbound", () => {
     ).resolves.toBeUndefined();
     await bus.idle();
     expect((await deliveries()).map((row) => row.status)).toEqual(["done", "dead"]);
+  });
+
+  test("a reply the channel refuses for good is given up at once, so the conversation's next message goes out without the backoff", async () => {
+    const sendText = mock(async (_address: string, text: string) => {
+      if (text === "Refused") {
+        throw new UndeliverableError("Cannot send messages to this user");
+      }
+    });
+    const adapter = MessagingAdapter.instance;
+    Object.assign(adapter, { outboundBackoffMs: [60_000] });
+    adapter.registerTransport({
+      platform: EMessagePlatform.Signal,
+      sendText,
+      fetchAttachment: async () => new Uint8Array(),
+      deleteAttachment: async () => undefined,
+    });
+    adapter.setup();
+    await bus.start();
+
+    await bus.publish({
+      ...notice(),
+      type: EEventType.ReplyReady,
+      payload: { ...testMessageOrigin("signal:+100", EMessagePlatform.Signal), text: "Refused" },
+    });
+    await bus.publish(notice());
+    await bus.idle();
+
+    expect(sendText.mock.calls).toEqual([
+      ["+100", "Refused"],
+      ["+100", "Notice"],
+    ]);
+    expect((await deliveries()).map((row) => row.status)).toEqual(["done", "done"]);
+    expect((await sentEvents()).map((row) => row.payload)).toEqual([
+      expect.objectContaining({ sourceType: EEventType.NoticeReady }),
+    ]);
   });
 });
 

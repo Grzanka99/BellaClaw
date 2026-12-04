@@ -88,7 +88,7 @@ export function registerConversationRoutes(
       return apiFailed(c, account);
     }
 
-    return c.json(buildFactGraph(await reader.listFacts(account.data.ownerKey)));
+    return c.json(await buildFactGraph(await reader.listFacts(account.data.ownerKey)));
   });
 
   app.get("/api/lists", requireSession, async (c) => {

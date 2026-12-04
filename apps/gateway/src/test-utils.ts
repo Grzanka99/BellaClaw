@@ -394,13 +394,14 @@ export function createTestApp(
   path = ":memory:",
   reader?: TChatReader,
   streamSilenceMs = 60_000,
+  streamAckMs = 60_000,
   clients: Partial<Pick<TGatewayDependencies, "servePwa">> = {},
 ) {
   const reads: string[] = [];
   const assistant = createFakeAssistant();
   const store = new AccountStore(path);
   // reconnects after 1 ms, so a test barely waits
-  const liveStream = createLiveStream(assistant.internalApi, 1, streamSilenceMs);
+  const liveStream = createLiveStream(assistant.internalApi, 1, streamSilenceMs, streamAckMs);
   const app = createApp({
     config: { publicOrigin: ORIGIN, secret: SECRET },
     store,

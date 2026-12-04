@@ -55,7 +55,7 @@ Bun serves plain HTTP. Terminate TLS in a reverse proxy and forward `443` to `12
 - Set the proxy's read timeout to at least 255 seconds. A model change waits while the assistant
   verifies the model with the provider, which can take minutes.
 - Do not buffer `text/event-stream`: the app's live stream sends each event at once and a
-  keep-alive every 25 seconds. Caddy streams it as is.
+  `ping` every 25 seconds. Caddy streams it as is.
 
 Example for Caddy:
 
@@ -263,9 +263,10 @@ Live stream, while the app is in the foreground:
   reaches only a stream open when it is ready; the user asks again for one that was missed.
   `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
   fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
-  again. A comment line every 25 seconds keeps an idle stream open. After a `changed` the app fetches
+  again. A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA
+  alike, answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
-  new password, expiry) the stream closes at its next event or keep-alive. An account holds four
+  new password, expiry) the stream closes at its next event or ping. An account holds four
   streams at most: a fifth ends its oldest.
 - The stream opens with `check`, so the app compares revisions for whatever changed while it was
   away. During a running turn `check` is followed by `typing` and the latest state of each of the
@@ -276,10 +277,12 @@ Live stream, while the app is in the foreground:
   stream, connects again after 2 seconds, and sends `check` again once it is back.
 - While that stream is open, the gateway tells the assistant which accounts have an app stream
   open (`POST /internal/presence` with `{ accountIds }`, the whole set): on each connection, and
-  when an account's first app stream opens or its last one closes. A failed report is sent again
-  after 2 seconds until one succeeds. The PWA's streams count too. The assistant keeps it in memory:
-  when the stream drops, or the assistant restarts, every account reads closed until the next
-  report.
+  when an account's first app stream starts counting or its last one stops. A failed report is
+  sent again after 2 seconds until one succeeds. Every stream is an app session's, the PWA's
+  included, and counts only for 40 seconds after its last ack (`POST /api/stream/ack` acks the
+  stream of the request's session): a phone that lost its network sends no close, and an app build
+  that never acks counts as absent. The assistant keeps it in memory: when the stream drops, or the
+  assistant restarts, every account reads closed until the next report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that
 does not exist, for reading, sending, deleting, uploading and downloading. The gateway checks ownership in the
@@ -406,8 +409,8 @@ or its chats.
 
 ### Notifications
 
-No push reaches a browser while the account has an app stream open, the PWA's included: the
-assistant skips the push then, as for the Android app. The page also closes the notifications of
+No push reaches a browser while the account has an app stream that counts toward presence, the
+PWA's included: the assistant skips the push then, as for the Android app. The page also closes the notifications of
 the chat it shows. The Android app additionally drops a push for the chat on its screen; the
 worker shows every push, which Safari requires.
 
@@ -433,7 +436,9 @@ sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
 
 - The live stream is read with `fetch` and a stream reader, not `EventSource`, so it carries the
   header. While the page is in the foreground it stays open, and on `check` or a reconnect the PWA
-  reads the chats, their rows and the lists again.
+  reads the chats, their rows and the lists again. It answers each `check` and `ping` with
+  `POST /api/stream/ack`, as the Android app does, so an open page counts toward presence and gets
+  no push.
 - An image is fetched with the header and shown from a `blob:` URL. The URL is revoked when its row
   or the image viewer goes. No `<img>` points at `/api`.
 - Message text is parsed into nodes, never markup. A link gets an `href` only when it is `http:` or

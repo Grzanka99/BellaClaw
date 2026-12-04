@@ -48,6 +48,7 @@ describe("remove-connector", () => {
           description: "Personal notes",
           plainChats: false,
           status: EConnectorStatus.PendingRemoval,
+          approvalCode: "1af9ad",
           createdAt: 1,
           updatedAt: 2,
         },
@@ -59,7 +60,7 @@ describe("remove-connector", () => {
     expect(result?.details).toEqual({
       id: "notes",
       status: EConnectorStatus.PendingRemoval,
-      approvalCommand: "!connector approve notes",
+      approvalCommand: "!connector approve notes 1af9ad",
       rejectCommand: "!connector reject notes",
     });
   });

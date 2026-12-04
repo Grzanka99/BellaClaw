@@ -162,6 +162,30 @@ describe("runCronJobAutomations", () => {
     ]);
   });
 
+  test("a run that throws becomes a failed report and keeps the outputs of the others", async () => {
+    const departures = await saveAutomation("departures");
+    const broken = await saveAutomation("broken");
+    const { run } = fakeRunner({
+      departures: report("departures", EAutomationRunOutcome.Text, { text: "Bus at 7:05" }),
+    });
+
+    const result = await runCronJobAutomations(
+      context({ automationIds: [departures.id, broken.id] }),
+      scope,
+      EMessagePlatform.Signal,
+      scheduledTaskAi().ai,
+      testEventRequester,
+      run,
+      TEST_TRACE,
+    );
+
+    expect(result.text).toBe("Bus at 7:05");
+    expect(result.reports.map((item) => [item.name, item.outcome, item.error])).toEqual([
+      ["departures", EAutomationRunOutcome.Text, undefined],
+      ["broken", EAutomationRunOutcome.Failed, "Error: Missing report fixture for broken"],
+    ]);
+  });
+
   test("task mode gives the agent every automation outcome in a delimited block", async () => {
     const weather = await saveAutomation("weather", "temperature is in Celsius");
     const quiet = await saveAutomation("quiet");

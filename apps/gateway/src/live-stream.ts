@@ -5,12 +5,17 @@ import type { TInternalApi } from "./internal-api";
 type TAppStreamListener = (event: TAppStreamEvent) => void;
 
 export type TLiveStream = {
-  // listener: called with every event of the account while its stream is open; the stream counts
-  // toward presence. Returns what closes it
+  // listener: called with every event of the account while its stream is open. Returns what
+  // closes it
   subscribe(accountId: string, listener: TAppStreamListener): () => void;
+  // the stream of listener answered a check or ping: it counts toward presence for ackMs
+  ack(accountId: string, listener: TAppStreamListener): void;
   // sends listener the account's running turns: for each conversation typing, if on, then its steps
   replay(accountId: string, listener: TAppStreamListener): void;
 };
+
+// an open stream: while it counts toward presence, the timer that ends that
+type TStream = { stale: TOption<ReturnType<typeof setTimeout>> };
 
 // a conversation's turn as last seen: whether it is typing, and its steps by stepId in arrival order
 type TTurn = { typing: boolean; steps: Map<string, TAppStreamEvent> };
@@ -22,15 +27,22 @@ const logger = createLogger("LIVE-STREAM");
 // stream is sent them right after its check; replies are not. Whenever that stream opens or drops,
 // the kept turns are forgotten and every app stream is told to check revisions, because events of
 // the time between are lost and typing may have stopped unseen.
-// The assistant learns which accounts have an open app stream here: the whole set, sent on each
-// connection and whenever an account's first stream opens or its last one closes, one report at a
-// time; a failed report is sent again after retryMs. retryMs: the wait before
-// connecting or reporting again; silenceMs: how long the stream may send nothing, not even a
-// keep-alive, before it counts as lost
-export function createLiveStream(internalApi: TInternalApi, retryMs: number, silenceMs: number) {
-  // the listeners of the open streams, by account public id
-  const listeners = new Map<string, Set<TAppStreamListener>>();
-  // the number of open streams, by account public id
+// The assistant learns which accounts have an app stream that counts toward presence here: the
+// whole set, sent on each connection and whenever an account's first such stream starts counting or
+// its last one stops, one report at a time; a failed report is sent again after retryMs. An app
+// stream counts only while its last ack is younger than ackMs: a phone that lost its network sends
+// no close, and an app that never acks counts as absent. retryMs: the wait before connecting or
+// reporting again; silenceMs: how long the stream may send nothing, not even a keep-alive, before
+// it counts as lost
+export function createLiveStream(
+  internalApi: TInternalApi,
+  retryMs: number,
+  silenceMs: number,
+  ackMs: number,
+) {
+  // by account public id: each listener with its stream
+  const listeners = new Map<string, Map<TAppStreamListener, TStream>>();
+  // the number of app streams that count toward presence, by account public id
   const appStreams = new Map<string, number>();
   const presence = { connected: false, reporting: false, changed: false };
   // by account public id, then conversationKey; a turn's steps are kept until its typing ends
@@ -62,11 +74,25 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
     presence.reporting = false;
   }
 
+  function countPresence(accountId: string, change: number): void {
+    const count = (appStreams.get(accountId) ?? 0) + change;
+
+    if (count === 0) {
+      appStreams.delete(accountId);
+    } else {
+      appStreams.set(accountId, count);
+    }
+
+    if (count === 0 || (change > 0 && count === 1)) {
+      void reportPresence();
+    }
+  }
+
   function checkAll(): void {
     turns.clear();
 
     for (const accountListeners of listeners.values()) {
-      for (const listener of accountListeners) {
+      for (const listener of accountListeners.keys()) {
         listener({ type: "check" });
       }
     }
@@ -112,7 +138,7 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
       }
     }
 
-    for (const listener of listeners.get(accountId) ?? []) {
+    for (const listener of listeners.get(accountId)?.keys() ?? []) {
       listener(event);
     }
   }
@@ -160,18 +186,12 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
       let accountListeners = listeners.get(accountId);
 
       if (accountListeners === undefined) {
-        accountListeners = new Set();
+        accountListeners = new Map();
         listeners.set(accountId, accountListeners);
       }
 
-      accountListeners.add(listener);
-      const count = appStreams.get(accountId) ?? 0;
-      appStreams.set(accountId, count + 1);
-
-      if (count === 0) {
-        void reportPresence();
-      }
-
+      const entry: TStream = { stale: undefined };
+      accountListeners.set(listener, entry);
       let open = true;
 
       // NOTE: a stream may release its subscription more than once
@@ -187,15 +207,30 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
           listeners.delete(accountId);
         }
 
-        const count = (appStreams.get(accountId) ?? 1) - 1;
-
-        if (count === 0) {
-          appStreams.delete(accountId);
-          void reportPresence();
-        } else {
-          appStreams.set(accountId, count);
+        if (entry.stale !== undefined) {
+          clearTimeout(entry.stale);
+          countPresence(accountId, -1);
         }
       };
+    },
+
+    ack(accountId: string, listener: TAppStreamListener): void {
+      const entry = listeners.get(accountId)?.get(listener);
+
+      if (entry === undefined) {
+        return;
+      }
+
+      if (entry.stale === undefined) {
+        countPresence(accountId, 1);
+      } else {
+        clearTimeout(entry.stale);
+      }
+
+      entry.stale = setTimeout(() => {
+        entry.stale = undefined;
+        countPresence(accountId, -1);
+      }, ackMs);
     },
 
     replay(accountId: string, listener: TAppStreamListener): void {

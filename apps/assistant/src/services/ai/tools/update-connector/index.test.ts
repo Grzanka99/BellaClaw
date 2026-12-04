@@ -31,7 +31,7 @@ describe("update-connector", () => {
           kind: EConnectorKind.Mcp,
           url: "https://notes.example.com/mcp",
           description: "Personal notes",
-          plainChats: true,
+          plainChats: false,
           status: EConnectorStatus.Active,
           createdAt: 1,
           updatedAt: 2,
@@ -39,35 +39,30 @@ describe("update-connector", () => {
       },
     }));
 
-    const result = await execute(request, { id: "notes", plainChats: true });
+    const result = await execute(request, { id: "notes", description: "Personal notes" });
 
     expect(request).toHaveBeenCalledWith(
       EEventType.ConnectorUpdateRequested,
-      { ownerKey: "discord:1", id: "notes", description: undefined, plainChats: true },
+      { ownerKey: "discord:1", id: "notes", description: "Personal notes", plainChats: undefined },
       expect.objectContaining({ outcome: EEventType.ConnectorsChanged, key: "discord:1" }),
     );
     expect(result?.details).toEqual({
       id: "notes",
       description: "Personal notes",
-      plainChats: true,
+      plainChats: false,
       status: EConnectorStatus.Active,
     });
   });
 
-  test("refuses an update without a description or plainChats", async () => {
+  // only the user's !connector plain command opens a connector to plain chats
+  test("cannot open a connector to plain chats", async () => {
     const request = mock(async () => {
       throw new Error("not used");
     });
 
-    const result = await execute(request, { id: "notes" });
-
-    expect(result).toMatchObject({
-      isError: true,
-      details: { errorCode: "invalid-update" },
-      content: [
-        { type: "text", text: "Give a new description or plainChats; nothing was changed" },
-      ],
-    });
+    await expect(execute(request, { id: "notes", plainChats: true })).rejects.toThrow(
+      "Invalid tool arguments",
+    );
     expect(request).not.toHaveBeenCalled();
   });
 

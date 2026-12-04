@@ -1,5 +1,7 @@
+import { randomBytes } from "node:crypto";
 import { connectorsTable, EConnectorKind, EConnectorStatus, EEventType } from "@bellaclaw/database";
 import {
+  CONNECTOR_CODE_MISMATCH,
   CONNECTOR_EXISTS,
   CONNECTOR_NOT_FOUND,
   CONNECTOR_NOT_PENDING,
@@ -39,6 +41,12 @@ const ADAPTERS: Record<EConnectorKind, TConnectorAdapter> = {
 };
 
 export type TStoredConnector = typeof connectorsTable.$inferSelect;
+
+// a new code for a pending add or removal: six hex digits, easy to type on a phone, and drawn at
+// random so a row added again under the same id cannot take the code the user was shown
+function newApprovalCode(): string {
+  return randomBytes(3).toString("hex");
+}
 
 // an expected refusal of a connector command; errorCode: undefined for invalid input
 class ConnectorRejection extends Error {
@@ -148,6 +156,7 @@ export class ConnectorService {
               description: description.trim(),
               plainChats,
               status: EConnectorStatus.PendingAdd,
+              approvalCode: newApprovalCode(),
               createdAt: now,
               updatedAt: now,
             })
@@ -206,7 +215,13 @@ export class ConnectorService {
             return row;
           }
 
-          return this.setStatus(tx, ownerKey, id, EConnectorStatus.PendingRemoval);
+          return this.setStatus(
+            tx,
+            ownerKey,
+            id,
+            EConnectorStatus.PendingRemoval,
+            newApprovalCode(),
+          );
         });
       },
     });
@@ -217,7 +232,7 @@ export class ConnectorService {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: async (event, ctx) => {
-        const { ownerKey, id, decision } = event.payload;
+        const { ownerKey, id, decision, code } = event.payload;
 
         await this.answer(ctx, event.type, ownerKey, id, async (tx) => {
           const row = await this.owned(tx, ownerKey, id);
@@ -229,11 +244,18 @@ export class ConnectorService {
             );
           }
 
+          if (decision === "approve" && code !== row.approvalCode) {
+            throw new ConnectorRejection(
+              CONNECTOR_CODE_MISMATCH,
+              `Code ${code} is not connector ${id}'s approval code`,
+            );
+          }
+
           // approving an add or rejecting a removal leaves it active; the other two remove it
           const added = row.status === EConnectorStatus.PendingAdd;
 
           if (added === (decision === "approve")) {
-            return this.setStatus(tx, ownerKey, id, EConnectorStatus.Active);
+            return this.setStatus(tx, ownerKey, id, EConnectorStatus.Active, "");
           }
 
           await this.delete(tx, ownerKey, id);
@@ -305,12 +327,9 @@ export class ConnectorService {
   }
 
   // opens the server once as the stored connector would be and counts its own tools; a request for
-  // credentials gives auth_required, any other failure throws
-  public async probe(
-    ownerKey: string,
-    fields: TStoredConnectorFields,
-    signal: TOption<AbortSignal>,
-  ): Promise<TConnectorProbe> {
+  // credentials gives auth_required, any other failure throws. `!connector approve` runs it before
+  // an add becomes active
+  public async probe(ownerKey: string, fields: TStoredConnectorFields): Promise<TConnectorProbe> {
     // inputTimeoutMs: the probe asks the user nothing, so a request ends at the request timeout;
     // transport: no credentials, whatever the owner has saved
     const connector: TConnector = {
@@ -332,7 +351,8 @@ export class ConnectorService {
       session = await ADAPTERS[connector.kind].open(connector, {
         ownerKey,
         connectorId: connector.id,
-        signal,
+        // the whole open, which the SDK's per-request timeout does not cover
+        signal: AbortSignal.timeout(connector.requestTimeoutMs),
       });
     } catch (error) {
       if (error instanceof ConnectorAuthRequiredError) {
@@ -392,6 +412,7 @@ export class ConnectorService {
             description: row.description,
             plainChats: row.plainChats,
             status: row.status,
+            approvalCode: row.approvalCode,
             createdAt: row.createdAt.getTime(),
             updatedAt: row.updatedAt.getTime(),
           };
@@ -461,10 +482,11 @@ export class ConnectorService {
     ownerKey: string,
     id: string,
     status: EConnectorStatus,
+    approvalCode: string,
   ): Promise<TOption<TStoredConnector>> {
     const [row] = await tx
       .update(connectorsTable)
-      .set({ status, updatedAt: new Date() })
+      .set({ status, approvalCode, updatedAt: new Date() })
       .where(and(eq(connectorsTable.ownerKey, ownerKey), eq(connectorsTable.id, id)))
       .returning();
     return row;

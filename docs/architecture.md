@@ -51,7 +51,8 @@ Requesters are conversation tools, slash commands, scheduling and the internal A
    records it at once. A reply goes back to the channel its message came from. A reminder,
    scheduled task result or notice of an account goes to its main channel, decided at each
    attempt: the app while the account has a registered device, else its oldest linked chat, else
-   the app.
+   the app. A send the channel refuses for good (a Discord API error, as for closed DMs) is
+   logged and acked at once, so it never holds the chat's lane through the backoff.
    From it Conversation stores a command with
    its reply, a notice or a failure reply as display-only rows, shown in history and never
    replayed to the model; a confidential reply, such as a login link, is marked `confidential`
@@ -85,8 +86,9 @@ an account, as a new password set through a login link asks, with one unregister
 device. Its live consumer `app-cache` keeps which account has a device, loaded at boot, for Outbound and for
 the audience of a global notice, which also holds the Bella conversation of every account with a
 device. It also keeps in memory which accounts have an
-open stream at the gateway, as the gateway reports it over its live connection; a dropped
-connection or a restart reads closed for every account.
+open stream at the gateway, as the gateway reports it over its live connection; a stream counts
+only while the app acked its last ping within 40 seconds, and a dropped connection or a restart
+reads closed for every account.
 
 The same consumer `app` sends the push. `conversation.changed` carries `messageId` when a reply,
 delivery or notice appended an assistant row; a confidential reply has no row, so it has none.
@@ -95,6 +97,11 @@ small payload (`SAppPush` in `@bellaclaw/shared`) for each of the account's devi
 (`services/app/web-push.ts`) and sends it to FCM HTTP v1 as a data-only message
 (`services/app/fcm.ts`, with the service-account key from `BELLACLAW_FCM_CREDENTIALS_PATH`, read
 only by the assistant). A token FCM no longer knows becomes an `app.device.unregister.requested`.
+When the push services knew none of the account's devices, FCM tokens and Web Push endpoints
+alike, the app is gone: the row's text goes as a
+`reply.ready` with neither transcript nor display to Identity's destination, the oldest active
+link, so it alerts there and is not stored twice; with no link it stays in the app. A finished
+list's card is the app's only and never falls back.
 Any other failure is retried with the consumer's backoff; the last attempt logs and acks, so a
 push never ends as a dead letter, and Notices ignores a dead `conversation.changed` anyway.
 

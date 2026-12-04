@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { connectorsTable, EConnectorKind, EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { eq } from "drizzle-orm";
 import { DatabaseConnector } from "../../../database";
 import { resetEventTables } from "../../../database/test-utils";
 import { EventBus } from "../../../events";
@@ -44,6 +45,15 @@ async function send<T extends EEventType>(
   await EventBus.instance.idle();
 }
 
+async function storedCode(id: string) {
+  const row = await DatabaseConnector.instance.database
+    .select({ approvalCode: connectorsTable.approvalCode })
+    .from(connectorsTable)
+    .where(eq(connectorsTable.id, id))
+    .get();
+  return row?.approvalCode;
+}
+
 async function addApproved(id: string) {
   await send(EEventType.ConnectorAddRequested, {
     ownerKey: OWNER,
@@ -53,7 +63,12 @@ async function addApproved(id: string) {
     description: "Private tools",
     plainChats: false,
   });
-  await send(EEventType.ConnectorResolveRequested, { ownerKey: OWNER, id, decision: "approve" });
+  await send(EEventType.ConnectorResolveRequested, {
+    ownerKey: OWNER,
+    id,
+    decision: "approve",
+    code: await storedCode(id),
+  });
 }
 
 beforeEach(async () => {
@@ -169,6 +184,7 @@ test("approving the removal deletes the owner's credentials for the connector", 
     ownerKey: OWNER,
     id: "private",
     decision: "approve",
+    code: await storedCode("private"),
   });
 
   expect(JSON.parse(await readFile(join(directory, "credentials.json"), "utf8"))).toEqual({});
