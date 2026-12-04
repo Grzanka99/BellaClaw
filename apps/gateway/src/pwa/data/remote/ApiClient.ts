@@ -8,7 +8,7 @@ import type { TApiResult } from "./ApiResult";
 export const CLIENT_HEADER = "X-BellaClaw-Client";
 const UNAUTHORIZED = 401;
 // a stream silent this long is lost, as with the Android app's read timeout: the gateway sends a
-// keep-alive every 25 s
+// ping every 25 s
 const STREAM_READ_TIMEOUT_MS = 70_000;
 
 export type TFetch = (path: string, init: RequestInit) => Promise<Response>;
@@ -163,7 +163,7 @@ export class ApiClient {
         const lines = buffered.split("\n");
         buffered = lines.pop() ?? "";
 
-        // a line starting with ":" is the keep-alive comment
+        // any other line, a ":" comment included, is skipped
         for (const line of lines) {
           if (line.startsWith("event:")) {
             type = line.slice("event:".length).trim();

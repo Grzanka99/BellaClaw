@@ -11,6 +11,7 @@ import {
   withoutEntry,
 } from "./ChatState";
 import { type ChatSync, wait } from "./ChatSync";
+import { SOkBody } from "./remote/ApiBodies";
 import type { ApiClient } from "./remote/ApiClient";
 import { SStreamEventBody, type TStreamEventBody } from "./remote/ChatBodies";
 import type { MutableState } from "./State";
@@ -24,7 +25,8 @@ const UNAUTHORIZED = 401;
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
 // command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
 // `research` event calls onResearchChanged, so the research run is read again; a `changed` of
-// BellaClaw's conversation calls onBellaChanged
+// BellaClaw's conversation calls onBellaChanged. Each `check` and `ping` is acked
+// (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
   readonly #state: MutableState<TChatState>;
@@ -111,6 +113,7 @@ export class ChatStream {
     const key = event.conversationKey;
 
     if (type === "check") {
+      void this.#ack();
       this.#state.update((current) => ({
         ...current,
         isStreamOpen: true,
@@ -122,6 +125,8 @@ export class ChatStream {
       void this.#sync.refreshMentions();
       this.#onListsChanged();
       this.#onResearchChanged();
+    } else if (type === "ping") {
+      void this.#ack();
     } else if (type === "lists") {
       this.#onListsChanged();
     } else if (type === "research") {
@@ -222,5 +227,9 @@ export class ChatStream {
         };
       });
     }
+  }
+
+  async #ack() {
+    await this.#api.postSignedIn("/api/stream/ack", {}, SOkBody);
   }
 }

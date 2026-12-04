@@ -15,7 +15,7 @@ import type {
 } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import type { TInternalApiResult } from "../../../internal-api";
-import { createAssistantDatabase, registerApp } from "../../../test-utils";
+import { createAssistantDatabase, registerApp, waitUntil } from "../../../test-utils";
 import type { TChatLookup } from "../../data/ChatRepository";
 import type { TState } from "../../data/State";
 import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
@@ -280,6 +280,29 @@ const STEP = {
 };
 
 describe("ChatViewModelTest", () => {
+  test("the open stream acks its check and each ping", async () => {
+    const { pwa, foreground, accountId } = await signedIn({ foreground: false });
+    const { liveStream } = pwa.gateway;
+    // the gateway's listener of the page's stream, which its 25 s timer sends each ping to
+    const listeners: Parameters<typeof liveStream.subscribe>[1][] = [];
+    const subscribe = liveStream.subscribe;
+    liveStream.subscribe = (id, listener) => {
+      listeners.push(listener);
+      return subscribe(id, listener);
+    };
+    const acks = () => pwa.requests.filter((request) => request.path === "/api/stream/ack");
+
+    foreground.value = true;
+    await waitUntil(() => acks().length === 1);
+    // the acked stream counts toward presence
+    await waitUntil(() => pwa.gateway.assistant.presence.at(-1)?.[0] === accountId);
+
+    listeners[0]?.({ type: "ping" });
+
+    await waitUntil(() => acks().length === 2);
+    expect(acks().map((request) => request.method)).toEqual(["POST", "POST"]);
+  });
+
   test("BellaClaw chat shows its history by author, images as placeholders, and an open stream", async () => {
     const { bella, accountId, addRow, database, screen } = await signedIn();
     await addRow(bella, "user", "!status");
