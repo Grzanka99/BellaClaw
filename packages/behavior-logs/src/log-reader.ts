@@ -146,20 +146,27 @@ export class LogReader {
     return this.queue.enqueue(async () => {
       try {
         const db = this.getDatabase();
+        const maskedChatId = maskCanonicalChatId(this.dbPath, options.chatId);
+
+        if (maskedChatId === undefined) {
+          throw new Error("Behavior log chat ID key is unavailable");
+        }
+
         const filter = this.buildDiagnosticFilter(db, options.excludeTurnId);
         const rows = db
           .query<unknown, TSqlBinding[]>(
             `
               SELECT ${EVENT_COLUMNS}
               FROM app_event_logs l
-              WHERE l.createdAt >= ?
+              WHERE l.chatId = ?
+                AND l.createdAt >= ?
                 AND (l.success = 0 OR l.error IS NOT NULL)
                 ${filter.sql}
               ORDER BY l.createdAt DESC, l.id DESC
               LIMIT ?
             `,
           )
-          .all(options.sinceMs, ...filter.bindings, options.limit);
+          .all(maskedChatId, options.sinceMs, ...filter.bindings, options.limit);
 
         return { success: true, data: this.parseEvents(rows) };
       } catch (error) {

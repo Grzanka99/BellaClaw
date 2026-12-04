@@ -89,3 +89,5 @@ Defaults:
 - Container: `/app-data/bellaclaw-logs.db`
 
 Override the path with `BELLACLAW_LOG_DB_PATH`.
+
+The assistant deletes events older than 30 days when it starts.

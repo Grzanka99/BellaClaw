@@ -37,16 +37,18 @@ function createLogsMcpServer(reader: LogReader): McpServer {
     "recent_failures",
     {
       title: "Recent failures",
-      description: "List failed behavior events from a recent time window.",
+      description: "List failed behavior events in a chat from a recent time window.",
       inputSchema: {
+        chatId: z.string().min(1).describe("Canonical chat ID, before behavior-log masking"),
         sinceMinutes: z.number().positive().default(60).describe("Minutes to look back"),
         limit: z.number().int().min(1).max(100).default(50),
         excludeTurnId: SExcludeTurnId,
       },
       annotations: { readOnlyHint: true },
     },
-    async ({ sinceMinutes, limit, excludeTurnId }) => {
+    async ({ chatId, sinceMinutes, limit, excludeTurnId }) => {
       const result = await reader.readRecentFailures({
+        chatId,
         sinceMs: Date.now() - sinceMinutes * 60 * 1000,
         limit,
         excludeTurnId,

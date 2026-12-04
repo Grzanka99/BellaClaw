@@ -55,6 +55,7 @@ export type TLogLiveUpdate = {
 };
 
 export type TRecentFailuresOptions = {
+  chatId: string;
   sinceMs: number;
   limit: number;
   excludeTurnId: TOption<string>;
