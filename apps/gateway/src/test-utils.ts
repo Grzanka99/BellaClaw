@@ -32,7 +32,7 @@ import { createApp } from "./app";
 import { createChatReader, type TChatReader } from "./chat-reader";
 import type { TInternalApi } from "./internal-api";
 import { createLiveStream } from "./live-stream";
-import { CLIENT_HEADER } from "./route-support";
+import { CLIENT_HEADER, type TGatewayDependencies } from "./route-support";
 
 // the catalog the fake assistant's getModels answers
 export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
@@ -360,13 +360,19 @@ export function createFakeAssistant() {
   };
 }
 
-const ORIGIN = "https://dashboard.test";
+export const ORIGIN = "https://dashboard.test";
 const SECRET = "test-secret";
 export const PASSWORD = "correct horse battery";
 
 // an app on a store at path, in memory by default, and a fake assistant; reads collects the keys
-// the fake reader got. reader: a real one instead
-export function createTestApp(path = ":memory:", reader?: TChatReader, streamSilenceMs = 60_000) {
+// the fake reader got. reader: a real one instead. clients: the real clients instead of answers
+// that name them
+export function createTestApp(
+  path = ":memory:",
+  reader?: TChatReader,
+  streamSilenceMs = 60_000,
+  clients: Partial<Pick<TGatewayDependencies, "serveDashboard" | "servePwa">> = {},
+) {
   const reads: string[] = [];
   const assistant = createFakeAssistant();
   const store = new AccountStore(path);
@@ -397,7 +403,8 @@ export function createTestApp(path = ":memory:", reader?: TChatReader, streamSil
     },
     internalApi: assistant.internalApi,
     liveStream,
-    serveClient: async () => new Response("client"),
+    serveDashboard: clients.serveDashboard ?? (async () => new Response("dashboard")),
+    servePwa: clients.servePwa ?? (async () => new Response("pwa")),
   });
 
   // account: the username of the account header, as a page that shows it sends

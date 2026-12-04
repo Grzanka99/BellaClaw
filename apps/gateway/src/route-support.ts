@@ -65,8 +65,11 @@ export type TGatewayDependencies = {
   reader: TChatReader;
   internalApi: TInternalApi;
   liveStream: TLiveStream;
-  // answers a path outside /api with the client: its page, or one of its assets
-  serveClient: (request: Request) => Promise<Response>;
+  // answers /dashboard, its assets and /link with the dashboard: its page, or one of its assets
+  serveDashboard: (request: Request) => Promise<Response>;
+  // answers every other path outside /api with the PWA: its page, assets, icons, fonts, manifest
+  // or service worker
+  servePwa: (request: Request) => Promise<Response>;
 };
 
 export type TEnv = { Variables: { account: TAccount } };

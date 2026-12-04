@@ -14,8 +14,27 @@ import { registerStreamRoute } from "./stream-route";
 
 const MEDIA_UPLOAD_PATH = /^\/api\/conversations\/[^/]+\/media$/;
 const API_PATH = /^\/api(\/|$)/;
+// the old dashboard's page, its assets and the page of its !dashboard links
+const DASHBOARD_PATH = /^\/(dashboard(\/|$)|link$)/;
 // an API answer opened as a page runs nothing and cannot be framed
 const API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'; sandbox";
+// The PWA runs only its own files: no inline script or style, no eval, and script URLs only from its
+// one Trusted Types policy, which makes the service worker's
+const PWA_CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self'",
+  "style-src 'self'",
+  "img-src 'self' blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+  "require-trusted-types-for 'script'",
+  "trusted-types bellaclaw-sw",
+].join("; ");
 // powerful features no page of the gateway uses
 const PERMISSIONS_POLICY = [
   "accelerometer",
@@ -48,7 +67,7 @@ const PERMISSIONS_POLICY = [
 const logger = createLogger("GATEWAY");
 
 export function createApp(dependencies: TGatewayDependencies) {
-  const { config, serveClient } = dependencies;
+  const { config, serveDashboard, servePwa } = dependencies;
   const app = new Hono<TEnv>();
 
   app.use(async (c, next) => {
@@ -68,6 +87,8 @@ export function createApp(dependencies: TGatewayDependencies) {
     if (API_PATH.test(c.req.path)) {
       c.header("Cache-Control", "no-store");
       c.header("Content-Security-Policy", API_CONTENT_SECURITY_POLICY);
+    } else if (!DASHBOARD_PATH.test(c.req.path)) {
+      c.header("Content-Security-Policy", PWA_CONTENT_SECURITY_POLICY);
     }
   });
 
@@ -118,8 +139,12 @@ export function createApp(dependencies: TGatewayDependencies) {
 
   app.all("/api/*", (c) => c.json<TApiError>({ error: "Not found" }, 404));
 
-  // every other path is the single-page client
-  app.get("*", (c) => serveClient(c.req.raw));
+  app.get("/dashboard", (c) => serveDashboard(c.req.raw));
+  app.get("/dashboard/*", (c) => serveDashboard(c.req.raw));
+  app.get("/link", (c) => serveDashboard(c.req.raw));
+
+  // every other path is the PWA, a single-page app: /app?token=… among them
+  app.get("*", (c) => servePwa(c.req.raw));
 
   return app;
 }

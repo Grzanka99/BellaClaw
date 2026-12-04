@@ -95,7 +95,7 @@ test("every answer carries the isolation headers; an API answer is never cached 
       );
     }
 
-    expect(await page.text()).toBe("client");
+    expect(await page.text()).toBe("pwa");
     expect(stream.headers.get("Content-Type")).toBe("text/event-stream");
     expect(media.headers.get("Content-Type")).toBe("image/png");
     expect(new Uint8Array(await media.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));

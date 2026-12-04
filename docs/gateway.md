@@ -1,7 +1,8 @@
 # Gateway
 
-The gateway serves the dashboard, a web control panel for the people who chat with BellaClaw, and
-the Android app's API. Each user has an account and sees only the chats linked to it. The gateway is meant to be reachable from the internet behind
+The gateway serves the PWA, the installable web app for phones, at `/`; the dashboard, a web
+control panel for the people who chat with BellaClaw, at `/dashboard`; and the API both apps and
+the Android app use. Each user has an account and sees only the chats linked to it. The gateway is meant to be reachable from the internet behind
 a TLS reverse proxy.
 
 It lives in the `@bellaclaw/gateway` workspace (`apps/gateway`). The log viewer is a separate
@@ -148,8 +149,9 @@ Ways in:
   `403`. After five wrong codes, registration by code is closed for everyone for 15 minutes.
 - **Password**: `POST /api/login`.
 - **`!app`**: BellaClaw replies with `BELLACLAW_GATEWAY_PUBLIC_URL/app?token=…`, which works
-  once and expires after 10 minutes. The page offers "Open in app", an Android intent link that
-  opens `bellaclaw://login?server=<gateway URL>&token=<token>` in the package
+  once and expires after 10 minutes. The page is the PWA, which takes the token out of the address
+  bar at once and asks to confirm the link. It also offers "Open in app", an Android intent link
+  that opens `bellaclaw://login?server=<gateway URL>&token=<token>` in the package
   `one.scary.bellaclaw` only, and that deep link as a code to copy. The app checks the token with `POST /api/link/check`. A linked chat logs in with
   `POST /api/link/login`, optionally setting a new password. An unlinked chat registers with
   `POST /api/register` and `token`, or is linked with `POST /api/login` and `token`, or with
@@ -316,6 +318,51 @@ One session serves a request, never a mix:
 A request that starts a session gets one of the same kind. A browser that holds both cookies opens
 the dashboard as its own session.
 
+### Serving
+
+The gateway bundles both clients in memory when it starts (`src/clients.ts`). `bun run dev`
+bundles again on every page load.
+
+| Path | Answer |
+| --- | --- |
+| `/api/…` | The API |
+| `/dashboard`, `/dashboard/…`, `/link` | The dashboard: its page, or one of its assets |
+| Anything else, `/app` included | The PWA: its page, or one of its files |
+
+- Bundled assets carry a content hash in their names and are cached for good
+  (`Cache-Control: public, max-age=31536000, immutable`).
+- The pages, the service worker `/sw.js`, the icons under `/icons/` and the fonts under `/fonts/`
+  keep their names and answer `Cache-Control: no-cache`. The manifest's icons and the CSS's fonts
+  use these fixed paths. Bun would inline a font from the CSS as a `data:` URL, which the CSP
+  refuses.
+- Every PWA answer, the page, assets, manifest, icons, fonts and service worker included, carries:
+
+  ```text
+  default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self';
+  connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none';
+  frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types bellaclaw-sw
+  ```
+
+  The page's one Trusted Types policy, `bellaclaw-sw`, makes only the service worker's URL. The
+  PWA has no inline script or style and builds no markup from strings; a test fails when its
+  source has `innerHTML`, `eval`, a `style` attribute or the like.
+
+### Service Worker
+
+The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
+
+- precaches the build's files and the page at `/`, in a cache named after the build;
+- answers the PWA's page loads with the cached page, and the build's files from the cache, falling
+  back to the network when the cache was cleared;
+- leaves everything else to the network, uncached: `/api`, `/dashboard` and `/link` included.
+
+A new build installs a new worker, which waits. The page then shows "A new version is ready" with
+Reload, which lets the new worker take over and loads the page again.
+
+Sign-out clears the page's `localStorage` and the worker's caches itself too, for a browser that
+ignores `Clear-Site-Data`, then loads the page again. The PWA keeps only the theme mode and whether the install offers were
+dismissed in `localStorage`; nothing about the account or its chats.
+
 ## Tabs
 
 | Tab | Action |
@@ -385,4 +432,5 @@ microphone, geolocation and the other powerful features no page uses, `X-Content
 nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`. With an HTTPS public URL it
 also carries `Strict-Transport-Security: max-age=63072000`. Every `/api` answer
 also carries `Cache-Control: no-store` and `Content-Security-Policy: default-src 'none';
-frame-ancestors 'none'; sandbox`, so an API address opened as a page runs nothing.
+frame-ancestors 'none'; sandbox`, so an API address opened as a page runs nothing. Every PWA
+answer carries the PWA's own policy; see [Serving](#serving).

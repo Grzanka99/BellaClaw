@@ -1,0 +1,50 @@
+import { isIPhone } from "./Device";
+import { AccountRepository } from "./data/AccountRepository";
+import { ChatRepository } from "./data/ChatRepository";
+import { InstallStore } from "./data/local/InstallStore";
+import { SessionStore } from "./data/local/SessionStore";
+import { clearSiteData } from "./data/local/SiteData";
+import { ThemeStore } from "./data/local/ThemeStore";
+import { ApiClient } from "./data/remote/ApiClient";
+import { SettingsRepository } from "./data/SettingsRepository";
+import { AppState } from "./ui/AppState";
+import { AppUpdate } from "./ui/AppUpdate";
+import { InstallState } from "./ui/home/InstallState";
+
+// Safari on iPhone outside the Home Screen: the browsers of other makers on iPhone say so in their
+// user agent
+function isHomeScreenMissing(): boolean {
+  const agent = navigator.userAgent;
+
+  return (
+    isIPhone() &&
+    /Safari\//.test(agent) &&
+    !/CriOS|FxiOS|EdgiOS/.test(agent) &&
+    navigator.standalone !== true
+  );
+}
+
+// The app's objects, made once for the page's life
+export function createAppContainer() {
+  const sessionStore = new SessionStore();
+  const api = new ApiClient(sessionStore);
+  const accounts = new AccountRepository({
+    api,
+    sessionStore,
+    origin: location.origin,
+    clearSiteData,
+  });
+  const settings = new SettingsRepository(new ThemeStore(localStorage));
+  const chats = new ChatRepository(api, sessionStore);
+
+  return {
+    accounts,
+    settings,
+    chats,
+    install: new InstallState(new InstallStore(localStorage), isHomeScreenMissing()),
+    app: new AppState(settings, accounts),
+    update: new AppUpdate(),
+  };
+}
+
+export type TAppContainer = ReturnType<typeof createAppContainer>;

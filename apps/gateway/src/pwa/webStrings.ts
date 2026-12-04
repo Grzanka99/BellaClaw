@@ -1,0 +1,28 @@
+// Wording only the web app has: the install card, the Add to Home Screen sheet, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
+export const webStrings = {
+  install_title: "Install BellaClaw",
+  install_text: "Opens in its own window, starts faster and can show notifications.",
+  install_action: "Install",
+  home_screen_title: "Add to Home Screen",
+  home_screen_text: "On iPhone, notifications work only once BellaClaw is on the Home Screen.",
+  home_screen_step_share_before: "Tap",
+  home_screen_step_share_after: "Share in Safari's toolbar",
+  home_screen_step_add_before: "Choose",
+  home_screen_step_add: "Add to Home Screen",
+  home_screen_step_open: "Open BellaClaw from the Home Screen",
+  action_not_now: "Not now",
+  action_got_it: "Got it",
+  update_ready: "A new version is ready.",
+  action_reload: "Reload",
+  app_link_title: "BellaClaw app",
+  app_link_text: "Sign in to the app with this chat. The link works once, for 10 minutes.",
+  app_link_open: "Open in app",
+  app_link_code_text: "Or copy this code and paste it on the app's sign-in screen.",
+  home_screen_link_title: "BellaClaw on the Home Screen",
+  home_screen_link_text:
+    "To sign in BellaClaw on your Home Screen with this chat, copy this code and paste it on its sign-in screen. The code works once, for 10 minutes.",
+  app_link_code: "Code",
+  app_link_copy: "Copy code",
+  app_link_copied: "Copied",
+  error_link_other_server: "This link is for another server.",
+};

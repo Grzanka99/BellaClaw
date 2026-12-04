@@ -6,6 +6,7 @@
   "scripts": {
     "check": "bunx @biomejs/biome check .",
     "dev": "NODE_ENV=development bun --env-file=../../.env run --watch src/index.ts",
+    "pwa:tokens": "bun scripts/pwa-tokens.ts",
     "start": "bun --env-file=../../.env run src/index.ts",
     "test": "bun test",
     "typecheck": "bunx tsc --noEmit"

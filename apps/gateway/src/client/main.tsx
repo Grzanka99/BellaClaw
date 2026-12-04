@@ -3,15 +3,13 @@ import type { TOption } from "@bellaclaw/shared";
 import { render, useEffect, useState } from "hono/jsx/dom";
 import type { TLinkCheckResponse, TMeResponse } from "../api-types";
 import { api, showAccount } from "./api";
-import { AppLinkCard, AuthCard, LinkLoginCard } from "./auth";
+import { AuthCard, LinkLoginCard } from "./auth";
 import { Dashboard } from "./dashboard";
 
 type TView =
   | { name: "loading" }
   | { name: "failed"; message: string }
   | { name: "invalidLink" }
-  // token: the link of the !app page, which the app redeems
-  | { name: "appLink"; token: string }
   // token: the link of the unlinked chat chatKey, which the registration redeems and a login
   // leads to confirm
   | { name: "auth"; token: TOption<string>; chatKey: string }
@@ -28,7 +26,7 @@ function App() {
 
   function showMain(me: TMeResponse) {
     // the link token leaves the address bar
-    history.replaceState(null, "", `/${location.hash}`);
+    history.replaceState(null, "", `/dashboard${location.hash}`);
     setView({ name: "main", me });
   }
 
@@ -36,7 +34,7 @@ function App() {
     let token: TOption<string>;
     let chatKey = "";
 
-    if (location.pathname === "/link" || location.pathname === "/app") {
+    if (location.pathname === "/link") {
       token = new URLSearchParams(location.search).get("token") ?? "";
       const check = await api<TLinkCheckResponse>("POST", "/api/link/check", { token });
 
@@ -47,11 +45,6 @@ function App() {
 
       if (!check.data.valid) {
         setView({ name: "invalidLink" });
-        return;
-      }
-
-      if (location.pathname === "/app") {
-        setView({ name: "appLink", token });
         return;
       }
 
@@ -168,27 +161,18 @@ function App() {
       </p>
     );
   } else if (view.name === "invalidLink") {
-    // the command that issues a link of the page's kind
-    let command = "!dashboard";
-
-    if (location.pathname === "/app") {
-      command = "!app";
-    }
-
     card = (
       <section class="card">
         <h1>This link no longer works</h1>
         <p class="muted">
-          It has expired or was already used. Send <code>{command}</code> to the bot to get a new
+          It has expired or was already used. Send <code>!dashboard</code> to the bot to get a new
           one.
         </p>
-        <a class="button outline" href="/">
+        <a class="button outline" href="/dashboard">
           Go to the dashboard
         </a>
       </section>
     );
-  } else if (view.name === "appLink") {
-    card = <AppLinkCard token={view.token} />;
   } else if (view.name === "auth") {
     const { token, chatKey } = view;
     card = (
