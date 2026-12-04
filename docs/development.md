@@ -36,7 +36,8 @@ The gateway serves the PWA at `/`. Run the gateway with
 `bun run dev` (or alone: `bunx turbo run dev --filter=@bellaclaw/gateway`) and open
 `http://localhost:8988/` (`BELLACLAW_GATEWAY_PORT`). Its session cookie is `__Host-` and
 `Secure`, which browsers accept on `http://localhost` only, so use that name, not `127.0.0.1` or
-a LAN address. Set `BELLACLAW_GATEWAY_PUBLIC_URL` to the same origin, or writes answer 403.
+a LAN address. Chrome 133 (an emulator's) still refuses it there with "InvalidPrefix"; newer
+Chrome accepts it. Set `BELLACLAW_GATEWAY_PUBLIC_URL` to the same origin, or writes answer 403.
 
 To open it on an Android emulator or a phone on USB, forward the port and open
 `http://localhost:8988/` in Chrome there:

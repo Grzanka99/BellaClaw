@@ -7,6 +7,9 @@ import type { TApiResult } from "./ApiResult";
 
 export const CLIENT_HEADER = "X-BellaClaw-Client";
 const UNAUTHORIZED = 401;
+// a stream silent this long is lost, as with the Android app's read timeout: the gateway sends a
+// keep-alive every 25 s
+const STREAM_READ_TIMEOUT_MS = 70_000;
 
 export type TFetch = (path: string, init: RequestInit) => Promise<Response>;
 
@@ -84,8 +87,9 @@ export class ApiClient {
 
   // Reads the server-sent event stream at path in the session, handing each event's type and data
   // to onEvent until the stream ends: success when the server closed it, networkFailure when the
-  // connection broke or signal aborted it. Read with fetch, so it carries the client header, which
-  // EventSource cannot send. A 401 ends the session as getSignedIn does
+  // connection broke, stayed silent past the read timeout, or signal aborted it. Read with fetch, so
+  // it carries the client header, which EventSource cannot send. A 401 ends the session as
+  // getSignedIn does
   async streamSignedIn(
     path: string,
     signal: AbortSignal,
@@ -97,6 +101,18 @@ export class ApiClient {
       return { kind: "apiError", status: UNAUTHORIZED, message: undefined };
     }
 
+    // a connection gone with no reset on the wire never answers: the stream also ends when it stays
+    // silent past the read timeout, its answer's headers included
+    const stream = new AbortController();
+    const end = () => {
+      stream.abort();
+    };
+    signal.addEventListener("abort", end);
+    let silence = setTimeout(end, STREAM_READ_TIMEOUT_MS);
+    const stopWatching = () => {
+      clearTimeout(silence);
+      signal.removeEventListener("abort", end);
+    };
     let response: Response;
 
     try {
@@ -105,13 +121,16 @@ export class ApiClient {
         headers: new Headers({ [CLIENT_HEADER]: "pwa" }),
         credentials: "same-origin",
         redirect: "manual",
-        signal,
+        signal: stream.signal,
       });
     } catch {
+      stopWatching();
       return { kind: "networkFailure" };
     }
 
     if (!response.ok || response.body === null) {
+      stopWatching();
+
       if (response.status === UNAUTHORIZED) {
         this.#sessionStore.end(session);
       }
@@ -125,19 +144,21 @@ export class ApiClient {
     const cancel = () => {
       void reader.cancel();
     };
-    signal.addEventListener("abort", cancel);
+    stream.signal.addEventListener("abort", cancel);
     const decoder = new TextDecoder();
     let buffered = "";
     let type = "";
 
     try {
-      while (!signal.aborted) {
+      while (!stream.signal.aborted) {
         const { done, value } = await reader.read();
 
         if (done) {
           break;
         }
 
+        clearTimeout(silence);
+        silence = setTimeout(end, STREAM_READ_TIMEOUT_MS);
         buffered += decoder.decode(value, { stream: true });
         const lines = buffered.split("\n");
         buffered = lines.pop() ?? "";
@@ -154,10 +175,11 @@ export class ApiClient {
     } catch {
       return { kind: "networkFailure" };
     } finally {
-      signal.removeEventListener("abort", cancel);
+      stream.signal.removeEventListener("abort", cancel);
+      stopWatching();
     }
 
-    if (signal.aborted) {
+    if (stream.signal.aborted) {
       return { kind: "networkFailure" };
     }
 

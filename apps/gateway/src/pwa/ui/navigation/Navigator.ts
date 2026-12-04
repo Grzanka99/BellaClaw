@@ -10,6 +10,11 @@ export type TTransition<T> = { direction: "forward" | "back"; leaving: T };
 
 export type TNavEntry = { id: number; name: string };
 
+// Chrome's own; Safari has none
+declare global {
+  var CloseWatcher: TOption<new () => { onclose: TOption<() => void>; destroy: () => void }>;
+}
+
 let lastEntryId = 0;
 
 // a key for a new screen, unique for the page's life
@@ -38,6 +43,13 @@ export class Navigator<T extends TNavEntry> {
   readonly stack: MutableState<T[]>;
   readonly transition = new MutableState<TOption<TTransition<T>>>(undefined);
   readonly #onPop: (entry: T) => void;
+  // Back on Android asks a close watcher before the history. Chrome's Back skips the history
+  // entries a page added without a tap since its last history step, so a screen the app opens by
+  // itself, such as BellaClaw's chat at start, a login link or a tapped notification's chat, would
+  // leave the app. While one is above the start, this watcher takes Back and steps the history back,
+  // which nothing skips. Chrome lets a page make one without a tap; over an entry Chrome would not
+  // skip it acts as plain Back
+  #backWatcher: TOption<{ destroy: () => void }>;
 
   // start: the graph's first screen. onPop: runs for each screen the history popped. A graph starts
   // fresh, so the screens another graph left in the history leave it
@@ -59,6 +71,8 @@ export class Navigator<T extends TNavEntry> {
 
     return () => {
       window.removeEventListener("popstate", this.#onPopState);
+      this.#backWatcher?.destroy();
+      this.#backWatcher = undefined;
     };
   }
 
@@ -76,6 +90,7 @@ export class Navigator<T extends TNavEntry> {
     const leaving = stack[stack.length - 1];
     this.stack.value = [...stack, entry];
     history.pushState({ [HISTORY_KEY]: stack.length }, "");
+    this.#watchBack();
 
     if (leaving !== undefined) {
       this.transition.value = { direction: "forward", leaving };
@@ -118,6 +133,23 @@ export class Navigator<T extends TNavEntry> {
     this.transition.value = undefined;
   }
 
+  // outside a tap, a close watcher takes the next Back; a closed one gives back the one Chrome
+  // allows, so each Back gets its own
+  #watchBack() {
+    if (
+      this.#backWatcher === undefined &&
+      globalThis.CloseWatcher !== undefined &&
+      !navigator.userActivation.isActive
+    ) {
+      const watcher = new globalThis.CloseWatcher();
+      watcher.onclose = () => {
+        this.#backWatcher = undefined;
+        history.back();
+      };
+      this.#backWatcher = watcher;
+    }
+  }
+
   #isResumed(entry: T): boolean {
     const stack = this.stack.value;
 
@@ -144,6 +176,14 @@ export class Navigator<T extends TNavEntry> {
 
     this.stack.value = stack.slice(0, target + 1);
     this.transition.value = { direction: "back", leaving };
+
+    // Back from the start leaves the app
+    if (target === 0) {
+      this.#backWatcher?.destroy();
+      this.#backWatcher = undefined;
+    } else {
+      this.#watchBack();
+    }
 
     for (const entry of popped) {
       this.#onPop(entry);
