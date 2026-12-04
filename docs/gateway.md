@@ -54,7 +54,7 @@ Bun serves plain HTTP. Terminate TLS in a reverse proxy and forward `443` to `12
 - Set the proxy's read timeout to at least 255 seconds. A model change waits while the assistant
   verifies the model with the provider, which can take minutes.
 - Do not buffer `text/event-stream`: the app's live stream sends each event at once and a
-  keep-alive every 25 seconds. Caddy streams it as is.
+  `ping` every 25 seconds. Caddy streams it as is.
 
 Example for Caddy:
 
@@ -247,9 +247,10 @@ Live stream, while the app is in the foreground:
   the app, sent to app sessions' streams only. The app shows a `reply` once in its conversation as a
   message that is not in history: it is never stored or pushed, and is gone after a reload. It
   reaches only a stream open when it is ready; the user asks again for one that was missed. A
-  comment line every 25 seconds keeps an idle stream open. After a `changed` the app fetches
+  `ping` event every 25 seconds keeps an idle stream open; the app answers it, and the opening
+  `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
-  new password, expiry) the stream closes at its next event or keep-alive. An account holds four
+  new password, expiry) the stream closes at its next event or ping. An account holds four
   streams at most: a fifth ends its oldest.
 - The stream opens with `check`, so the app compares revisions for whatever changed while it was
   away. Nothing replays. Within one conversation the events come in the order they happened: a
@@ -259,9 +260,10 @@ Live stream, while the app is in the foreground:
   stream, connects again after 2 seconds, and sends `check` again once it is back.
 - While that stream is open, the gateway tells the assistant which accounts have an app stream
   open (`POST /internal/presence` with `{ accountIds }`, the whole set): on each connection, and
-  when an account's first app stream opens or its last one closes. A failed report is sent again
-  after 2 seconds until one succeeds. Only app sessions' streams count; a browser's stream still
-  gets every event but `reply`. The assistant keeps it in memory: when the stream drops, or the
+  when an account's first app stream starts counting or its last one stops. A failed report is
+  sent again after 2 seconds until one succeeds. Only app sessions' streams count, and only for 40
+  seconds after their last ack: a phone that lost its network sends no close, and an app build
+  that never acks counts as absent. A browser's stream still gets every event but `reply`. The assistant keeps it in memory: when the stream drops, or the
   assistant restarts, every account reads closed until the next report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that

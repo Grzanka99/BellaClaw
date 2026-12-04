@@ -127,6 +127,17 @@ class ChatViewModelTest {
         assertNull(state.liveCard())
     }
 
+    @Test
+    fun `the open stream acks its check and each ping`() = runTest {
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+        viewModel.uiState.first { it.isStreamOpen }
+        awaitTrue("the check is acked") { gateway.streamAcks.get() == 1 }
+
+        gateway.push("ping", "{}")
+
+        awaitTrue("the ping is acked") { gateway.streamAcks.get() == 2 }
+    }
+
     private suspend fun takeUpload(): Pair<String?, ByteArray> =
         checkNotNull(withContext(Dispatchers.IO) { gateway.uploads.poll(5, TimeUnit.SECONDS) }) { "no upload arrived" }
 

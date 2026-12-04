@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { EEventType, eventsTable } from "@bellaclaw/database";
-import { ChannelType, Client } from "discord.js";
+import { ChannelType, Client, DiscordAPIError } from "discord.js";
 import { CronScheduler } from "../cron";
 import { DatabaseConnector } from "../database";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
 import { MessageHandler } from "../message-handler";
 import { MessagingAdapter } from "../messaging";
-import { EMessagePlatform } from "../messaging/types";
+import { EMessagePlatform, UndeliverableError } from "../messaging/types";
 import { DiscordSingleton } from "./index";
 
 type TDiscordSingletonInternals = {
@@ -129,6 +129,30 @@ describe("DiscordSingleton", () => {
     });
 
     expect(setupMock).toHaveBeenCalledTimes(0);
+  });
+
+  test("a DM Discord refuses, as for closed DMs, is undeliverable", async () => {
+    const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
+    discord.client = {
+      users: {
+        fetch: async () => ({
+          send: async () => {
+            throw new DiscordAPIError(
+              { code: 50007, message: "Cannot send messages to this user" },
+              50007,
+              403,
+              "POST",
+              "/channels/1/messages",
+              {},
+            );
+          },
+        }),
+      },
+    } as never;
+
+    await expect(DiscordSingleton.instance.sendText("1", "Hi")).rejects.toBeInstanceOf(
+      UndeliverableError,
+    );
   });
 
   test("publishes an inbound Discord message as message.received", async () => {

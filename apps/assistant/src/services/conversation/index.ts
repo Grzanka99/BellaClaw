@@ -180,15 +180,23 @@ export class ConversationStore {
     });
   }
 
-  // The channel and text of one row of the chat, with the chat's kind; undefined when the chat has
-  // no such row
+  // The channel, text and finished-list card of one row of the chat, with the chat's kind;
+  // undefined when the chat has no such row
   public findMessage(
     chatId: string,
     messageId: number,
-  ): Promise<TOption<Pick<TSelectMemory, "channel" | "message"> & { kind: EConversationKind }>> {
+  ): Promise<
+    TOption<
+      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & { kind: EConversationKind }
+    >
+  > {
     return this.database.run(async (db) => {
       const message = await db
-        .select({ channel: memoriesTable.channel, message: memoriesTable.message })
+        .select({
+          channel: memoriesTable.channel,
+          message: memoriesTable.message,
+          listFinished: memoriesTable.listFinished,
+        })
         .from(memoriesTable)
         .where(and(eq(memoriesTable.id, messageId), eq(memoriesTable.chatId, chatId)))
         .get();

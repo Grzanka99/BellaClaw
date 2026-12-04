@@ -17,21 +17,25 @@ const MAX_ACCOUNT_STREAMS = 4;
 
 export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGatewayDependencies) {
   const requireSession = createRequireSession(store);
-  // what ends each open stream, with the bearer token of its app session, by account public id,
-  // oldest first
-  const streamEnds = new Map<string, { end: () => void; appSession: TOption<string> }[]>();
+  // what ends and what acks each open stream, with the bearer token of its app session, by account
+  // public id, oldest first
+  const streamEnds = new Map<
+    string,
+    { end: () => void; ack: () => void; appSession: TOption<string> }[]
+  >();
 
   // NOTE: the app's live stream: nudges, typing and steps of the signed-in account only, keys and
   // revisions, and to an app session the account's confidential replies. It opens with a check,
   // so the client compares revisions for whatever changed before it connected, then the typing and
   // steps of the account's running turns, which the check made the client drop. It belongs to the
-  // session that opened it: before each event and keep-alive the session is read, without sliding
+  // session that opened it: before each event and ping the session is read, without sliding
   // it, and a session that ended closes the stream. Closing the connection releases the listener
   // and the timer. HEAD opens no stream. An account holds MAX_ACCOUNT_STREAMS at most: one more
   // ends its oldest, so a phone that reconnects past dead connections is served and no account
   // holds connections without bound. An app session holds one stream: a new one ends the older,
   // which a phone that changed network may have left dead and counting toward presence. Browser
-  // tabs share their session, so a cookie stream is not replaced this way
+  // tabs share their session, so a cookie stream is not replaced this way. An app stream counts
+  // toward presence only while the app acks its check and pings
   app.get("/api/stream", requireSession, (c) => {
     const headers = { "Content-Type": "text/event-stream", "Cache-Control": "no-store" };
 
@@ -80,8 +84,9 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
           write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
         };
         const close = liveStream.subscribe(accountId, send, isAppRequest(c));
+        const ack = () => liveStream.ack(accountId, send);
         const keepAlive = setInterval(() => {
-          write(": keep-alive\n\n");
+          send({ type: "ping" });
         }, STREAM_KEEP_ALIVE_MS);
         release = () => {
           clearInterval(keepAlive);
@@ -101,7 +106,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
           accountEnds[0]?.end();
         }
 
-        accountEnds.push({ end, appSession });
+        accountEnds.push({ end, ack, appSession });
         c.req.raw.signal.addEventListener("abort", release, { once: true });
         send({ type: "check" });
         liveStream.replay(accountId, send);
@@ -112,5 +117,19 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
     });
 
     return new Response(body, { headers });
+  });
+
+  // NOTE: the app's answer to its stream's check or ping; it acks the stream of its session
+  app.post("/api/stream/ack", requireSession, (c) => {
+    const bearer = bearerToken(c);
+
+    if (bearer !== undefined) {
+      streamEnds
+        .get(c.var.account.publicId)
+        ?.find((entry) => entry.appSession === bearer)
+        ?.ack();
+    }
+
+    return c.json({ ok: true });
   });
 }

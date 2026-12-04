@@ -56,6 +56,9 @@ class FakeGateway : Dispatcher() {
     @Volatile
     private var closed = false
 
+    /** How many stream acks arrived. */
+    val streamAcks = AtomicInteger()
+
     /** Bodies of the sends that arrived, in order. */
     val sends = LinkedBlockingQueue<JsonObject>()
 
@@ -182,6 +185,10 @@ class FakeGateway : Dispatcher() {
         val segments = request.url.pathSegments
         return when {
             request.url.encodedPath == "/api/stream" -> stream()
+            request.url.encodedPath == "/api/stream/ack" -> {
+                streamAcks.incrementAndGet()
+                json("""{"ok":true}""")
+            }
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
             request.url.encodedPath == "/api/research" -> json(research)

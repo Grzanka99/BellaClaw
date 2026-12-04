@@ -366,6 +366,25 @@ describe("AppChannel push", () => {
     await EventBus.instance.idle();
   }
 
+  // FCM's answer for a token it no longer knows, as for an uninstalled app
+  function unregistered() {
+    return Response.json(
+      {
+        error: {
+          code: 404,
+          status: "NOT_FOUND",
+          details: [
+            {
+              "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError",
+              errorCode: "UNREGISTERED",
+            },
+          ],
+        },
+      },
+      { status: 404 },
+    );
+  }
+
   async function pushesOf(device: TDevice): Promise<TAppPush[]> {
     const opened: TAppPush[] = [];
 
@@ -648,26 +667,13 @@ describe("AppChannel push", () => {
     let refused = 0;
     answers.set("gone-token", () => {
       refused += 1;
-      return Response.json(
-        {
-          error: {
-            code: 404,
-            status: "NOT_FOUND",
-            details: [
-              {
-                "@type": "type.googleapis.com/google.firebase.fcm.v1.FcmError",
-                errorCode: "UNREGISTERED",
-              },
-            ],
-          },
-        },
-        { status: 404 },
-      );
+      return unregistered();
     });
 
     await reminder("Stretch");
 
     expect(refused).toBe(1);
+    expect(signal).not.toHaveBeenCalled();
     expect((await pushesOf(phone)).map((push) => push.text)).toEqual(["Stretch"]);
     expect(
       (await DatabaseConnector.instance.database.select().from(appDevicesTable)).map(
@@ -675,6 +681,37 @@ describe("AppChannel push", () => {
       ),
     ).toEqual(["phone-1"]);
     expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual(["phone-1"]);
+  });
+
+  test("once the app is uninstalled, the reminder FCM could not push goes to the linked Signal chat and is stored once", async () => {
+    await start("Reply");
+    const phone = await createDevice();
+    await register("phone-1", "fcm-token-1", phone);
+    answers.set("fcm-token-1", unregistered);
+
+    await reminder("Stretch");
+
+    expect(signal.mock.calls).toEqual([["+100", "Stretch"]]);
+    expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual([]);
+    const history = await listHistory(DatabaseConnector.instance.database, BELLA, undefined, 50);
+    expect(history.map((message) => message.text)).toEqual(["Stretch"]);
+
+    // a finished list's card is the app's only
+    answers.set("fcm-token-2", unregistered);
+    await register("phone-2", "fcm-token-2", phone);
+    await EventBus.instance.publish({
+      type: EEventType.ListFinished,
+      source: "test",
+      key: OWNER,
+      trace: { turnId: "test:list", chatId: undefined, platform: undefined },
+      payload: { ownerKey: OWNER, listId: "list-1", name: "Groceries", total: 2, finishedAt: 1 },
+      causationId: undefined,
+      dedupeKey: undefined,
+    });
+    await EventBus.instance.idle();
+
+    expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual([]);
+    expect(signal.mock.calls).toEqual([["+100", "Stretch"]]);
   });
 
   test("without a credential nothing is sent and the change is acked", async () => {

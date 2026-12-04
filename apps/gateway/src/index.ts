@@ -13,6 +13,8 @@ const LINK_IMPORT_WAIT_MS = 5_000;
 const STREAM_RETRY_MS = 2_000;
 // a little over two keep-alive intervals of the assistant's stream (25 s, in its internal API)
 const STREAM_SILENCE_MS = 60_000;
+// NOTE: an app stream counts toward presence this long after its last ack: a ping comes every 25 s
+const STREAM_ACK_MS = 40_000;
 
 const logger = createLogger("GATEWAY");
 
@@ -73,7 +75,7 @@ mkdirSync(dirname(databasePath), { recursive: true });
 let client = await buildClient();
 const store = new AccountStore(databasePath);
 const internalApi = createInternalApi(internalApiUrl.replace(/\/+$/, ""), secret);
-const liveStream = createLiveStream(internalApi, STREAM_RETRY_MS, STREAM_SILENCE_MS);
+const liveStream = createLiveStream(internalApi, STREAM_RETRY_MS, STREAM_SILENCE_MS, STREAM_ACK_MS);
 
 const app = createApp({
   config: { publicOrigin: new URL(publicUrl).origin, secret },

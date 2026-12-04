@@ -244,7 +244,10 @@ The same consumer `app` pushes: on `conversation.changed` with a `messageId` who
 the `app` channel, for an account with no open stream, it encrypts the payload (`SAppPush`) for each
 of the account's devices (RFC 8291, `app/web-push.ts`) and sends it to FCM HTTP v1 (`app/fcm.ts`),
 outside any transaction, on the conversation's lane. A token FCM reports as unregistered becomes an
-`app.device.unregister.requested` on `global`, emitted with `ctx.transact`, never requested. Any
+`app.device.unregister.requested` on `global`, emitted with `ctx.transact`, never requested. When
+every device was unregistered that way, the same transaction emits a `reply.ready` of the row's text,
+with neither transcript nor display, to Identity's destination when that is not the app; a finished
+list's card never falls back. Any
 other failure is retried per its backoff; on `ctx.lastAttempt` it is logged and acked. Without
 `BELLACLAW_FCM_CREDENTIALS_PATH` (or its file) push is off and the change is acked.
 

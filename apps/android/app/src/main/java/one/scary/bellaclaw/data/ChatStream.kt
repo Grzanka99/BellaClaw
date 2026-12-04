@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.data.remote.ApiClient
 import one.scary.bellaclaw.data.remote.ApiResult
+import one.scary.bellaclaw.data.remote.EmptyBody
+import one.scary.bellaclaw.data.remote.OkBody
 import one.scary.bellaclaw.data.remote.StreamEventBody
 import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.Author
@@ -23,7 +25,8 @@ import one.scary.bellaclaw.model.Message
  * the conversation; a `reply` is dated by [clock]. A `step` is kept until its conversation's typing ends or a `check`.
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
  * A `check` or `contacts` event reads the contacts to mention. A `check` or `research` event calls [onResearchChanged],
- * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged].
+ * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged]. Each `check` and
+ * `ping` is acked (`POST /api/stream/ack`): only a stream the phone acks holds the server's pushes back.
  */
 internal class ChatStream(
     private val api: ApiClient,
@@ -87,6 +90,7 @@ internal class ChatStream(
         val key = event.conversationKey
         when (type) {
             "check" -> {
+                scope.launch { ack() }
                 state.update { it.copy(isStreamOpen = true, typing = emptySet(), steps = emptyMap()) }
                 scope.launch { sync.refreshList() }
                 scope.launch { sync.refreshCommands() }
@@ -94,6 +98,7 @@ internal class ChatStream(
                 onListsChanged()
                 onResearchChanged()
             }
+            "ping" -> scope.launch { ack() }
             "lists" -> onListsChanged()
             "research" -> onResearchChanged()
             "contacts" -> scope.launch { sync.refreshMentions() }
@@ -140,5 +145,9 @@ internal class ChatStream(
                 }
             }
         }
+    }
+
+    private suspend fun ack() {
+        api.postSignedIn<EmptyBody, OkBody>("/api/stream/ack", EmptyBody)
     }
 }
