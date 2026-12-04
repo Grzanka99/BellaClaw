@@ -1,9 +1,17 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appMediaTable, listItemsTable, listsTable, memoriesTable } from "@bellaclaw/database";
+import {
+  appMediaTable,
+  EResearchState,
+  listItemsTable,
+  listsTable,
+  memoriesTable,
+  researchRunsTable,
+} from "@bellaclaw/database";
 import type {
   TGatewayAppMessage,
   TGatewayModelCatalog,
   TGatewayStreamEvent,
+  TOption,
 } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import type { TInternalApiResult } from "../../../internal-api";
@@ -238,6 +246,7 @@ async function signedIn(
     const state = new ChatState({
       chats: app.chats,
       lists: app.lists,
+      research: app.research,
       settings: app.settings,
       chatId,
     });
@@ -633,6 +642,7 @@ describe("ChatViewModelTest", () => {
     const chat = new ChatState({
       chats: app.chats,
       lists: app.lists,
+      research: app.research,
       settings: app.settings,
       chatId,
     });
@@ -1115,6 +1125,7 @@ describe("ChatViewModelTest", () => {
     const chat = new ChatState({
       chats: app.chats,
       lists: app.lists,
+      research: app.research,
       settings: app.settings,
       chatId: BELLACLAW_CHAT_ID,
     });
@@ -1475,6 +1486,107 @@ describe("ChatListsTest", () => {
     const state = await until(chat.uiState, (ui) => messages(ui).length === 1);
 
     expect(messages(state)[0]?.finishedList).toEqual({ name: "Shopping", total: 3 });
+  });
+});
+
+describe("ChatResearchTest", () => {
+  // a research run id of ada's Bella conversation about EU AI Act fines, as the assistant stores
+  // it; startedAt and endedAt: epoch ms
+  async function writeRun(
+    chat: Awaited<ReturnType<typeof signedIn>>,
+    id: string,
+    state: EResearchState,
+    times: { startedAt?: number; endedAt?: number } = {},
+  ) {
+    let endedAt: TOption<Date>;
+
+    if (times.endedAt !== undefined) {
+      endedAt = new Date(times.endedAt);
+    }
+
+    await chat.database.db
+      .insert(researchRunsTable)
+      .values({
+        id,
+        ownerKey: chat.owner,
+        conversationKey: chat.bella,
+        topic: "EU AI Act fines",
+        task: "Find the fines issued so far.",
+        state,
+        createdAt: new Date(times.startedAt ?? 1_000),
+        endedAt,
+      })
+      .onConflictDoUpdate({ target: researchRunsTable.id, set: { state, endedAt } });
+  }
+
+  test("the stream has the run read again", async () => {
+    const chat = await signedIn();
+    await writeRun(chat, "r0", EResearchState.Completed, { endedAt: 61_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    expect((await until(screen.uiState, (ui) => ui.research !== undefined)).research?.kind).toBe(
+      "done",
+    );
+
+    await writeRun(chat, "r1", EResearchState.Running, { startedAt: 2_000 });
+    chat.push({ type: "research" });
+
+    const pill = (await until(screen.uiState, (ui) => ui.research?.runId === "r1")).research;
+    expect(pill?.kind === "running" && pill.phase).toEqual({ kind: "starting" });
+  });
+
+  test("the answer posted after the run ended is read on its change", async () => {
+    const chat = await signedIn();
+    await writeRun(chat, "r1", EResearchState.Running);
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    await until(screen.uiState, (ui) => ui.research?.kind === "running");
+
+    await writeRun(chat, "r1", EResearchState.Completed, { endedAt: 61_000 });
+    chat.push({ type: "research" });
+    await until(screen.uiState, (ui) => ui.research?.kind === "done");
+
+    const answer = await chat.addRow(chat.bella, "assistant", "The fines so far");
+    await chat.database.db
+      .update(memoriesTable)
+      .set({ researchRunId: "r1" })
+      .where(eq(memoriesTable.id, answer));
+    await chat.changed();
+
+    const done = (
+      await until(
+        screen.uiState,
+        (ui) => ui.research?.kind === "done" && ui.research.answerMessageId !== undefined,
+      )
+    ).research;
+    expect(done?.kind === "done" && done.answerMessageId).toBe(String(answer));
+  });
+
+  test("a plain chat shows no research", async () => {
+    const chat = await signedIn();
+    await writeRun(chat, "r1", EResearchState.Running);
+    const plainId = await chat.plainChat("k1");
+    const bella = chat.screen(BELLACLAW_CHAT_ID);
+    const plain = chat.screen(plainId);
+
+    await until(bella.uiState, (ui) => ui.research !== undefined);
+
+    expect(plain.uiState.value.kind).toBe("plain");
+    expect(plain.uiState.value.research).toBeUndefined();
+  });
+
+  test("the card opens for its run only", async () => {
+    const chat = await signedIn();
+    await writeRun(chat, "r1", EResearchState.Running);
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    await until(screen.uiState, (ui) => ui.research !== undefined);
+
+    screen.toggleResearch();
+    await until(screen.uiState, (ui) => ui.isResearchOpen);
+
+    await writeRun(chat, "r2", EResearchState.Running, { startedAt: 2_000 });
+    chat.push({ type: "research" });
+    expect((await until(screen.uiState, (ui) => ui.research?.runId === "r2")).isResearchOpen).toBe(
+      false,
+    );
   });
 });
 

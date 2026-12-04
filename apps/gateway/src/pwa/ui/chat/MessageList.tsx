@@ -22,6 +22,8 @@ type TMessageListProps = {
   loader: TImageLoader;
   onOpenImage: (image: TMessageImage) => void;
   mentions: TMention[];
+  jumpTo: TOption<string>;
+  onJumped: () => void;
 };
 
 // What the list knows of its scroll between draws: whether the reader is at the bottom, the
@@ -49,7 +51,8 @@ type TView = {
 // New rows fade in. Reaching the oldest row asks for older ones with onLoadOlder; a tapped image
 // opens with onOpenImage; a tapped command card folds or unfolds with onToggleCard; a tapped failed
 // send retries with onRetry. The list growing shorter, as when the keyboard opens, keeps its bottom
-// row in view
+// row in view. A message id in jumpTo scrolls that message's top to just below the top bars, then
+// onJumped runs
 export function MessageList({
   rows,
   onRetry,
@@ -58,6 +61,8 @@ export function MessageList({
   loader,
   onOpenImage,
   mentions,
+  jumpTo,
+  onJumped,
 }: TMessageListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
@@ -197,6 +202,31 @@ export function MessageList({
       tops.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    const element = scroller.current;
+
+    if (jumpTo === undefined || element === null) {
+      return;
+    }
+
+    const index = ordered.findIndex((row) => row.kind === "item" && row.message.id === jumpTo);
+    // the first child is the top sentinel
+    const target = content.current?.children[index + 1];
+
+    if (index >= 0 && target !== undefined) {
+      const viewTop =
+        element.getBoundingClientRect().top +
+        (Number.parseFloat(getComputedStyle(element).getPropertyValue("--chat-header-height")) ||
+          0);
+      element.scrollTo({
+        top: element.scrollTop + target.getBoundingClientRect().top - viewTop,
+        behavior: "smooth",
+      });
+    }
+
+    onJumped();
+  }, [jumpTo]);
 
   // a tapped card opens or closes in place, so the list leaves the bottom; a list that fits on the
   // screen stays at it

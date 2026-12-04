@@ -1,6 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { ChatRepository } from "../../data/ChatRepository";
 import type { ListsRepository } from "../../data/ListsRepository";
+import type { ResearchRepository } from "../../data/ResearchRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
 import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../../model/Chat";
@@ -20,6 +21,7 @@ import type { TTodoList } from "../../model/TodoList";
 import { activityRows, chatRows, type TChatRow } from "./ChatRows";
 import type { TModelPickerState } from "./ModelPickerSheet";
 import { pickerSelection } from "./PickerSelection";
+import { researchPill, type TResearchPillState } from "./ResearchPillState";
 
 const SETTLE_MS = 10_000;
 
@@ -27,7 +29,9 @@ const SETTLE_MS = 10_000;
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; the screen then returns to Home. lists: the
-// account's lists for BellaClaw's pill, the one it shows first. attachment: the picked image;
+// account's lists for BellaClaw's pill, the one it shows first. research: BellaClaw's research
+// pill, under the lists' one; undefined when there is none to show. isResearchOpen: whether it is
+// unwrapped into its card. attachment: the picked image;
 // attachmentRefusal: why the last picked image was not attached, until another is picked, it is
 // removed or a send goes. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
@@ -47,14 +51,16 @@ export type TChatUiState = {
   isReadyToSend: boolean;
   canSend: boolean;
   lists: TTodoList[];
+  research: TOption<TResearchPillState>;
+  isResearchOpen: boolean;
   commands: TCommandEntry[];
   mentions: TMention[];
 };
 
 // What only this screen knows: the draft, the picked image or why the last pick was refused, the
 // image open full screen, whether the picker is open and its selection as last set (the picker
-// shows it made valid for the model list), and, by row key, whether each command card the reader
-// tapped is folded
+// shows it made valid for the model list), by row key, whether each command card the reader
+// tapped is folded, and the research run whose pill is unwrapped
 type TLocalState = {
   draft: string;
   attachment: TOption<TPickedImage>;
@@ -63,6 +69,7 @@ type TLocalState = {
   isPickerOpen: boolean;
   pickerSelection: TOption<TModelChoice>;
   cardFolds: ReadonlyMap<string, boolean>;
+  openResearch: TOption<string>;
 };
 
 // selection made valid for the model list; undefined while the list is not loaded
@@ -180,6 +187,7 @@ function nextTurns(
 export class ChatState {
   readonly #chats: ChatRepository;
   readonly #lists: ListsRepository;
+  readonly #research: ResearchRepository;
   readonly #settings: SettingsRepository;
   readonly #chatId: string;
   readonly #lookup: ReturnType<ChatRepository["chat"]>;
@@ -199,6 +207,7 @@ export class ChatState {
     isPickerOpen: false,
     pickerSelection: undefined,
     cardFolds: new Map(),
+    openResearch: undefined,
   });
 
   readonly uiState: TState<TChatUiState>;
@@ -206,12 +215,14 @@ export class ChatState {
   constructor(options: {
     chats: ChatRepository;
     lists: ListsRepository;
+    research: ResearchRepository;
     settings: SettingsRepository;
     chatId: string;
   }) {
-    const { chats, lists, settings, chatId } = options;
+    const { chats, lists, research, settings, chatId } = options;
     this.#chats = chats;
     this.#lists = lists;
+    this.#research = research;
     this.#settings = settings;
     this.#chatId = chatId;
     this.#messages = chats.messages(chatId);
@@ -250,6 +261,7 @@ export class ChatState {
         chatRowsState,
         chats.isStreamOpen,
         lists.lists,
+        research.research,
         this.#local,
         canSend,
         settings.settings,
@@ -301,10 +313,12 @@ export class ChatState {
 
         let commands: TCommandEntry[] = [];
         let mentions: TMention[] = [];
+        let pill: TOption<TResearchPillState>;
 
         if (kind === "bellaclaw") {
           commands = chats.commands.value;
           mentions = chats.mentions.value;
+          pill = researchPill(research.research.value);
         }
 
         return {
@@ -321,6 +335,8 @@ export class ChatState {
           isReadyToSend: canSend.value,
           canSend: canSend.value && (local.draft.trim() !== "" || local.attachment !== undefined),
           lists: lists.lists.value ?? [],
+          research: pill,
+          isResearchOpen: pill !== undefined && pill.runId === local.openResearch,
           commands,
           mentions,
         };
@@ -481,6 +497,35 @@ export class ChatState {
   // hides the finished list until it changes again
   dismissList(list: TTodoList) {
     this.#lists.dismiss(list);
+  }
+
+  // unwraps the research pill into its card, or folds it back
+  toggleResearch() {
+    const runId = this.uiState.value.research?.runId;
+
+    if (runId === undefined) {
+      return;
+    }
+
+    this.#local.update((local) => {
+      let openResearch: TOption<string> = runId;
+
+      if (local.openResearch === runId) {
+        openResearch = undefined;
+      }
+
+      return { ...local, openResearch };
+    });
+  }
+
+  // asks the server to stop the running research
+  cancelResearch() {
+    this.#research.cancel();
+  }
+
+  // hides the research run runId's Done pill on this page
+  dismissResearch(runId: string) {
+    this.#research.dismiss(runId);
   }
 
   // folds or unfolds the command card key, for as long as this screen lives

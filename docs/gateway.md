@@ -400,8 +400,9 @@ Sign-out unsubscribes the browser from push and closes its notifications, clears
 then loads the page again. A session the server ends (a 401) does the same, except while a login
 link waits: then the site data is cleared and the page stays, for the link's signed-out step. A 401
 on a signed-out page's first `/api/me` only shows sign-in. The PWA keeps only the
-theme mode and whether the install offers and the notification ask were dismissed in
-`localStorage`; nothing about the account or its chats.
+theme mode, whether the install offers and the notification ask were dismissed, and the id of the
+research run whose Done pill was dismissed last in `localStorage`; nothing else about the account
+or its chats.
 
 ### Notifications
 
@@ -480,6 +481,19 @@ and switch lists with the chips.
 - The menu and its dialogs are a history entry, so Back closes them first.
 - The screen closes when no list is left to show.
 - Lists live in memory only, like messages.
+
+### Research
+
+The research pill in the BellaClaw chat sits under the list pill, as in the Android app: a strip
+while a research runs, a tap unwraps it into a card with its steps and Cancel research, and once
+the run completes a Done pill whose tap scrolls to the answer and that × or a swipe dismisses.
+
+- The run is read from `GET /api/research` when a session starts, on `check` and on `research`
+  from the stream. A run that completed without its answer row is read again when the Bella
+  conversation changes. Cancel posts `POST /api/research/cancel` and shows Stopping… until the run
+  ends; a refused cancel reads the run again.
+- The id of the run whose Done pill was dismissed last is kept in `localStorage`, so that pill
+  stays away after a reload; a newer run shows. Sign-out clears it with the rest.
 
 ## Facts
 

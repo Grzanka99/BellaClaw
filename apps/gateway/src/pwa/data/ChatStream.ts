@@ -1,6 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import { EAuthor, ESendState, type TCommandRun } from "../model/Message";
 import {
+  BELLA,
   chatIdOf,
   conversationOf,
   type TChatState,
@@ -21,7 +22,9 @@ const UNAUTHORIZED = 401;
 // failed reads are tried again while the stream runs. A `deleted` event drops the conversation; a
 // `reply` is dated by now. A `step` is kept until its conversation's typing ends or a `check`. A
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
-// command catalog and the contacts to mention, and a `contacts` event the contacts
+// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
+// `research` event calls onResearchChanged, so the research run is read again; a `changed` of
+// BellaClaw's conversation calls onBellaChanged
 export class ChatStream {
   readonly #api: ApiClient;
   readonly #state: MutableState<TChatState>;
@@ -30,6 +33,8 @@ export class ChatStream {
   readonly #firstRetryMs: number;
   readonly #maxRetryMs: number;
   readonly #onListsChanged: () => void;
+  readonly #onResearchChanged: () => void;
+  readonly #onBellaChanged: () => void;
 
   constructor(options: {
     api: ApiClient;
@@ -39,6 +44,8 @@ export class ChatStream {
     firstRetryMs: number;
     maxRetryMs: number;
     onListsChanged: () => void;
+    onResearchChanged: () => void;
+    onBellaChanged: () => void;
   }) {
     this.#api = options.api;
     this.#state = options.state;
@@ -47,6 +54,8 @@ export class ChatStream {
     this.#firstRetryMs = options.firstRetryMs;
     this.#maxRetryMs = options.maxRetryMs;
     this.#onListsChanged = options.onListsChanged;
+    this.#onResearchChanged = options.onResearchChanged;
+    this.#onBellaChanged = options.onBellaChanged;
   }
 
   // Keeps the stream open, reconnecting after a drop with a growing delay, until signal aborts
@@ -112,12 +121,19 @@ export class ChatStream {
       void this.#sync.refreshCommands();
       void this.#sync.refreshMentions();
       this.#onListsChanged();
+      this.#onResearchChanged();
     } else if (type === "lists") {
       this.#onListsChanged();
+    } else if (type === "research") {
+      this.#onResearchChanged();
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {
       void this.#sync.refreshList();
+
+      if (key !== undefined && conversationOf(this.#state.value, key)?.kind === BELLA) {
+        this.#onBellaChanged();
+      }
     } else if (type === "typing" && key !== undefined) {
       this.#state.update((current) => {
         const typing = new Set(current.typing);

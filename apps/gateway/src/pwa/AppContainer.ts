@@ -2,6 +2,7 @@ import { isIPhone } from "./Device";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
 import { ListsRepository, minuteTicks } from "./data/ListsRepository";
+import { ChatStore } from "./data/local/ChatStore";
 import { InstallStore } from "./data/local/InstallStore";
 import { SessionStore } from "./data/local/SessionStore";
 import { clearSiteData } from "./data/local/SiteData";
@@ -9,6 +10,7 @@ import { ThemeStore } from "./data/local/ThemeStore";
 import { SOpenChatMessage } from "./data/push/PushNotifications";
 import { PushRepository } from "./data/push/PushRepository";
 import { BrowserPushSubscriptions } from "./data/push/PushSubscriptions";
+import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState } from "./data/State";
@@ -62,12 +64,15 @@ export function createAppContainer() {
     foreground.value = document.visibilityState === "visible";
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
+  const research = new ResearchRepository(api, sessionStore, new ChatStore(localStorage));
   const chats = new ChatRepository({
     api,
     sessionStore,
     settings: settings.settings,
     foreground,
     onListsChanged: () => lists.refresh(),
+    onResearchChanged: () => research.refresh(),
+    onBellaChanged: () => research.refreshMissingAnswer(),
   });
 
   const app = new AppState(settings, accounts);
@@ -94,6 +99,7 @@ export function createAppContainer() {
     settings,
     chats,
     lists,
+    research,
     push,
     notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),
     install: new InstallState(installStore, isHomeScreenMissing()),

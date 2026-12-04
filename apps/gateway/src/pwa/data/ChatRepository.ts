@@ -55,6 +55,10 @@ export type TChatRepositoryOptions = {
   foreground: TState<boolean>;
   // the stream's check and lists events: the lists are read again
   onListsChanged: () => void;
+  // the stream's check and research events: the research run is read again
+  onResearchChanged: () => void;
+  // a change of BellaClaw's conversation
+  onBellaChanged: () => void;
   // a dropped stream and a failed read are tried again after it, doubling to 30 s
   retryMs?: number;
 };
@@ -117,6 +121,8 @@ export class ChatRepository {
       firstRetryMs: retryMs,
       maxRetryMs: MAX_RETRY_MS,
       onListsChanged: options.onListsChanged,
+      onResearchChanged: options.onResearchChanged,
+      onBellaChanged: options.onBellaChanged,
     });
     this.#images = new ChatImages(options.api, options.sessionStore);
     this.#sends = new ChatSends({

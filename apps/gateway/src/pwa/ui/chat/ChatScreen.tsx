@@ -1,6 +1,7 @@
 /** @jsxImportSource hono/jsx/dom */
+import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
-import { useEffect, useLayoutEffect, useMemo, useRef } from "hono/jsx/dom";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
@@ -14,6 +15,7 @@ import { MessageList } from "./MessageList";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { NotificationAskCard } from "./NotificationAskCard";
 import type { NotificationAskState } from "./NotificationAskState";
+import { ResearchPill } from "./ResearchPill";
 
 type TChatScreenProps = {
   state: ChatState;
@@ -27,7 +29,8 @@ type TChatScreenProps = {
 };
 
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
-// BellaClaw's bar is frosted glass and its list pill floats. An image opens full screen, and Back
+// BellaClaw's bar is frosted glass and its list and research pills float; a tap on the Done research
+// pill scrolls to the answer. An image opens full screen, and Back
 // closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
 // stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
 // notifications on shows under the bar, and on iPhone outside the Home Screen its Turn on opens
@@ -40,6 +43,8 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
   const composer = useRef<HTMLDivElement>(null);
   const loader: TImageLoader = useMemo(() => (mediaId: string) => state.image(mediaId), []);
   const isViewing = ui.viewedImage !== undefined;
+  // the message the Done research pill was tapped to show, until the list scrolled to it
+  const [jumpTo, setJumpTo] = useState<TOption<string>>(undefined);
 
   useEffect(() => state.open(), []);
 
@@ -136,6 +141,14 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
           onOpen={onOpenList}
           onDismiss={(list) => state.dismissList(list)}
         />
+        <ResearchPill
+          pill={ui.research}
+          isOpen={ui.isResearchOpen}
+          onToggle={() => state.toggleResearch()}
+          onCancel={() => state.cancelResearch()}
+          onDismiss={(runId) => state.dismissResearch(runId)}
+          onOpenAnswer={setJumpTo}
+        />
       </div>
     );
   } else {
@@ -168,6 +181,8 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
         loader={loader}
         onOpenImage={(image) => state.openImage(image)}
         mentions={ui.mentions}
+        jumpTo={jumpTo}
+        onJumped={() => setJumpTo(undefined)}
       />
       <div ref={composer} class="composer">
         <Composer

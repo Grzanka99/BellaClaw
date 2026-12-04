@@ -46,7 +46,7 @@ export function BellaClawNavHost({
   hasPendingLink: boolean;
   chatToOpen: TOption<string>;
 }) {
-  const { accounts, settings, chats, lists, install, push, notificationAsk } = container;
+  const { accounts, settings, chats, lists, research, install, push, notificationAsk } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -63,7 +63,7 @@ export function BellaClawNavHost({
     id: newEntryId(),
     name: "chat",
     chatId,
-    state: new ChatState({ chats, lists, settings, chatId }),
+    state: new ChatState({ chats, lists, research, settings, chatId }),
   });
 
   // the graph starts with BellaClaw's chat open, once the history is back at Home's entry

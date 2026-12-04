@@ -13,10 +13,12 @@ import { createTestApp, deviceKeys, ORIGIN, PASSWORD, registerApp } from "../tes
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
 import { ListsRepository } from "./data/ListsRepository";
+import { ChatStore } from "./data/local/ChatStore";
 import { SessionStore } from "./data/local/SessionStore";
 import { ThemeStore } from "./data/local/ThemeStore";
 import { PushRepository } from "./data/push/PushRepository";
 import type { TPushSubscriptions } from "./data/push/PushSubscriptions";
+import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState, type TState } from "./data/State";
@@ -247,12 +249,15 @@ export function createPwaTest(reader?: TChatReader) {
     const foreground = new MutableState(false);
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
+    const research = new ResearchRepository(api, sessionStore, new ChatStore(storage));
     const chats = new ChatRepository({
       api,
       sessionStore,
       settings: settings.settings,
       foreground,
       onListsChanged: () => lists.refresh(),
+      onResearchChanged: () => research.refresh(),
+      onBellaChanged: () => research.refreshMissingAnswer(),
       retryMs: options.retryMs ?? 1,
     });
     const pushRepository = new PushRepository({
@@ -271,6 +276,7 @@ export function createPwaTest(reader?: TChatReader) {
       settings,
       chats,
       lists,
+      research,
       foreground,
       now,
       push: pushRepository,

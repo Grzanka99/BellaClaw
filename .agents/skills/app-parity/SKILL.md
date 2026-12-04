@@ -43,7 +43,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Server address field on sign-in; a login code names its server | None; a code naming another server is refused | The server is the page's origin |
 | Bearer token in `SessionStore`, no idle expiry | HttpOnly cookie, ends 90 days after the last request | Script never holds the session |
 | On disk: drafts, image cache, model per chat, last model, last seen row, swiped finished lists, personality draft | Memory only; gone on reload. Nothing is unread right after a load; swiped lists come back | Nothing about chats is stored in the browser |
-| Theme kept across sign-out | `localStorage` holds the theme mode and three dismissed flags (install card, Add to Home Screen sheet, notification ask); sign-out or a session the server ends clears it, theme back to System | Sign-out clears site data |
+| Theme and the research run whose Done pill was dismissed kept across sign-out | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id); sign-out or a session the server ends clears it, theme back to System | Sign-out clears site data |
 | A session that ends shows sign-in | The page reloads, unless a login link waits: then it stays on the link's signed-out step | Leaves nothing of the session in memory |
 | Session read from disk at start | The network error as a snackbar while the server is unreachable and the session unknown | Only the server knows the session |
 | Dictation, mic button | None | The browser's speech API sends audio to Google or Apple |

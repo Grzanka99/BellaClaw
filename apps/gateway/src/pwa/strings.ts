@@ -44,6 +44,52 @@ export const strings = {
   activity_thinking: `Thinking…`,
   activity_duration: (p1: number) => `${p1.toFixed(1)}s`,
   activity_failed: `Failed`,
+  research_starting: `Starting`,
+  research_searching: `Searching`,
+  research_searched: `Searched`,
+  research_reading: `Reading`,
+  research_read: `Read`,
+  research_writing: `Writing`,
+  research_the_answer: `the answer`,
+  research_stopping: `Stopping…`,
+  research_quoted: (p1: string) => `“${p1}”`,
+  research_time: (p1: number, p2: number) => `${p1}:${String(p2).padStart(2, "0")}`,
+  research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
+  research_separator: ` · `,
+  research_answer_posted: `Answer posted below`,
+  research_elapsed: `elapsed`,
+  research_cancel: `Cancel research`,
+  research_show: `Show the research`,
+  research_hide: `Hide the research`,
+  research_dismiss: `Dismiss`,
+  research_sources: (quantity: number, p1: number) => {
+    if (PLURAL_RULES.select(quantity) === "one") {
+      return `${p1} source`;
+    }
+
+    return `${p1} sources`;
+  },
+  research_sources_read: (quantity: number) => {
+    if (PLURAL_RULES.select(quantity) === "one") {
+      return `source read`;
+    }
+
+    return `sources read`;
+  },
+  research_steps: (quantity: number) => {
+    if (PLURAL_RULES.select(quantity) === "one") {
+      return `step`;
+    }
+
+    return `steps`;
+  },
+  research_earlier: (quantity: number, p1: number) => {
+    if (PLURAL_RULES.select(quantity) === "one") {
+      return `${p1} earlier step`;
+    }
+
+    return `${p1} earlier steps`;
+  },
   command_show: `Show result`,
   command_hide: `Hide result`,
   day_today: `Today`,
