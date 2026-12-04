@@ -10,7 +10,6 @@ import {
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
-import { ACCOUNT_HEADER } from "./account-header";
 import type { TAccount } from "./account-store";
 import type {
   TApiError,
@@ -38,16 +37,14 @@ import {
   invalidBody,
   LINKED_ELSEWHERE,
   meResponse,
-  OTHER_ACCOUNT,
   PWA_COOKIE,
   PWA_COOKIE_OPTIONS,
   parseBody,
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
   SNewPassword,
   sessionKind,
   type TEnv,
   type TGatewayDependencies,
+  UNKNOWN_CLIENT,
   WRONG_CREDENTIALS,
 } from "./route-support";
 
@@ -99,7 +96,7 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
 
   // NOTE: the account is read first, so a failed read starts no session. verifiedHash: the password
   // hash a login verified; when the stored hash is another one by then, the login is refused. An
-  // app request gets a bearer token in the answer, the PWA and the web client their cookie.
+  // app request gets a bearer token in the answer, the PWA its cookie.
   async function startSession(
     c: Context,
     account: TAccount,
@@ -130,21 +127,12 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
       });
     }
 
-    if (kind === "pwa") {
-      setCookie(
-        c,
-        PWA_COOKIE,
-        store.createAppSession(account.id, kind, Date.now()),
-        PWA_COOKIE_OPTIONS,
-      );
-    } else {
-      setCookie(
-        c,
-        SESSION_COOKIE,
-        store.createSession(account.id, Date.now()),
-        SESSION_COOKIE_OPTIONS,
-      );
-    }
+    setCookie(
+      c,
+      PWA_COOKIE,
+      store.createAppSession(account.id, "pwa", Date.now()),
+      PWA_COOKIE_OPTIONS,
+    );
 
     return c.json(await meResponse(c, internalApi, account.username, result.data.links));
   }
@@ -198,6 +186,10 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   // use of its link commit first and the link request follows, so a link never names an account
   // that does not exist. A failed request leaves the account, which logs in with its password.
   app.post("/api/register", async (c) => {
+    if (sessionKind(c) === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SRegisterBody);
 
     if (!body.success) {
@@ -255,6 +247,10 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   });
 
   app.post("/api/login", async (c) => {
+    if (sessionKind(c) === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SLoginBody);
 
     if (!body.success) {
@@ -341,68 +337,48 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   app.post("/api/logout", async (c) => {
     const kind = sessionKind(c);
 
-    if (kind !== "cookie") {
-      let token: TOption<string>;
-      let deviceId: TOption<string>;
-      let account: TOption<TAccount>;
-
-      if (kind === "bearer") {
-        token = bearerToken(c);
-      } else {
-        token = getCookie(c, PWA_COOKIE);
-      }
-
-      if (token !== undefined) {
-        deviceId = store.findAppSessionDevice(token);
-      }
-
-      if (token !== undefined && kind === "bearer") {
-        account = store.findAppSession(token);
-      } else if (token !== undefined) {
-        // NOTE: an expired session too: its row is the only one that names its device
-        account = store.findPwaSession(token, 0);
-      }
-
-      if (deviceId !== undefined && account !== undefined) {
-        const unregistered = await internalApi.unregisterDevice(account.publicId, deviceId);
-
-        // 404: the assistant holds no device of this session
-        if ("error" in unregistered && unregistered.status !== 404) {
-          return apiFailed(c, unregistered);
-        }
-      }
-
-      if (token !== undefined) {
-        store.deleteAppSession(token);
-      }
-
-      if (kind === "pwa") {
-        deleteCookie(c, PWA_COOKIE, PWA_COOKIE_OPTIONS);
-        c.header("Clear-Site-Data", '"cache", "storage"');
-      }
-
+    if (kind === undefined) {
       return c.json<TLogoutResponse>({ ok: true });
     }
 
-    const token = getCookie(c, SESSION_COOKIE);
+    let token: TOption<string>;
+    let deviceId: TOption<string>;
+    let account: TOption<TAccount>;
 
-    if (token !== undefined) {
-      // a page that shows another account leaves this account's session alone
-      const account = store.touchSession(token, Date.now());
-      const shownAccount = c.req.header(ACCOUNT_HEADER);
-
-      if (
-        account !== undefined &&
-        shownAccount !== undefined &&
-        shownAccount !== account.username
-      ) {
-        return c.json<TApiError>({ error: OTHER_ACCOUNT, code: "otherAccount" }, 409);
-      }
-
-      store.deleteSession(token);
+    if (kind === "bearer") {
+      token = bearerToken(c);
+    } else {
+      token = getCookie(c, PWA_COOKIE);
     }
 
-    deleteCookie(c, SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
+    if (token !== undefined) {
+      deviceId = store.findAppSessionDevice(token);
+    }
+
+    if (token !== undefined && kind === "bearer") {
+      account = store.findAppSession(token);
+    } else if (token !== undefined) {
+      // NOTE: an expired session too: its row is the only one that names its device
+      account = store.findPwaSession(token, 0);
+    }
+
+    if (deviceId !== undefined && account !== undefined) {
+      const unregistered = await internalApi.unregisterDevice(account.publicId, deviceId);
+
+      // 404: the assistant holds no device of this session
+      if ("error" in unregistered && unregistered.status !== 404) {
+        return apiFailed(c, unregistered);
+      }
+    }
+
+    if (token !== undefined) {
+      store.deleteAppSession(token);
+    }
+
+    if (kind === "pwa") {
+      deleteCookie(c, PWA_COOKIE, PWA_COOKIE_OPTIONS);
+      c.header("Clear-Site-Data", '"cache", "storage"');
+    }
 
     return c.json<TLogoutResponse>({ ok: true });
   });
@@ -411,7 +387,7 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
 
   // NOTE: the device of the app session, by the id the session was made with: registering again
   // replaces its token and keys, and logout unregisters it. The Android app registers an FCM
-  // token, the PWA a browser's push subscription, never the other; the web client has no device
+  // token, the PWA a browser's push subscription, never the other
   app.put("/api/device", requireSession, async (c) => {
     const token = appSessionToken(c);
 

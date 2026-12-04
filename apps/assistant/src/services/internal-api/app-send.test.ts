@@ -218,7 +218,7 @@ test("a Signal message of a linked address is answered on Signal, and the app's 
   expect(await revisions(conversationKey, accountId)).toEqual({ revision: 2, rewriteRevision: 0 });
 });
 
-test("a message deleted in the dashboard moves the rewrite revision, and a reload no longer returns it", async () => {
+test("a deleted message moves the rewrite revision, and a reload no longer returns it", async () => {
   await start();
   const accountId = `acct-${crypto.randomUUID()}`;
   const { conversationKey } = account(accountId);

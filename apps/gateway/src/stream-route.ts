@@ -1,4 +1,3 @@
-import type { TOption } from "@bellaclaw/shared";
 import type { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { TAppStreamEvent } from "./api-types";
@@ -6,7 +5,6 @@ import {
   bearerToken,
   createRequireSession,
   PWA_COOKIE,
-  SESSION_COOKIE,
   sessionKind,
   type TEnv,
   type TGatewayDependencies,
@@ -23,10 +21,10 @@ export function registerStreamRoute(
   const requireSession = createRequireSession(store, internalApi);
   // what ends each open stream, with the token of its app session, by account public id, oldest
   // first
-  const streamEnds = new Map<string, { end: () => void; appSession: TOption<string> }[]>();
+  const streamEnds = new Map<string, { end: () => void; appSession: string }[]>();
 
   // NOTE: the app's live stream: nudges, typing and steps of the signed-in account only, keys and
-  // revisions, and to an app session the account's confidential replies. It opens with a check,
+  // revisions, and the account's confidential replies. It opens with a check,
   // so the client compares revisions for whatever changed before it connected, then the typing and
   // steps of the account's running turns, which the check made the client drop. It belongs to the
   // session that opened it: before each event and keep-alive the session is read, without sliding
@@ -35,8 +33,7 @@ export function registerStreamRoute(
   // ends its oldest, so a phone that reconnects past dead connections is served and no account
   // holds connections without bound. An app session holds one stream: a new one ends the older,
   // which a phone that changed network may have left dead and counting toward presence. The PWA's
-  // session is an app session here too. Dashboard tabs share their session, so a stream of the
-  // dashboard's cookie is not replaced this way
+  // session is an app session here too
   app.get("/api/stream", requireSession, (c) => {
     const headers = { "Content-Type": "text/event-stream", "Cache-Control": "no-store" };
 
@@ -45,20 +42,17 @@ export function registerStreamRoute(
     }
 
     let sessionLive: () => boolean;
-    let appSession: TOption<string>;
+    let appSession: string;
     const kind = sessionKind(c);
 
     if (kind === "bearer") {
       const bearer = bearerToken(c) ?? "";
       appSession = bearer;
       sessionLive = () => store.findAppSession(bearer) !== undefined;
-    } else if (kind === "pwa") {
+    } else {
       const token = getCookie(c, PWA_COOKIE) ?? "";
       appSession = token;
       sessionLive = () => store.findPwaSession(token, Date.now()) !== undefined;
-    } else {
-      const token = getCookie(c, SESSION_COOKIE) ?? "";
-      sessionLive = () => store.findSession(token, Date.now()) !== undefined;
     }
 
     const accountId = c.var.account.publicId;
@@ -89,7 +83,7 @@ export function registerStreamRoute(
         const send = ({ type, ...data }: TAppStreamEvent) => {
           write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
         };
-        const close = liveStream.subscribe(accountId, send, appSession !== undefined);
+        const close = liveStream.subscribe(accountId, send);
         const keepAlive = setInterval(() => {
           write(": keep-alive\n\n");
         }, STREAM_KEEP_ALIVE_MS);
@@ -103,9 +97,7 @@ export function registerStreamRoute(
           }
         };
 
-        if (appSession !== undefined) {
-          accountEnds.find((entry) => entry.appSession === appSession)?.end();
-        }
+        accountEnds.find((entry) => entry.appSession === appSession)?.end();
 
         if (accountEnds.length >= MAX_ACCOUNT_STREAMS) {
           accountEnds[0]?.end();

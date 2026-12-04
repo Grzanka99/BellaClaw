@@ -21,7 +21,6 @@ class CommandComposerTest {
         CommandEntry("calendar_add-read", "Calendar", "", "!calendar_add-read CALENDAR_ID"),
         CommandEntry("ai-auth", "AI", "", "!ai-auth login|status|logout PROVIDER"),
         CommandEntry("update", "App", "", "!update"),
-        CommandEntry("dashboard", "App", "", "!dashboard"),
         CommandEntry("app", "App", "", "!app"),
     )
 
@@ -40,7 +39,6 @@ class CommandComposerTest {
                 "calendar_add-read" to emptyList(),
                 "ai-auth" to listOf("login", "status", "logout"),
                 "update" to emptyList(),
-                "dashboard" to emptyList(),
                 "app" to emptyList<String>(),
             ),
             choices,

@@ -29,12 +29,11 @@ import {
   PWA_COOKIE,
   PWA_COOKIE_OPTIONS,
   parseBody,
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
   SNewPassword,
   sessionKind,
   type TEnv,
   type TGatewayDependencies,
+  UNKNOWN_CLIENT,
   WRONG_CREDENTIALS,
 } from "./route-support";
 
@@ -199,6 +198,12 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
   // assistant read comes first; the use of the link, the new password and the session then commit
   // together, so a failed read changes nothing.
   app.post("/api/link/login", async (c) => {
+    const kind = sessionKind(c);
+
+    if (kind === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SLinkLoginBody);
 
     if (!body.success) {
@@ -233,8 +238,6 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
     if (body.data.password !== undefined) {
       passwordHash = await Bun.password.hash(body.data.password);
     }
-
-    const kind = sessionKind(c);
 
     // a new password ends every app session, so the account's devices go first: when the
     // assistant cannot remove them nothing changes, and the reset can be tried again
@@ -271,18 +274,12 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       });
     }
 
-    if (kind === "pwa") {
-      setCookie(c, PWA_COOKIE, session, PWA_COOKIE_OPTIONS);
-    } else {
-      setCookie(c, SESSION_COOKIE, session, SESSION_COOKIE_OPTIONS);
-    }
+    setCookie(c, PWA_COOKIE, session, PWA_COOKIE_OPTIONS);
 
     return c.json(await meResponse(c, internalApi, account.username, described.data.links));
   });
 
-  // NOTE: the confirmation names its account in the account header, so another signed-in account
-  // is refused before the link is used. So is a link of another account's chat, which still logs
-  // into it.
+  // NOTE: a link of another account's chat is refused unused, and still logs into it.
   app.post("/api/link", requireSession, async (c) => {
     const body = await parseBody(c.req.raw, SLinkConfirmBody);
 

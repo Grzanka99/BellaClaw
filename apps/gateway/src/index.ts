@@ -4,7 +4,7 @@ import { createLogger, MAX_IMAGE_BYTES, repositoryPath } from "@bellaclaw/shared
 import { AccountStore } from "./account-store";
 import { createApp } from "./app";
 import { createChatReader } from "./chat-reader";
-import { buildDashboard, buildPwa, createClientServer, DASHBOARD_PAGE, PWA_PAGE } from "./clients";
+import { buildPwa, createClientServer, PWA_PAGE } from "./clients";
 import { createInternalApi } from "./internal-api";
 import { importAccountChats } from "./link-import";
 import { createLiveStream } from "./live-stream";
@@ -56,7 +56,6 @@ const reader = createChatReader(requireEnv("TURSO_CONNECTION_URL"), requireEnv("
 
 mkdirSync(dirname(databasePath), { recursive: true });
 
-const serveDashboard = await createClientServer(buildDashboard, DASHBOARD_PAGE);
 const servePwa = await createClientServer(buildPwa, PWA_PAGE);
 const store = new AccountStore(databasePath);
 const internalApi = createInternalApi(internalApiUrl.replace(/\/+$/, ""), secret);
@@ -68,7 +67,6 @@ const app = createApp({
   reader,
   internalApi,
   liveStream,
-  serveDashboard,
   servePwa,
 });
 

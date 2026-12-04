@@ -26,7 +26,6 @@ import {
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { ACCOUNT_HEADER } from "./account-header";
 import { AccountStore } from "./account-store";
 import { createApp } from "./app";
 import { createChatReader, type TChatReader } from "./chat-reader";
@@ -369,13 +368,13 @@ const SECRET = "test-secret";
 export const PASSWORD = "correct horse battery";
 
 // an app on a store at path, in memory by default, and a fake assistant; reads collects the keys
-// the fake reader got. reader: a real one instead. clients: the real clients instead of answers
-// that name them
+// the fake reader got. reader: a real one instead. clients: the real PWA instead of an answer that
+// names it
 export function createTestApp(
   path = ":memory:",
   reader?: TChatReader,
   streamSilenceMs = 60_000,
-  clients: Partial<Pick<TGatewayDependencies, "serveDashboard" | "servePwa">> = {},
+  clients: Partial<Pick<TGatewayDependencies, "servePwa">> = {},
 ) {
   const reads: string[] = [];
   const assistant = createFakeAssistant();
@@ -386,11 +385,6 @@ export function createTestApp(
     config: { publicOrigin: ORIGIN, secret: SECRET },
     store,
     reader: reader ?? {
-      listMessages: async (conversationKey) => {
-        reads.push(conversationKey);
-
-        return [];
-      },
       listFacts: async (ownerKey) => {
         reads.push(ownerKey);
 
@@ -407,24 +401,8 @@ export function createTestApp(
     },
     internalApi: assistant.internalApi,
     liveStream,
-    serveDashboard: clients.serveDashboard ?? (async () => new Response("dashboard")),
     servePwa: clients.servePwa ?? (async () => new Response("pwa")),
   });
-
-  // account: the username of the account header, as a page that shows it sends
-  function send(method: string, path: string, body?: unknown, cookie?: string, account?: string) {
-    const headers = new Headers({ Origin: ORIGIN });
-
-    if (cookie !== undefined) {
-      headers.set("Cookie", cookie);
-    }
-
-    if (account !== undefined) {
-      headers.set(ACCOUNT_HEADER, account);
-    }
-
-    return app.request(path, { method, headers, body: JSON.stringify(body) });
-  }
 
   // a request of the app: no Origin and no cookie unless headers has one; the bearer token, or the
   // client header that asks for one
@@ -480,9 +458,9 @@ export function createTestApp(
     return createGatewayLinkToken(SECRET, chatKey, Date.now());
   }
 
-  // registers an account with a fresh link to the chat; its link becomes active
+  // registers an account with a fresh link to the chat, signed in to the PWA; its link becomes active
   async function register(username: string, chatKey: string) {
-    const response = await send("POST", "/api/register", {
+    const response = await sendPwa("POST", "/api/register", {
       token: token(chatKey),
       username,
       password: PASSWORD,
@@ -516,7 +494,6 @@ export function createTestApp(
 
   return {
     app,
-    send,
     sendApp,
     sendPwa,
     register,

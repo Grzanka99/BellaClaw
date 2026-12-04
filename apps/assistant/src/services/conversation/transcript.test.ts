@@ -211,16 +211,16 @@ test("a scripted session stores one row per visible message with its channel, a 
   });
   await send(chatId, "Are you there?", "client-3");
   await expectChanged(2, 0);
-  await send(chatId, "!dashboard", "client-4");
+  await send(chatId, "!app", "client-4");
   await expectChanged(1, 0);
   // the delete is the ninth change, and sets rewriteRevision to it
   const reply = (await rows(chatId)).find((row) => row.message === "Reply to Hello");
   await requestDelete(chatId, reply?.id ?? 0);
   await expectChanged(1, 9);
 
-  // the dashboard link is sent on the channel it was asked on, and stored nowhere: its command
-  // stores a card of its name and outcome
-  const link = sendText.mock.calls.find(([, text]) => text.includes("/link?token="));
+  // the app link is sent on the channel it was asked on, and stored nowhere: its command stores a
+  // card of its name and outcome
+  const link = sendText.mock.calls.find(([, text]) => text.includes("/app?token="));
   expect(link?.[0]).toBe(chatId.slice("signal:".length));
   expect(
     (await DatabaseConnector.instance.database.select().from(eventsTable)).filter(
@@ -306,7 +306,7 @@ test("a scripted session stores one row per visible message with its channel, a 
     {
       author: ERole.User,
       kind: "display",
-      message: "!dashboard",
+      message: "!app",
       channel: EMessagePlatform.Signal,
       clientMessageId: "client-4",
       replayed: false,

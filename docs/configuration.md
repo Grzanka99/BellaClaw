@@ -129,7 +129,7 @@ See [Behavior Logs](behavior-logs.md).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BELLACLAW_GATEWAY_PUBLIC_URL` | — | Public HTTPS origin of the gateway. Builds the `!dashboard` and `!app` links and is checked against the browser's `Origin`. |
+| `BELLACLAW_GATEWAY_PUBLIC_URL` | — | Public HTTPS origin of the gateway. Builds the `!app` links and is checked against the browser's `Origin`. |
 | `BELLACLAW_GATEWAY_SECRET` | — | Shared secret. Signs link tokens and authenticates the gateway to the assistant's internal listener. |
 | `BELLACLAW_GATEWAY_HOSTNAME` | `127.0.0.1` | Gateway bind address. Compose sets `0.0.0.0` inside the container. |
 | `BELLACLAW_GATEWAY_PORT` | `8988` | Gateway listen port. |

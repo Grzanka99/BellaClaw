@@ -197,32 +197,7 @@ describe("commands consumer", () => {
     });
   });
 
-  test("!dashboard signs the address the command came from, not the owner", async () => {
-    const originalUrl = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
-    const originalSecret = Bun.env.BELLACLAW_GATEWAY_SECRET;
-    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = "https://dashboard.test";
-    Bun.env.BELLACLAW_GATEWAY_SECRET = "gateway-secret";
-
-    try {
-      const reply = await withEventContext((ctx) =>
-        runCommand("account:acct-1", signal, "!dashboard", ctx, "run-1"),
-      );
-      let text = "";
-      if (typeof reply?.result === "object" && "confidential" in reply.result) {
-        text = reply.result.confidential;
-      }
-      const token = text.match(/token=([^\s]+)/)?.[1] ?? "";
-
-      expect(verifyGatewayLinkToken("gateway-secret", token, Date.now())?.chatId).toBe(
-        "signal:+100",
-      );
-    } finally {
-      Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
-      Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
-    }
-  });
-
-  test("!app answers confidentially with the dashboard's app page, signed for the address", async () => {
+  test("!app answers confidentially with the app page, signed for the address", async () => {
     const originalUrl = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
     const originalSecret = Bun.env.BELLACLAW_GATEWAY_SECRET;
     Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = "https://dashboard.test/";
@@ -245,7 +220,7 @@ describe("commands consumer", () => {
       Bun.env.BELLACLAW_GATEWAY_SECRET = "";
       expect(
         await withEventContext((ctx) => runCommand("account:acct-1", signal, "!app", ctx, "run-2")),
-      ).toMatchObject({ result: { text: "The dashboard is not configured." } });
+      ).toMatchObject({ result: { text: "The gateway is not configured." } });
     } finally {
       Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
       Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
@@ -259,7 +234,7 @@ describe("commands consumer", () => {
     Bun.env.BELLACLAW_GATEWAY_SECRET = "gateway-secret";
 
     try {
-      await authorized("discord:100", "!dashboard now", 4);
+      await authorized("discord:100", "!app now", 4);
     } finally {
       Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
       Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
@@ -269,14 +244,14 @@ describe("commands consumer", () => {
     const [reply] = await payloadsOf(EEventType.ReplyReady);
     expect(reply).toEqual({
       ...testMessageOrigin("discord:100", EMessagePlatform.Discord),
-      text: expect.stringContaining("https://dashboard.test/link?token="),
+      text: expect.stringContaining("https://dashboard.test/app?token="),
       confidential: true,
       display: {
         text: "link sent",
-        request: { text: "!dashboard", receivedAt: 4 },
+        request: { text: "!app", receivedAt: 4 },
         command: {
           runId: authorizedRow?.id,
-          name: "dashboard",
+          name: "app",
           state: "done",
           outcome: "link sent",
         },
