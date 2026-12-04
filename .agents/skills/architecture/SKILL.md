@@ -249,8 +249,8 @@ of the account's devices (RFC 8291, `app/web-push.ts`) and sends it, outside any
 the conversation's lane: to FCM HTTP v1 for an FCM token (`app/fcm.ts`), or POSTed with a VAPID
 JWT to a Web Push endpoint, following no redirect (`app/web-push.ts`). A token FCM reports as
 unregistered, or an endpoint answering 404 or 410, becomes an `app.device.unregister.requested` on
-`global`, emitted with `ctx.transact`, never requested. When every device, of either kind, was
-unregistered that way, the same transaction emits a `reply.ready` of the row's text, with neither
+`global`, emitted with `ctx.transact`, never requested. When every device it pushed to, of either
+kind, was unregistered that way, the same transaction emits a `reply.ready` of the row's text, with neither
 transcript nor display, to Identity's destination when that is not the app; a finished list's card
 never falls back. Any other failure is retried per its backoff; on `ctx.lastAttempt` it is logged
 and acked. FCM is off without `BELLACLAW_FCM_CREDENTIALS_PATH` (or its file); Web Push is off

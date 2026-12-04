@@ -846,6 +846,21 @@ describe("AppChannel push", () => {
     expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual([]);
   });
 
+  test("with FCM off, a browser answering 410 sends the reminder to the linked Signal chat though an Android device remains", async () => {
+    delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
+    const endpoint = startPushService(410);
+    await start("Reply");
+    const phone = await createDevice();
+    const browser = await createDevice();
+    await register("phone-1", "fcm-token-1", phone);
+    await subscribe("browser-1", endpoint, browser);
+
+    await reminder("Stretch");
+
+    expect(signal.mock.calls).toEqual([["+100", "Stretch"]]);
+    expect(await AppChannel.instance.listDeviceIds("acct-1")).toEqual(["phone-1"]);
+  });
+
   test("without a credential nothing is sent and the change is acked", async () => {
     delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
     await start("Reply");

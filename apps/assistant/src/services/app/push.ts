@@ -68,11 +68,12 @@ export function setupPush(
 
   // NOTE: one push for each reply, delivery or notice row on the app channel, to every device of
   // the account, while it has no app stream open: FCM for an Android device, Web Push for a
-  // browser. The row is stored already, whatever the push service does. A token or endpoint the
-  // push service no longer knows unregisters its device and is not tried again; any other failure
-  // is retried, then logged and acked. When the push services knew none of the devices, of either
-  // kind, the app is gone: the row's text goes as a reply to the account's linked chat, if it has
-  // one, and is not stored again. A finished list's card is the app's only and goes nowhere else
+  // browser; a device whose push service is off is left out. The row is stored already, whatever
+  // the push service does. A token or endpoint the push service no longer knows unregisters its
+  // device and is not tried again; any other failure is retried, then logged and acked. When the
+  // push services knew none of the devices left, of either kind, the app is gone: the row's text
+  // goes as a reply to the account's linked chat, if it has one, and is not stored again. A
+  // finished list's card is the app's only and goes nowhere else
   EventBus.instance.subscribe({
     consumer: "app",
     type: EEventType.ConversationChanged,
@@ -102,29 +103,42 @@ export function setupPush(
         return;
       }
 
-      const devices = await DatabaseConnector.instance.run((db) =>
+      const rows = await DatabaseConnector.instance.run((db) =>
         db.select().from(appDevicesTable).where(eq(appDevicesTable.accountId, accountId)),
       );
+      // the devices whose push service is on, each with what sends it a body
+      const devices = rows.flatMap((device) => {
+        const { endpoint, fcmToken } = device;
+
+        if (endpoint !== null && webPush !== undefined) {
+          return [
+            { device, send: (body: Uint8Array<ArrayBuffer>) => webPush.send(endpoint, body) },
+          ];
+        }
+
+        if (fcmToken !== null && fcm !== undefined) {
+          return [
+            {
+              device,
+              send: (body: Uint8Array<ArrayBuffer>) =>
+                fcm.send(fcmToken, Buffer.from(body).toString("base64url")),
+            },
+          ];
+        }
+
+        return [];
+      });
       const plaintext = JSON.stringify(
         appPush(conversationKey, message.kind, messageId, revision, message.message),
       );
       const gone: string[] = [];
       let failure: TOption<string>;
 
-      for (const device of devices) {
+      for (const { device, send } of devices) {
         try {
-          let result: TOption<EPushResult>;
+          const body = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
 
-          // a device whose push service is off is skipped
-          if (device.endpoint !== null && webPush !== undefined) {
-            const body = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
-            result = await webPush.send(device.endpoint, body);
-          } else if (device.fcmToken !== null && fcm !== undefined) {
-            const body = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
-            result = await fcm.send(device.fcmToken, Buffer.from(body).toString("base64url"));
-          }
-
-          if (result === EPushResult.Unregistered) {
+          if ((await send(body)) === EPushResult.Unregistered) {
             gone.push(device.id);
           }
         } catch (error) {

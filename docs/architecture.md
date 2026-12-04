@@ -88,7 +88,7 @@ device. Its live consumer `app-cache` keeps which account has a device, loaded a
 the audience of a global notice, which also holds the Bella conversation of every account with a
 device. It also keeps in memory which accounts have an
 open stream at the gateway, as the gateway reports it over its live connection; a stream counts
-only while the app acked its last check or ping within 40 seconds, and a dropped connection or a restart
+for 40 seconds after its most recent ack of a check or ping, and a dropped connection or a restart
 reads closed for every account.
 
 The same consumer `app` sends the push. `conversation.changed` carries `messageId` when a reply,
@@ -100,7 +100,7 @@ small payload (`SAppPush` in `@bellaclaw/shared`) for each of the account's devi
 only by the assistant), for a Web Push endpoint as a POST with a VAPID JWT, following no redirect
 (`services/app/web-push.ts`). A device whose kind is off is skipped. A token FCM no longer knows, or
 an endpoint answering 404 or 410, becomes an `app.device.unregister.requested`.
-When the push services knew none of the account's devices, FCM tokens and Web Push endpoints
+When the push services knew none of the devices it pushed to, FCM tokens and Web Push endpoints
 alike, the app is gone: the row's text goes as a
 `reply.ready` with neither transcript nor display to Identity's destination, the oldest active
 link, so it alerts there and is not stored twice; with no link it stays in the app. A finished
