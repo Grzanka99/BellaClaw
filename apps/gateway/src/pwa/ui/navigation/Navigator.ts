@@ -19,7 +19,7 @@ export function newEntryId(): number {
   return lastEntryId;
 }
 
-function historyIndex(state: unknown): number {
+export function historyIndex(state: unknown): number {
   if (typeof state === "object" && state !== null && HISTORY_KEY in state) {
     const index = state[HISTORY_KEY];
 

@@ -6,11 +6,12 @@ import type { TChatReader } from "../chat-reader";
 import { createTestApp, ORIGIN, PASSWORD } from "../test-utils";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
+import { ListsRepository } from "./data/ListsRepository";
 import { SessionStore } from "./data/local/SessionStore";
 import { ThemeStore } from "./data/local/ThemeStore";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
-import type { TState } from "./data/State";
+import { MutableState, type TState } from "./data/State";
 
 export { ORIGIN, PASSWORD };
 
@@ -47,18 +48,35 @@ export class MemoryStorage implements Storage {
 }
 
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
-// connection; requests: every request sent, oldest first; storage: the browser's localStorage;
-// cleared: how many times the app cleared its site data. reader: the assistant's database
+// connection; failing: paths whose next request answers 503, once each; requests: every request
+// sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
+// cleared its site data; beforeFetch: awaited with each request's path before it is answered.
+// reader: the assistant's database
 export function createPwaTest(reader?: TChatReader) {
   const gateway = createTestApp(":memory:", reader);
   const cookies = new Map<string, string>();
   const requests: TSentRequest[] = [];
-  const browser = { offline: false, cleared: 0 };
+  const failing: string[] = [];
+  const browser: {
+    offline: boolean;
+    cleared: number;
+    failing: string[];
+    beforeFetch: TOption<(path: string) => Promise<void>>;
+  } = { offline: false, cleared: 0, failing, beforeFetch: undefined };
   const storage = new MemoryStorage();
 
   const fetcher: TFetch = async (path, init) => {
+    await browser.beforeFetch?.(path);
+
     if (browser.offline) {
       throw new TypeError("Failed to fetch");
+    }
+
+    const failure = browser.failing.indexOf(path);
+
+    if (failure !== -1) {
+      browser.failing.splice(failure, 1);
+      return Response.json({ error: "Unavailable" }, { status: 503 });
     }
 
     const headers = new Headers(init.headers);
@@ -97,8 +115,10 @@ export function createPwaTest(reader?: TChatReader) {
     return response;
   };
 
-  // the app's objects as main.tsx wires them; another call is the page loaded again
-  function start() {
+  // The app's objects as main.tsx wires them; another call is the page loaded again. The page
+  // starts hidden, so no stream opens until foreground is set; now: the lists' clock, epoch ms;
+  // retryMs: the chats' first retry
+  function start(options: { now?: number; retryMs?: number } = {}) {
     const sessionStore = new SessionStore();
     const api = new ApiClient(sessionStore, fetcher);
     const accounts = new AccountRepository({
@@ -112,9 +132,18 @@ export function createPwaTest(reader?: TChatReader) {
       sleep: () => Bun.sleep(1),
     });
     const settings = new SettingsRepository(new ThemeStore(storage));
-    const chats = new ChatRepository(api, sessionStore);
+    const foreground = new MutableState(false);
+    const now = new MutableState(options.now ?? Date.now());
+    const lists = new ListsRepository(api, sessionStore, now);
+    const chats = new ChatRepository({
+      api,
+      sessionStore,
+      foreground,
+      onListsChanged: () => lists.refresh(),
+      retryMs: options.retryMs ?? 1,
+    });
 
-    return { sessionStore, api, accounts, settings, chats };
+    return { sessionStore, api, accounts, settings, chats, lists, foreground, now };
   }
 
   // a login link of chatKey, as `!app` makes it

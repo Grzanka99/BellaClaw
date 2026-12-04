@@ -2,6 +2,7 @@
 import { useLayoutEffect } from "hono/jsx/dom";
 import type { TAppContainer } from "../AppContainer";
 import { EThemeMode } from "../model/Settings";
+import { strings } from "../strings";
 import { useStateValue } from "./components/useStateValue";
 import { BellaClawNavHost } from "./navigation/BellaClawNavHost";
 import { SignInNavHost } from "./navigation/SignInNavHost";
@@ -15,8 +16,9 @@ function paintThemeColor() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
 }
 
-// The whole app: blank until the server said who is signed in, then the graph of that. Each graph
-// starts fresh, so signing in or out leaves no back stack behind
+// The whole app: blank until the server said who is signed in, saying so while it cannot be
+// reached, then the graph of that. Each graph starts fresh, so signing in or out leaves no back
+// stack behind
 export function App({ container }: { container: TAppContainer }) {
   const ui = useStateValue(container.app.uiState);
   const mode = ui.theme.mode;
@@ -48,6 +50,11 @@ export function App({ container }: { container: TAppContainer }) {
   return (
     <>
       {graph}
+      {!ui.isSessionKnown && ui.isServerUnreachable && (
+        <output class="snackbar">
+          <span class="body-medium">{strings.error_network}</span>
+        </output>
+      )}
       <UpdateSnackbar update={container.update} />
     </>
   );

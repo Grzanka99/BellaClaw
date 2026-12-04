@@ -17,11 +17,18 @@ type THomeScreenProps = {
   install: InstallState;
   // true while Home is the screen on top: the list is read each time it becomes so
   isOnTop: boolean;
+  onOpenChat: (chatId: string) => void;
   onOpenSettings: () => void;
 };
 
 // The chat list
-export function HomeScreen({ state, install, isOnTop, onOpenSettings }: THomeScreenProps) {
+export function HomeScreen({
+  state,
+  install,
+  isOnTop,
+  onOpenChat,
+  onOpenSettings,
+}: THomeScreenProps) {
   const ui = useStateValue(state.uiState);
   const offer = useStateValue(install.uiState);
 
@@ -46,10 +53,10 @@ export function HomeScreen({ state, install, isOnTop, onOpenSettings }: THomeScr
             onDismiss={() => install.dismissCard()}
           />
         )}
-        <BellaClawRow summary={ui.bellaClaw} />
+        <BellaClawRow summary={ui.bellaClaw} onClick={() => onOpenChat(ui.bellaClaw.id)} />
         <SectionHeader text={strings.home_chats} />
         {ui.chats.map((chat) => (
-          <PlainChatRow key={chat.id} summary={chat} />
+          <PlainChatRow key={chat.id} summary={chat} onClick={() => onOpenChat(chat.id)} />
         ))}
       </div>
       <button class="extended-fab" type="button">

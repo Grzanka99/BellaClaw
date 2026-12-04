@@ -100,4 +100,26 @@ describe("HomeViewModelTest", () => {
     expect(again.uiState.value.chats.length).toBe(1);
     expect(again.uiState.value.bellaClaw.preview).toBeDefined();
   });
+
+  test("a chat is unread when it changes after the first read, until its screen shows it", async () => {
+    const { chats, database, owner, ada, addRow } = await signedIn();
+    const a = `plain:${ada.publicId}:a`;
+    await database.createPlain(a, owner);
+    await addRow(a, "assistant", "Hello", 2_000);
+    const home = new HomeState(chats);
+    await home.refresh();
+    expect(home.uiState.value.chats[0]?.isUnread).toBe(false);
+
+    await addRow(a, "assistant", "Still there?", 3_000);
+    await home.refresh();
+    expect(home.uiState.value.chats[0]?.isUnread).toBe(true);
+
+    const close = chats.open(a);
+    for (let attempt = 0; attempt < 1_000 && home.uiState.value.chats[0]?.isUnread; attempt++) {
+      await Bun.sleep(1);
+    }
+    close();
+
+    expect(home.uiState.value.chats[0]?.isUnread).toBe(false);
+  });
 });

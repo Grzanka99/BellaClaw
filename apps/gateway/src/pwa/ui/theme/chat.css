@@ -1,0 +1,811 @@
+/* A chat as the Android app draws it: its bars, the conversation, the activity and command cards, the
+   list pill and the image viewer. Sizes are the reference screenshots' dp. */
+
+/* ---------- Screen and bars: the conversation scrolls under them ---------- */
+/* the bars cover the status bar themselves */
+.chat-screen {
+  --chat-header-height: 64px;
+  padding-top: 0;
+}
+
+.chat-header {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.chat-header.plain {
+  padding-top: env(safe-area-inset-top);
+  background: var(--surface);
+}
+
+/* BellaClaw's bar is frosted glass: Haze's thin material */
+.chat-header-glass {
+  padding-top: env(safe-area-inset-top);
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+.bellaclaw-top-bar .bellaclaw-avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.bellaclaw-top-bar .bellaclaw-avatar .icon {
+  font-size: 20px;
+}
+
+.bellaclaw-top-bar .top-bar-title {
+  flex: none;
+  max-width: 50%;
+  padding: 0 0 0 12px;
+}
+
+.dot.online {
+  flex: none;
+  margin: 0 0 0 8px;
+  background: var(--online);
+}
+
+/* ---------- The conversation ---------- */
+.message-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
+.message-list-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  justify-content: flex-end;
+  padding: calc(12px + var(--chat-header-height)) calc(16px + env(safe-area-inset-right))
+    calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+}
+
+.message-list-top {
+  flex: none;
+  height: 1px;
+  margin-bottom: -13px;
+}
+
+.message-list-row {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.message-list-row.appear {
+  animation: row-appear 220ms ease-out both;
+}
+
+@keyframes row-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.day-chip {
+  display: flex;
+  justify-content: center;
+}
+
+.day-chip span {
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* ---------- Messages ---------- */
+.bubble-row {
+  display: flex;
+  justify-content: flex-end;
+  padding-left: 20%;
+}
+
+.bubble {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 12px 16px 8px;
+  border-radius: 20px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.bubble-text {
+  font-size: 16px;
+  line-height: 24px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble-time {
+  align-self: flex-end;
+  padding-top: 4px;
+  color: color-mix(in srgb, var(--on-primary) 70%, transparent);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.bubble-image {
+  display: block;
+  max-width: min(240px, 100%);
+  height: auto;
+  max-height: 240px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+
+.bubble-image-button {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.image-placeholder {
+  width: 180px;
+  height: 180px;
+  background: var(--surface-variant);
+}
+
+.reply {
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+  color: var(--on-surface);
+}
+
+.reply-time {
+  padding-top: 8px;
+  color: var(--on-surface-variant);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* ---------- A message's text: prose, code blocks and tables ---------- */
+.message-text {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.message-prose {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message-text code,
+.message-code {
+  font-family: "Roboto Mono", monospace;
+}
+
+/* monospace text gets the text colour at 8% behind it, as a span background */
+.message-text code {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.message-text a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.message-code {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: pre;
+}
+
+/* columns side by side, scrolling sideways when wide: a bold header, a divider under each row */
+.message-table {
+  overflow-x: auto;
+}
+
+.message-table table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.message-table th,
+.message-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.message-table th {
+  font-weight: 700;
+}
+
+/* ---------- Scheduled delivery and finished list ---------- */
+.scheduled-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.scheduled-head {
+  display: flex;
+  align-items: center;
+}
+
+.scheduled-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.scheduled-icon .icon {
+  font-size: 22px;
+}
+
+.scheduled-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: 0.15px;
+}
+
+.scheduled-time {
+  flex: none;
+  color: color-mix(in srgb, var(--on-primary-container) 70%, transparent);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.finished-list-card {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--on-surface);
+}
+
+.finished-list-card > .icon {
+  font-size: 28px;
+  color: var(--primary);
+}
+
+.finished-list-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 16px;
+}
+
+.finished-list-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+}
+
+.finished-list-time {
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---------- Folding card: a chip that opens to full width ---------- */
+.folding-card {
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  transition: border-radius 450ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.folding-card.open {
+  align-self: stretch;
+  border-radius: 18px;
+}
+
+.folding-card-header {
+  position: relative;
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+/* the open card's whole header row takes the tap; the card clips the rest */
+.folding-card-header::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: -1000px;
+}
+
+.folding-card:has(.folding-card-header:not([disabled]):active) {
+  background: color-mix(in srgb, var(--on-surface) 6%, var(--surface-container));
+}
+
+.fold-chevron {
+  display: flex;
+  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.fold-chevron.up {
+  transform: rotate(180deg);
+  transition-duration: 300ms;
+}
+
+.fold-chevron .icon {
+  font-size: 18px;
+}
+
+.spinner.small {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- Activity card ---------- */
+.activity-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px 0 10px;
+}
+
+.activity-header > .icon {
+  font-size: 16px;
+  color: var(--primary);
+}
+
+.activity-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.typing-indicator {
+  display: flex;
+  gap: 4px;
+}
+
+.typing-indicator span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--on-surface-variant);
+  animation: typing-dot 500ms ease-in-out infinite alternate both;
+}
+
+.typing-indicator span:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.typing-indicator span:nth-child(3) {
+  animation-delay: 320ms;
+}
+
+@keyframes typing-dot {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.activity-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 12px;
+}
+
+.activity-rows .folding-row {
+  overflow: hidden;
+}
+
+.activity-step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.step-icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.step-icon .icon {
+  font-size: 20px;
+}
+
+.step-icon .spinner {
+  width: 18px;
+  height: 18px;
+}
+
+.step-failed {
+  display: flex;
+  color: var(--error);
+}
+
+.activity-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-step-label {
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.activity-step-detail,
+.activity-step-duration,
+.activity-thought {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.activity-step-duration {
+  flex: none;
+}
+
+.activity-thought {
+  display: block;
+  padding-left: 48px;
+}
+
+/* ---------- Command card ---------- */
+.command-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 6px 8px 6px 10px;
+}
+
+.command-header > .icon {
+  font-size: 18px;
+  color: var(--primary);
+}
+
+.command-header-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.command-name {
+  overflow: hidden;
+  color: var(--on-surface);
+  font-family: "Roboto Mono", monospace;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.command-outcome {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.command-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.command-step {
+  display: flex;
+  gap: 10px;
+}
+
+.command-step-icon {
+  flex: none;
+  display: flex;
+  padding-top: 2px;
+}
+
+.command-step-icon .icon {
+  font-size: 16px;
+  color: var(--primary);
+}
+
+.command-step-icon .step-failed .icon {
+  color: var(--error);
+}
+
+.command-step .message-text {
+  flex: 1;
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.command-row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 4px;
+}
+
+.command-row + .command-row {
+  border-top: 1px solid var(--outline-variant);
+}
+
+.command-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.command-row-title {
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.command-row-detail {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.command-status {
+  flex: none;
+  align-self: flex-start;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.command-status.neutral {
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+}
+
+.command-status.good {
+  background: var(--done-container);
+  color: var(--on-done-container);
+}
+
+.command-status.warning {
+  background: var(--warning-container);
+  color: var(--on-warning-container);
+}
+
+.command-status.bad {
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+/* ---------- List pill: frosted, under BellaClaw's bar ---------- */
+.list-pill-slot {
+  padding: 4px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
+}
+
+.list-pill {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 8px 12px 8px 8px;
+  border: 0;
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--primary-container) 75%, transparent);
+  color: var(--on-primary-container);
+  text-align: left;
+  touch-action: pan-y;
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  --pill-muted: color-mix(in srgb, var(--on-primary-container) 80%, transparent);
+}
+
+.list-pill.finished {
+  background: color-mix(in srgb, var(--done-container) 75%, transparent);
+  color: var(--on-done-container);
+  --pill-muted: color-mix(in srgb, var(--on-done-container) 80%, transparent);
+}
+
+.pill-ring {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  color: var(--primary);
+}
+
+.pill-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.pill-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.pill-ring-track {
+  stroke: color-mix(in srgb, var(--primary) 18%, transparent);
+}
+
+.pill-ring-progress {
+  stroke: var(--primary);
+}
+
+.pill-ring .icon {
+  font-size: 18px;
+}
+
+.pill-done {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--online);
+  color: var(--surface);
+}
+
+.pill-done .icon {
+  font-size: 20px;
+}
+
+.pill-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding-left: 12px;
+}
+
+.pill-name,
+.pill-subtitle {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pill-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+
+.pill-subtitle {
+  color: var(--pill-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pill-count {
+  flex: none;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+}
+
+.pill-more {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+/* ---------- Image viewer ---------- */
+.image-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--scrim);
+}
+
+.image-viewer img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

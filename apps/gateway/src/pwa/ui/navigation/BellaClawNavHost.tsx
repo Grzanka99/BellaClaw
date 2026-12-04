@@ -1,6 +1,9 @@
 /** @jsxImportSource hono/jsx/dom */
-import { useState } from "hono/jsx/dom";
+import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
+import { BELLACLAW_CHAT_ID } from "../../model/Chat";
+import { ChatScreen } from "../chat/ChatScreen";
+import { ChatState } from "../chat/ChatState";
 import { HomeScreen } from "../home/HomeScreen";
 import { HomeState } from "../home/HomeState";
 import { SettingsScreen } from "../settings/SettingsScreen";
@@ -10,16 +13,18 @@ import { ThemeSettingsState } from "../settings/theme/ThemeSettingsState";
 import { LinkScreen } from "../signin/LinkScreen";
 import { LinkState } from "../signin/LinkState";
 import { NavHost } from "./NavHost";
-import { Navigator, newEntryId } from "./Navigator";
+import { historyIndex, Navigator, newEntryId } from "./Navigator";
 import { usePendingLink } from "./PendingLinkEffect";
 
 type TBellaClawEntry =
   | { id: number; name: "home"; state: HomeState }
+  | { id: number; name: "chat"; state: ChatState }
   | { id: number; name: "settings"; state: SettingsState }
   | { id: number; name: "theme"; state: ThemeSettingsState }
   | { id: number; name: "link"; state: LinkState };
 
-// The app's graph while signed in, starting at Home
+// The app's graph while signed in, starting at Home. Home sits under the BellaClaw chat, so Back
+// from it lands on Home
 export function BellaClawNavHost({
   container,
   hasPendingLink,
@@ -27,7 +32,7 @@ export function BellaClawNavHost({
   container: TAppContainer;
   hasPendingLink: boolean;
 }) {
-  const { accounts, settings, chats, install } = container;
+  const { accounts, settings, chats, lists, install } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -39,6 +44,27 @@ export function BellaClawNavHost({
         },
       ),
   );
+
+  const chatEntry = (chatId: string): TBellaClawEntry => ({
+    id: newEntryId(),
+    name: "chat",
+    state: new ChatState({ chats, lists, chatId }),
+  });
+
+  // the graph starts with BellaClaw's chat open, once the history is back at Home's entry
+  useEffect(() => {
+    if (historyIndex(history.state) === 0) {
+      navigator.pushNow(chatEntry(BELLACLAW_CHAT_ID));
+      return;
+    }
+
+    const onReturn = () => setTimeout(() => navigator.pushNow(chatEntry(BELLACLAW_CHAT_ID)));
+    window.addEventListener("popstate", onReturn, { once: true });
+
+    return () => {
+      window.removeEventListener("popstate", onReturn);
+    };
+  }, []);
 
   usePendingLink(
     navigator,
@@ -60,6 +86,7 @@ export function BellaClawNavHost({
               state={entry.state}
               install={install}
               isOnTop={isOnTop}
+              onOpenChat={(chatId) => navigator.push(entry, chatEntry(chatId))}
               onOpenSettings={() =>
                 navigator.push(entry, {
                   id: newEntryId(),
@@ -67,6 +94,16 @@ export function BellaClawNavHost({
                   state: new SettingsState(settings, accounts),
                 })
               }
+            />
+          );
+        }
+
+        if (entry.name === "chat") {
+          return (
+            <ChatScreen
+              state={entry.state}
+              onBack={() => navigator.back(entry)}
+              onChatMissing={() => navigator.close(entry)}
             />
           );
         }

@@ -6,6 +6,7 @@
 @import "../fonts/fonts.css";
 @import "./theme/tokens.css";
 @import "./theme/components.css";
+@import "./theme/chat.css";
 
 * {
   box-sizing: border-box;

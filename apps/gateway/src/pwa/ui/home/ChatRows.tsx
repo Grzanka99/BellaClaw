@@ -9,9 +9,15 @@ import { plainText } from "../components/StyledText";
 import { formatListTime } from "../components/TimeFormat";
 import type { TBellaClawSummary, TPlainChatSummary } from "./HomeState";
 
-export function BellaClawRow({ summary }: { summary: TBellaClawSummary }) {
+export function BellaClawRow({
+  summary,
+  onClick,
+}: {
+  summary: TBellaClawSummary;
+  onClick: () => void;
+}) {
   return (
-    <button class="chat-row bellaclaw" type="button">
+    <button class="chat-row bellaclaw" type="button" onClick={onClick}>
       <ChatRowLayout
         leading={<BellaClawAvatar />}
         title={strings.bellaclaw_name}
@@ -21,9 +27,15 @@ export function BellaClawRow({ summary }: { summary: TBellaClawSummary }) {
   );
 }
 
-export function PlainChatRow({ summary }: { summary: TPlainChatSummary }) {
+export function PlainChatRow({
+  summary,
+  onClick,
+}: {
+  summary: TPlainChatSummary;
+  onClick: () => void;
+}) {
   return (
-    <button class="chat-row plain" type="button">
+    <button class="chat-row plain" type="button" onClick={onClick}>
       <ChatRowLayout
         leading={
           <span class="chat-tile">

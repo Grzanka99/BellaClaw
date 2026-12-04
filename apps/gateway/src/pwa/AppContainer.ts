@@ -1,12 +1,14 @@
 import { isIPhone } from "./Device";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
+import { ListsRepository, minuteTicks } from "./data/ListsRepository";
 import { InstallStore } from "./data/local/InstallStore";
 import { SessionStore } from "./data/local/SessionStore";
 import { clearSiteData } from "./data/local/SiteData";
 import { ThemeStore } from "./data/local/ThemeStore";
 import { ApiClient } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
+import { MutableState } from "./data/State";
 import { AppState } from "./ui/AppState";
 import { AppUpdate } from "./ui/AppUpdate";
 import { InstallState } from "./ui/home/InstallState";
@@ -35,12 +37,24 @@ export function createAppContainer() {
     clearSiteData,
   });
   const settings = new SettingsRepository(new ThemeStore(localStorage));
-  const chats = new ChatRepository(api, sessionStore);
+  // the live stream is open while the page shows
+  const foreground = new MutableState(document.visibilityState === "visible");
+  document.addEventListener("visibilitychange", () => {
+    foreground.value = document.visibilityState === "visible";
+  });
+  const lists = new ListsRepository(api, sessionStore, minuteTicks());
+  const chats = new ChatRepository({
+    api,
+    sessionStore,
+    foreground,
+    onListsChanged: () => lists.refresh(),
+  });
 
   return {
     accounts,
     settings,
     chats,
+    lists,
     install: new InstallState(new InstallStore(localStorage), isHomeScreenMissing()),
     app: new AppState(settings, accounts),
     update: new AppUpdate(),

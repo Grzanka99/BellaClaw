@@ -51,6 +51,9 @@ export class AccountRepository {
   readonly session: SessionStore["session"];
   readonly isSessionKnown: SessionStore["isKnown"];
 
+  // the last ask of who is signed in got no usable answer; it is asked again
+  readonly isServerUnreachable = new MutableState(false);
+
   // The login link the user opened or pasted, until they dismiss it or it starts a session. Kept in
   // memory only. One link at a time: a link that arrives while one waits is dropped.
   readonly pendingLink: MutableState<TOption<TPendingLink>> = this.#pending;
@@ -79,15 +82,18 @@ export class AccountRepository {
       const me = await this.#api.get("/api/me", SAccountBody);
 
       if (me.kind === "success") {
+        this.isServerUnreachable.value = false;
         this.#sessionStore.save({ username: me.value.username });
         return;
       }
 
       if (me.kind === "apiError" && me.status === UNAUTHORIZED) {
+        this.isServerUnreachable.value = false;
         this.#sessionStore.none();
         return;
       }
 
+      this.isServerUnreachable.value = true;
       await this.#sleep(delay);
       delay = Math.min(delay * 2, RESTORE_MAX_DELAY_MS);
     }

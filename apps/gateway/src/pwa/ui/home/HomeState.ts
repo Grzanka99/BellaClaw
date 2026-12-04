@@ -18,15 +18,17 @@ export type TPlainChatSummary = TBellaClawSummary & { title: TOption<string>; ic
 
 export type THomeUiState = { bellaClaw: TBellaClawSummary; chats: TPlainChatSummary[] };
 
-// The chat list: read when Home opens and each time it shows again.
+// The chat list: read when Home opens and each time it shows again, and kept current by the live
+// stream.
 export class HomeState {
   readonly #chats: ChatRepository;
   readonly uiState: TState<THomeUiState>;
 
   constructor(chats: ChatRepository) {
     this.#chats = chats;
-    this.uiState = derived([chats.chats, chats.latestMessages], () => {
+    this.uiState = derived([chats.chats, chats.latestMessages, chats.unread], () => {
       const latest = chats.latestMessages.value;
+      const unread = chats.unread.value;
       const bellaClaw = latest.get(BELLACLAW_CHAT_ID);
       const plain: TPlainChatSummary[] = [];
 
@@ -41,7 +43,7 @@ export class HomeState {
             icon: chat.icon,
             preview: last.text,
             lastActivity: last.sentAt,
-            isUnread: false,
+            isUnread: unread.has(chat.id),
           });
         }
       }
@@ -51,7 +53,7 @@ export class HomeState {
           id: BELLACLAW_CHAT_ID,
           preview: bellaClaw?.text,
           lastActivity: bellaClaw?.sentAt,
-          isUnread: false,
+          isUnread: unread.has(BELLACLAW_CHAT_ID),
         },
         chats: plain,
       };

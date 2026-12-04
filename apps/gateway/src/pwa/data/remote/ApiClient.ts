@@ -43,6 +43,122 @@ export class ApiClient {
     return this.#signedIn("POST", path, body, schema);
   }
 
+  // GETs the bytes at path in the session: an image, shown from a blob: URL
+  async getBytesSignedIn(path: string): Promise<TApiResult<Blob>> {
+    const session: TOption<TSession> = this.#sessionStore.session.value;
+
+    if (session === undefined) {
+      return { kind: "apiError", status: UNAUTHORIZED, message: undefined };
+    }
+
+    let response: Response;
+    let blob: Blob;
+
+    try {
+      response = await this.#fetch(path, {
+        method: "GET",
+        headers: new Headers({ [CLIENT_HEADER]: "pwa" }),
+        credentials: "same-origin",
+        redirect: "manual",
+      });
+      blob = await response.blob();
+    } catch {
+      return { kind: "networkFailure" };
+    }
+
+    if (response.status === UNAUTHORIZED) {
+      this.#sessionStore.end(session);
+    }
+
+    if (!response.ok) {
+      return { kind: "apiError", status: response.status, message: undefined };
+    }
+
+    return { kind: "success", value: blob };
+  }
+
+  // Reads the server-sent event stream at path in the session, handing each event's type and data
+  // to onEvent until the stream ends: success when the server closed it, networkFailure when the
+  // connection broke or signal aborted it. Read with fetch, so it carries the client header, which
+  // EventSource cannot send. A 401 ends the session as getSignedIn does
+  async streamSignedIn(
+    path: string,
+    signal: AbortSignal,
+    onEvent: (type: string, data: string) => void,
+  ): Promise<TApiResult<undefined>> {
+    const session: TOption<TSession> = this.#sessionStore.session.value;
+
+    if (session === undefined) {
+      return { kind: "apiError", status: UNAUTHORIZED, message: undefined };
+    }
+
+    let response: Response;
+
+    try {
+      response = await this.#fetch(path, {
+        method: "GET",
+        headers: new Headers({ [CLIENT_HEADER]: "pwa" }),
+        credentials: "same-origin",
+        redirect: "manual",
+        signal,
+      });
+    } catch {
+      return { kind: "networkFailure" };
+    }
+
+    if (!response.ok || response.body === null) {
+      if (response.status === UNAUTHORIZED) {
+        this.#sessionStore.end(session);
+      }
+
+      await response.body?.cancel();
+
+      return { kind: "apiError", status: response.status, message: undefined };
+    }
+
+    const reader = response.body.getReader();
+    const cancel = () => {
+      void reader.cancel();
+    };
+    signal.addEventListener("abort", cancel);
+    const decoder = new TextDecoder();
+    let buffered = "";
+    let type = "";
+
+    try {
+      while (!signal.aborted) {
+        const { done, value } = await reader.read();
+
+        if (done) {
+          break;
+        }
+
+        buffered += decoder.decode(value, { stream: true });
+        const lines = buffered.split("\n");
+        buffered = lines.pop() ?? "";
+
+        // a line starting with ":" is the keep-alive comment
+        for (const line of lines) {
+          if (line.startsWith("event:")) {
+            type = line.slice("event:".length).trim();
+          } else if (line.startsWith("data:")) {
+            onEvent(type, line.slice("data:".length).trim());
+          }
+        }
+      }
+    } catch {
+      return { kind: "networkFailure" };
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
+
+    if (signal.aborted) {
+      return { kind: "networkFailure" };
+    }
+
+    return { kind: "success", value: undefined };
+  }
+
   async #signedIn<T>(
     method: string,
     path: string,

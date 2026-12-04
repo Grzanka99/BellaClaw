@@ -374,6 +374,25 @@ Sign-out clears the page's `localStorage` and the worker's caches itself too, fo
 ignores `Clear-Site-Data`, then loads the page again. The PWA keeps only the theme mode and whether the install offers were
 dismissed in `localStorage`; nothing about the account or its chats.
 
+### Reading a Chat
+
+The PWA reads chats as the Android app does: Home lists them, a row opens its chat, and after
+sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
+
+- The live stream is read with `fetch` and a stream reader, not `EventSource`, so it carries the
+  header. While the page is in the foreground it stays open, and on `check` or a reconnect the PWA
+  reads the chats, their rows and the lists again.
+- An image is fetched with the header and shown from a `blob:` URL. The URL is revoked when its row
+  or the image viewer goes. No `<img>` points at `/api`.
+- Message text is parsed into nodes, never markup. A link gets an `href` only when it is `http:` or
+  `https:`, and opens in a new tab with `rel="noopener noreferrer"`.
+- Messages, images, what was read and the lists swiped away live in memory only. The first chat
+  list a page reads counts as seen, so nothing is unread after a load: a chat turns unread when it
+  changes while the page is open and its screen is not. A swiped finished list comes back after a
+  reload.
+- While the server cannot be reached and the session is not known yet, the page shows the network
+  error.
+
 ## Tabs
 
 | Tab | Action |
