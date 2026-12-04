@@ -36,3 +36,13 @@ export function disappearsAt(list: TTodoList): TOption<number> {
 
   return undefined;
 }
+
+// One change of a list made in the app. moveItem: moves the item to toIndex of its list
+export type TListChange =
+  | { kind: "setDone"; itemId: string; done: boolean }
+  | { kind: "editItem"; itemId: string; text: string }
+  | { kind: "addItem"; listId: string; text: string }
+  | { kind: "moveItem"; itemId: string; toIndex: number }
+  | { kind: "deleteItem"; itemId: string }
+  | { kind: "renameList"; listId: string; name: string }
+  | { kind: "deleteList"; listId: string };

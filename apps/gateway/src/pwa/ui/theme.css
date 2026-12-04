@@ -8,6 +8,7 @@
 @import "./theme/components.css";
 @import "./theme/chat.css";
 @import "./theme/settings.css";
+@import "./theme/lists.css";
 
 * {
   box-sizing: border-box;

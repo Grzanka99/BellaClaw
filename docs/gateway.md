@@ -395,6 +395,22 @@ sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
 - While the server cannot be reached and the session is not known yet, the page shows the network
   error.
 
+### Lists
+
+The list pill in the BellaClaw chat opens the lists screen on its list, as in the Android app:
+tick, add, edit in place, swipe to delete and drag to reorder an item, rename or delete the list,
+and switch lists with the chips.
+
+- A change shows at once and goes to `POST /api/lists/changes`, one request at a time, reads
+  included. The answer replaces the lists. A refused or failed change is undone, its error shows
+  under the progress, and the lists are read again. `check` and `lists` on the stream read them
+  again too.
+- Dragging uses pointer events on the row's handle, which has `touch-action: none`, so the page
+  never scrolls under a drag. No HTML5 drag and drop: it does not work by touch.
+- The menu and its dialogs are a history entry, so Back closes them first.
+- The screen closes when no list is left to show.
+- Lists live in memory only, like messages.
+
 ## Tabs
 
 | Tab | Action |

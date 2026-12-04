@@ -17,6 +17,8 @@ import { ThemeSettingsScreen } from "../settings/theme/ThemeSettingsScreen";
 import { ThemeSettingsState } from "../settings/theme/ThemeSettingsState";
 import { LinkScreen } from "../signin/LinkScreen";
 import { LinkState } from "../signin/LinkState";
+import { ListsScreen } from "../lists/ListsScreen";
+import { ListsState } from "../lists/ListsState";
 import { NavHost } from "./NavHost";
 import { historyIndex, Navigator, newEntryId } from "./Navigator";
 import { usePendingLink } from "./PendingLinkEffect";
@@ -28,7 +30,8 @@ type TBellaClawEntry =
   | { id: number; name: "theme"; state: ThemeSettingsState }
   | { id: number; name: "link"; state: LinkState }
   | { id: number; name: "models"; state: ModelsState }
-  | { id: number; name: "personality"; state: PersonalityState };
+  | { id: number; name: "personality"; state: PersonalityState }
+  | { id: number; name: "lists"; state: ListsState };
 
 // The app's graph while signed in, starting at Home. Home sits under the BellaClaw chat, so Back
 // from it lands on Home
@@ -111,6 +114,13 @@ export function BellaClawNavHost({
               state={entry.state}
               onBack={() => navigator.back(entry)}
               onChatMissing={() => navigator.close(entry)}
+              onOpenList={(listId) =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "lists",
+                  state: new ListsState({ lists, listId }),
+                })
+              }
             />
           );
         }
@@ -155,6 +165,16 @@ export function BellaClawNavHost({
 
         if (entry.name === "personality") {
           return <PersonalityScreen state={entry.state} onBack={() => navigator.back(entry)} />;
+        }
+
+        if (entry.name === "lists") {
+          return (
+            <ListsScreen
+              state={entry.state}
+              onBack={() => navigator.back(entry)}
+              onGone={() => navigator.close(entry)}
+            />
+          );
         }
 
         return <LinkScreen state={entry.state} onClose={() => navigator.close(entry)} />;

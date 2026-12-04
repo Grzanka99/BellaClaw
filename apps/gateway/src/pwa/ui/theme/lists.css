@@ -1,0 +1,299 @@
+/* ---------- Lists: one list's progress, chips, items and the row to add one ---------- */
+.list-header {
+  padding: 8px 16px;
+}
+
+/* Material's determinate linear progress: the active part, a gap, and the track with its stop dot.
+   --progress (0 to 1) is set through the CSSOM */
+.list-progress {
+  display: flex;
+  height: 4px;
+  margin-top: 8px;
+}
+
+.list-progress-active {
+  flex: 0 0 calc(var(--progress, 0) * 100%);
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.list-progress-track {
+  position: relative;
+  flex: 1;
+  margin-left: 4px;
+  border-radius: 2px;
+  background: var(--secondary-container);
+}
+
+.list-progress-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.list-progress.empty .list-progress-active {
+  display: none;
+}
+
+.list-progress.empty .list-progress-track {
+  margin-left: 0;
+}
+
+.list-progress.full .list-progress-track {
+  display: none;
+}
+
+.list-error {
+  margin-top: 8px;
+}
+
+.list-chips {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* 32 tall in a 48 touch target, as Compose lays a chip out */
+.list-chip {
+  flex: none;
+  height: 32px;
+  margin: 8px 0;
+  padding: 0 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: none;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+}
+
+.list-chip.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* the rows' box, which their offsetTop is measured from */
+.list-rows {
+  position: relative;
+}
+
+/* an item's place: the swipe's red behind the row, and the row lifted while it is dragged */
+.list-row-slot {
+  position: relative;
+  overflow: hidden;
+}
+
+.list-row-slot.dragged {
+  z-index: 1;
+  box-shadow: 0 4px 8px color-mix(in srgb, var(--scrim) 24%, transparent);
+}
+
+.list-row-behind {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--error-container);
+  color: var(--on-error-container);
+}
+
+/* a vertical move scrolls the page; a sideways one swipes the row */
+.list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface);
+  touch-action: pan-y;
+}
+
+.list-row-text {
+  flex: 1;
+  min-width: 0;
+  padding: 16px 0;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.list-row-text.done {
+  color: var(--on-surface-variant);
+  text-decoration: line-through;
+}
+
+/* the page never scrolls under a drag that starts here */
+.list-row-handle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-surface-variant);
+  touch-action: none;
+  cursor: grab;
+}
+
+.list-row-slot.dragged .list-row-handle {
+  cursor: grabbing;
+}
+
+/* Material's checkbox: an 18 box in a 48 target, the tick drawn as two borders */
+.checkbox {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 15px;
+  border: 2px solid var(--on-surface-variant);
+  border-radius: 2px;
+}
+
+.checkbox:checked {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 0;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.list-text-field {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--on-surface);
+  caret-color: var(--primary);
+}
+
+.list-text-field::placeholder {
+  color: var(--on-surface-variant);
+  opacity: 1;
+}
+
+.list-row-edit {
+  flex: 1;
+  padding: 16px 0;
+}
+
+.list-add {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 16px;
+  color: var(--on-surface-variant);
+}
+
+.list-add .list-text-field {
+  flex: 1;
+  margin-left: 16px;
+}
+
+/* ---------- The list's menu, under its button ---------- */
+.list-menu-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.list-menu {
+  position: absolute;
+  top: calc(56px + env(safe-area-inset-top));
+  right: calc(4px + env(safe-area-inset-right));
+  z-index: 21;
+  min-width: 112px;
+  padding: 8px 0;
+  border-radius: 4px;
+  background: var(--surface-container);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--scrim) 24%, transparent);
+}
+
+.list-menu-item {
+  display: block;
+  width: 100%;
+  height: 48px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.list-menu-item:active {
+  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+/* ---------- Material's alert dialog ---------- */
+.dialog-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* the dim of Android's dialog window */
+  background: color-mix(in srgb, var(--scrim) 60%, transparent);
+}
+
+.dialog {
+  position: relative;
+  width: clamp(280px, calc(100% - 92px), 560px);
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.dialog h2 {
+  margin-bottom: 16px;
+}
+
+.dialog .text-field-input:focus + .text-field-label,
+.dialog .text-field-input:not(:placeholder-shown) + .text-field-label {
+  background: var(--surface-container-high);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 24px;
+}
