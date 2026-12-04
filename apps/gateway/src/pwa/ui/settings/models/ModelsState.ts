@@ -11,6 +11,7 @@ import {
   type TModelSettings,
   type TRoleModel,
 } from "../../../model/Models";
+import type { TLoadable } from "../../../model/Settings";
 
 // model is the model's name; effort undefined is the model's own default
 export type TRoleRow = {
@@ -46,8 +47,9 @@ export type TModelsUiState = {
   editor: TOption<TRoleEditorState>;
 };
 
-// the open role sheet's unsaved choice; the sheet's model list comes from the settings
-type TEditorDraft = { role: EModelRole; model: TRoleModel };
+// The open role sheet's unsaved choice, and the models it was opened on; the sheet's model list
+// comes from the settings
+type TEditorDraft = { role: EModelRole; model: TRoleModel; models: TLoadable<TModelSettings> };
 
 const EMPTY: TModelsUiState = {
   isLoading: true,
@@ -139,7 +141,7 @@ export class ModelsState {
     const model = snapshot.models.value.roles[role];
 
     if (model !== undefined) {
-      this.#editor.value = { role, model };
+      this.#editor.value = { role, model, models: snapshot.models };
     }
   }
 
@@ -210,18 +212,11 @@ export class ModelsState {
     return undefined;
   }
 
-  // The draft while its sheet is open: settings that lack its model, or that model's effort, close
-  // the sheet and drop the draft, so settings that have them again do not reopen it.
+  // The draft while its sheet is open: new models, or none, close the sheet for good.
   #openDraft(): TOption<TEditorDraft> {
     const draft = this.#editor.value;
-    const model = this.#loadedModels()?.models.find((it) => it.id === draft?.model.model);
-    const effort = draft?.model.effort;
 
-    if (model === undefined || (effort !== undefined && !model.efforts.includes(effort))) {
-      if (draft !== undefined) {
-        this.#editor.value = undefined;
-      }
-
+    if (draft?.models !== this.#settings.settings.value.models) {
       return undefined;
     }
 

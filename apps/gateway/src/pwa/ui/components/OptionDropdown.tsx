@@ -3,8 +3,11 @@ import { useId, useState } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { Icon } from "./Icon";
 
-// the menu opens above its field when less room than this is left below it
-const MENU_ROOM = 312;
+// the menu's height at most: six options and its padding
+const MENU_HEIGHT = 312;
+// an option's height, and the menu's padding above and below
+const OPTION_HEIGHT = 48;
+const MENU_PADDING = 8;
 
 type TOptionDropdownProps<T> = {
   label: string;
@@ -16,7 +19,8 @@ type TOptionDropdownProps<T> = {
 };
 
 // An outlined, read-only dropdown that picks one of options: the field shows the selected option,
-// a tap opens the options' menu under it, or over it when the room below is short
+// a tap opens the options' menu under it or, when the menu does not fit there and the room above is
+// larger, over it. The menu is no taller than its side's room and scrolls inside
 export function OptionDropdown<T>(props: TOptionDropdownProps<T>) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
@@ -48,11 +52,28 @@ export function OptionDropdown<T>(props: TOptionDropdownProps<T>) {
         type="button"
         disabled={!enabled}
         aria-haspopup="listbox"
-        aria-expanded={expanded}
+        aria-expanded={String(expanded)}
         onClick={(event: MouseEvent) => {
           if (event.currentTarget instanceof HTMLElement) {
             const field = event.currentTarget.getBoundingClientRect();
-            setAbove(window.innerHeight - field.bottom < MENU_ROOM && field.top > MENU_ROOM);
+            const wanted = Math.min(
+              MENU_HEIGHT,
+              props.options.length * OPTION_HEIGHT + 2 * MENU_PADDING,
+            );
+            const below = window.innerHeight - field.bottom - MENU_PADDING;
+            // the label's room over the field, then a margin to the window's top
+            const above = field.top - 2 * MENU_PADDING;
+            let room = below;
+            let opensAbove = false;
+
+            if (below < wanted && above > below) {
+              room = above;
+              opensAbove = true;
+            }
+
+            setAbove(opensAbove);
+            // a custom property set through the CSSOM, which the CSP allows
+            event.currentTarget.parentElement?.style.setProperty("--menu-room", `${room}px`);
           }
 
           setExpanded(!expanded);
@@ -80,7 +101,7 @@ export function OptionDropdown<T>(props: TOptionDropdownProps<T>) {
                 class="dropdown-item"
                 type="button"
                 role="option"
-                aria-selected={option === props.selected}
+                aria-selected={String(option === props.selected)}
                 onClick={() => {
                   setExpanded(false);
                   props.onSelect(option);

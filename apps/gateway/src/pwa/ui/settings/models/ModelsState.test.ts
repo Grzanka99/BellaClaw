@@ -213,6 +213,39 @@ describe("ModelsViewModelTest", () => {
     });
   });
 
+  test("a role whose model the catalog no longer has opens with the saved choice", async () => {
+    const pwa = createPwaTest();
+    pwa.models.model = { data: modelAnswer("kimi-k2") };
+    const app = await pwa.startSignedIn();
+    const state = new ModelsState(app.settings);
+    await waitFor(state.uiState, (it) => !it.isLoading);
+
+    state.openRole(EModelRole.Main);
+
+    const editor = state.uiState.value.editor;
+    expect(editor?.model).toBe("kimi-k2");
+    expect(editor?.efforts).toEqual([undefined]);
+    state.onEditorModel("glm-5");
+    expect(state.uiState.value.editor?.model).toBe("glm-5");
+  });
+
+  test("a failed reload closes the role sheet, and the reload after it does not reopen it", async () => {
+    const { pwa, state } = await loadedModels();
+    state.openRole(EModelRole.Main);
+    state.onEditorEffort(EEffort.High);
+    pwa.models.model = { error: "The assistant is unreachable", status: 502 };
+
+    state.retry();
+    const failed = await waitFor(state.uiState, (it) => it.loadError !== undefined);
+    expect(failed.editor).toBeUndefined();
+
+    pwa.models.model = { data: modelAnswer() };
+    state.retry();
+
+    const ui = await waitFor(state.uiState, (it) => !it.isLoading && it.loadError === undefined);
+    expect(ui.editor).toBeUndefined();
+  });
+
   test("reset asks the server for the role's default", async () => {
     const { pwa, settings, state } = await loadedModels();
 

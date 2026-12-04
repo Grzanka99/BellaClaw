@@ -90,9 +90,9 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
         <input
           class="switch"
           type="checkbox"
-          // biome-ignore lint/a11y/useAriaPropsForRole: a checkbox reports its checked state itself
           role="switch"
           checked={ui.useInChats}
+          aria-checked={ui.useInChats}
           disabled={!enabled}
           onChange={(event: Event) => {
             if (event.currentTarget instanceof HTMLInputElement) {
