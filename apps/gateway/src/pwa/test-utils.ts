@@ -1,9 +1,15 @@
 // The PWA's data layer against the real gateway, for tests: requests go through the gateway's app
 // as the PWA's page would send them from its own origin, with the browser's cookie jar.
 import { expect } from "bun:test";
-import type { TOption } from "@bellaclaw/shared";
+import type {
+  TGatewayModelState,
+  TGatewayModelUpdate,
+  TGatewayServiceTier,
+  TOption,
+} from "@bellaclaw/shared";
 import type { TChatReader } from "../chat-reader";
-import { createTestApp, ORIGIN, PASSWORD } from "../test-utils";
+import type { TInternalApiResult } from "../internal-api";
+import { createTestApp, ORIGIN, PASSWORD, registerApp } from "../test-utils";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
 import { ListsRepository } from "./data/ListsRepository";
@@ -47,13 +53,60 @@ export class MemoryStorage implements Storage {
   }
 }
 
+// GET /api/model as the Android app's tests answer it: opencode-go, Utility on GLM 5 at low, the
+// other roles on Kimi K3.1 Pro at the model's default; Kimi takes a service tier, GLM 5 none
+export function modelAnswer(
+  mainModel = "kimi-k3.1-pro",
+  mainServiceTier: TGatewayServiceTier = "default",
+): TGatewayModelState {
+  const purpose = (name: string, model: string) => ({
+    purpose: name,
+    model,
+    effort: "default" as const,
+    serviceTier: "default" as const,
+  });
+
+  return {
+    provider: "opencode-go",
+    providers: ["opencode-go", "openai-codex"],
+    purposes: [
+      { ...purpose("Utility", "glm-5"), effort: "low" },
+      { ...purpose("Main", mainModel), serviceTier: mainServiceTier },
+      purpose("Specialist", "kimi-k3.1-pro"),
+      purpose("SpecialistAccurate", "kimi-k3.1-pro"),
+      purpose("ScheduledTask", "kimi-k3.1-pro"),
+    ],
+    availableModels: [
+      {
+        id: "kimi-k3.1-pro",
+        name: "Kimi K3.1 Pro",
+        supportedEfforts: ["low", "medium", "high"],
+        supportsServiceTier: true,
+      },
+      { id: "glm-5", name: "GLM 5", supportedEfforts: ["low", "high"], supportsServiceTier: false },
+    ],
+  };
+}
+
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
 // connection; failing: paths whose next request answers 503, once each; requests: every request
 // sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
 // cleared its site data; beforeFetch: awaited with each request's path before it is answered.
-// reader: the assistant's database
+// reader: the assistant's database. models: the assistant's answers to GET (model) and PUT
+// /api/model (update), modelAnswer() until a test sets another, and every PUT body, oldest first
 export function createPwaTest(reader?: TChatReader) {
   const gateway = createTestApp(":memory:", reader);
+  const models: {
+    model: TInternalApiResult<TGatewayModelState>;
+    update: TInternalApiResult<TGatewayModelState>;
+    updates: TGatewayModelUpdate[];
+  } = { model: { data: modelAnswer() }, update: { data: modelAnswer() }, updates: [] };
+  gateway.assistant.internalApi.getModel = async () => models.model;
+  gateway.assistant.internalApi.updateModel = async (_accountId, update) => {
+    models.updates.push(update);
+
+    return models.update;
+  };
   const cookies = new Map<string, string>();
   const requests: TSentRequest[] = [];
   const failing: string[] = [];
@@ -131,7 +184,7 @@ export function createPwaTest(reader?: TChatReader) {
       },
       sleep: () => Bun.sleep(1),
     });
-    const settings = new SettingsRepository(new ThemeStore(storage));
+    const settings = new SettingsRepository(api, sessionStore, new ThemeStore(storage));
     const foreground = new MutableState(false);
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
@@ -156,7 +209,27 @@ export function createPwaTest(reader?: TChatReader) {
     return `bellaclaw://login?server=${encodeURIComponent(server)}&token=${encodeURIComponent(gateway.token(chatKey))}`;
   }
 
-  return { gateway, browser, cookies, requests, storage, start, appLink, code };
+  // the app started, signed in as ada
+  async function startSignedIn() {
+    await registerApp(gateway.sendApp, gateway.store, "ada");
+    const app = start();
+    await app.accounts.signIn("ada", PASSWORD);
+
+    return app;
+  }
+
+  return {
+    gateway,
+    browser,
+    cookies,
+    requests,
+    storage,
+    models,
+    start,
+    startSignedIn,
+    appLink,
+    code,
+  };
 }
 
 // resolves once state holds what check wants; a few seconds at most

@@ -1,4 +1,7 @@
 /** @jsxImportSource hono/jsx/dom */
+// biome-ignore assist/source/organizeImports: settings/ must be resolved before its subfolders. Bun.build (1.3.14, under bun test) caches a folder without its files when it first resolves a path through it, and then cannot find SettingsScreen
+import { SettingsScreen } from "../settings/SettingsScreen";
+import { SettingsState } from "../settings/SettingsState";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
 import { BELLACLAW_CHAT_ID } from "../../model/Chat";
@@ -6,8 +9,10 @@ import { ChatScreen } from "../chat/ChatScreen";
 import { ChatState } from "../chat/ChatState";
 import { HomeScreen } from "../home/HomeScreen";
 import { HomeState } from "../home/HomeState";
-import { SettingsScreen } from "../settings/SettingsScreen";
-import { SettingsState } from "../settings/SettingsState";
+import { ModelsScreen } from "../settings/models/ModelsScreen";
+import { ModelsState } from "../settings/models/ModelsState";
+import { PersonalityScreen } from "../settings/personality/PersonalityScreen";
+import { PersonalityState } from "../settings/personality/PersonalityState";
 import { ThemeSettingsScreen } from "../settings/theme/ThemeSettingsScreen";
 import { ThemeSettingsState } from "../settings/theme/ThemeSettingsState";
 import { LinkScreen } from "../signin/LinkScreen";
@@ -21,7 +26,9 @@ type TBellaClawEntry =
   | { id: number; name: "chat"; state: ChatState }
   | { id: number; name: "settings"; state: SettingsState }
   | { id: number; name: "theme"; state: ThemeSettingsState }
-  | { id: number; name: "link"; state: LinkState };
+  | { id: number; name: "link"; state: LinkState }
+  | { id: number; name: "models"; state: ModelsState }
+  | { id: number; name: "personality"; state: PersonalityState };
 
 // The app's graph while signed in, starting at Home. Home sits under the BellaClaw chat, so Back
 // from it lands on Home
@@ -120,12 +127,34 @@ export function BellaClawNavHost({
                   state: new ThemeSettingsState(settings),
                 })
               }
+              onOpenModels={() =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "models",
+                  state: new ModelsState(settings),
+                })
+              }
+              onOpenPersonality={() =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "personality",
+                  state: new PersonalityState(settings),
+                })
+              }
             />
           );
         }
 
         if (entry.name === "theme") {
           return <ThemeSettingsScreen state={entry.state} onBack={() => navigator.back(entry)} />;
+        }
+
+        if (entry.name === "models") {
+          return <ModelsScreen state={entry.state} onBack={() => navigator.back(entry)} />;
+        }
+
+        if (entry.name === "personality") {
+          return <PersonalityScreen state={entry.state} onBack={() => navigator.back(entry)} />;
         }
 
         return <LinkScreen state={entry.state} onClose={() => navigator.close(entry)} />;

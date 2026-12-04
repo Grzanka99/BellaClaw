@@ -373,6 +373,8 @@ Reload, which lets the new worker take over and loads the page again.
 Sign-out clears the page's `localStorage` and the worker's caches itself too, for a browser that
 ignores `Clear-Site-Data`, then loads the page again. The PWA keeps only the theme mode and whether the install offers were
 dismissed in `localStorage`; nothing about the account or its chats.
+The account's models and personality live in memory only: read from `/api/model` and
+`/api/personality` when a session starts, and dropped when it ends.
 
 ### Reading a Chat
 

@@ -36,7 +36,7 @@ export function createAppContainer() {
     origin: location.origin,
     clearSiteData,
   });
-  const settings = new SettingsRepository(new ThemeStore(localStorage));
+  const settings = new SettingsRepository(api, sessionStore, new ThemeStore(localStorage));
   // the live stream is open while the page shows
   const foreground = new MutableState(document.visibilityState === "visible");
   document.addEventListener("visibilitychange", () => {

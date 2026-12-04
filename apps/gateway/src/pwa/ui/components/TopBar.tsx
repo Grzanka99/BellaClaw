@@ -22,12 +22,21 @@ export function TopBar({ title, navigation, actions }: TTopBarProps) {
   );
 }
 
-// a top bar with the title and Back
-export function BackTopBar({ title, onBack }: { title: string; onBack: () => void }) {
+// a top bar with the title and Back, and actions after the title
+export function BackTopBar({
+  title,
+  onBack,
+  actions,
+}: {
+  title: string;
+  onBack: () => void;
+  actions?: Child;
+}) {
   return (
     <TopBar
       title={title}
       navigation={<IconButton icon="arrow_back" label={strings.action_back} onClick={onBack} />}
+      actions={actions}
     />
   );
 }

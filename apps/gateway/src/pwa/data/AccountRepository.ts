@@ -264,7 +264,10 @@ function toError(result: TApiResult<unknown>): TOption<TAccountError> {
   return failureOf(result);
 }
 
-function failureOf(result: Exclude<TApiResult<unknown>, { kind: "success" }>): TAccountError {
+// why a request that did not succeed failed
+export function failureOf(
+  result: Exclude<TApiResult<unknown>, { kind: "success" }>,
+): TAccountError {
   if (result.kind === "apiError") {
     return { kind: "server", status: result.status, message: result.message };
   }
