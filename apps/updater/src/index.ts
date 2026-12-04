@@ -35,7 +35,7 @@ enum ECiState {
 const UPDATE_HOUR = 4;
 const REQUEST_INTERVAL_MS = 2_000;
 const UNHEALTHY_INTERVAL_MS = 10 * 60_000;
-const CI_RETRY_MS = 10 * 60_000;
+const CI_RETRY_MS = 75_000;
 const CI_REQUEST_TIMEOUT_MS = 30_000;
 const MAX_LISTED_COMMITS = 10;
 const CI_PASSED_CONCLUSIONS = ["success", "skipped", "neutral"];
