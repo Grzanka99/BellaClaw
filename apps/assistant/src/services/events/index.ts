@@ -6,7 +6,7 @@ import {
   type TSelectEvent,
 } from "@bellaclaw/database";
 import { AsyncQueue, createLogger, type TOption } from "@bellaclaw/shared";
-import { and, asc, eq, inArray, lt, ne, notExists } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lt, ne, notExists, sql } from "drizzle-orm";
 import { sanitizeErrorMessage } from "../app-logger/sanitizers";
 import { startSpan } from "../app-logger/span";
 import { DatabaseConnector, type TDatabaseTransaction } from "../database";
@@ -107,6 +107,13 @@ type TWaiter = {
 const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 // boot prunes older events whose deliveries are all done
 const EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+// the sweep dispatches pending deliveries no lane holds; older ones wait for the next boot, so a
+// stale turn does not run late
+const SWEEP_INTERVAL_MS = 30_000;
+const SWEEP_MAX_AGE_MS = 10 * 60 * 1000;
+// first wait before storing a failed attempt again, doubled up to the cap
+const BOOKKEEPING_RETRY_MS = 1000;
+const BOOKKEEPING_RETRY_CAP_MS = 30_000;
 
 class InvalidPayloadError extends Error {}
 
@@ -144,6 +151,10 @@ function traceOf(row: TSelectEvent): TBehaviorTraceContext {
   };
 }
 
+function deliveryKey(consumer: string, seq: number) {
+  return `${consumer}\u0000${seq}`;
+}
+
 function causedKey(causeId: string, consumer: string, type: EEventType, step: TOption<string>) {
   return `${causeId}:${consumer}:${type}:${step ?? ""}`;
 }
@@ -154,6 +165,9 @@ export class EventBus {
   private subscriptions: TSubscription[] = [];
   private lanes = new Map<string, AsyncQueue>();
   private inFlight = new Set<Promise<void>>();
+  // deliveryKey of every delivery on a lane, so the sweep does not run one twice
+  private queued = new Set<string>();
+  private sweeper: TOption<ReturnType<typeof setInterval>>;
   // keyed by the causationId of the awaited event
   private waiters = new Map<string, Set<TWaiter>>();
   private started = false;
@@ -366,19 +380,15 @@ export class EventBus {
             continue;
           }
 
-          // a handler that kills the process cannot loop forever
-          const attempts = delivery.attempts + 1;
-          await tx
-            .update(eventDeliveriesTable)
-            .set({ attempts, updatedAt: new Date() })
-            .where(
-              and(
-                eq(eventDeliveriesTable.eventSeq, event.seq),
-                eq(eventDeliveriesTable.consumer, delivery.consumer),
-              ),
-            );
-          replay.push({ subscription, row: event, attempts });
+          replay.push({ subscription, row: event, attempts: delivery.attempts + 1 });
         }
+
+        // a handler that kills the process cannot loop forever. Every delivery still pending is
+        // replayed, and the dead letters appended below are not stored yet
+        await tx
+          .update(eventDeliveriesTable)
+          .set({ attempts: sql`${eventDeliveriesTable.attempts} + 1`, updatedAt: new Date() })
+          .where(eq(eventDeliveriesTable.status, "pending"));
 
         appended = await this.append(tx, drafts);
       });
@@ -392,6 +402,18 @@ export class EventBus {
 
       this.afterCommit(appended);
     });
+
+    this.sweeper = setInterval(() => {
+      // a replaced bus (tests reset the singleton) must not dispatch through its old subscriptions
+      if (EventBus._instance !== this) {
+        clearInterval(this.sweeper);
+        return;
+      }
+
+      this.sweep().catch((error) => {
+        this.logger.error(`Sweep failed: ${error}`);
+      });
+    }, SWEEP_INTERVAL_MS);
   }
 
   // whether an event published under the dedupe key is stored
@@ -416,16 +438,20 @@ export class EventBus {
   // no new handler starts; waits for the open transaction
   public async stop(): Promise<void> {
     this.stopping = true;
+    clearInterval(this.sweeper);
     await DatabaseConnector.instance.run(async () => undefined);
   }
 
   private async append(tx: TDatabaseTransaction, drafts: TEventDraft[]): Promise<TSelectEvent[]> {
-    const appended: TSelectEvent[] = [];
+    if (drafts.length === 0) {
+      return [];
+    }
 
-    for (const draft of drafts) {
-      const [row] = await tx
-        .insert(eventsTable)
-        .values({
+    // a duplicate dedupeKey stores nothing and dispatches nothing
+    const appended = await tx
+      .insert(eventsTable)
+      .values(
+        drafts.map((draft) => ({
           id: Bun.randomUUIDv7(),
           type: draft.type,
           kind: EVENT_KINDS[draft.type],
@@ -438,28 +464,28 @@ export class EventBus {
           dedupeKey: draft.dedupeKey,
           payload: draft.payload,
           occurredAt: new Date(),
-        })
-        .onConflictDoNothing()
-        .returning();
+        })),
+      )
+      .onConflictDoNothing()
+      .returning();
+    // NOTE: RETURNING order is unspecified; lanes are filled in this order
+    appended.sort((a, b) => a.seq - b.seq);
 
-      // a duplicate dedupeKey stores nothing and dispatches nothing
-      if (row === undefined) {
-        continue;
-      }
-
-      for (const subscription of this.subscriptions) {
-        if (subscription.type !== row.type || subscription.mode !== ESubscriptionMode.Durable) {
-          continue;
-        }
-
-        await tx.insert(eventDeliveriesTable).values({
+    const deliveries = appended.flatMap((row) =>
+      this.subscriptions
+        .filter(
+          (subscription) =>
+            subscription.type === row.type && subscription.mode === ESubscriptionMode.Durable,
+        )
+        .map((subscription) => ({
           eventSeq: row.seq,
           consumer: subscription.consumer,
           updatedAt: new Date(),
-        });
-      }
+        })),
+    );
 
-      appended.push(row);
+    if (deliveries.length > 0) {
+      await tx.insert(eventDeliveriesTable).values(deliveries);
     }
 
     return appended;
@@ -509,6 +535,9 @@ export class EventBus {
       this.lanes.set(laneKey, lane);
     }
 
+    const queuedKey = deliveryKey(subscription.consumer, row.seq);
+    this.queued.add(queuedKey);
+
     // deliver never rejects: a failing handler cannot break its lane, another consumer, or the
     // publisher
     const task = lane
@@ -517,6 +546,7 @@ export class EventBus {
         this.logger.error(`Delivery of ${row.id} to ${subscription.consumer} broke: ${error}`);
       })
       .finally(() => {
+        this.queued.delete(queuedKey);
         this.inFlight.delete(task);
       });
     this.inFlight.add(task);
@@ -557,6 +587,59 @@ export class EventBus {
     }
   }
 
+  // dispatches pending deliveries that no lane holds: a commit whose response was lost never
+  // reached afterCommit, and its rows would wait for the next boot
+  private async sweep(): Promise<void> {
+    // NOTE: one run callback, so no ack commits between the read and the queued check
+    await DatabaseConnector.instance.run(async (db) => {
+      const pending = await db
+        .select({ event: eventsTable, delivery: eventDeliveriesTable })
+        .from(eventDeliveriesTable)
+        .innerJoin(eventsTable, eq(eventsTable.seq, eventDeliveriesTable.eventSeq))
+        .where(
+          and(
+            eq(eventDeliveriesTable.status, "pending"),
+            gt(eventsTable.occurredAt, new Date(Date.now() - SWEEP_MAX_AGE_MS)),
+          ),
+        )
+        .orderBy(asc(eventDeliveriesTable.eventSeq));
+
+      for (const { event, delivery } of pending) {
+        if (this.queued.has(deliveryKey(delivery.consumer, event.seq))) {
+          continue;
+        }
+
+        const subscription = this.subscriptions.find(
+          (candidate) =>
+            candidate.consumer === delivery.consumer &&
+            candidate.type === event.type &&
+            candidate.mode === ESubscriptionMode.Durable,
+        );
+
+        if (subscription !== undefined) {
+          this.enqueue(subscription, event, delivery.attempts);
+        }
+      }
+    });
+  }
+
+  // holds the lane until a failed attempt is stored, so a database blip cannot leave the
+  // delivery pending behind the later events of its lane
+  private async untilStored(work: () => Promise<unknown>): Promise<void> {
+    let wait = BOOKKEEPING_RETRY_MS;
+
+    while (!this.stopping) {
+      try {
+        await work();
+        return;
+      } catch (error) {
+        this.logger.error(`Storing a failed delivery failed, retrying in ${wait} ms: ${error}`);
+        await Bun.sleep(wait);
+        wait = Math.min(wait * 2, BOOKKEEPING_RETRY_CAP_MS);
+      }
+    }
+  }
+
   private async recordFailure(
     subscription: TSubscription,
     row: TSelectEvent,
@@ -567,17 +650,19 @@ export class EventBus {
       return;
     }
 
-    await DatabaseConnector.instance.run((db) =>
-      db
-        .update(eventDeliveriesTable)
-        .set({ attempts, lastError: sanitizeErrorMessage(error), updatedAt: new Date() })
-        .where(
-          and(
-            eq(eventDeliveriesTable.eventSeq, row.seq),
-            eq(eventDeliveriesTable.consumer, subscription.consumer),
-            eq(eventDeliveriesTable.status, "pending"),
+    await this.untilStored(() =>
+      DatabaseConnector.instance.run((db) =>
+        db
+          .update(eventDeliveriesTable)
+          .set({ attempts, lastError: sanitizeErrorMessage(error), updatedAt: new Date() })
+          .where(
+            and(
+              eq(eventDeliveriesTable.eventSeq, row.seq),
+              eq(eventDeliveriesTable.consumer, subscription.consumer),
+              eq(eventDeliveriesTable.status, "pending"),
+            ),
           ),
-        ),
+      ),
     );
   }
 
@@ -607,32 +692,34 @@ export class EventBus {
       return;
     }
 
-    await this.transact(async (tx, emit) => {
-      const marked = await this.markDead(tx, subscription.consumer, row, attempts, error);
+    await this.untilStored(() =>
+      this.transact(async (tx, emit) => {
+        const marked = await this.markDead(tx, subscription.consumer, row, attempts, error);
 
-      // a dead dead-letter gets no dead-letter of its own, or it would loop
-      if (marked && row.type !== EEventType.EventDeadLettered) {
-        emit(this.deadLetterDraft(subscription.consumer, row, attempts, error));
-      }
+        // a dead dead-letter gets no dead-letter of its own, or it would loop
+        if (marked && row.type !== EEventType.EventDeadLettered) {
+          emit(this.deadLetterDraft(subscription.consumer, row, attempts, error));
+        }
 
-      // fails the waiter at once instead of at its timeout
-      if (marked && EVENT_KINDS[row.type] === EEventKind.Command) {
-        const type = EEventType.CommandRejected;
-        emit({
-          type,
-          source: "events",
-          key: row.key,
-          trace: traceOf(row),
-          payload: {
-            commandType: row.type,
-            code: ERejectionCode.Failed,
-            message: sanitizeErrorMessage(error) ?? "",
-          },
-          causationId: row.id,
-          dedupeKey: causedKey(row.id, subscription.consumer, type, undefined),
-        });
-      }
-    });
+        // fails the waiter at once instead of at its timeout
+        if (marked && EVENT_KINDS[row.type] === EEventKind.Command) {
+          const type = EEventType.CommandRejected;
+          emit({
+            type,
+            source: "events",
+            key: row.key,
+            trace: traceOf(row),
+            payload: {
+              commandType: row.type,
+              code: ERejectionCode.Failed,
+              message: sanitizeErrorMessage(error) ?? "",
+            },
+            causationId: row.id,
+            dedupeKey: causedKey(row.id, subscription.consumer, type, undefined),
+          });
+        }
+      }),
+    );
   }
 
   private async markDead(

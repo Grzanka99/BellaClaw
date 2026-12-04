@@ -620,6 +620,110 @@ describe("EventBus", () => {
     expect((await deliveries())[0]?.status).toBe("done");
   });
 
+  test("a failure stored during a database outage holds its lane until it is stored", async () => {
+    const ran: string[] = [];
+    let outageUntil = 0;
+    const connector = DatabaseConnector.instance;
+    const run = connector.run.bind(connector);
+    const flaky = spyOn(connector, "run").mockImplementation((callback) => {
+      if (Date.now() < outageUntil) {
+        return Promise.reject(new Error("database unreachable"));
+      }
+
+      return run(callback);
+    });
+
+    bus.subscribe({
+      consumer: "durable",
+      type: EEventType.TestNoted,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [5],
+      handler: async (event) => {
+        ran.push(`run ${event.payload.count}`);
+
+        if (ran.length === 1) {
+          outageUntil = Date.now() + 300;
+          throw new Error("handler failed");
+        }
+      },
+    });
+    await bus.start();
+
+    // one commit, so the outage cannot fail a publish
+    await bus.transact(async (_tx, emit) => {
+      for (const count of [1, 2, 3]) {
+        emit(noted("chat", count));
+      }
+    });
+    await bus.idle();
+    flaky.mockRestore();
+
+    expect(ran).toEqual(["run 1", "run 1", "run 2", "run 3"]);
+    expect((await deliveries()).map((row) => [row.status, row.attempts])).toEqual([
+      ["done", 1],
+      ["done", 0],
+      ["done", 0],
+    ]);
+  });
+
+  test("the sweep dispatches a recent pending delivery that no lane holds", async () => {
+    const db = DatabaseConnector.instance.database;
+    const ran: number[] = [];
+    const gate = Promise.withResolvers<void>();
+    const sweep = () => (bus as unknown as { sweep: () => Promise<void> }).sweep();
+
+    bus.subscribe({
+      consumer: "durable",
+      type: EEventType.TestNoted,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [],
+      handler: async (event) => {
+        ran.push(event.payload.count);
+
+        if (event.payload.count === 1) {
+          await gate.promise;
+        }
+      },
+    });
+    await bus.start();
+    await bus.publish(noted("chat", 1));
+
+    // rows a commit left behind when its response was lost: one recent, one stale
+    for (const [count, age] of [
+      [2, 0],
+      [3, 60 * 60 * 1000],
+    ] as const) {
+      const [row] = await db
+        .insert(eventsTable)
+        .values({
+          id: Bun.randomUUIDv7(),
+          type: EEventType.TestNoted,
+          kind: "event",
+          source: "test",
+          key: "other",
+          turnId: trace.turnId,
+          payload: { text: "lost", count },
+          occurredAt: new Date(Date.now() - age),
+        })
+        .returning();
+
+      if (row === undefined) {
+        throw new Error("insert failed");
+      }
+
+      await db
+        .insert(eventDeliveriesTable)
+        .values({ eventSeq: row.seq, consumer: "durable", updatedAt: new Date() });
+    }
+
+    await sweep();
+    gate.resolve();
+    await bus.idle();
+
+    expect(ran.toSorted()).toEqual([1, 2]);
+    expect((await deliveries()).map((row) => row.status)).toEqual(["done", "done", "pending"]);
+  });
+
   describe("request", () => {
     // the command consumer: answers test.requested with test.secret, or as `answer` says
     function worker(answer: (text: string) => "outcome" | "reject" | "throw" | "silent") {

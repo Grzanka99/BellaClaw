@@ -7,6 +7,8 @@ export type TDatabaseHandle = LibSQLDatabase | TDatabaseTransaction;
 const TURSO_URL = Bun.env.TURSO_CONNECTION_URL;
 const TURSO_TOKEN = Bun.env.TURSO_AUTH_TOKEN;
 const TEST_DATABASE_URL = "file:./test.db";
+// a black-holed request would hold the queue head, and every later run() waits behind it
+const REQUEST_TIMEOUT_MS = 10_000;
 
 function isTestDatabaseMode() {
   if (Bun.env.BELLACLAW_DATABASE_MODE === "test") {
@@ -47,6 +49,8 @@ export class DatabaseConnector {
       connection: {
         url: TURSO_URL,
         authToken: TURSO_TOKEN,
+        fetch: (request: Request) =>
+          fetch(request, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }),
       },
     });
   }
