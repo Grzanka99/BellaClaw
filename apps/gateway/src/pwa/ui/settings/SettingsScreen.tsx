@@ -11,16 +11,61 @@ import { BackTopBar } from "../components/TopBar";
 import { useStateValue } from "../components/useStateValue";
 import type { SettingsState, TSettingsUiState } from "./SettingsState";
 
-type TSettingsScreenProps = { state: SettingsState; onBack: () => void; onOpenTheme: () => void };
+type TSettingsScreenProps = {
+  state: SettingsState;
+  onBack: () => void;
+  onOpenTheme: () => void;
+  onOpenModels: () => void;
+  onOpenPersonality: () => void;
+};
 
-// The theme row and the account
-export function SettingsScreen({ state, onBack, onOpenTheme }: TSettingsScreenProps) {
+// The models and the personality, the theme row and the account
+export function SettingsScreen({
+  state,
+  onBack,
+  onOpenTheme,
+  onOpenModels,
+  onOpenPersonality,
+}: TSettingsScreenProps) {
   const ui = useStateValue(state.uiState);
+  let modelsSummary = strings.settings_loading;
+
+  if (ui.models.kind === "failed") {
+    modelsSummary = accountErrorText(ui.models.error);
+  } else if (ui.models.kind === "loaded") {
+    modelsSummary = strings.models_summary(ui.models.value.provider, ui.models.value.mainModel);
+  }
+
+  let personalitySummary = strings.settings_loading;
+
+  if (ui.personalityInChats.kind === "failed") {
+    personalitySummary = accountErrorText(ui.personalityInChats.error);
+  } else if (ui.personalityInChats.kind === "loaded") {
+    personalitySummary = strings.personality_summary_separate;
+
+    if (ui.personalityInChats.value) {
+      personalitySummary = strings.personality_summary_shared;
+    }
+  }
 
   return (
     <div class="screen">
       <BackTopBar title={strings.settings_title} onBack={onBack} />
       <div class="screen-content">
+        <SectionHeader text={strings.bellaclaw_name} />
+        <SettingsRow
+          icon="psychology"
+          title={strings.models_title}
+          subtitle={modelsSummary}
+          onClick={onOpenModels}
+        />
+        <SettingsRow
+          icon="face"
+          title={strings.personality_title}
+          subtitle={personalitySummary}
+          onClick={onOpenPersonality}
+        />
+        <Divider inset />
         <SectionHeader text={strings.settings_app} />
         <SettingsRow
           icon="palette"

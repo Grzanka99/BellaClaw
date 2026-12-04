@@ -43,6 +43,12 @@ export class ApiClient {
     return this.#signedIn("POST", path, body, schema);
   }
 
+  // PUTs body to path in the session. fetch has no timeout of its own, so a model change the
+  // assistant verifies for minutes waits for the gateway's answer, which comes within its 250 s
+  putSignedIn<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<TApiResult<T>> {
+    return this.#signedIn("PUT", path, body, schema);
+  }
+
   async #signedIn<T>(
     method: string,
     path: string,

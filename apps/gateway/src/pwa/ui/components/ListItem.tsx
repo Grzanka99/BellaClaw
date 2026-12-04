@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx/dom */
+import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { Icon } from "./Icon";
 
@@ -43,15 +44,26 @@ export function ListItem(props: TListItemProps) {
   );
 }
 
-type TSettingsRowProps = { title: string; subtitle: string; icon: string; onClick: () => void };
+type TSettingsRowProps = {
+  title: string;
+  subtitle: string;
+  icon?: string;
+  onClick: () => void;
+};
 
-// A tappable settings row: leading icon, title, subtitle and a chevron
+// A tappable settings row: optional leading icon, title, subtitle and a chevron
 export function SettingsRow({ title, subtitle, icon, onClick }: TSettingsRowProps) {
+  let leading: TOption<Child>;
+
+  if (icon !== undefined) {
+    leading = <Icon name={icon} />;
+  }
+
   return (
     <ListItem
       headline={title}
       supporting={subtitle}
-      leading={<Icon name={icon} />}
+      leading={leading}
       trailing={<Icon name="chevron_right" />}
       onClick={onClick}
     />

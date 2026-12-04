@@ -3,10 +3,16 @@ import type { AccountRepository } from "../../data/AccountRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
 import type { TAccountError } from "../../model/Account";
-import type { EThemeMode } from "../../model/Settings";
+import { EModelRole, modelName } from "../../model/Models";
+import { type EThemeMode, mapLoadable, type TLoadable } from "../../model/Settings";
+
+// the provider and the Main role's model name
+export type TModelsSummary = { provider: string; mainModel: string };
 
 // serverUrl: the page's own origin, which is the server
 export type TSettingsUiState = {
+  models: TLoadable<TModelsSummary>;
+  personalityInChats: TLoadable<boolean>;
   themeMode: EThemeMode;
   username: string;
   serverUrl: string;
@@ -16,7 +22,7 @@ export type TSettingsUiState = {
 
 type TSignOut = { isRunning: boolean; error: TOption<TAccountError> };
 
-// Settings: the theme row and the account.
+// Settings: summaries of the models and the personality, the theme row and the account.
 export class SettingsState {
   readonly #accounts: AccountRepository;
   readonly #signOut = new MutableState<TSignOut>({ isRunning: false, error: undefined });
@@ -25,6 +31,20 @@ export class SettingsState {
   constructor(settings: SettingsRepository, accounts: AccountRepository) {
     this.#accounts = accounts;
     this.uiState = derived([settings.settings, accounts.session, this.#signOut], () => ({
+      models: mapLoadable(settings.settings.value.models, (models) => {
+        let mainModel = "";
+        const main = models.roles[EModelRole.Main];
+
+        if (main !== undefined) {
+          mainModel = modelName(models, main.model);
+        }
+
+        return { provider: models.providerId, mainModel };
+      }),
+      personalityInChats: mapLoadable(
+        settings.settings.value.personality,
+        (personality) => personality.useInChats,
+      ),
       themeMode: settings.settings.value.theme.mode,
       username: accounts.session.value?.username ?? "",
       serverUrl: accounts.origin,

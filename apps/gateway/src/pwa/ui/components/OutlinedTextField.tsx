@@ -13,6 +13,12 @@ type TOutlinedTextFieldProps = {
   autocomplete?: string;
   name?: string;
   readOnly?: boolean;
+  // a multi-line field of at least this many lines, which grows with its text
+  minLines?: number;
+  // shown in the empty field once it is focused
+  placeholder?: string;
+  // shown under the field when there is no error
+  supporting?: string;
 };
 
 // Material's outlined text field: the label sits inside while the field is empty and unfocused,
@@ -34,6 +40,47 @@ export function OutlinedTextField(props: TOutlinedTextFieldProps) {
       <p class="text-field-supporting" id={describedBy}>
         {props.error}
       </p>
+    );
+  } else if (props.supporting !== undefined) {
+    describedBy = `${id}-supporting`;
+    supporting = (
+      <p class="text-field-supporting help" id={describedBy}>
+        {props.supporting}
+      </p>
+    );
+  }
+
+  const label = (
+    <label class="text-field-label" for={id}>
+      {props.label}
+    </label>
+  );
+
+  if (props.minLines !== undefined) {
+    return (
+      <div class={classes}>
+        <div class="text-field-box">
+          <textarea
+            id={id}
+            class="text-field-input multiline"
+            rows={props.minLines}
+            name={props.name}
+            value={props.value}
+            placeholder={props.placeholder ?? " "}
+            disabled={props.enabled === false}
+            readOnly={props.readOnly === true}
+            aria-invalid={props.error !== undefined}
+            aria-describedby={describedBy}
+            onInput={(event) => {
+              if (event.currentTarget instanceof HTMLTextAreaElement) {
+                props.onValueChange(event.currentTarget.value);
+              }
+            }}
+          />
+          {label}
+        </div>
+        {supporting}
+      </div>
     );
   }
 
@@ -61,9 +108,7 @@ export function OutlinedTextField(props: TOutlinedTextFieldProps) {
             }
           }}
         />
-        <label class="text-field-label" for={id}>
-          {props.label}
-        </label>
+        {label}
       </div>
       {supporting}
     </div>
