@@ -7,16 +7,22 @@ export type TReorder = { order: TTodoItem[]; draggedId: TOption<string>; offset:
 
 const IDLE: TReorder = { order: [], draggedId: undefined, offset: 0 };
 
-// Drag to reorder the rows of a list. While a row is dragged, it takes the place of the furthest
-// row its centre has entered in the direction it moves, so it never swaps back while it moves on,
-// and a drag past either end lands at that end. It stays where the finger holds it. The rows' heights are taken when the
-// drag starts, so the places follow from the order and never from a layout not drawn yet. On
-// release onMove gets the row's new index, if it moved.
+// Drag to reorder the rows of a list. The dragged row's place follows from how far the finger has
+// moved and the rows as they were when the drag started: it has passed a row below once its centre
+// is past that row's top, and a row above once its centre is above that row's bottom. So the same
+// distance always gives the same place, a drag past either end lands at that end, and a finger
+// back where it started moves nothing. The row stays where the finger holds it. On release onMove
+// gets the row's new index, if it moved.
 export class ReorderState {
   readonly state = new MutableState<TReorder>(IDLE);
   readonly #onMove: (itemId: string, toIndex: number) => void;
+  // the rows when the drag started: their order, heights by item id, and tops
+  #items: TTodoItem[] = [];
   #heights: ReadonlyMap<string, number> = new Map();
+  #tops: number[] = [];
   #startIndex = -1;
+  // how far the finger has moved since the drag started
+  #moved = 0;
 
   constructor(onMove: (itemId: string, toIndex: number) => void) {
     this.#onMove = onMove;
@@ -24,59 +30,43 @@ export class ReorderState {
 
   // heights: each row's height, by item id
   start(itemId: string, items: TTodoItem[], heights: ReadonlyMap<string, number>) {
+    this.#items = items;
     this.#heights = heights;
+    this.#tops = this.#topsOf(items);
     this.#startIndex = items.findIndex((item) => item.id === itemId);
+    this.#moved = 0;
     this.state.value = { order: items, draggedId: itemId, offset: 0 };
   }
 
   drag(dy: number) {
-    const { order, draggedId, offset } = this.state.value;
+    const draggedId = this.state.value.draggedId;
+    const dragged = this.#items[this.#startIndex];
 
-    if (draggedId === undefined) {
+    if (draggedId === undefined || dragged === undefined) {
       return;
     }
 
-    const tops = this.#tops(order);
-    const from = order.findIndex((item) => item.id === draggedId);
-    const top = tops[from] ?? 0;
-    const moved = offset + dy;
-    const center = top + moved + (this.#heights.get(draggedId) ?? 0) / 2;
+    this.#moved += dy;
+    const from = this.#startIndex;
+    const top = (this.#tops[from] ?? 0) + this.#moved;
+    const center = top + (this.#heights.get(draggedId) ?? 0) / 2;
     let to = from;
 
-    if (dy > 0) {
-      to = Math.max(
-        from,
-        tops.findLastIndex((itemTop, index) => index > from && center >= itemTop),
-      );
-    } else if (dy < 0) {
-      const above = order.findIndex(
-        (item, index) =>
-          index < from && center < (tops[index] ?? 0) + (this.#heights.get(item.id) ?? 0),
-      );
+    for (const [index, item] of this.#items.entries()) {
+      const itemTop = this.#tops[index] ?? 0;
 
-      if (above !== -1) {
-        to = above;
+      if (index > from && center >= itemTop) {
+        to += 1;
+      } else if (index < from && center < itemTop + (this.#heights.get(item.id) ?? 0)) {
+        to -= 1;
       }
     }
 
-    if (to === from) {
-      this.state.value = { order, draggedId, offset: moved };
-      return;
-    }
-
-    const next = order.filter((item) => item.id !== draggedId);
-    const dragged = order[from];
-
-    if (dragged !== undefined) {
-      next.splice(to, 0, dragged);
-    }
+    const order = this.#items.filter((item) => item !== dragged);
+    order.splice(to, 0, dragged);
 
     // the row stays under the finger at its new place
-    this.state.value = {
-      order: next,
-      draggedId,
-      offset: top + moved - (this.#tops(next)[to] ?? 0),
-    };
+    this.state.value = { order, draggedId, offset: top - (this.#topsOf(order)[to] ?? 0) };
   }
 
   end() {
@@ -96,7 +86,7 @@ export class ReorderState {
   }
 
   // each row's top in order, from the first row's
-  #tops(order: TTodoItem[]): number[] {
+  #topsOf(order: TTodoItem[]): number[] {
     let top = 0;
 
     return order.map((item) => {

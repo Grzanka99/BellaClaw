@@ -2,7 +2,7 @@ import type { TOption } from "@bellaclaw/shared";
 import type { ListsRepository } from "../../data/ListsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
 import type { TAccountError } from "../../model/Account";
-import type { TTodoItem, TTodoList } from "../../model/TodoList";
+import { isUnsaved, type TTodoItem, type TTodoList } from "../../model/TodoList";
 
 // the item itemId being edited and its text so far
 export type TItemEdit = { itemId: string; text: string };
@@ -52,7 +52,8 @@ type TLocal = {
   deletes: number;
 };
 
-// The lists screen, opened on listId; the chips switch to another list.
+// The lists screen, opened on listId; the chips switch to another list. An item added here takes
+// no tick, edit, delete or move until the server's answer gives it an id.
 export class ListsState {
   readonly #lists: ListsRepository;
   readonly #selected: MutableState<string>;
@@ -110,10 +111,18 @@ export class ListsState {
   }
 
   toggle(item: TTodoItem) {
+    if (isUnsaved(item)) {
+      return;
+    }
+
     this.#lists.change({ kind: "setDone", itemId: item.id, done: !item.done });
   }
 
   startEdit(item: TTodoItem) {
+    if (isUnsaved(item)) {
+      return;
+    }
+
     this.commitEdit();
     this.#local.update((it) => ({ ...it, editing: { itemId: item.id, text: item.text } }));
   }
@@ -163,6 +172,10 @@ export class ListsState {
   }
 
   delete(item: TTodoItem) {
+    if (isUnsaved(item)) {
+      return;
+    }
+
     if (this.#local.value.editing?.itemId === item.id) {
       this.#local.update((it) => ({ ...it, editing: undefined }));
     }
@@ -171,6 +184,12 @@ export class ListsState {
   }
 
   move(itemId: string, toIndex: number) {
+    const item = this.uiState.value.list?.items.find((it) => it.id === itemId);
+
+    if (item === undefined || isUnsaved(item)) {
+      return;
+    }
+
     this.#lists.change({ kind: "moveItem", itemId, toIndex });
   }
 

@@ -178,19 +178,34 @@ describe("ListsViewModelTest", () => {
     expect(state.uiState.value.dialog).toBeUndefined();
   });
 
-  test("an item added and ticked before the server answered is sent with its server id", async () => {
+  test("an item takes no change until the server gives it an id; adds go on", async () => {
     const { state, setLists, takeChange } = await opened();
     await waitFor(state.uiState, (it) => it.list !== undefined);
     const added = structuredClone(SHOPPING);
-    added.items.push(["i5", "Butter", false]);
+    added.items.push(["i5", "Butter", false], ["i6", "Jam", false]);
     await setLists([added, PACKING]);
 
     state.onAddDraftChange("Butter");
     state.add();
-    const butter = state.uiState.value.list?.items[3];
-    state.toggle(butter ?? { id: "", text: "", done: false });
+    state.onAddDraftChange("Jam");
+    state.add();
+    const butter = state.uiState.value.list?.items[3] ?? { id: "", text: "", done: false };
+    state.toggle(butter);
+    state.startEdit(butter);
+    state.delete(butter);
+    state.move(butter.id, 0);
 
+    expect(state.uiState.value.list?.items.slice(3).map((item) => item.done)).toEqual([
+      false,
+      false,
+    ]);
+    expect(state.uiState.value.editing).toBeUndefined();
     expect(await takeChange()).toEqual({ op: "add_items", listId: "l1", items: ["Butter"] });
+    expect(await takeChange()).toEqual({ op: "add_items", listId: "l1", items: ["Jam"] });
+    const answered = await waitFor(state.uiState, (it) => it.list?.items[3]?.id === "i5");
+    expect(answered.list?.items.slice(3).map((item) => item.text)).toEqual(["Butter", "Jam"]);
+
+    state.toggle(answered.list?.items[3] ?? butter);
     expect(await takeChange()).toEqual({ op: "update_item", itemId: "i5", done: true });
   });
 

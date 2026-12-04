@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
 import { flushSync, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
-import type { TTodoItem } from "../../model/TodoList";
+import { isUnsaved, type TTodoItem } from "../../model/TodoList";
 import { strings } from "../../strings";
 import { EMPHASIZED } from "../chat/FoldingCard";
 import { Icon } from "../components/Icon";
@@ -32,7 +32,8 @@ export type TListsEvents = {
 
 // An item: its checkbox, its text (a tap edits it in place; Done or leaving the field saves it)
 // and a handle to drag it. A swipe either way deletes it. The dragged row is drawn dragOffset off
-// its place, above the others; the drag follows the pointer anywhere on the page
+// its place, above the others; the drag follows the pointer anywhere on the page. An item the
+// server has not answered yet takes no tick, swipe or drag
 export function ItemRow({
   item,
   edit,
@@ -104,6 +105,8 @@ export function ItemRow({
       },
     ).onfinish = () => events.onDelete(item);
   };
+
+  const unsaved = isUnsaved(item);
 
   const startDrag = (event: PointerEvent) => {
     const pointerId = event.pointerId;
@@ -186,7 +189,7 @@ export function ItemRow({
         ref={row}
         class="list-row"
         onPointerDown={(event: PointerEvent) => {
-          if (edit === undefined && !isDragged && swipe.current === undefined) {
+          if (edit === undefined && !isDragged && !unsaved && swipe.current === undefined) {
             swipe.swiped = false;
             swipe.current = {
               pointerId: event.pointerId,
@@ -253,6 +256,7 @@ export function ItemRow({
           class="checkbox"
           type="checkbox"
           checked={item.done}
+          disabled={unsaved}
           aria-label={item.text}
           onChange={() => events.onToggle(item)}
         />
@@ -264,7 +268,10 @@ export function ItemRow({
           title={strings.list_reorder}
           onPointerDown={(event: PointerEvent) => {
             event.stopPropagation();
-            startDrag(event);
+
+            if (!unsaved) {
+              startDrag(event);
+            }
           }}
         >
           <Icon name="drag_handle" />

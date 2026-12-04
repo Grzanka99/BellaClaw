@@ -4,6 +4,14 @@ const FINISHED_KEPT_MS = 3_600_000;
 
 export type TTodoItem = { id: string; text: string; done: boolean };
 
+// the id of an item added in the app until the server's answer gives it one
+export const UNSAVED_ID_PREFIX = "pending-";
+
+// added in the app and not answered yet: it has no server id, so it takes no change
+export function isUnsaved(item: TTodoItem): boolean {
+  return item.id.startsWith(UNSAVED_ID_PREFIX);
+}
+
 // A to-do list of the account, its items in order. endsAt is when it ends (epoch ms), undefined for
 // never; updatedAt is its last change, an item's included
 export type TTodoList = {
