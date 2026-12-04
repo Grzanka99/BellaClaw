@@ -150,12 +150,15 @@ export class FactDistiller {
     // NOTE: on the account's lane, behind the drains of the account's turns. Both transcripts are
     // drained to their ends before Memory joins their checkpoints, the address's with the
     // address's settings, which Settings moves only after Memory and Conversation. A failed drain
-    // fails the handler, so the move waits for its retry
+    // fails the handler, so the move waits for its retry. The retries span hours, as a dead move
+    // would leave the link migrating
     bus.subscribe({
       consumer: "memory",
       type: EEventType.IdentityLinkSettled,
       mode: ESubscriptionMode.Durable,
-      backoffMs: [1_000, 5_000, 30_000],
+      backoffMs: [
+        1_000, 5_000, 30_000, 120_000, 600_000, 1_800_000, 3_600_000, 3_600_000, 3_600_000,
+      ],
       handler: async (event, ctx) => {
         const { owner, chatKey, conversationKey, ownerKey } = event.payload;
 

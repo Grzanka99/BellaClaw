@@ -185,12 +185,15 @@ export class MessageHandler {
     });
     // NOTE: Conversation's move follows Memory's, on the Bella conversation's lane, so a message of
     // the address forwarded there is stored before or after the move, never across it. A failed
-    // fusion fails the handler, so the move waits for its retry
+    // fusion fails the handler, so the move waits for its retry. The retries span hours, as a
+    // dead move would leave the link migrating
     bus.subscribe({
       consumer: "conversation",
       type: EEventType.IdentityLinkMoved,
       mode: ESubscriptionMode.Durable,
-      backoffMs: [1_000, 5_000, 30_000],
+      backoffMs: [
+        1_000, 5_000, 30_000, 120_000, 600_000, 1_800_000, 3_600_000, 3_600_000, 3_600_000,
+      ],
       handler: async (event, ctx) => {
         if (event.payload.owner === EIdentityLinkOwner.Memory) {
           await this.moveToBella(event, ctx);

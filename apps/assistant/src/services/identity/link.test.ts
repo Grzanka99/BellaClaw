@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,7 @@ import {
   ECronJobType,
   EEventType,
   EMBEDDING_DIMENSIONS,
+  eventDeliveriesTable,
   eventsTable,
   factDistillationStateTable,
   factsTable,
@@ -465,6 +466,44 @@ describe("linking an address to an account", () => {
     expect((await IdentityService.instance.resolve("signal:+900"))?.conversationKey).toBe(
       "bella:acct-9",
     );
+  });
+
+  test("the model down for minutes during a link: Memory's and Conversation's moves retry until it is back, and the link becomes active", async () => {
+    await seedChat("signal:+940", "outage");
+    // a summary on both sides, so Conversation's move fuses them
+    await summarize("bella:acct-14", "account summary", 0);
+    const fusions = stubFusion(6);
+    let failedDrains = 0;
+    await setupOwners(async (conversationKey) => {
+      if (conversationKey === "signal:+940" && failedDrains < 6) {
+        failedDrains += 1;
+        return false;
+      }
+      return true;
+    });
+    // every retry of the backoff runs at once
+    const sleep = spyOn(Bun, "sleep").mockResolvedValue(undefined);
+
+    try {
+      await EventBus.instance.start();
+      await requestLink("acct-14", "+940");
+      await EventBus.instance.idle();
+    } finally {
+      sleep.mockRestore();
+    }
+
+    expect(failedDrains).toBe(6);
+    expect(fusions).toHaveLength(7);
+    expect(await database().select().from(identityLinksTable)).toMatchObject([
+      { address: "+940", accountId: "acct-14", state: EIdentityLinkState.Active },
+    ]);
+    expect(await rowsUnder("signal:+940")).toEqual([]);
+    expect(
+      await database()
+        .select()
+        .from(eventDeliveriesTable)
+        .where(eq(eventDeliveriesTable.status, "dead")),
+    ).toEqual([]);
   });
 
   test("an address with no transcript rows: the link completes, and the Bella conversation is listed with no change", async () => {
