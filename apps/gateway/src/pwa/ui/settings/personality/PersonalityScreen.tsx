@@ -92,7 +92,7 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
           type="checkbox"
           role="switch"
           checked={ui.useInChats}
-          aria-checked={ui.useInChats}
+          aria-checked={String(ui.useInChats)}
           disabled={!enabled}
           onChange={(event: Event) => {
             if (event.currentTarget instanceof HTMLInputElement) {
