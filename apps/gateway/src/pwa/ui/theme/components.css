@@ -553,7 +553,6 @@ svg.icon.small {
   margin: 22px auto 14px;
   border-radius: 2px;
   background: var(--on-surface-variant);
-  opacity: 0.4;
 }
 
 .sheet-steps {

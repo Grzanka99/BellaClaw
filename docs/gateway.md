@@ -260,14 +260,17 @@ Live stream, while the app is in the foreground:
   confidential reply (provider sign-in instructions, a connector sign-in link) to a message sent from
   the app, sent to app sessions' streams only. The app shows a `reply` once in its conversation as a
   message that is not in history: it is never stored or pushed, and is gone after a reload. It
-  reaches only a stream open when it is ready; the user asks again for one that was missed. A
-  comment line every 25 seconds keeps an idle stream open. After a `changed` the app fetches
+  reaches only a stream open when it is ready; the user asks again for one that was missed.
+  `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
+  fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
+  again. A comment line every 25 seconds keeps an idle stream open. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
   new password, expiry) the stream closes at its next event or keep-alive. An account holds four
   streams at most: a fifth ends its oldest.
 - The stream opens with `check`, so the app compares revisions for whatever changed while it was
-  away. Nothing replays. Within one conversation the events come in the order they happened: a
-  `changed` after typing goes off already includes the reply.
+  away. During a running turn `check` is followed by `typing` and the latest state of each of the
+  turn's tool calls so far; nothing else replays. Within one conversation the live events come in
+  the order they happened: a `changed` after typing goes off already includes the reply.
 - The gateway holds one stream from the assistant for every account (`GET /internal/stream`,
   lines of JSON with the account id). When it drops, the gateway sends `check` to every open
   stream, connects again after 2 seconds, and sends `check` again once it is back.
@@ -394,9 +397,11 @@ Reload, which lets the new worker take over and loads the page again.
 
 Sign-out unsubscribes the browser from push and closes its notifications, clears the page's
 `localStorage` and the worker's caches itself too, for a browser that ignores `Clear-Site-Data`,
-then loads the page again. The PWA keeps only the theme mode, whether the install offers were
-dismissed and whether the notification ask was in `localStorage`; nothing about the account or its
-chats.
+then loads the page again. A session the server ends (a 401) does the same, except while a login
+link waits: then the site data is cleared and the page stays, for the link's signed-out step. A 401
+on a signed-out page's first `/api/me` only shows sign-in. The PWA keeps only the
+theme mode and whether the install offers and the notification ask were dismissed in
+`localStorage`; nothing about the account or its chats.
 
 ### Notifications
 
@@ -416,6 +421,7 @@ worker shows every push, which Safari requires.
   the Add to Home Screen steps instead.
 - Every session start with the permission granted registers the subscription again, as the
   Android app does its FCM token; a subscription made with another VAPID key is replaced first.
+
 The account's models and personality live in memory only: read from `/api/model` and
 `/api/personality` when a session starts, and dropped when it ends.
 

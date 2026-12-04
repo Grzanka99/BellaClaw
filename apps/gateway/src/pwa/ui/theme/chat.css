@@ -69,7 +69,6 @@
   flex-direction: column;
   gap: 12px;
   min-height: 100%;
-  justify-content: flex-end;
   padding: calc(12px + var(--chat-header-height)) calc(16px + env(safe-area-inset-right))
     calc(12px + var(--chat-composer-height)) calc(16px + env(safe-area-inset-left));
 }
