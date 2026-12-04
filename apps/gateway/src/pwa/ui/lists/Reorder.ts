@@ -7,8 +7,9 @@ export type TReorder = { order: TTodoItem[]; draggedId: TOption<string>; offset:
 
 const IDLE: TReorder = { order: [], draggedId: undefined, offset: 0 };
 
-// Drag to reorder the rows of a list. While a row is dragged, it changes places with a row once
-// its centre enters that row, kept where the finger holds it. The rows' heights are taken when the
+// Drag to reorder the rows of a list. While a row is dragged, it takes the place of the furthest
+// row its centre has entered in the direction it moves, so it never swaps back while it moves on,
+// and a drag past either end lands at that end. It stays where the finger holds it. The rows' heights are taken when the
 // drag starts, so the places follow from the order and never from a layout not drawn yet. On
 // release onMove gets the row's new index, if it moved.
 export class ReorderState {
@@ -40,17 +41,25 @@ export class ReorderState {
     const top = tops[from] ?? 0;
     const moved = offset + dy;
     const center = top + moved + (this.#heights.get(draggedId) ?? 0) / 2;
-    const to = order.findIndex((item, index) => {
-      const itemTop = tops[index] ?? 0;
+    let to = from;
 
-      return (
-        item.id !== draggedId &&
-        center >= itemTop &&
-        center < itemTop + (this.#heights.get(item.id) ?? 0)
+    if (dy > 0) {
+      to = Math.max(
+        from,
+        tops.findLastIndex((itemTop, index) => index > from && center >= itemTop),
       );
-    });
+    } else if (dy < 0) {
+      const above = order.findIndex(
+        (item, index) =>
+          index < from && center < (tops[index] ?? 0) + (this.#heights.get(item.id) ?? 0),
+      );
 
-    if (to === -1) {
+      if (above !== -1) {
+        to = above;
+      }
+    }
+
+    if (to === from) {
       this.state.value = { order, draggedId, offset: moved };
       return;
     }

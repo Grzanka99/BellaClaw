@@ -157,19 +157,25 @@
   cursor: grabbing;
 }
 
-/* Material's checkbox: an 18 box in a 48 target, the tick drawn as two borders */
+/* Material's checkbox: an 18 box drawn in its 48 target, the tick drawn as two borders */
 .checkbox {
   appearance: none;
   position: relative;
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 15px;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+
+.checkbox::before {
+  content: "";
+  position: absolute;
+  inset: 15px;
   border: 2px solid var(--on-surface-variant);
   border-radius: 2px;
 }
 
-.checkbox:checked {
+.checkbox:checked::before {
   border-color: var(--primary);
   background: var(--primary);
 }
@@ -177,8 +183,8 @@
 .checkbox:checked::after {
   content: "";
   position: absolute;
-  left: 4px;
-  top: 0;
+  left: 21px;
+  top: 17px;
   width: 5px;
   height: 10px;
   border: solid var(--on-primary);

@@ -37,7 +37,9 @@ type TListsState = {
 // read again whenever refresh is called: the live stream's `check` and `lists` events. A change
 // from the app shows at once on top of the lists read, and is sent one request at a time (reads
 // too), so changes reach the server in order and an older answer never lands after a newer one. A
-// refused or failed change is dropped, sets error, and the lists are read again. A finished list
+// refused or failed change is dropped, sets error, and the lists are read again. An item added
+// here has a temporary id until the server answers; a change queued on it meanwhile is sent with
+// the id the server gave it. A finished list
 // swiped away is hidden until its next change, for as long as the page lives. now ticks the time
 // the lists are shown at, so ended lists leave on time.
 export class ListsRepository {
@@ -99,8 +101,9 @@ export class ListsRepository {
     this.#requests = this.#requests.then(() => this.#read());
   }
 
-  // shows change at once and sends it
-  change(change: TListChange) {
+  // shows change at once and sends it; settles once the server answered and, on a refusal, the
+  // lists were read again
+  change(change: TListChange): Promise<void> {
     this.#nextPendingId += 1;
     const pending: TPending = { id: this.#nextPendingId, change, at: Date.now() };
     const generation = this.#state.value.generation;
@@ -110,9 +113,11 @@ export class ListsRepository {
       error: undefined,
     }));
     this.#requests = this.#requests.then(async () => {
+      // the change as queued now: an item added since has its server id
+      const queued = this.#state.value.pending.find((it) => it.id === pending.id)?.change ?? change;
       const result = await this.#api.postSignedIn(
         "/api/lists/changes",
-        { operations: [operationOf(change)] },
+        { operations: [operationOf(queued)] },
         SListsBody,
       );
       const current = this.#state.value;
@@ -121,16 +126,36 @@ export class ListsRepository {
         return;
       }
 
-      const rest = current.pending.filter((it) => it !== pending);
+      let rest = current.pending.filter((it) => it.id !== pending.id);
 
       if (result.kind === "success") {
-        this.#state.value = { ...current, server: toLists(result.value), pending: rest };
+        const server = toLists(result.value);
+
+        // the server appends an added item, so the list's last item is it
+        if (queued.kind === "addItem") {
+          const added = server.find((list) => list.id === queued.listId)?.items.at(-1);
+          const temporaryId = `pending-${pending.id}`;
+
+          if (added !== undefined) {
+            rest = rest.map((it) => {
+              if ("itemId" in it.change && it.change.itemId === temporaryId) {
+                return { ...it, change: { ...it.change, itemId: added.id } };
+              }
+
+              return it;
+            });
+          }
+        }
+
+        this.#state.value = { ...current, server, pending: rest };
         return;
       }
 
       this.#state.value = { ...current, pending: rest, error: failureOf(result) };
       await this.#read();
     });
+
+    return this.#requests;
   }
 
   // hides the finished list until it changes again

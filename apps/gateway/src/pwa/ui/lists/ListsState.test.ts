@@ -36,7 +36,7 @@ async function opened(listId = "l1", lists: TListRows[] = [SHOPPING, PACKING]) {
   const ada = await registerApp(pwa.gateway.sendApp, pwa.gateway.store, "ada");
   cleanups.push(await pwa.gateway.startFollowing());
   const changes: TListOperation[] = [];
-  const refusals: { status: 404; error: string }[] = [];
+  const refusals: { status: 403 | 404; error: string }[] = [];
   pwa.gateway.assistant.internalApi.updateLists = async (_accountId, update) => {
     changes.push(...update.operations);
 
@@ -176,6 +176,41 @@ describe("ListsViewModelTest", () => {
     state.confirmRename();
     expect(await takeChange()).toEqual({ op: "rename_list", listId: "l1", name: "Groceries" });
     expect(state.uiState.value.dialog).toBeUndefined();
+  });
+
+  test("an item added and ticked before the server answered is sent with its server id", async () => {
+    const { state, setLists, takeChange } = await opened();
+    await waitFor(state.uiState, (it) => it.list !== undefined);
+    const added = structuredClone(SHOPPING);
+    added.items.push(["i5", "Butter", false]);
+    await setLists([added, PACKING]);
+
+    state.onAddDraftChange("Butter");
+    state.add();
+    const butter = state.uiState.value.list?.items[3];
+    state.toggle(butter ?? { id: "", text: "", done: false });
+
+    expect(await takeChange()).toEqual({ op: "add_items", listId: "l1", items: ["Butter"] });
+    expect(await takeChange()).toEqual({ op: "update_item", itemId: "i5", done: true });
+  });
+
+  test("a refused delete of the last list keeps the screen and says why", async () => {
+    const { state, refusals, takeChange } = await opened("l1", [SHOPPING]);
+    await waitFor(state.uiState, (it) => it.list !== undefined);
+    refusals.push({ status: 403, error: "Only the list's owner can delete it" });
+
+    state.openDelete();
+    state.confirmDelete();
+
+    expect(state.uiState.value.isGone).toBe(false);
+    expect(await takeChange()).toEqual({ op: "delete_list", listId: "l1" });
+    const refused = await waitFor(state.uiState, (it) => it.list !== undefined);
+    expect(refused.error).toEqual({
+      kind: "server",
+      status: 403,
+      message: "Only the list's owner can delete it",
+    });
+    expect(refused.isGone).toBe(false);
   });
 
   test("deleting the last list closes the screen", async () => {

@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
-import { useEffect, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
+import { flushSync, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import type { TTodoItem } from "../../model/TodoList";
 import { strings } from "../../strings";
 import { EMPHASIZED } from "../chat/FoldingCard";
@@ -80,7 +80,6 @@ export function ItemRow({
     const element = row.current;
     swipe.current = undefined;
     swipe.isSwiping = false;
-    slot.current?.classList.remove("swiping");
 
     if (element === null) {
       return;
@@ -161,7 +160,15 @@ export function ItemRow({
   }
 
   let text = (
-    <button class={textClasses} type="button" onClick={() => events.onStartEdit(item)}>
+    <button
+      class={textClasses}
+      type="button"
+      onClick={() => {
+        // the editor is drawn and focused in the tap's own handler, else iPhone shows no keyboard
+        flushSync(() => events.onStartEdit(item));
+        slot.current?.querySelector<HTMLInputElement>(".list-row-edit")?.focus();
+      }}
+    >
       {item.text}
     </button>
   );
@@ -207,7 +214,6 @@ export function ItemRow({
             swipe.isSwiping = true;
             swipe.swiped = true;
             element.setPointerCapture(event.pointerId);
-            slot.current?.classList.add("swiping");
           }
 
           if (swipe.isSwiping) {
@@ -305,17 +311,10 @@ export function AddRow({
   );
 }
 
-// the item's text being edited, focused when it opens; leaving it saves like Done
+// the item's text being edited; leaving it saves like Done
 function EditField({ text, events }: { text: string; events: TListsEvents }) {
-  const field = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    field.current?.focus();
-  }, []);
-
   return (
     <input
-      ref={field}
       class="list-text-field list-row-edit body-large"
       type="text"
       value={text}

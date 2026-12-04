@@ -14,9 +14,10 @@ export enum EListDialog {
 }
 
 // lists: every list shown, for the chips; empty until the lists are read. list: the list on
-// screen, the one picked, else the first. isGone: the lists are read and none is left to show; the
-// screen then closes. addDraft: the new item's text. renameDraft: the name typed in the rename
-// dialog. error: why the last change was not made, until the next change
+// screen, the one picked, else the first. isGone: the lists are read, none is left to show and no
+// delete is waiting for its answer, so a refused one shows why; the screen then closes. addDraft:
+// the new item's text. dialogList: the list the open dialog was opened for. renameDraft: the name
+// typed in the rename dialog. error: why the last change was not made, until the next change
 export type TListsUiState = {
   lists: TTodoList[];
   list: TOption<TTodoList>;
@@ -24,6 +25,7 @@ export type TListsUiState = {
   addDraft: string;
   editing: TOption<TItemEdit>;
   dialog: TOption<EListDialog>;
+  dialogList: TOption<TTodoList>;
   renameDraft: string;
   error: TOption<TAccountError>;
 };
@@ -35,16 +37,19 @@ const EMPTY: TListsUiState = {
   addDraft: "",
   editing: undefined,
   dialog: undefined,
+  dialogList: undefined,
   renameDraft: "",
   error: undefined,
 };
 
-// the item being edited, the open dialog and the list it was opened for, and the rename draft
+// the item being edited, the open dialog and the list it was opened for, the rename draft, and
+// how many list deletes wait for their answer
 type TLocal = {
   editing: TOption<TItemEdit>;
   dialog: TOption<EListDialog>;
   dialogListId: TOption<string>;
   renameDraft: string;
+  deletes: number;
 };
 
 // The lists screen, opened on listId; the chips switch to another list.
@@ -57,6 +62,7 @@ export class ListsState {
     dialog: undefined,
     dialogListId: undefined,
     renameDraft: "",
+    deletes: 0,
   });
   readonly uiState: TState<TListsUiState>;
 
@@ -75,20 +81,22 @@ export class ListsState {
 
         const local = this.#local.value;
         const list = shown.find((it) => it.id === this.#selected.value) ?? shown[0];
+        // a dialog closes once its list is gone, so it never acts on another one
+        const dialogList = shown.find((it) => it.id === local.dialogListId);
         let dialog: TOption<EListDialog>;
 
-        // a dialog closes once its list is gone, so it never acts on another one
-        if (shown.some((it) => it.id === local.dialogListId)) {
+        if (dialogList !== undefined) {
           dialog = local.dialog;
         }
 
         return {
           lists: shown,
           list,
-          isGone: list === undefined,
+          isGone: list === undefined && local.deletes === 0,
           addDraft: this.#addDraft.value,
           editing: local.editing,
           dialog,
+          dialogList,
           renameDraft: local.renameDraft,
           error: lists.error.value,
         };
@@ -217,7 +225,10 @@ export class ListsState {
     const listId = this.#local.value.dialogListId;
 
     if (listId !== undefined) {
-      this.#lists.change({ kind: "deleteList", listId });
+      this.#local.update((it) => ({ ...it, deletes: it.deletes + 1 }));
+      void this.#lists.change({ kind: "deleteList", listId }).then(() => {
+        this.#local.update((it) => ({ ...it, deletes: it.deletes - 1 }));
+      });
     }
 
     this.dismissDialog();

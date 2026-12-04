@@ -348,7 +348,7 @@ function ListDialog({ ui, events }: { ui: TListsUiState; events: TListsEvents })
   );
 
   if (ui.dialog === EListDialog.Delete) {
-    title = strings.list_delete_title(ui.list?.name ?? "");
+    title = strings.list_delete_title(ui.dialogList?.name ?? "");
     body = <p class="body-medium muted">{strings.list_delete_text}</p>;
     confirm = <TextButton text={strings.list_delete} onClick={events.onConfirmDelete} />;
   }
