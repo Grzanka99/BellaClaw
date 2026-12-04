@@ -45,10 +45,10 @@ function start(conversationKey: string) {
   );
 }
 
-function cancel(conversationKey: string) {
+function cancel(conversationKey: string, notice = false) {
   return testEventRequester.request(
     EEventType.ResearchCancelRequested,
-    { ownerKey: conversationKey, conversationKey },
+    { ownerKey: conversationKey, conversationKey, notice },
     {
       outcome: EEventType.ResearchChanged,
       step: undefined,
@@ -105,6 +105,7 @@ describe("ResearchService", () => {
         tool: "web_search",
         label: "Web search",
         detail: "heat pumps",
+        result: undefined,
         state: "started",
         startedAt: 1,
         durationMs: undefined,
@@ -114,6 +115,7 @@ describe("ResearchService", () => {
         tool: "web_search",
         label: "Web search",
         detail: "heat pumps",
+        result: "8 results",
         state: "completed",
         startedAt: 1,
         durationMs: 5,
@@ -135,6 +137,7 @@ describe("ResearchService", () => {
         tool: "web_search",
         label: "Web search",
         detail: "heat pumps",
+        result: "8 results",
         state: "completed",
         startedAt: 1,
         durationMs: 5,
@@ -215,6 +218,23 @@ describe("ResearchService", () => {
     expect(signal?.aborted).toBe(true);
     expect((await runsOf(chatId))[0]?.state).toBe(EResearchState.Cancelled);
     expect(await eventsOf(EEventType.NoticeReady)).toEqual([]);
+    expect(await eventsOf(EEventType.DeliveryReady)).toEqual([]);
+  });
+
+  test("a cancel from the app's pill also posts the cancel notice to the chat", async () => {
+    const { promise, resolve } = Promise.withResolvers<TAgentRunResult>();
+    runResearch.mockImplementation(() => promise);
+
+    await start(chatId);
+    await cancel(chatId, true);
+    resolve(result("A partial answer."));
+    await EventBus.instance.idle();
+
+    expect((await runsOf(chatId))[0]?.state).toBe(EResearchState.Cancelled);
+    const notices = await eventsOf(EEventType.NoticeReady);
+    expect(notices.map((event) => [event.key, event.payload])).toEqual([
+      [chatId, { chatId, text: "The research on heat pumps was cancelled." }],
+    ]);
     expect(await eventsOf(EEventType.DeliveryReady)).toEqual([]);
   });
 

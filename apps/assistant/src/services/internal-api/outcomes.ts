@@ -17,7 +17,8 @@ type TOutcomeType =
   | EEventType.ConversationDeleted
   | EEventType.AppDeviceRegistered
   | EEventType.AppDeviceUnregistered
-  | EEventType.ListsChanged;
+  | EEventType.ListsChanged
+  | EEventType.ResearchChanged;
 
 const OUTCOME_TYPES: TOutcomeType[] = [
   EEventType.SettingsChanged,
@@ -28,6 +29,7 @@ const OUTCOME_TYPES: TOutcomeType[] = [
   EEventType.AppDeviceRegistered,
   EEventType.AppDeviceUnregistered,
   EEventType.ListsChanged,
+  EEventType.ResearchChanged,
 ];
 
 // a command waiting for its outcome: settled by its outcome type or by command.rejected

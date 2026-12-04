@@ -117,9 +117,10 @@ bus.subscribe({
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
-- `internal-api` → `settings`, `conversation`, `identity`, `app`, `lists`. An HTTP request is on no lane: it publishes the
+- `internal-api` → `settings`, `conversation`, `identity`, `app`, `lists`, `research`. An HTTP request is on no lane: it publishes the
   command (a settings update, a message delete, a plain chat's create or delete, a link, a
-  device's register or unregister, a list change on the owner's lane) and awaits the outcome
+  device's register or unregister, a list change on the owner's lane, a research cancel on the
+  Bella conversation's lane) and awaits the outcome
   through live subscriptions. An app send publishes
   `message.received` (channel `app`, the client's message id as the dedupe key) and waits for
   nothing. Its stream (`/internal/stream`) forwards what `AppStream.listen` hears.
@@ -210,6 +211,8 @@ The live consumer `app-stream` turns `conversation.changed`, `conversation.delet
 account's conversations into nudges, deletes and typing for the gateway's one stream, tagged with the account id.
 It turns `lists.changed` of an account's owner key into `lists`, which names no conversation: the
 app reads the account's lists again, as it does on every connect.
+It turns `research.changed` of an account's owner key into `research`: the app reads
+`GET /api/research` again, which the gateway answers from `findLatestResearch`.
 It turns `contacts.changed` of an account's owner key, and `identity.link.moved` by Contacts, into
 `contacts`: the app reads `GET /api/mentions` again, which the internal API answers from
 `ContactsService.list`.
@@ -265,6 +268,10 @@ to an account's Bella conversation lane and stores an app-channel display row wi
 (name, total) that history carries, sent to no channel and never replayed. Each person who can
 access the list gets one `list.finished` with their key; an address gets none. The operation and
 snapshot schemas and the codes live in `@bellaclaw/shared`, which the gateway validates the app's changes with.
+
+Research owns `research_runs`: `research.cancel.requested` answers `research.changed`, or
+`command.rejected` with `research-not-running`; its `notice` (true only from the app's pill) adds
+`The research on <topic> was cancelled.` to the chat in the same commit.
 
 Connectors owns an owner's added MCP and UTCP servers: its durable consumer `connectors` answers
 `connector.add.requested`, `connector.update.requested`, `connector.remove.requested` and

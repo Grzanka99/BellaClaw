@@ -22,6 +22,7 @@ import {
   type TGatewayMedia,
   type TGatewayMentions,
   type TGatewayMessageDeleted,
+  type TGatewayResearchCancelled,
   type TOption,
 } from "@bellaclaw/shared";
 import { AppChannel, imageTypeOf } from "../app";
@@ -31,6 +32,7 @@ import { CommandRejectedError, EventBus } from "../events";
 import type { TModelChoice } from "../events/catalog";
 import type { TAccountKeys } from "../identity";
 import { EMessagePlatform, SUPPORTED_IMAGE_TYPES } from "../messaging/types";
+import { EResearchErrorCode } from "../research/types";
 import { COMMAND_TIMEOUT_MS, DELETE_TIMEOUT_MS, requestOutcome } from "./outcomes";
 import { checkModelChoice } from "./settings-routes";
 import { describeIssues, errorResponse, systemTrace } from "./shared";
@@ -413,4 +415,32 @@ export async function handleMentions(account: TAccountKeys): Promise<Response> {
   };
 
   return Response.json(body);
+}
+
+// cancels the running research run of the account's Bella conversation, on that chat's lane, with a
+// notice in the chat: the app's pill says nothing there. 409 when none is running
+export async function handleResearchCancel(account: TAccountKeys): Promise<Response> {
+  try {
+    const body: TGatewayResearchCancelled = await requestOutcome(
+      systemTrace(account.conversationKey),
+      account.conversationKey,
+      EEventType.ResearchCancelRequested,
+      { ownerKey: account.ownerKey, conversationKey: account.conversationKey, notice: true },
+      EEventType.ResearchChanged,
+      ({ runId }) => ({ runId }),
+      COMMAND_TIMEOUT_MS,
+      "Cancelling the research timed out",
+    );
+
+    return Response.json(body);
+  } catch (error) {
+    if (
+      error instanceof CommandRejectedError &&
+      error.errorCode === EResearchErrorCode.NotRunning
+    ) {
+      return errorResponse(error.message, 409, error.errorCode);
+    }
+
+    throw error;
+  }
 }

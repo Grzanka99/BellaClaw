@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.chrisbanes.haze.HazeInput
@@ -47,11 +53,18 @@ fun ChatScreen(
     onDictate: () -> Unit,
     onOpenList: (String) -> Unit,
     onDismissList: (TodoList) -> Unit,
+    onToggleResearch: () -> Unit,
+    onCancelResearch: () -> Unit,
+    onDismissResearch: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isBellaClaw = state.kind == ChatKind.BELLACLAW
     // The conversation scrolls under the bars: BellaClaw's bar is frosted glass, its list pill and the composer float.
     val hazeState = rememberHazeState()
+    // The message the Done research pill was tapped to show, until the list scrolled to it.
+    var jumpTo by remember { mutableStateOf<String?>(null) }
+    // The open research card keeps above the composer.
+    var composerHeight by remember { mutableIntStateOf(0) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -61,6 +74,16 @@ fun ChatScreen(
                         BellaClawTopBar(isStreamOpen = state.isStreamOpen, onBack = onBack)
                     }
                     ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
+                    ResearchPill(
+                        pill = state.research,
+                        isOpen = state.isResearchOpen,
+                        hazeState = hazeState,
+                        onToggle = onToggleResearch,
+                        onCancel = onCancelResearch,
+                        onDismiss = onDismissResearch,
+                        onOpenAnswer = { jumpTo = it },
+                        bottomCover = { composerHeight },
+                    )
                 }
             } else {
                 PlainChatTopBar(
@@ -91,7 +114,7 @@ fun ChatScreen(
                 dictation = dictation,
                 onDictate = onDictate,
                 hazeState = hazeState,
-                modifier = Modifier.navigationBarsPadding().imePadding(),
+                modifier = Modifier.onSizeChanged { composerHeight = it.height }.navigationBarsPadding().imePadding(),
             )
         },
     ) { padding ->
@@ -103,6 +126,8 @@ fun ChatScreen(
             imageLoader = imageLoader,
             onOpenImage = onOpenImage,
             mentions = state.mentions,
+            jumpTo = jumpTo,
+            onJumped = { jumpTo = null },
             modifier = Modifier.hazeSource(hazeState),
             insets = padding,
         )
@@ -165,6 +190,9 @@ private fun BellaClawChatPreview() {
             onDictate = {},
             onOpenList = {},
             onDismissList = {},
+            onToggleResearch = {},
+            onCancelResearch = {},
+            onDismissResearch = {},
         )
     }
 }
@@ -204,6 +232,9 @@ private fun PlainChatPreview() {
             onDictate = {},
             onOpenList = {},
             onDismissList = {},
+            onToggleResearch = {},
+            onCancelResearch = {},
+            onDismissResearch = {},
         )
     }
 }

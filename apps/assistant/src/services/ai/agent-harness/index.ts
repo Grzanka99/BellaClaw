@@ -454,6 +454,7 @@ export class AgentHarness {
             tool: event.toolName,
             label: toolLabels.get(event.toolName) ?? event.toolName,
             detail: stepDetail(event.toolName, event.args),
+            result: undefined,
             state: "started",
             startedAt: Date.now(),
             durationMs: undefined,
@@ -474,7 +475,12 @@ export class AgentHarness {
             state = "failed";
           }
 
-          args.onStep?.({ ...step, state, durationMs: Date.now() - step.startedAt });
+          args.onStep?.({
+            ...step,
+            result: stepResult(event.toolName, event.result),
+            state,
+            durationMs: Date.now() - step.startedAt,
+          });
         }
 
         let resultDetails: unknown = event.result;
@@ -1327,6 +1333,30 @@ export function stepDetail(toolName: string, args: unknown): string {
   }
 
   return detail.replace(/\s+/g, " ").trim().slice(0, 120);
+}
+
+// what a step shows of its result: a search's result count, a fetched page's title; undefined for
+// other tools
+export function stepResult(toolName: string, result: unknown): TOption<string> {
+  if (!isRecord(result) || !isRecord(result.details)) {
+    return undefined;
+  }
+
+  if (toolName === "web-fetch" && typeof result.details.title === "string") {
+    return result.details.title;
+  }
+
+  if (toolName !== "web-search" || !Array.isArray(result.details.results)) {
+    return undefined;
+  }
+
+  const count = result.details.results.length;
+
+  if (count === 1) {
+    return "1 result";
+  }
+
+  return `${count} results`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -22,6 +22,24 @@ describe("fetchWeb", () => {
     expect(result.nextStart).toBeUndefined();
   });
 
+  test("returns an HTML page's first title on one line, and none for a page without one", async () => {
+    const titled = await fetchWeb(
+      { url: "https://example.com/titled" },
+      undefined,
+      page(
+        "<head><title> Heat pumps &amp;\n prices </title></head><body><svg><title>Icon</title></svg></body>",
+      ),
+    );
+    const untitled = await fetchWeb(
+      { url: "https://example.com/untitled" },
+      undefined,
+      page("<body><p>No title</p></body>"),
+    );
+
+    expect(titled.title).toBe("Heat pumps & prices");
+    expect(untitled.title).toBeUndefined();
+  });
+
   test("returns a long page in parts the caller reads with start", async () => {
     // the limit counts decoded characters, so each &copy; is one
     const network = page(`<body><p>${"&copy;".repeat(20_000)}${"b".repeat(25_000)}</p></body>`);

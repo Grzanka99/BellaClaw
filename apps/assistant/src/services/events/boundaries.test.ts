@@ -167,7 +167,7 @@ const ALLOWED_WAITS: Record<string, string[]> = {
   // a message held while its address or account is being linked
   authorization: ["identity"],
   // an HTTP request, on no lane: it awaits the outcome through live subscriptions
-  "internal-api": ["settings", "conversation", "identity", "app", "lists"],
+  "internal-api": ["settings", "conversation", "identity", "app", "lists", "research"],
 };
 
 const STATIC_IMPORT =
