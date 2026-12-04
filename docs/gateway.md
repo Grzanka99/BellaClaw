@@ -406,7 +406,7 @@ and switch lists with the chips.
   under the progress, and the lists are read again. `check` and `lists` on the stream read them
   again too.
 - Dragging uses pointer events on the row's handle, which has `touch-action: none`, so the page
-  never scrolls under a drag. No HTML5 drag and drop: it does not work by touch.
+  never scrolls under a drag.
 - The menu and its dialogs are a history entry, so Back closes them first.
 - The screen closes when no list is left to show.
 - Lists live in memory only, like messages.
