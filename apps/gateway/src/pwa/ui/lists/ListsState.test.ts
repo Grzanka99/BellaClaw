@@ -202,7 +202,11 @@ describe("ListsViewModelTest", () => {
     expect(state.uiState.value.editing).toBeUndefined();
     expect(await takeChange()).toEqual({ op: "add_items", listId: "l1", items: ["Butter"] });
     expect(await takeChange()).toEqual({ op: "add_items", listId: "l1", items: ["Jam"] });
-    const answered = await waitFor(state.uiState, (it) => it.list?.items[3]?.id === "i5");
+    // settled: both rows have their server ids and nothing is pending
+    const answered = await waitFor(
+      state.uiState,
+      (it) => it.list?.items.map((item) => item.id).join() === "i1,i2,i3,i5,i6",
+    );
     expect(answered.list?.items.slice(3).map((item) => item.text)).toEqual(["Butter", "Jam"]);
 
     state.toggle(answered.list?.items[3] ?? butter);
