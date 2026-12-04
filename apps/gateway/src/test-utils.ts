@@ -62,7 +62,8 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // presence: every set reportPresence delivered, oldest first; failingPresenceReports: how many
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
 // does without changing rows, except one naming the list id "missing", which answers 404.
-// getMentions answers one contact whose id names the account
+// getMentions answers one contact whose id names the account. getVapidPublicKey answers
+// state.vapidPublicKey, undefined (Web Push off) by default
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -77,10 +78,12 @@ export function createFakeAssistant() {
     unreachableCalls: number;
     activationCode: TOption<string>;
     failingPresenceReports: number;
+    vapidPublicKey: TOption<string>;
   } = {
     unreachableCalls: 0,
     activationCode: "open-sesame",
     failingPresenceReports: 0,
+    vapidPublicKey: undefined,
   };
   const codeChecks: string[] = [];
   const sends: { accountId: string; conversationKey: string; message: TGatewayAppMessage }[] = [];
@@ -252,6 +255,7 @@ export function createFakeAssistant() {
 
       return { data: { ok: true } };
     },
+    getVapidPublicKey: async () => state.vapidPublicKey,
     registerDevice: async (accountId, deviceId, registration) => {
       if (!reachable()) {
         return unavailable;
@@ -675,5 +679,16 @@ export function deviceKeys(index: number) {
     fcmToken: `token-${index}`,
     publicKey: PUBLIC_KEYS[index] ?? "",
     authSecret: Buffer.from(new Uint8Array(16).fill(index + 1)).toString("base64url"),
+  };
+}
+
+// a browser's push subscription with the key material of PUBLIC_KEYS[index], as the PWA registers it
+export function subscriptionKeys(index: number) {
+  const { publicKey, authSecret } = deviceKeys(index);
+
+  return {
+    endpoint: `https://fcm.googleapis.com/fcm/send/browser-${index}`,
+    publicKey,
+    authSecret,
   };
 }

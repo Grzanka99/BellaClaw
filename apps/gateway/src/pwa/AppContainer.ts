@@ -6,11 +6,15 @@ import { InstallStore } from "./data/local/InstallStore";
 import { SessionStore } from "./data/local/SessionStore";
 import { clearSiteData } from "./data/local/SiteData";
 import { ThemeStore } from "./data/local/ThemeStore";
+import { SOpenChatMessage } from "./data/push/PushNotifications";
+import { PushRepository } from "./data/push/PushRepository";
+import { BrowserPushSubscriptions } from "./data/push/PushSubscriptions";
 import { ApiClient } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState } from "./data/State";
 import { AppState } from "./ui/AppState";
 import { AppUpdate } from "./ui/AppUpdate";
+import { NotificationAskState } from "./ui/chat/NotificationAskState";
 import { InstallState } from "./ui/home/InstallState";
 
 // Safari on iPhone outside the Home Screen: the browsers of other makers on iPhone say so in their
@@ -30,11 +34,26 @@ function isHomeScreenMissing(): boolean {
 export function createAppContainer() {
   const sessionStore = new SessionStore();
   const api = new ApiClient(sessionStore);
+  const subscriptions = new BrowserPushSubscriptions();
   const accounts = new AccountRepository({
     api,
     sessionStore,
     origin: location.origin,
-    clearSiteData,
+    // a session that ends also unsubscribes and clears its notifications, where the browser has
+    // push; the server already unregistered its device. A failed cleanup never keeps the site data
+    // and the page
+    clearSiteData: async (shouldReload) => {
+      if (subscriptions.permission() !== undefined) {
+        try {
+          await subscriptions.unsubscribe();
+          await subscriptions.closeNotifications();
+        } catch {
+          // the next session's subscription replaces it
+        }
+      }
+
+      await clearSiteData(shouldReload);
+    },
   });
   const settings = new SettingsRepository(api, sessionStore, new ThemeStore(localStorage));
   // the live stream is open while the page shows
@@ -51,13 +70,34 @@ export function createAppContainer() {
     onListsChanged: () => lists.refresh(),
   });
 
+  const app = new AppState(settings, accounts);
+  // a tapped notification asks this open page to show its chat
+  navigator.serviceWorker?.addEventListener("message", (event) => {
+    const message = SOpenChatMessage.safeParse(event.data);
+
+    if (message.success) {
+      app.onOpenChat(message.data.openChat);
+    }
+  });
+  const installStore = new InstallStore(localStorage);
+  const push = new PushRepository({
+    api,
+    session: sessionStore.session,
+    subscriptions,
+    isHomeScreenMissing: isHomeScreenMissing(),
+    foreground,
+    openChats: chats.openChats,
+  });
+
   return {
     accounts,
     settings,
     chats,
     lists,
-    install: new InstallState(new InstallStore(localStorage), isHomeScreenMissing()),
-    app: new AppState(settings, accounts),
+    push,
+    notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),
+    install: new InstallState(installStore, isHomeScreenMissing()),
+    app,
     update: new AppUpdate(),
   };
 }

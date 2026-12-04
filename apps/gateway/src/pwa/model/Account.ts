@@ -1,8 +1,9 @@
 import type { TOption } from "@bellaclaw/shared";
 
 // The signed-in account. In memory only: the session itself is the HttpOnly cookie, which no script
-// reads.
-export type TSession = { username: string };
+// reads. vapidPublicKey: the server's key for a push subscription, base64url; undefined while the
+// server sends no Web Push
+export type TSession = { username: string; vapidPublicKey?: string };
 
 // why a server address is refused
 export enum EServerUrlProblem {

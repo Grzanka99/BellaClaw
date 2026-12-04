@@ -1,15 +1,28 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
+import { EPushState } from "../../model/Push";
 import { strings } from "../../strings";
+import { webStrings } from "../../webStrings";
 import { accountErrorText } from "../components/AccountErrors";
 import { Spinner } from "../components/Buttons";
 import { Icon } from "../components/Icon";
 import { THEME_MODE_LABELS } from "../components/Labels";
 import { Divider, ListItem, SectionHeader, SettingsRow } from "../components/ListItem";
 import { BackTopBar } from "../components/TopBar";
+import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
+import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
 import type { SettingsState, TSettingsUiState } from "./SettingsState";
+
+// the Notifications row's subtitle for each state
+const NOTIFICATIONS_SUMMARIES: Record<EPushState, string> = {
+  [EPushState.On]: webStrings.notifications_on,
+  [EPushState.Off]: webStrings.notifications_off,
+  [EPushState.Blocked]: webStrings.notifications_blocked,
+  [EPushState.HomeScreen]: webStrings.notifications_home_screen,
+  [EPushState.Unavailable]: webStrings.notifications_unavailable,
+};
 
 type TSettingsScreenProps = {
   state: SettingsState;
@@ -19,7 +32,8 @@ type TSettingsScreenProps = {
   onOpenPersonality: () => void;
 };
 
-// The models and the personality, the theme row and the account
+// The models and the personality, the theme and notifications rows and the account. On iPhone
+// outside the Home Screen, the Notifications row opens the Add to Home Screen steps
 export function SettingsScreen({
   state,
   onBack,
@@ -28,6 +42,9 @@ export function SettingsScreen({
   onOpenPersonality,
 }: TSettingsScreenProps) {
   const ui = useStateValue(state.uiState);
+
+  useBackCloses(ui.isHomeScreenSheetShown, () => state.closeHomeScreenSheet());
+
   let modelsSummary = strings.settings_loading;
 
   if (ui.models.kind === "failed") {
@@ -46,6 +63,14 @@ export function SettingsScreen({
     if (ui.personalityInChats.value) {
       personalitySummary = strings.personality_summary_shared;
     }
+  }
+
+  let notificationsSummary: Child = NOTIFICATIONS_SUMMARIES[ui.notifications];
+
+  if (ui.notifications === EPushState.Off && ui.notificationsError !== undefined) {
+    notificationsSummary = (
+      <span class="error-text">{accountErrorText(ui.notificationsError)}</span>
+    );
   }
 
   return (
@@ -73,9 +98,21 @@ export function SettingsScreen({
           subtitle={THEME_MODE_LABELS[ui.themeMode]}
           onClick={onOpenTheme}
         />
+        <SettingsRow
+          icon="notifications"
+          title={strings.notifications_title}
+          subtitle={notificationsSummary}
+          onClick={() => state.onNotifications()}
+        />
         <Divider inset />
         <AccountSection ui={ui} onSignOut={() => state.signOut()} />
       </div>
+      {ui.isHomeScreenSheetShown && (
+        <AddToHomeScreenSheet
+          onNotNow={() => state.closeHomeScreenSheet()}
+          onGotIt={() => state.closeHomeScreenSheet()}
+        />
+      )}
     </div>
   );
 }

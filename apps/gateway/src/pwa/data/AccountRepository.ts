@@ -97,7 +97,10 @@ export class AccountRepository {
 
       if (me.kind === "success") {
         this.isServerUnreachable.value = false;
-        this.#sessionStore.save({ username: me.value.username });
+        this.#sessionStore.save({
+          username: me.value.username,
+          vapidPublicKey: me.value.vapidPublicKey,
+        });
         return;
       }
 
@@ -247,11 +250,14 @@ export class AccountRepository {
 
   // a session started with link drops it, if it still waits
   #startSession(
-    result: TApiResult<{ username: string }>,
+    result: TApiResult<{ username: string; vapidPublicKey?: string }>,
     link?: TLoginLink,
   ): TOption<TAccountError> {
     if (result.kind === "success") {
-      this.#sessionStore.save({ username: result.value.username });
+      this.#sessionStore.save({
+        username: result.value.username,
+        vapidPublicKey: result.value.vapidPublicKey,
+      });
       const pending = this.#pending.value;
 
       if (link !== undefined && pending?.kind === "usable" && pending.link === link) {

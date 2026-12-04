@@ -170,6 +170,11 @@ export class ApiClient {
     return this.#signedIn("PUT", path, body, schema);
   }
 
+  // DELETEs path in the session
+  deleteSignedIn<T>(path: string, schema: z.ZodType<T>): Promise<TApiResult<T>> {
+    return this.#signedIn("DELETE", path, undefined, schema);
+  }
+
   async #signedIn<T>(
     method: string,
     path: string,

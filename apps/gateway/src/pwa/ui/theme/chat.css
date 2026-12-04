@@ -1255,3 +1255,48 @@ button.bubble {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
+
+/* ---------- The ask to turn notifications on, under the bar ---------- */
+.notification-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 4px calc(8px + env(safe-area-inset-right)) 8px calc(8px + env(safe-area-inset-left));
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+}
+
+.notification-ask > .icon {
+  margin-top: 2px;
+}
+
+.notification-ask-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notification-ask-body p {
+  margin: 2px 0 10px;
+}
+
+.notification-ask-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.notification-ask-actions .button {
+  height: 36px;
+  padding: 0 16px;
+}
+
+.notification-ask-actions .button.filled {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
+.notification-ask-actions .button.text {
+  color: inherit;
+}

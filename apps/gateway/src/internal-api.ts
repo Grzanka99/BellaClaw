@@ -4,6 +4,7 @@ import {
   GATEWAY_LINKS_PATH,
   GATEWAY_PRESENCE_PATH,
   GATEWAY_STREAM_PATH,
+  GATEWAY_VAPID_PUBLIC_KEY_PATH,
   gatewayAccountConversationMediaFilePath,
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
@@ -37,6 +38,7 @@ import {
   SGatewayModelState,
   SGatewayPersonality,
   SGatewayPresenceAccepted,
+  SGatewayVapidPublicKey,
   type TGatewayAccount,
   type TGatewayActivationCheck,
   type TGatewayActivationCheckRequest,
@@ -69,6 +71,8 @@ import type { z } from "zod";
 // NOTE: a model change waits for the assistant's provider verification, which can take minutes.
 // Just under the 255 s idle timeout of both servers, so the caller gets an answer.
 const INTERNAL_API_TIMEOUT_MS = 250_000;
+// the VAPID key is optional in the account's answer, which does not wait long for it
+const VAPID_KEY_TIMEOUT_MS = 3_000;
 const UNAVAILABLE = "The assistant is unavailable";
 
 const logger = createLogger("INTERNAL-API");
@@ -157,6 +161,9 @@ export type TInternalApi = {
   ): Promise<TInternalApiResult<TGatewayListsChanged>>;
   // what the app offers after "@": the account's contacts
   getMentions(accountId: string): Promise<TInternalApiResult<TGatewayMentions>>;
+  // the VAPID public key a browser subscribes to push with, base64url; undefined while the
+  // assistant has Web Push off, or cannot be reached
+  getVapidPublicKey(): Promise<TOption<string>>;
 };
 
 // The assistant's internal API. baseUrl has no trailing slash.
@@ -340,6 +347,32 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
       call("POST", gatewayAccountListsPath(accountId), SGatewayListsChanged, update),
     getMentions: (accountId) =>
       call("GET", gatewayAccountMentionsPath(accountId), SGatewayMentions, undefined),
+    // NOTE: 503 is Web Push off, an answer like any other, so it logs nothing
+    getVapidPublicKey: async () => {
+      try {
+        const response = await fetch(`${baseUrl}${GATEWAY_VAPID_PUBLIC_KEY_PATH}`, {
+          headers: { Authorization: `Bearer ${secret}` },
+          signal: AbortSignal.timeout(VAPID_KEY_TIMEOUT_MS),
+        });
+
+        if (response.status === 503) {
+          await response.body?.cancel();
+          return undefined;
+        }
+
+        const key = SGatewayVapidPublicKey.safeParse(await response.json());
+
+        if (response.status === 200 && key.success) {
+          return key.data.publicKey;
+        }
+
+        logger.error(`VAPID key request answered ${response.status} with an unexpected body`);
+      } catch (error) {
+        logger.error(`VAPID key request failed: ${error}`);
+      }
+
+      return undefined;
+    },
     // NOTE: no timeout: the stream stays open, and the assistant's keep-alives hold it
     openStream: async (signal) => {
       try {

@@ -42,7 +42,13 @@ export function App({ container }: { container: TAppContainer }) {
   let graph = null;
 
   if (ui.isSessionKnown && ui.isSignedIn) {
-    graph = <BellaClawNavHost container={container} hasPendingLink={ui.hasPendingLink} />;
+    graph = (
+      <BellaClawNavHost
+        container={container}
+        hasPendingLink={ui.hasPendingLink}
+        chatToOpen={ui.chatToOpen}
+      />
+    );
   } else if (ui.isSessionKnown) {
     graph = <SignInNavHost container={container} hasPendingLink={ui.hasPendingLink} />;
   }

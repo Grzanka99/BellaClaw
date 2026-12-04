@@ -45,7 +45,7 @@ export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
 ) {
-  const requireSession = createRequireSession(store);
+  const requireSession = createRequireSession(store, internalApi);
 
   // The conversation's revisions when the signed-in account owns it, by the keys the assistant
   // names for the account; else the answer, 404 for a conversation of another account or one that

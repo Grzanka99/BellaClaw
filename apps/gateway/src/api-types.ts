@@ -70,8 +70,9 @@ export type TLoginRequest = { username: string; password: string; token?: string
 export type TLinkedChat = { chatKey: string; state: TGatewayLinkState; linkedAt: number };
 
 // GET /api/me answer, and the answer of register, login, link login and link. chats: oldest link
-// first
-export type TMeResponse = { username: string; chats: TLinkedChat[] };
+// first. vapidPublicKey: to the PWA only, the assistant's VAPID public key for a push subscription,
+// an uncompressed P-256 point, base64url; absent while the assistant has Web Push off
+export type TMeResponse = { username: string; chats: TLinkedChat[]; vapidPublicKey?: string };
 
 // the answer of register, login and link login to the app (a request with a bearer token or the
 // client header "app"): the account and the bearer token of its new session

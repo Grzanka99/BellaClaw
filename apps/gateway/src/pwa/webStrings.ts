@@ -1,4 +1,4 @@
-// Wording only the web app has: the install card, the Add to Home Screen sheet, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
+// Wording only the web app has: the install card, the Add to Home Screen sheet, the notifications ask, the Settings row's notification states, the notification of an unreadable push, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
 export const webStrings = {
   install_title: "Install BellaClaw",
   install_text: "Opens in its own window, starts faster and can show notifications.",
@@ -10,6 +10,15 @@ export const webStrings = {
   home_screen_step_add_before: "Choose",
   home_screen_step_add: "Add to Home Screen",
   home_screen_step_open: "Open BellaClaw from the Home Screen",
+  notification_ask_title: "Get replies and reminders",
+  notification_ask_text: "Notifications arrive even when BellaClaw is closed.",
+  notification_ask_turn_on: "Turn on",
+  notifications_on: "On",
+  notifications_off: "Off",
+  notifications_blocked: "Blocked in the browser's site settings",
+  notifications_home_screen: "Add BellaClaw to the Home Screen first",
+  notifications_unavailable: "Not available here",
+  notification_unreadable: "New message",
   action_not_now: "Not now",
   action_got_it: "Got it",
   update_ready: "A new version is ready.",

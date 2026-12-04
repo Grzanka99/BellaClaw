@@ -1,8 +1,10 @@
 const INSTALL_CARD_KEY = "installCardDismissed";
 const HOME_SCREEN_SHEET_KEY = "homeScreenSheetDismissed";
+const NOTIFICATION_ASK_KEY = "notificationAskDismissed";
 
-// What only the web app keeps: whether the install card (Android Chrome) and the Add to Home
-// Screen sheet (iPhone Safari) were dismissed for good, in localStorage.
+// What only the web app keeps: whether the install card (Android Chrome), the Add to Home Screen
+// sheet (iPhone Safari) and the ask to turn notifications on were dismissed for good, in
+// localStorage.
 export class InstallStore {
   readonly #storage: Storage;
 
@@ -24,5 +26,13 @@ export class InstallStore {
 
   dismissHomeScreenSheet() {
     this.#storage.setItem(HOME_SCREEN_SHEET_KEY, "true");
+  }
+
+  get isNotificationAskDismissed(): boolean {
+    return this.#storage.getItem(NOTIFICATION_ASK_KEY) === "true";
+  }
+
+  dismissNotificationAsk() {
+    this.#storage.setItem(NOTIFICATION_ASK_KEY, "true");
   }
 }

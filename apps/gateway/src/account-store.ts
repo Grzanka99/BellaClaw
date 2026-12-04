@@ -375,6 +375,22 @@ export class AccountStore {
     this.db.query("DELETE FROM app_sessions WHERE tokenHash = ?").run(hashSessionToken(token));
   }
 
+  // The PWA sessions that have expired: each one's device id, and its account's public id
+  public findExpiredPwaSessions(now: number): { publicId: string; deviceId: string }[] {
+    return this.db
+      .query<{ publicId: string; deviceId: string }, [number]>(
+        `SELECT accounts.publicId, app_sessions.deviceId FROM app_sessions
+         JOIN accounts ON accounts.id = app_sessions.accountId
+         WHERE app_sessions.expiresAt <= ?`,
+      )
+      .all(now);
+  }
+
+  // ends the app session whose device id is deviceId
+  public deleteAppSessionOfDevice(deviceId: string): void {
+    this.db.query("DELETE FROM app_sessions WHERE deviceId = ?").run(deviceId);
+  }
+
   private hasImportTable(): boolean {
     return (
       this.db

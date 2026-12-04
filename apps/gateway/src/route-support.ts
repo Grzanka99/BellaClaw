@@ -1,6 +1,6 @@
 // What the gateway's routes share: the session cookie, the request body and the answers of the
 // assistant, and the session middleware.
-import type { TOption } from "@bellaclaw/shared";
+import { createLogger, type TOption } from "@bellaclaw/shared";
 import type { Context } from "hono";
 import { getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
@@ -14,7 +14,7 @@ import {
   type TAccount,
   type TSessionKind,
 } from "./account-store";
-import type { TApiError, TMeResponse } from "./api-types";
+import type { TApiError, TLinkedChat, TMeResponse } from "./api-types";
 import type { TChatReader } from "./chat-reader";
 import type { TInternalApi, TInternalApiResult } from "./internal-api";
 import type { TLiveStream } from "./live-stream";
@@ -46,6 +46,8 @@ export const MAX_JSON_BODY_BYTES = 65_536;
 export const LINKED_ELSEWHERE = "This chat is linked to another account";
 export const OTHER_ACCOUNT = "You are signed in to another account now";
 export const WRONG_CREDENTIALS = "Wrong username or password";
+
+const logger = createLogger("GATEWAY");
 
 export const SNewPassword = z
   .string()
@@ -153,6 +155,43 @@ export function respond<T>(c: Context, result: TInternalApiResult<T>) {
   }
 }
 
+// The token of the app session that serves the request: the bearer token, or the PWA's cookie.
+// Undefined for the web client
+export function appSessionToken(c: Context): TOption<string> {
+  const kind = sessionKind(c);
+
+  if (kind === "bearer") {
+    return bearerToken(c);
+  }
+
+  if (kind === "pwa") {
+    return getCookie(c, PWA_COOKIE);
+  }
+
+  return undefined;
+}
+
+// The account answer: its name and linked chats, and to the PWA the assistant's VAPID public key,
+// which a push subscription needs, while the assistant has Web Push on
+export async function meResponse(
+  c: Context,
+  internalApi: TInternalApi,
+  username: string,
+  chats: TLinkedChat[],
+): Promise<TMeResponse> {
+  const response: TMeResponse = { username, chats };
+
+  if (sessionKind(c) === "pwa") {
+    const vapidPublicKey = await internalApi.getVapidPublicKey();
+
+    if (vapidPublicKey !== undefined) {
+      response.vapidPublicKey = vapidPublicKey;
+    }
+  }
+
+  return response;
+}
+
 // the account's name and linked chats, which the assistant knows
 export async function describeAccount(
   c: Context,
@@ -165,13 +204,31 @@ export async function describeAccount(
     return apiFailed(c, result);
   }
 
-  return c.json<TMeResponse>({ username: account.username, chats: result.data.links });
+  return c.json(await meResponse(c, internalApi, account.username, result.data.links));
+}
+
+// NOTE: ends every PWA session that has expired, where the gateway meets one: a request with an
+// expired cookie, and a new session. Each device is unregistered at the assistant first, so the
+// main channel is back on the linked chat; while the assistant cannot do it, the session row
+// stays for the next time
+export async function endExpiredPwaSessions(store: AccountStore, internalApi: TInternalApi) {
+  for (const { publicId, deviceId } of store.findExpiredPwaSessions(Date.now())) {
+    const unregistered = await internalApi.unregisterDevice(publicId, deviceId);
+
+    // 404: the assistant holds no device of this session
+    if ("error" in unregistered && unregistered.status !== 404) {
+      logger.error(`Device of an expired PWA session not removed: ${unregistered.error}`);
+      return;
+    }
+
+    store.deleteAppSessionOfDevice(deviceId);
+  }
 }
 
 // NOTE: an app request, the PWA's included, is served by its session alone, and names no account:
 // the account header guards pages of the dashboard, which share one cookie. A cookie session, the
 // PWA's or the dashboard's, slides.
-export function createRequireSession(store: AccountStore) {
+export function createRequireSession(store: AccountStore, internalApi: TInternalApi) {
   return createMiddleware<TEnv>(async (c, next) => {
     const kind = sessionKind(c);
 
@@ -207,6 +264,10 @@ export function createRequireSession(store: AccountStore) {
       account = store.touchPwaSession(token, Date.now());
     } else if (token !== undefined) {
       account = store.touchSession(token, Date.now());
+    }
+
+    if (token !== undefined && account === undefined && kind === "pwa") {
+      await endExpiredPwaSessions(store, internalApi);
     }
 
     if (token === undefined || account === undefined) {

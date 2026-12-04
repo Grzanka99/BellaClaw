@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
+import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
 import type { ChatState } from "./ChatState";
 import { BellaClawTopBar, PlainChatTopBar } from "./ChatTopBars";
 import { Composer } from "./Composer";
@@ -11,9 +12,13 @@ import { ListPill } from "./ListPill";
 import { ImageViewer, type TImageLoader } from "./MessageImages";
 import { MessageList } from "./MessageList";
 import { ModelPickerSheet } from "./ModelPickerSheet";
+import { NotificationAskCard } from "./NotificationAskCard";
+import type { NotificationAskState } from "./NotificationAskState";
 
 type TChatScreenProps = {
   state: ChatState;
+  // the ask to turn notifications on, under the bar
+  ask: NotificationAskState;
   onBack: () => void;
   // no chat has this screen's id, e.g. a chat deleted meanwhile
   onChatMissing: () => void;
@@ -24,9 +29,12 @@ type TChatScreenProps = {
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
 // BellaClaw's bar is frosted glass and its list pill floats. An image opens full screen, and Back
 // closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
-// stays above the keyboard, which on iPhone resizes only that viewport
-export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatScreenProps) {
+// stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
+// notifications on shows under the bar, and on iPhone outside the Home Screen its Turn on opens
+// the Add to Home Screen steps
+export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TChatScreenProps) {
   const ui = useStateValue(state.uiState);
+  const askUi = useStateValue(ask.uiState);
   const screen = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLDivElement>(null);
@@ -91,6 +99,7 @@ export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatSc
   }, []);
 
   useBackCloses(ui.picker !== undefined, () => state.dismissModelPicker());
+  useBackCloses(askUi.isSheetShown, () => ask.closeSheet());
 
   // the open image is a history entry, so Back closes it
   useEffect(() => {
@@ -107,6 +116,12 @@ export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatSc
     };
   }, [isViewing]);
 
+  let askCard: Child = null;
+
+  if (askUi.isShown) {
+    askCard = <NotificationAskCard onTurnOn={() => ask.turnOn()} onNotNow={() => ask.notNow()} />;
+  }
+
   let bars: Child;
 
   if (ui.kind === "bellaclaw") {
@@ -115,6 +130,7 @@ export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatSc
         <div class="chat-header-glass">
           <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onBack={onBack} />
         </div>
+        {askCard}
         <ListPill
           lists={ui.lists}
           onOpen={onOpenList}
@@ -130,6 +146,7 @@ export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatSc
           onBack={onBack}
           onOpenModelPicker={() => state.openModelPicker()}
         />
+        {askCard}
       </div>
     );
   }
@@ -176,6 +193,15 @@ export function ChatScreen({ state, onBack, onChatMissing, onOpenList }: TChatSc
             onRetry: () => state.retryModelPicker(),
             onDone: () => state.confirmModelPicker(),
             onDismiss: () => state.dismissModelPicker(),
+          }}
+        />
+      )}
+      {askUi.isSheetShown && (
+        <AddToHomeScreenSheet
+          onNotNow={() => ask.closeSheet()}
+          onGotIt={() => {
+            ask.closeSheet();
+            ask.notNow();
           }}
         />
       )}

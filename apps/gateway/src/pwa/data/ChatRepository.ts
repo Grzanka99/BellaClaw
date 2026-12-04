@@ -97,6 +97,12 @@ export class ChatRepository {
   // the contacts to mention as last read on a stream's connect or a contacts event; empty until read
   readonly mentions: TState<TMention[]>;
 
+  // the chat ids whose screen is open
+  readonly openChats: TState<string[]>;
+
+  // whether a chat's newest row turned into a reply after the first list this page read
+  readonly hasNewReply: TState<boolean>;
+
   constructor(options: TChatRepositoryOptions) {
     const retryMs = options.retryMs ?? FIRST_RETRY_MS;
     this.#sessionStore = options.sessionStore;
@@ -128,6 +134,8 @@ export class ChatRepository {
       this.#follow();
     });
     options.foreground.subscribe(() => this.#follow());
+    // the newest row id of each conversation in the first list this page reads
+    const firstNewest = new MutableState<TOption<ReadonlyMap<string, number>>>(undefined);
     // the first list this page reads counts as seen: a chat is unread only when it changes later
     const unsubscribeFirstList = this.#state.subscribe(() => {
       if (!this.#state.value.isListLoaded) {
@@ -135,6 +143,13 @@ export class ChatRepository {
       }
 
       unsubscribeFirstList();
+      const newest = new Map<string, number>();
+
+      for (const conversation of this.#state.value.conversations) {
+        newest.set(conversation.conversationKey, conversation.lastMessage?.id ?? -1);
+      }
+
+      firstNewest.value = newest;
       this.#lastSeen.update((seen) => {
         const next = new Map(seen);
 
@@ -192,6 +207,27 @@ export class ChatRepository {
 
       return unread;
     });
+    this.hasNewReply = derived([conversations, firstNewest], () => {
+      const first = firstNewest.value;
+
+      return (
+        first !== undefined &&
+        conversations.value.some((conversation) => {
+          const row = conversation.lastMessage;
+
+          return (
+            row !== undefined &&
+            row.author !== "user" &&
+            row.id > (first.get(conversation.conversationKey) ?? -1)
+          );
+        })
+      );
+    });
+    // a new chat's screen keeps its draft id: the created chat's id names its notifications
+    const createdChats = derived([this.#state], () => this.#state.value.createdChats);
+    this.openChats = derived([this.#sync.openChats, createdChats], () =>
+      this.#sync.openChats.value.map((chatId) => createdChats.value.get(chatId) ?? chatId),
+    );
     this.isStreamOpen = derived([this.#state], () => this.#state.value.isStreamOpen);
     this.commands = derived([this.#state], () => this.#state.value.commands);
     this.mentions = derived([this.#state], () => this.#state.value.mentions);

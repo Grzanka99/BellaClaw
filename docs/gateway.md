@@ -99,18 +99,19 @@ Device, for notifications:
 
 - Each app session has its own device id, a random value the gateway makes with the session.
   The app never chooses or sees it.
-- `PUT /api/device` with `{ fcmToken, publicKey, authSecret }`: registers the session's device for
-  the signed-in account and answers `{ ok: true }`. `fcmToken` is its FCM registration token (at
-  most 4096 characters); `publicKey` (the P-256 public key, 65 bytes uncompressed, a point on the
-  curve) and `authSecret` (16 bytes) are the RFC 8291 key material, base64url. Registering again
-  replaces the token and keys, as after a refreshed FCM token. Only a bearer session registers a
-  device; the PWA and the web client get 403.
-- The assistant's device route also takes `{ endpoint, publicKey, authSecret }`, a browser's push
-  subscription with its `p256dh` and `auth` as the keys. The endpoint must be an `https` URL on
-  `fcm.googleapis.com`, a host ending in `.push.apple.com` or `updates.push.services.mozilla.com`;
-  any other is refused with 400.
+- `PUT /api/device`: registers the session's device for the signed-in account and answers
+  `{ ok: true }`. A bearer session sends `{ fcmToken, publicKey, authSecret }`, `fcmToken` being its
+  FCM registration token (at most 4096 characters). A PWA session sends
+  `{ endpoint, publicKey, authSecret }`, a browser's push subscription with its `p256dh` and `auth`
+  as the keys; the endpoint must be an `https` URL without a port on `fcm.googleapis.com`, a host
+  ending in `.push.apple.com` or `updates.push.services.mozilla.com`. Each kind gets 400 for the
+  other body, and the PWA for any other endpoint, before anything reaches the assistant.
+  `publicKey` (the P-256 public key, 65 bytes uncompressed, a point on the curve) and `authSecret`
+  (16 bytes) are the RFC 8291 key material, base64url. Registering again replaces the token or
+  endpoint and keys, as after a refreshed FCM token. The web client gets 403.
 - `DELETE /api/device`: unregisters it and answers `{ ok: true }`; 404 when it is not registered.
-  The PWA and the web client get 403.
+  The web client gets 403.
+- The gateway never logs an endpoint, a token or a key.
 - Logout unregisters the session's device before it ends the session; when the assistant cannot
   be reached, logout answers 502 and the session stays, so the app can try again. A new password
   set through a login link first unregisters every device of the account; when the assistant
@@ -319,6 +320,15 @@ through a login link ends it.
   `same-origin` answers 403.
 - `POST /api/logout` unregisters the session's device as the app's logout does, ends the session,
   clears the cookie and answers `Clear-Site-Data: "cache", "storage"`.
+- `/api/me`, register, login and link login answer the PWA with `vapidPublicKey` too, the
+  assistant's VAPID public key for the browser's subscribe, read from the assistant on each answer;
+  absent while Web Push is off or the assistant cannot be reached. The page reads `/api/me` on
+  every start, so it needs no request of its own. The app's answers never carry it.
+- An expired PWA session is deleted and its device unregistered where the gateway meets it: a
+  request with a PWA cookie and no live session, and every new session (register, login, link
+  login), which sweeps all expired PWA sessions. A session whose device the assistant cannot
+  unregister stays until the next sweep. A browser that never comes back, while no one signs in,
+  keeps its device until then.
 
 One session serves a request, never a mix:
 
@@ -365,14 +375,46 @@ The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
 - precaches the build's files and the page at `/`, in a cache named after the build;
 - answers the PWA's page loads with the cached page, and the build's files from the cache, falling
   back to the network when the cache was cleared;
-- leaves everything else to the network, uncached: `/api`, `/dashboard` and `/link` included.
+- leaves everything else to the network, uncached: `/api`, `/dashboard` and `/link` included;
+- shows a notification for every push (a browser may stop a worker's push subscription when one
+  shows none). The payload is checked against `SAppPush`: the title is BellaClaw for the Bella
+  conversation and Chats for a plain chat, the body is the text without Markdown marks, and the
+  tag is the chat, so a chat holds one notification, which a new push replaces and announces again.
+  A payload it cannot read shows "New message" under BellaClaw. Nothing of the payload is markup;
+- on a notification's click, opens its chat: in an open PWA window, which it focuses and tells
+  the chat by `postMessage`, or in a new window at `/?chat=<id>`, a path of its own origin, which
+  the page replaces with `/` and opens the chat over Home;
+- on `pushsubscriptionchange`, registers the new subscription with `PUT /api/device` (subscribing
+  again with the old one's key when the browser gave none). That is the worker's one `/api`
+  request, its own, never a page's fetch it answers.
 
 A new build installs a new worker, which waits. The page then shows "A new version is ready" with
 Reload, which lets the new worker take over and loads the page again.
 
-Sign-out clears the page's `localStorage` and the worker's caches itself too, for a browser that
-ignores `Clear-Site-Data`, then loads the page again. The PWA keeps only the theme mode and whether the install offers were
-dismissed in `localStorage`; nothing about the account or its chats.
+Sign-out unsubscribes the browser from push and closes its notifications, clears the page's
+`localStorage` and the worker's caches itself too, for a browser that ignores `Clear-Site-Data`,
+then loads the page again. The PWA keeps only the theme mode, whether the install offers were
+dismissed and whether the notification ask was in `localStorage`; nothing about the account or its
+chats.
+
+### Notifications
+
+No push reaches a browser while the account has an app stream open, the PWA's included: the
+assistant skips the push then, as for the Android app. The page also closes the notifications of
+the chat it shows. The Android app additionally drops a push for the chat on its screen; the
+worker shows every push, which Safari requires.
+
+- Only a tap subscribes, as the browser prompts only then. The ask shows under a chat's bar after
+  a reply arrived on this page, never on its first load, while notifications are off and the
+  browser never asked. Turn on prompts, subscribes with the VAPID key and registers the
+  subscription. Not now hides the ask for good.
+- Settings has a Notifications row: On or Off, which a tap turns the other way (Off unsubscribes
+  and unregisters the device); Blocked in the browser's site settings; or Not available here,
+  without push in the browser, without a VAPID key, or after the gateway refused the endpoint.
+- On iPhone outside the Home Screen, where Safari has no push, the ask's Turn on and the row open
+  the Add to Home Screen steps instead.
+- Every session start with the permission granted registers the subscription again, as the
+  Android app does its FCM token; a subscription made with another VAPID key is replaced first.
 The account's models and personality live in memory only: read from `/api/model` and
 `/api/personality` when a session starts, and dropped when it ends.
 
@@ -493,7 +535,8 @@ State:
 | Images uploaded from the app | Assistant's data volume, `BELLACLAW_APP_MEDIA_DIR`, listed in the assistant database |
 
 Web sessions last 30 days from the last request, PWA sessions 90 days; the app's bearer sessions
-last until logout. Only a hash of each session token is stored. After five failed logins, a
+last until logout. An expired PWA session is deleted, with its device, when the gateway next meets
+it (see [The PWA](#the-pwa)). Only a hash of each session token is stored. After five failed logins, a
 username is locked for 15 minutes.
 
 Every answer carries `Cross-Origin-Opener-Policy: same-origin`,

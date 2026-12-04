@@ -159,5 +159,6 @@ the gateway and log-viewer containers get none of these variables and no `.secre
 
 FCM push reaches the Android app and needs the FCM credential. Web Push reaches browsers and needs
 `BELLACLAW_GATEWAY_PUBLIC_URL`, which names the sender in each message's VAPID JWT. Keep the VAPID key file: a
-new key ends every browser's subscription. The assistant logs at boot whether each is on. See
+new key ends every browser's subscription until the PWA next starts and subscribes again. The
+gateway hands the public key to the PWA in its account answers. The assistant logs at boot whether each is on. See
 [Gateway](gateway.md#the-app).

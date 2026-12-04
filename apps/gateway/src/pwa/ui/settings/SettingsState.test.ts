@@ -7,7 +7,7 @@ describe("SettingsViewModelTest", () => {
   test("summarises provider, main model, personality and theme once they load", async () => {
     const pwa = createPwaTest();
     const app = await pwa.startSignedIn();
-    const state = new SettingsState(app.settings, app.accounts);
+    const state = new SettingsState(app.settings, app.accounts, app.push);
 
     app.settings.setThemeMode(EThemeMode.Dark);
     const ui = await waitFor(
@@ -26,7 +26,7 @@ describe("SettingsViewModelTest", () => {
   test("signing out drops the account's settings and keeps the theme", async () => {
     const pwa = createPwaTest();
     const app = await pwa.startSignedIn();
-    const state = new SettingsState(app.settings, app.accounts);
+    const state = new SettingsState(app.settings, app.accounts, app.push);
     app.settings.setThemeMode(EThemeMode.Dark);
     await waitFor(
       state.uiState,

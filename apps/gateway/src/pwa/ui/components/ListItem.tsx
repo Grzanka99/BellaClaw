@@ -46,7 +46,7 @@ export function ListItem(props: TListItemProps) {
 
 type TSettingsRowProps = {
   title: string;
-  subtitle: string;
+  subtitle: Child;
   icon?: string;
   onClick: () => void;
 };

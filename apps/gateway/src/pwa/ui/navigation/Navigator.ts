@@ -98,6 +98,22 @@ export class Navigator<T extends TNavEntry> {
     }
   }
 
+  // pops every screen above the first one, then pushes entry; not gated
+  replaceAboveStart(entry: T) {
+    const stack = this.stack.value;
+
+    if (stack.length === 1) {
+      this.pushNow(entry);
+      return;
+    }
+
+    // after this navigator's own popstate listener, which pops the stack
+    window.addEventListener("popstate", () => setTimeout(() => this.pushNow(entry)), {
+      once: true,
+    });
+    history.go(1 - stack.length);
+  }
+
   endTransition() {
     this.transition.value = undefined;
   }

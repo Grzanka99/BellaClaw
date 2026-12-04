@@ -16,15 +16,16 @@ import type {
   TLinkConfirmRequest,
   TLinkLoginRequest,
   TLinkRequest,
-  TMeResponse,
 } from "./api-types";
 import type { TInternalApiResult } from "./internal-api";
 import {
   apiFailed,
   createRequireSession,
   describeAccount,
+  endExpiredPwaSessions,
   invalidBody,
   LINKED_ELSEWHERE,
+  meResponse,
   PWA_COOKIE,
   PWA_COOKIE_OPTIONS,
   parseBody,
@@ -164,7 +165,7 @@ export async function linkChat(
 // the routes of a chat's link: its check, the login by a link and the link of a signed-in account
 export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDependencies) {
   const { store, internalApi } = dependencies;
-  const requireSession = createRequireSession(store);
+  const requireSession = createRequireSession(store, internalApi);
 
   app.post("/api/link/check", async (c) => {
     const body = await parseBody(c.req.raw, SLinkBody);
@@ -245,6 +246,7 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       }
     }
 
+    await endExpiredPwaSessions(store, internalApi);
     const session = store.redeemLoginLink(account.id, link, passwordHash, kind, Date.now());
 
     if (session === undefined) {
@@ -275,7 +277,7 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       setCookie(c, SESSION_COOKIE, session, SESSION_COOKIE_OPTIONS);
     }
 
-    return c.json<TMeResponse>({ username: account.username, chats: described.data.links });
+    return c.json(await meResponse(c, internalApi, account.username, described.data.links));
   });
 
   // NOTE: the confirmation names its account in the account header, so another signed-in account

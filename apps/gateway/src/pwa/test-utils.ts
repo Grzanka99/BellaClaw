@@ -9,17 +9,70 @@ import type {
 } from "@bellaclaw/shared";
 import type { TChatReader } from "../chat-reader";
 import type { TInternalApiResult } from "../internal-api";
-import { createTestApp, ORIGIN, PASSWORD, registerApp } from "../test-utils";
+import { createTestApp, deviceKeys, ORIGIN, PASSWORD, registerApp } from "../test-utils";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
 import { ListsRepository } from "./data/ListsRepository";
 import { SessionStore } from "./data/local/SessionStore";
 import { ThemeStore } from "./data/local/ThemeStore";
+import { PushRepository } from "./data/push/PushRepository";
+import type { TPushSubscriptions } from "./data/push/PushSubscriptions";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState, type TState } from "./data/State";
+import type { TPushSubscription } from "./model/Push";
 
 export { ORIGIN, PASSWORD };
+
+// The browser's Push API in memory. permissionState: the site's permission, undefined for a browser
+// without push; promptAnswer: what the prompt turns a "default" into; subscription: the current
+// one, each new one with the next endpoint on host; closed: the chat ids whose notifications
+// were closed, "*" for all
+export class FakePushSubscriptions implements TPushSubscriptions {
+  permissionState: TOption<NotificationPermission> = "default";
+  promptAnswer: NotificationPermission = "granted";
+  subscription: TOption<TPushSubscription>;
+  host = "fcm.googleapis.com";
+  closed: string[] = [];
+  #count = 0;
+
+  permission() {
+    return this.permissionState;
+  }
+
+  async requestPermission() {
+    if (this.permissionState === "default") {
+      this.permissionState = this.promptAnswer;
+    }
+
+    return this.permissionState ?? "denied";
+  }
+
+  async current() {
+    return this.subscription;
+  }
+
+  async subscribe(vapidPublicKey: string) {
+    this.#count += 1;
+    const { publicKey, authSecret } = deviceKeys(0);
+    this.subscription = {
+      endpoint: `https://${this.host}/fcm/send/browser-${this.#count}`,
+      publicKey,
+      authSecret,
+      applicationServerKey: vapidPublicKey,
+    };
+
+    return this.subscription;
+  }
+
+  async unsubscribe() {
+    this.subscription = undefined;
+  }
+
+  async closeNotifications(chatIds?: string[]) {
+    this.closed.push(...(chatIds ?? ["*"]));
+  }
+}
 
 // a request as the gateway received it; body: its JSON
 export type TSentRequest = { method: string; path: string; headers: Headers; body: unknown };
@@ -91,7 +144,7 @@ export function modelAnswer(
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
 // connection; failing: paths whose next request answers 503, once each; requests: every request
 // sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
-// cleared its site data, and reloads: how many times it then loaded the page again; beforeFetch: awaited with each request's path before it is answered.
+// cleared its site data, and reloads: how many times it then loaded the page again; beforeFetch: awaited with each request's path before it is answered. push: the browser's Push API.
 // reader: the assistant's database. models: the assistant's answers to GET (model) and PUT
 // /api/model (update), modelAnswer() until a test sets another, and every PUT body, oldest first
 export function createPwaTest(reader?: TChatReader) {
@@ -118,6 +171,7 @@ export function createPwaTest(reader?: TChatReader) {
     beforeFetch: TOption<(path: string) => Promise<void>>;
   } = { offline: false, cleared: 0, reloads: 0, failing, beforeFetch: undefined };
   const storage = new MemoryStorage();
+  const push = new FakePushSubscriptions();
 
   const fetcher: TFetch = async (path, init) => {
     await browser.beforeFetch?.(path);
@@ -201,8 +255,26 @@ export function createPwaTest(reader?: TChatReader) {
       onListsChanged: () => lists.refresh(),
       retryMs: options.retryMs ?? 1,
     });
+    const pushRepository = new PushRepository({
+      api,
+      session: sessionStore.session,
+      subscriptions: push,
+      isHomeScreenMissing: false,
+      foreground,
+      openChats: chats.openChats,
+    });
 
-    return { sessionStore, api, accounts, settings, chats, lists, foreground, now };
+    return {
+      sessionStore,
+      api,
+      accounts,
+      settings,
+      chats,
+      lists,
+      foreground,
+      now,
+      push: pushRepository,
+    };
   }
 
   // a login link of chatKey, as `!app` makes it
@@ -227,6 +299,7 @@ export function createPwaTest(reader?: TChatReader) {
   return {
     gateway,
     browser,
+    push,
     cookies,
     requests,
     storage,

@@ -16,6 +16,15 @@ if (location.pathname === "/app") {
   container.app.onAppLink(token);
 }
 
+// A tapped notification opened the page at its chat: the chat leaves the address bar and opens
+// once signed in
+const chatToOpen = new URLSearchParams(location.search).get("chat");
+
+if (location.pathname === "/" && chatToOpen !== null) {
+  history.replaceState(null, "", "/");
+  container.app.onOpenChat(chatToOpen);
+}
+
 // Chrome's install prompt waits for Home's card
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();

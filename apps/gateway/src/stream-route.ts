@@ -16,8 +16,11 @@ import {
 const STREAM_KEEP_ALIVE_MS = 25_000;
 const MAX_ACCOUNT_STREAMS = 4;
 
-export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGatewayDependencies) {
-  const requireSession = createRequireSession(store);
+export function registerStreamRoute(
+  app: Hono<TEnv>,
+  { store, internalApi, liveStream }: TGatewayDependencies,
+) {
+  const requireSession = createRequireSession(store, internalApi);
   // what ends each open stream, with the token of its app session, by account public id, oldest
   // first
   const streamEnds = new Map<string, { end: () => void; appSession: TOption<string> }[]>();

@@ -2,6 +2,7 @@
 // biome-ignore assist/source/organizeImports: settings/ must be resolved before its subfolders. Bun.build (1.3.14, under bun test) caches a folder without its files when it first resolves a path through it, and then cannot find SettingsScreen
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { SettingsState } from "../settings/SettingsState";
+import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
 import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
@@ -25,7 +26,7 @@ import { usePendingLink } from "./PendingLinkEffect";
 
 type TBellaClawEntry =
   | { id: number; name: "home"; state: HomeState }
-  | { id: number; name: "chat"; state: ChatState }
+  | { id: number; name: "chat"; chatId: string; state: ChatState }
   | { id: number; name: "settings"; state: SettingsState }
   | { id: number; name: "theme"; state: ThemeSettingsState }
   | { id: number; name: "link"; state: LinkState }
@@ -34,15 +35,18 @@ type TBellaClawEntry =
   | { id: number; name: "lists"; state: ListsState };
 
 // The app's graph while signed in, starting at Home. Home sits under the BellaClaw chat, so Back
-// from it lands on Home
+// from it lands on Home. chatToOpen, from a tapped notification, replaces whatever is above Home
+// unless that chat is already on top, and is then reported opened
 export function BellaClawNavHost({
   container,
   hasPendingLink,
+  chatToOpen,
 }: {
   container: TAppContainer;
   hasPendingLink: boolean;
+  chatToOpen: TOption<string>;
 }) {
-  const { accounts, settings, chats, lists, install } = container;
+  const { accounts, settings, chats, lists, install, push, notificationAsk } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -58,6 +62,7 @@ export function BellaClawNavHost({
   const chatEntry = (chatId: string): TBellaClawEntry => ({
     id: newEntryId(),
     name: "chat",
+    chatId,
     state: new ChatState({ chats, lists, settings, chatId }),
   });
 
@@ -75,6 +80,20 @@ export function BellaClawNavHost({
       window.removeEventListener("popstate", onReturn);
     };
   }, []);
+
+  useEffect(() => {
+    if (chatToOpen === undefined) {
+      return;
+    }
+
+    const top = navigator.stack.value.at(-1);
+
+    if (top?.name !== "chat" || top.chatId !== chatToOpen) {
+      navigator.replaceAboveStart(chatEntry(chatToOpen));
+    }
+
+    container.app.onChatOpened();
+  }, [chatToOpen]);
 
   usePendingLink(
     navigator,
@@ -102,7 +121,7 @@ export function BellaClawNavHost({
                 navigator.push(entry, {
                   id: newEntryId(),
                   name: "settings",
-                  state: new SettingsState(settings, accounts),
+                  state: new SettingsState(settings, accounts, push),
                 })
               }
             />
@@ -113,6 +132,7 @@ export function BellaClawNavHost({
           return (
             <ChatScreen
               state={entry.state}
+              ask={notificationAsk}
               onBack={() => navigator.back(entry)}
               onChatMissing={() => navigator.close(entry)}
               onOpenList={(listId) =>

@@ -1,19 +1,26 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { AccountRepository } from "../../data/AccountRepository";
+import type { PushRepository } from "../../data/push/PushRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
 import type { TAccountError } from "../../model/Account";
 import { EModelRole, modelName } from "../../model/Models";
+import { EPushState } from "../../model/Push";
 import { type EThemeMode, mapLoadable, type TLoadable } from "../../model/Settings";
 
 // the provider and the Main role's model name
 export type TModelsSummary = { provider: string; mainModel: string };
 
-// serverUrl: the page's own origin, which is the server
+// serverUrl: the page's own origin, which is the server. isHomeScreenSheetShown: the Notifications
+// row opened the Add to Home Screen steps
 export type TSettingsUiState = {
   models: TLoadable<TModelsSummary>;
   personalityInChats: TLoadable<boolean>;
   themeMode: EThemeMode;
+  notifications: EPushState;
+  // why turning notifications on failed; a tap on the row tries again
+  notificationsError: TOption<TAccountError>;
+  isHomeScreenSheetShown: boolean;
   username: string;
   serverUrl: string;
   isSigningOut: boolean;
@@ -22,35 +29,71 @@ export type TSettingsUiState = {
 
 type TSignOut = { isRunning: boolean; error: TOption<TAccountError> };
 
-// Settings: summaries of the models and the personality, the theme row and the account.
+// Settings: summaries of the models and the personality, the theme and notifications rows and the
+// account.
 export class SettingsState {
   readonly #accounts: AccountRepository;
+  readonly #push: PushRepository;
   readonly #signOut = new MutableState<TSignOut>({ isRunning: false, error: undefined });
+  readonly #homeScreenSheet = new MutableState(false);
   readonly uiState: TState<TSettingsUiState>;
 
-  constructor(settings: SettingsRepository, accounts: AccountRepository) {
+  constructor(settings: SettingsRepository, accounts: AccountRepository, push: PushRepository) {
     this.#accounts = accounts;
-    this.uiState = derived([settings.settings, accounts.session, this.#signOut], () => ({
-      models: mapLoadable(settings.settings.value.models, (models) => {
-        let mainModel = "";
-        const main = models.roles[EModelRole.Main];
+    this.#push = push;
+    this.uiState = derived(
+      [
+        settings.settings,
+        accounts.session,
+        this.#signOut,
+        push.state,
+        push.registrationError,
+        this.#homeScreenSheet,
+      ],
+      () => ({
+        models: mapLoadable(settings.settings.value.models, (models) => {
+          let mainModel = "";
+          const main = models.roles[EModelRole.Main];
 
-        if (main !== undefined) {
-          mainModel = modelName(models, main.model);
-        }
+          if (main !== undefined) {
+            mainModel = modelName(models, main.model);
+          }
 
-        return { provider: models.providerId, mainModel };
+          return { provider: models.providerId, mainModel };
+        }),
+        personalityInChats: mapLoadable(
+          settings.settings.value.personality,
+          (personality) => personality.useInChats,
+        ),
+        themeMode: settings.settings.value.theme.mode,
+        notifications: push.state.value,
+        notificationsError: push.registrationError.value,
+        isHomeScreenSheetShown: this.#homeScreenSheet.value,
+        username: accounts.session.value?.username ?? "",
+        serverUrl: accounts.origin,
+        isSigningOut: this.#signOut.value.isRunning,
+        signOutError: this.#signOut.value.error,
       }),
-      personalityInChats: mapLoadable(
-        settings.settings.value.personality,
-        (personality) => personality.useInChats,
-      ),
-      themeMode: settings.settings.value.theme.mode,
-      username: accounts.session.value?.username ?? "",
-      serverUrl: accounts.origin,
-      isSigningOut: this.#signOut.value.isRunning,
-      signOutError: this.#signOut.value.error,
-    }));
+    );
+  }
+
+  // The Notifications row: turns them on or off; on iPhone outside the Home Screen it shows the
+  // steps to add the app there. Blocked and unavailable do nothing: only the browser's site
+  // settings change those
+  onNotifications() {
+    const state = this.#push.state.value;
+
+    if (state === EPushState.On) {
+      void this.#push.turnOff();
+    } else if (state === EPushState.Off) {
+      void this.#push.turnOn();
+    } else if (state === EPushState.HomeScreen) {
+      this.#homeScreenSheet.value = true;
+    }
+  }
+
+  closeHomeScreenSheet() {
+    this.#homeScreenSheet.value = false;
   }
 
   // a success or a 401 ends the session, which returns the app to sign-in; another failure keeps

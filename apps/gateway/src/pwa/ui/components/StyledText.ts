@@ -30,11 +30,16 @@ export type TStyledNode =
 function siteOf(url: string): string {
   const authority = /^https?:\/\/([^/?#]*)/.exec(url)?.[1] ?? "";
 
-  if (!URL.canParse(url) || !/^[\x21-\x7e]*$/.test(authority)) {
+  if (!/^[\x21-\x7e]*$/.test(authority)) {
     return "";
   }
 
-  return new URL(url).hostname.replace(/^www\./, "");
+  // NOTE: not URL.canParse, which Safari has only from 17; push reaches iPhone from iOS 16.4
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
 }
 
 // A message's text with `**bold**`, `*italic*`, `` `monospace` `` and `~strikethrough~` styled and
