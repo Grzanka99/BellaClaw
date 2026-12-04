@@ -8,6 +8,7 @@ import {
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { CONVERSATION_NOT_FOUND, createLogger } from "@bellaclaw/shared";
+import type { Message } from "@earendil-works/pi-ai";
 import { AgentHarness } from "../ai/agent-harness";
 import { TurnSteering } from "../ai/agent-harness/steering";
 import type { TMainAgentRunResult } from "../ai/agent-harness/types";
@@ -43,6 +44,9 @@ const INTERRUPTED_NOTICE =
   "System notice, not from the user: the previous turn was interrupted by a restart. Its tool calls may be partly applied. The next assistant message says so.";
 // what the model reads in place of the reply a stopped turn never wrote
 const STOPPED_NOTE = "The user stopped this turn before it finished.";
+// what the model reads in place of the last message of a turn that failed
+const FAILED_NOTE =
+  "This turn failed before it finished, and the user got an error message instead of a reply.";
 // the lane prefix of an address's turns held while its account is being linked
 const LINK_HOLD_PREFIX = "link-hold|";
 // one auth check per OAuth provider, each up to 30 s, then the provider switch
@@ -631,9 +635,14 @@ export class MessageHandler {
       offered: new Map(),
     };
     this.steerable.set(conversationKey, turn);
+    let conversation: TOption<TConversation>;
+    let userMessageId: TOption<number>;
+    // the turn's ended tool calls, stored with its reply
+    const steps: THistoryStep[] = [];
+    let aiRes: TOption<TMainAgentRunResult>;
 
     try {
-      let conversation = await this.conversations.load(conversationKey);
+      conversation = await this.conversations.load(conversationKey);
       if (conversation !== undefined && unavailable === undefined) {
         conversation = await this.compact(origin, conversation, settings, chosen, trace, ctx);
       }
@@ -664,10 +673,9 @@ export class MessageHandler {
       } finally {
         saveSpan.end(saveFailure === undefined, {}, saveFailure);
       }
+      userMessageId = savedMessage.id;
 
       const chatStart = performance.now();
-      // the turn's ended tool calls, stored with its reply
-      const steps: THistoryStep[] = [];
       const controller = new AbortController();
       const run: Parameters<AgentHarness["runMain"]>[0] = {
         prompt: content,
@@ -701,7 +709,6 @@ export class MessageHandler {
           }
         },
       };
-      let aiRes: TOption<TMainAgentRunResult>;
 
       this.running.set(conversationKey, controller);
 
@@ -726,17 +733,7 @@ export class MessageHandler {
       // answered. Its last message, the aborted reply that is never replayed to the model, becomes
       // a note that it was stopped
       if (aiRes?.stopReason === "aborted") {
-        const messages = [...aiRes.messages];
-        const last = messages.at(-1);
-
-        if (last?.role === "assistant") {
-          messages[messages.length - 1] = {
-            ...last,
-            content: [{ type: "text", text: STOPPED_NOTE }],
-            stopReason: "stop",
-          };
-        }
-
+        const messages = endedWith(aiRes.messages, STOPPED_NOTE);
         const steeredRows = this.steeredRows(turn, aiRes.steered);
         await ctx.complete(async (tx, emit) => {
           await this.conversations.saveTurn(
@@ -790,28 +787,29 @@ export class MessageHandler {
           }
         }
 
-        // NOTE: the messages the failed run took in are stored, so their requests do not run it
-        // again; the model never reads them, as it never reads the turn's own message
+        // NOTE: a failed run keeps what it did, as a stopped one does: its rows and steps are
+        // stored, so the model knows which tool calls ran, and its last message, when the
+        // assistant's, becomes a note that it failed. The messages it took in are stored with it,
+        // so their requests do not run it again
+        const ran = aiRes;
         let steered: TMainAgentRunResult["steered"] = [];
-        if (aiRes !== undefined) {
-          steered = aiRes.steered;
+        if (ran !== undefined) {
+          steered = ran.steered;
         }
         const steeredRows = this.steeredRows(turn, steered);
         await ctx.complete(async (tx, emit) => {
-          for (const row of steeredRows.values()) {
-            await this.conversations.saveUserMessage(
+          if (ran !== undefined) {
+            await this.conversations.saveTurn(
               tx,
               conversationKey,
-              row.channel,
-              ERole.User,
-              row.text,
-              row.createdAt,
-              row.clientMessageId,
-              row.attachments,
+              channel,
+              endedWith(ran.messages, FAILED_NOTE),
+              savedMessage.id,
+              conversation,
+              steps,
+              steeredRows,
             );
-          }
-          if (steeredRows.size > 0) {
-            await this.changed(tx, emit, conversationKey, ownerKey, false, "steered", undefined);
+            await this.changed(tx, emit, conversationKey, ownerKey, false, "failed", undefined);
           }
           emit(
             EEventType.ReplyReady,
@@ -834,6 +832,7 @@ export class MessageHandler {
       }
 
       const text = aiRes.text;
+      const messages = aiRes.messages;
 
       const turnSpan = startMemorySaveSpan(trace, ERole.Assistant, text.length);
       let turnFailure: TOption<string>;
@@ -844,7 +843,7 @@ export class MessageHandler {
             tx,
             conversationKey,
             channel,
-            aiRes.messages,
+            messages,
             savedMessage.id,
             conversation,
             steps,
@@ -885,7 +884,7 @@ export class MessageHandler {
       span.ok("completed", text.length);
     } catch (error) {
       this.logger.error(`handleTurn: failed: ${String(error)}`);
-      await ctx.complete(async (_tx, emit) => {
+      const fail = (emit: TDerivedEmit) => {
         emit(
           EEventType.ReplyReady,
           { ...origin, text: FAILED_REPLY, display: { text: FAILED_REPLY } },
@@ -893,7 +892,42 @@ export class MessageHandler {
           undefined,
         );
         emit(EEventType.TurnFailed, { ...origin, reason: "error" }, undefined, undefined);
-      });
+      };
+      // NOTE: a run that ended before the error, such as one whose save failed, keeps what it did,
+      // as a failed run does. When this save fails too, the turn fails without it
+      const ran = aiRes;
+      const ranUserMessageId = userMessageId;
+      let saved = false;
+      if (ran !== undefined && ranUserMessageId !== undefined) {
+        try {
+          const steeredRows = this.steeredRows(turn, ran.steered);
+          await ctx.complete(async (tx, emit) => {
+            await this.conversations.saveTurn(
+              tx,
+              conversationKey,
+              channel,
+              endedWith(ran.messages, FAILED_NOTE),
+              ranUserMessageId,
+              conversation,
+              steps,
+              steeredRows,
+            );
+            await this.changed(tx, emit, conversationKey, ownerKey, false, "failed", undefined);
+            fail(emit);
+          });
+          saved = true;
+          for (const { requestId } of ran.steered) {
+            this.absorbed.add(requestId);
+          }
+        } catch (saveError) {
+          this.logger.error(`handleTurn: the failed turn was not saved: ${String(saveError)}`);
+        }
+      }
+      if (!saved) {
+        await ctx.complete(async (_tx, emit) => {
+          fail(emit);
+        });
+      }
       span.fail("failed", 0, String(error));
       return;
     } finally {
@@ -1036,4 +1070,23 @@ function createCurrentTimeContext(settings: TConfigRecord, now: Date) {
       weekday: "long",
     })}`,
   ].join("\n");
+}
+
+// a turn's messages with its last message, when it is an assistant message that a stopped or
+// failed run never ended and the model is never sent, replaced by a note on how the turn ended
+function endedWith(messages: Message[], note: string): Message[] {
+  const ended = [...messages];
+  const last = ended.at(-1);
+
+  if (last?.role === "assistant") {
+    // the provider's error text stays out of the stored history
+    const { errorMessage: _errorMessage, ...kept } = last;
+    ended[ended.length - 1] = {
+      ...kept,
+      content: [{ type: "text", text: note }],
+      stopReason: "stop",
+    };
+  }
+
+  return ended;
 }

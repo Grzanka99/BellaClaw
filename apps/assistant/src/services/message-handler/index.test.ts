@@ -863,7 +863,17 @@ describe("MessageHandler", () => {
         iterations: 1,
         toolCallCount: 0,
         stopReason: "error",
-        messages: [],
+        messages: [
+          { role: "user", content: args.prompt, timestamp: Date.now() },
+          ...delivered.map(
+            (message): Message => ({
+              role: "user",
+              content: [{ type: "text", text: message.text }],
+              timestamp: message.timestamp,
+            }),
+          ),
+          fauxAssistantMessage("", { stopReason: "error" }),
+        ],
         steered: delivered.map((message, index) => ({
           index: index + 1,
           requestId: message.requestId,
@@ -880,15 +890,20 @@ describe("MessageHandler", () => {
     await EventBus.instance.idle();
 
     expect(internals.ai.runMain).toHaveBeenCalledTimes(1);
-    expect(internals.conversations.saveUserMessage.mock.calls[1]?.slice(1)).toEqual([
-      chatId,
-      EMessagePlatform.Discord,
-      ERole.User,
-      "And Friday?",
-      new Date(receivedAt),
-      "client-2",
-      [],
-    ]);
+    expect(internals.conversations.saveTurn.mock.calls[0]?.[7]).toEqual(
+      new Map([
+        [
+          1,
+          {
+            channel: EMessagePlatform.Discord,
+            text: "And Friday?",
+            createdAt: new Date(receivedAt),
+            clientMessageId: "client-2",
+            attachments: [],
+          },
+        ],
+      ]),
+    );
     expect(await payloadsOf(EEventType.ReplyReady)).toHaveLength(1);
     expect(await payloadsOf(EEventType.TurnFailed)).toHaveLength(1);
   });
@@ -1014,6 +1029,46 @@ describe("MessageHandler", () => {
     expect(await payloadsOf(EEventType.TurnCompleted)).toEqual([]);
     expect(await deliveryStatus(EEventType.TurnRequested, "conversation")).toEqual(["done"]);
     expect(memory.loadLiveFactWindow).not.toHaveBeenCalled();
+  });
+
+  test("a turn whose save fails once is kept, ending in a note that it failed, for the next turn", async () => {
+    const chatId = "discord:save-fails-once";
+    const { internals } = await setupHandler(chatId);
+    internals.ai.runMain = mock(async (args: Parameters<AgentHarness["runMain"]>[0]) => ({
+      ...finalResponse("Created the event"),
+      messages: [
+        { role: "user", content: args.prompt, timestamp: Date.now() },
+        fauxAssistantMessage("Created the event"),
+      ],
+    }));
+    internals.conversations.saveTurn.mockImplementationOnce(async () => {
+      throw new Error("database unavailable");
+    });
+
+    await turn(chatId, "Book the dentist");
+    await turn(chatId, "try again");
+
+    expect(await payloadsOf(EEventType.ReplyReady)).toEqual([
+      {
+        ...testMessageOrigin(chatId, EMessagePlatform.Discord),
+        text: "Something went wrong.",
+        display: { text: "Something went wrong." },
+      },
+      { ...testMessageOrigin(chatId, EMessagePlatform.Discord), text: "Created the event" },
+    ]);
+    expect(
+      internals.ai.runMain.mock.calls[1]?.[0].conversation.entries.map(
+        (entry: { message: Message }) => entry.message.content,
+      ),
+    ).toEqual([
+      "Book the dentist",
+      [
+        {
+          type: "text",
+          text: "This turn failed before it finished, and the user got an error message instead of a reply.",
+        },
+      ],
+    ]);
   });
 
   test("a stalled memory lane does not delay the next reply", async () => {
@@ -1161,25 +1216,47 @@ describe("MessageHandler", () => {
     "error",
     "serialized-tool-call",
     "forced-finalization-failed",
-  ])("does not persist or replay a rejected %s transcript", async (stopReason) => {
+  ])("the next turn sees the tool calls of a turn that ended with %s, and a note that it failed", async (stopReason) => {
     await aiCredentials.modify(EAiProvider.OpencodeGo, async () => ({
       type: "oauth",
       access: "access",
       refresh: "refresh",
       expires: Date.now() + 60 * 60 * 1000,
     }));
-    const chatId = "discord:2";
+    const chatId = `discord:failed-${stopReason}`;
     const { internals, memory } = await setupHandler(chatId, "unused");
-    internals.ai.runMain = mock(async () => ({
-      text: undefined,
-      iterations: 1,
-      toolCallCount: 0,
-      stopReason,
-      messages: [fauxAssistantMessage("rejected transcript")],
-      steered: [],
-    }));
+    internals.conversations = ConversationStore.instance as never;
+    const call = fauxAssistantMessage(
+      fauxToolCall("create-event", { title: "Dentist" }, { id: "event-1" }),
+    );
+    const result: Message = {
+      role: "toolResult",
+      toolCallId: "event-1",
+      toolName: "create-event",
+      content: [{ type: "text", text: "Created" }],
+      isError: false,
+      timestamp: Date.now(),
+    };
+    internals.ai.runMain = mock(async (args: Parameters<AgentHarness["runMain"]>[0]) => {
+      if (internals.ai.runMain.mock.calls.length > 1) {
+        return finalResponse("Already done");
+      }
+      return {
+        text: undefined,
+        iterations: 2,
+        toolCallCount: 1,
+        stopReason,
+        messages: [
+          { role: "user", content: args.prompt, timestamp: Date.now() },
+          call,
+          result,
+          fauxAssistantMessage("rejected transcript", { stopReason: "error" }),
+        ],
+        steered: [],
+      };
+    });
 
-    await turn(chatId, "hello");
+    await turn(chatId, "Book the dentist");
 
     expect(await payloadsOf(EEventType.ReplyReady)).toEqual([
       {
@@ -1191,12 +1268,27 @@ describe("MessageHandler", () => {
     expect(await payloadsOf(EEventType.TurnFailed)).toEqual([
       { ...testMessageOrigin(chatId, EMessagePlatform.Discord), reason: "no_final_response" },
     ]);
-    expect(internals.conversations.saveUserMessage).toHaveBeenCalledTimes(1);
-    expect(internals.conversations.saveTurn).not.toHaveBeenCalled();
-    expect(await internals.conversations.load()).toBeUndefined();
     expect(memory.loadLiveFactWindow).not.toHaveBeenCalled();
     await turn(chatId, "try again");
-    expect(internals.ai.runMain.mock.calls[1]?.[0].conversation).toBeUndefined();
+    const replayed = internals.ai.runMain.mock.calls[1]?.[0].conversation.entries.map(
+      (entry: { message: Message }) => entry.message,
+    );
+    expect(replayed).toEqual([
+      expect.objectContaining({ role: "user", content: "Book the dentist" }),
+      call,
+      result,
+      {
+        ...fauxAssistantMessage("rejected transcript", { stopReason: "error" }),
+        content: [
+          {
+            type: "text",
+            text: "This turn failed before it finished, and the user got an error message instead of a reply.",
+          },
+        ],
+        stopReason: "stop",
+        timestamp: expect.any(Number),
+      },
+    ]);
     await aiCredentials.delete(EAiProvider.OpencodeGo);
   });
 
