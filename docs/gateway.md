@@ -395,6 +395,27 @@ sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
 - While the server cannot be reached and the session is not known yet, the page shows the network
   error.
 
+### Writing in a Chat
+
+The PWA writes as the Android app does: the composer, the `!` commands palette, `@` mentions of the
+account's contacts, one image per message, New chat on Home, and a plain chat's model picker.
+
+- A picked image comes from a plain file input that accepts JPEG, PNG, WebP and GIF. The page
+  refuses another type or one over 5 MB before any request, shows the picked image from a `blob:`
+  URL revoked when it goes, and uploads its bytes with `fetch` to
+  `POST /api/conversations/:key/media`, never a form post. The upload's bytes stay in memory, so
+  the stored row shows without a download.
+- A send shows at once as Sending…, then Not sent with the server's text for a 400, 413 or 415. A
+  tap sends it again with the same client message id; an image already uploaded is not uploaded
+  again.
+- A new chat is created by its first send. Until then it makes no request.
+- Drafts, picked images, pending sends, each plain chat's model and the model used last live in
+  memory only, and go with a reload. Nothing of them is stored in the browser.
+- Back closes an open sheet first: the model picker, the role editor on Models and the Add to Home
+  Screen sheet each push a history entry of their own on the screen's.
+- The chat screen fits the visual viewport, so the composer stays above the keyboard on iPhone too,
+  and the conversation keeps its bottom row in view when the viewport or the composer changes.
+
 ## Tabs
 
 | Tab | Action |

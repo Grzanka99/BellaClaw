@@ -1,14 +1,29 @@
 import type { TOption } from "@bellaclaw/shared";
-import { chatIdOf, conversationOf, type TChatState, type THistory, withEntry } from "./ChatState";
+import { isNewChatId } from "../model/Chat";
+import {
+  conversationOf,
+  keyOf,
+  PLAIN,
+  type TChatState,
+  type THistory,
+  withEntry,
+} from "./ChatState";
 import type { ApiClient } from "./remote/ApiClient";
-import { SConversationsBody, SHistoryBody, type THistoryRowBody } from "./remote/ChatBodies";
+import {
+  SCommandsBody,
+  SConversationCreatedBody,
+  SConversationsBody,
+  SHistoryBody,
+  SMentionsBody,
+  type THistoryRowBody,
+} from "./remote/ChatBodies";
 import { MutableState } from "./State";
 
 // the list's entry in failed; conversation keys always hold a colon
 const LIST = "list";
 
 // Runs tasks one at a time, in the order they were given
-class Lock {
+export class Lock {
   #tail: Promise<unknown> = Promise.resolve();
 
   run<T>(task: () => Promise<T>): Promise<T> {
@@ -32,7 +47,7 @@ export function wait(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-function messagesPath(key: string): string {
+export function messagesPath(key: string): string {
   return `/api/conversations/${key}/messages`;
 }
 
@@ -107,27 +122,29 @@ export class ChatSync {
         new Map([...map].filter(([key]) => keys.has(key)));
       // a chat missing from the list was deleted while the stream did not say so
       const histories = keep(current.histories);
-      const open = this.openChats.value;
+      const next: TChatState = {
+        ...current,
+        conversations: list,
+        isListLoaded: true,
+        histories,
+        // a new chat's sends wait under its own id for the chat to be created
+        pending: new Map([...current.pending].filter(([key]) => keys.has(key) || isNewChatId(key))),
+        replies: keep(current.replies),
+        typing: new Set([...current.typing].filter((key) => keys.has(key))),
+        steps: keep(current.steps),
+      };
       const changed = list
         .filter((conversation) => {
           const history = histories.get(conversation.conversationKey);
 
           if (history === undefined) {
-            return open.includes(chatIdOf(conversation));
+            return this.#isOpen(next, conversation.conversationKey);
           }
 
           return history.revision < conversation.revision;
         })
         .map((conversation) => conversation.conversationKey);
-      this.#state.value = {
-        ...current,
-        conversations: list,
-        isListLoaded: true,
-        histories,
-        replies: keep(current.replies),
-        typing: new Set([...current.typing].filter((key) => keys.has(key))),
-        steps: keep(current.steps),
-      };
+      this.#state.value = next;
 
       return changed;
     });
@@ -135,6 +152,73 @@ export class ChatSync {
     for (const key of stale) {
       void this.syncHistory(key);
     }
+  }
+
+  // reads the command catalog; a failed read keeps the one held
+  async refreshCommands() {
+    const generation = this.#state.value.generation;
+    const result = await this.#api.getSignedIn("/api/commands", SCommandsBody);
+
+    if (result.kind === "success") {
+      this.#state.update((current) => {
+        if (current.generation !== generation) {
+          return current;
+        }
+
+        return { ...current, commands: result.value.commands };
+      });
+    }
+  }
+
+  // reads the contacts to mention; a failed read keeps the ones held
+  async refreshMentions() {
+    const generation = this.#state.value.generation;
+    const result = await this.#api.getSignedIn("/api/mentions", SMentionsBody);
+
+    if (result.kind === "success") {
+      this.#state.update((current) => {
+        if (current.generation !== generation) {
+          return current;
+        }
+
+        return { ...current, mentions: result.value.mentions };
+      });
+    }
+  }
+
+  // Creates an empty plain chat and lists it below the Bella conversation, whether or not the list
+  // was read; answers its key, or undefined when the server could not. Holds the list's lock, so no
+  // read that started earlier drops the new chat
+  createChat(): Promise<TOption<string>> {
+    const generation = this.#state.value.generation;
+
+    return this.#listLock.run(async () => {
+      const result = await this.#api.postSignedIn(
+        "/api/conversations",
+        {},
+        SConversationCreatedBody,
+      );
+
+      if (result.kind !== "success") {
+        return undefined;
+      }
+
+      const key = result.value.conversationKey;
+      this.#state.update((current) => {
+        // the server answers the account's empty chat when it has one, which the list may hold
+        // already
+        if (current.generation !== generation || conversationOf(current, key) !== undefined) {
+          return current;
+        }
+
+        const created = { conversationKey: key, kind: PLAIN, revision: 0, rewriteRevision: 0 };
+        const list = current.conversations;
+
+        return { ...current, conversations: [...list.slice(0, 1), created, ...list.slice(1)] };
+      });
+
+      return key;
+    });
   }
 
   // Brings key's history to the revision the list names: the rows after the newest one held, or
@@ -191,9 +275,7 @@ export class ChatSync {
       return;
     }
 
-    const conversation = conversationOf(this.#state.value, key);
-
-    if (conversation !== undefined && this.openChats.value.includes(chatIdOf(conversation))) {
+    if (this.#isOpen(this.#state.value, key)) {
       this.#failed.add(key);
       this.#retryLater(key, () => this.syncHistory(key));
     }
@@ -223,6 +305,11 @@ export class ChatSync {
       .finally(() => {
         this.#loadingOlder.delete(key);
       });
+  }
+
+  // whether a screen of key's chat is open; a new chat's screen shows the chat it created
+  #isOpen(state: TChatState, key: string): boolean {
+    return this.openChats.value.some((chatId) => keyOf(state, chatId) === key);
   }
 
   // Calls read after a growing delay for as long as id's last read failed, unless a loop for id
@@ -306,7 +393,8 @@ export class ChatSync {
     return true;
   }
 
-  // sets key's history to change of the held one (an empty one for a replace)
+  // sets key's history to change of the held one (an empty one for a replace) and drops the sends
+  // it now has
   #applyHistory(
     generation: number,
     key: string,
@@ -329,6 +417,15 @@ export class ChatSync {
       held = { rows: [], revision: 0, nextBefore: undefined };
     }
 
-    this.#state.value = { ...current, histories: withEntry(current.histories, key, change(held)) };
+    const history = change(held);
+    const stored = new Set(history.rows.map((row) => row.clientMessageId));
+    const sends = (current.pending.get(key) ?? []).filter(
+      (send) => !stored.has(send.clientMessageId),
+    );
+    this.#state.value = {
+      ...current,
+      histories: withEntry(current.histories, key, history),
+      pending: withEntry(current.pending, key, sends),
+    };
   }
 }

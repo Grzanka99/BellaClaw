@@ -7,6 +7,7 @@ import { SectionHeader, SettingsRow } from "../../components/ListItem";
 import { LoadFailedContent, LoadingContent } from "../../components/LoadState";
 import { OptionDropdown } from "../../components/OptionDropdown";
 import { BackTopBar } from "../../components/TopBar";
+import { useBackCloses } from "../../components/useBackCloses";
 import { useStateValue } from "../../components/useStateValue";
 import type { ModelsState, TModelsUiState } from "./ModelsState";
 import { effortLabel, RoleEditorSheet } from "./RoleEditorSheet";
@@ -14,6 +15,7 @@ import { effortLabel, RoleEditorSheet } from "./RoleEditorSheet";
 export function ModelsScreen({ state, onBack }: { state: ModelsState; onBack: () => void }) {
   const ui = useStateValue(state.uiState);
   let content = <LoadingContent />;
+  useBackCloses(ui.editor !== undefined, () => state.dismissEditor());
 
   if (ui.loadError !== undefined) {
     content = <LoadFailedContent error={ui.loadError} onRetry={() => state.retry()} />;

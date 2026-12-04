@@ -43,6 +43,11 @@ export class ApiClient {
     return this.#signedIn("POST", path, body, schema);
   }
 
+  // POSTs bytes to path in the session, their type as the Content-Type: an image upload
+  postBytesSignedIn<T>(path: string, bytes: Blob, schema: z.ZodType<T>): Promise<TApiResult<T>> {
+    return this.#signedIn("POST", path, bytes, schema);
+  }
+
   // GETs the bytes at path in the session: an image, shown from a blob: URL
   async getBytesSignedIn(path: string): Promise<TApiResult<Blob>> {
     const session: TOption<TSession> = this.#sessionStore.session.value;
@@ -193,9 +198,12 @@ export class ApiClient {
     schema: z.ZodType<T>,
   ): Promise<TApiResult<T>> {
     const headers = new Headers({ [CLIENT_HEADER]: "pwa" });
-    let payload: TOption<string>;
+    let payload: TOption<BodyInit>;
 
-    if (body !== undefined) {
+    if (body instanceof Blob) {
+      headers.set("Content-Type", body.type);
+      payload = body;
+    } else if (body !== undefined) {
       headers.set("Content-Type", "application/json");
       payload = JSON.stringify(body);
     }

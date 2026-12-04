@@ -29,8 +29,8 @@ export type TAccountRepositoryOptions = {
   sessionStore: SessionStore;
   // the page's own origin, which is the server: a login link must name it
   origin: string;
-  // empties what the app stored in the browser and loads the page again, after a sign-out
-  clearSiteData: () => Promise<void>;
+  // empties what the app stored in the browser, then, with shouldReload, loads the page again
+  clearSiteData: (shouldReload: boolean) => Promise<void>;
   // waits before asking again who is signed in
   sleep?: (ms: number) => Promise<void>;
 };
@@ -41,7 +41,7 @@ export class AccountRepository {
   readonly #api: ApiClient;
   readonly #sessionStore: SessionStore;
   readonly #origin: string;
-  readonly #clearSiteData: () => Promise<void>;
+  readonly #clearSiteData: (shouldReload: boolean) => Promise<void>;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #pending = new MutableState<TOption<TPendingLink>>(undefined);
 
@@ -67,6 +67,20 @@ export class AccountRepository {
     this.#allowCleartext = options.origin.startsWith("http:");
     this.session = options.sessionStore.session;
     this.isSessionKnown = options.sessionStore.isKnown;
+    // A session that ends, by a sign-out or the server's 401, leaves nothing of it in memory: the
+    // page empties what it stored and loads again. A page that loads signed out has no session to
+    // end, so this does not loop. A login link that waits keeps the page, so its screen goes on to
+    // the signed-out choices
+    let held = options.sessionStore.session.value;
+    options.sessionStore.session.subscribe(() => {
+      const session = options.sessionStore.session.value;
+
+      if (held !== undefined && session === undefined) {
+        void this.#clearSiteData(this.#pending.value === undefined);
+      }
+
+      held = session;
+    });
   }
 
   get origin(): string {
@@ -213,7 +227,7 @@ export class AccountRepository {
     return toError(await this.#api.postSignedIn("/api/link", body, SAccountBody));
   }
 
-  // Ends the session on the server, then here, and empties what the app stored. A 401 ends it
+  // Ends the session on the server, then here, which empties what the app stored. A 401 ends it
   // here too; any other failure keeps it.
   async signOut(): Promise<TOption<TAccountError>> {
     const session: TOption<TSession> = this.#sessionStore.session.value;
@@ -226,7 +240,6 @@ export class AccountRepository {
 
     if (result.kind === "success") {
       this.#sessionStore.end(session);
-      await this.#clearSiteData();
     }
 
     return toError(result);

@@ -2,12 +2,15 @@
 import type { Child } from "hono/jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
+import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
 import type { ChatState } from "./ChatState";
 import { BellaClawTopBar, PlainChatTopBar } from "./ChatTopBars";
+import { Composer } from "./Composer";
 import { ListPill } from "./ListPill";
 import { ImageViewer, type TImageLoader } from "./MessageImages";
 import { MessageList } from "./MessageList";
+import { ModelPickerSheet } from "./ModelPickerSheet";
 
 type TChatScreenProps = {
   state: ChatState;
@@ -16,12 +19,15 @@ type TChatScreenProps = {
   onChatMissing: () => void;
 };
 
-// One chat: its bar and the conversation, which scrolls under it. BellaClaw's bar is frosted glass
-// and its list pill floats. An image opens full screen, and Back closes it
+// One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
+// BellaClaw's bar is frosted glass and its list pill floats. An image opens full screen, and Back
+// closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
+// stays above the keyboard, which on iPhone resizes only that viewport
 export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
   const ui = useStateValue(state.uiState);
   const screen = useRef<HTMLDivElement>(null);
   const header = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
   const loader: TImageLoader = useMemo(() => (mediaId: string) => state.image(mediaId), []);
   const isViewing = ui.viewedImage !== undefined;
 
@@ -33,24 +39,56 @@ export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
     }
   }, [ui.isMissing]);
 
-  // the conversation starts below the bars it scrolls under
+  // the conversation starts below the bars it scrolls under and ends above the composer
   useLayoutEffect(() => {
     const element = screen.current;
     const bars = header.current;
+    const box = composer.current;
 
-    if (element === null || bars === null) {
+    if (element === null || bars === null || box === null) {
       return;
     }
 
     const resizes = new ResizeObserver(() => {
       element.style.setProperty("--chat-header-height", `${bars.offsetHeight}px`);
+      element.style.setProperty("--chat-composer-height", `${box.offsetHeight}px`);
     });
     resizes.observe(bars);
+    resizes.observe(box);
 
     return () => {
       resizes.disconnect();
     };
   }, []);
+
+  // the screen fits the visual viewport: the keyboard's height comes off the bottom
+  useLayoutEffect(() => {
+    const element = screen.current;
+    const viewport = window.visualViewport;
+
+    if (element === null || viewport === null) {
+      return;
+    }
+
+    const fit = () => {
+      element.style.setProperty("--viewport-height", `${viewport.height}px`);
+      element.style.setProperty("--viewport-top", `${viewport.offsetTop}px`);
+      element.style.setProperty(
+        "--keyboard-height",
+        `${Math.max(0, window.innerHeight - viewport.height)}px`,
+      );
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, []);
+
+  useBackCloses(ui.picker !== undefined, () => state.dismissModelPicker());
 
   // the open image is a history entry, so Back closes it
   useEffect(() => {
@@ -81,9 +119,19 @@ export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
   } else {
     bars = (
       <div ref={header} class="chat-header plain">
-        <PlainChatTopBar title={ui.title ?? strings.new_chat_title} onBack={onBack} />
+        <PlainChatTopBar
+          title={ui.title ?? strings.new_chat_title}
+          onBack={onBack}
+          onOpenModelPicker={() => state.openModelPicker()}
+        />
       </div>
     );
+  }
+
+  let placeholder = strings.composer_hint_chat;
+
+  if (ui.kind === "bellaclaw") {
+    placeholder = strings.composer_hint_bellaclaw;
   }
 
   return (
@@ -91,11 +139,40 @@ export function ChatScreen({ state, onBack, onChatMissing }: TChatScreenProps) {
       {bars}
       <MessageList
         rows={ui.rows}
+        onRetry={(messageId) => state.retry(messageId)}
         onToggleCard={(key) => state.toggleCard(key)}
         onLoadOlder={() => state.loadOlder()}
         loader={loader}
         onOpenImage={(image) => state.openImage(image)}
+        mentions={ui.mentions}
       />
+      <div ref={composer} class="composer">
+        <Composer
+          draft={ui.draft}
+          commands={ui.commands}
+          mentions={ui.mentions}
+          placeholder={placeholder}
+          attachment={ui.attachment}
+          attachmentRefusal={ui.attachmentRefusal}
+          canSend={ui.canSend}
+          onDraftChange={(text) => state.onDraftChange(text)}
+          onAttach={(file) => state.onAttach(file)}
+          onRemoveAttachment={() => state.onRemoveAttachment()}
+          onSend={() => state.send()}
+        />
+      </div>
+      {ui.picker !== undefined && (
+        <ModelPickerSheet
+          state={ui.picker}
+          events={{
+            onModel: (providerId, model) => state.onPickerModel(providerId, model),
+            onEffort: (effort) => state.onPickerEffort(effort),
+            onRetry: () => state.retryModelPicker(),
+            onDone: () => state.confirmModelPicker(),
+            onDismiss: () => state.dismissModelPicker(),
+          }}
+        />
+      )}
       {ui.viewedImage !== undefined && (
         <ImageViewer image={ui.viewedImage} loader={loader} onClose={() => history.back()} />
       )}

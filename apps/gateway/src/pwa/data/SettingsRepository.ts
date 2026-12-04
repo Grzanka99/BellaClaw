@@ -7,12 +7,18 @@ import type { SessionStore } from "./local/SessionStore";
 import type { ThemeStore } from "./local/ThemeStore";
 import type { ApiClient } from "./remote/ApiClient";
 import type { TApiResult } from "./remote/ApiResult";
-import { SModelStateBody, SPersonalityBody, type TModelUpdateBody } from "./remote/SettingsBodies";
-import { toModelSettings, toPersonality } from "./SettingsMapping";
+import {
+  SModelCatalogBody,
+  SModelStateBody,
+  SPersonalityBody,
+  type TModelUpdateBody,
+} from "./remote/SettingsBodies";
+import { toChatProviders, toModelSettings, toPersonality } from "./SettingsMapping";
 import { MutableState } from "./State";
 
-// Single source of truth for settings, as one snapshot: the account's models and personality from
-// the server, in memory only and loaded when a session starts, and the browser's theme, which
+// Single source of truth for settings, as one snapshot: the account's models and personality and
+// the plain chats' model list from the server, in memory only and loaded when a session starts,
+// and the browser's theme, which
 // applies at once and is kept in localStorage. A session that ends or changes drops the account's
 // settings; the theme stays. An answer is applied only while the session that asked is still the
 // current one.
@@ -25,8 +31,10 @@ export class SettingsRepository {
   readonly settings: MutableState<TSettingsSnapshot>;
   // model changes started so far; a read that a change overtook drops its answer
   #modelChanges = 0;
-  // reads of the models started so far; a read that a newer one overtook drops its answer
+  // reads of the models and of the model list started so far; a read that a newer one overtook
+  // drops its answer
   #modelReads = 0;
+  #chatModelReads = 0;
 
   constructor(api: ApiClient, sessionStore: SessionStore, themeStore: ThemeStore) {
     this.#api = api;
@@ -43,6 +51,7 @@ export class SettingsRepository {
     if (this.#sessionStore.session.value !== undefined) {
       void this.#loadModels();
       void this.loadPersonality();
+      void this.#loadChatModels();
     }
   }
 
@@ -79,6 +88,45 @@ export class SettingsRepository {
       }
 
       return { ...it, models };
+    });
+  }
+
+  // Reads again what a plain chat's model needs and failed to load: the account's models and the
+  // model list. With refresh, the list is read even when one is held
+  reloadChatModels(refresh: boolean) {
+    const current = this.settings.value;
+
+    if (current.models.kind === "failed") {
+      void this.#loadModels();
+    }
+
+    if (refresh || current.chatModels.kind === "failed") {
+      void this.#loadChatModels();
+    }
+  }
+
+  // Reads the model list; a held list stays while it is read and when the read fails. A read that a
+  // newer one overtook changes nothing
+  async #loadChatModels() {
+    const session = this.#sessionStore.session.value;
+
+    if (session === undefined) {
+      return;
+    }
+
+    this.#chatModelReads += 1;
+    const read = this.#chatModelReads;
+    this.#updateForSession(session, (it) => ({ ...it, chatModels: retrying(it.chatModels) }));
+    const result = await this.#api.getSignedIn("/api/models", SModelCatalogBody);
+    this.#updateForSession(session, (it) => {
+      if (
+        this.#chatModelReads !== read ||
+        (result.kind !== "success" && it.chatModels.kind === "loaded")
+      ) {
+        return it;
+      }
+
+      return { ...it, chatModels: toLoadable(result, toChatProviders) };
     });
   }
 
@@ -232,6 +280,7 @@ function emptySnapshot(theme: TSettingsSnapshot["theme"]): TSettingsSnapshot {
     isChangingModels: false,
     modelsChangeError: undefined,
     personality: { kind: "loading" },
+    chatModels: { kind: "loading" },
     theme,
   };
 }

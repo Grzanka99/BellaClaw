@@ -4,7 +4,7 @@ import { SettingsScreen } from "../settings/SettingsScreen";
 import { SettingsState } from "../settings/SettingsState";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
-import { BELLACLAW_CHAT_ID } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
 import { ChatScreen } from "../chat/ChatScreen";
 import { ChatState } from "../chat/ChatState";
 import { HomeScreen } from "../home/HomeScreen";
@@ -55,7 +55,7 @@ export function BellaClawNavHost({
   const chatEntry = (chatId: string): TBellaClawEntry => ({
     id: newEntryId(),
     name: "chat",
-    state: new ChatState({ chats, lists, chatId }),
+    state: new ChatState({ chats, lists, settings, chatId }),
   });
 
   // the graph starts with BellaClaw's chat open, once the history is back at Home's entry
@@ -94,6 +94,7 @@ export function BellaClawNavHost({
               install={install}
               isOnTop={isOnTop}
               onOpenChat={(chatId) => navigator.push(entry, chatEntry(chatId))}
+              onNewChat={() => navigator.push(entry, chatEntry(newChatId()))}
               onOpenSettings={() =>
                 navigator.push(entry, {
                   id: newEntryId(),

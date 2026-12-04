@@ -22,12 +22,27 @@ export function BellaClawTopBar({
   );
 }
 
-// A plain chat's bar: back and title
-export function PlainChatTopBar({ title, onBack }: { title: string; onBack: () => void }) {
+// A plain chat's bar: back, title and the model action
+export function PlainChatTopBar({
+  title,
+  onBack,
+  onOpenModelPicker,
+}: {
+  title: string;
+  onBack: () => void;
+  onOpenModelPicker: () => void;
+}) {
   return (
     <TopBar
       title={title}
       navigation={<IconButton icon="arrow_back" label={strings.action_back} onClick={onBack} />}
+      actions={
+        <IconButton
+          icon="psychology"
+          label={strings.action_choose_model}
+          onClick={onOpenModelPicker}
+        />
+      }
     />
   );
 }

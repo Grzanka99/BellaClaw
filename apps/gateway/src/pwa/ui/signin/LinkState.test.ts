@@ -186,7 +186,7 @@ describe("LinkViewModelTest", () => {
     expect(pwa.requests.length).toBe(sent + 1);
   });
 
-  test("a 401 while connecting ends the session and offers the signed-out choices", async () => {
+  test("a 401 while connecting ends the session, empties the site data and offers the signed-out choices without loading the page again", async () => {
     const { pwa, accounts, state } = await openLink("signal:+48123", "ada");
     await state.check();
     expect(state.uiState.value.step).toBe(ELinkStep.Connect);
@@ -196,6 +196,8 @@ describe("LinkViewModelTest", () => {
 
     expect(state.uiState.value.step).toBe(ELinkStep.Unlinked);
     expect(accounts.session.value).toBeUndefined();
+    expect(pwa.browser.cleared).toBe(1);
+    expect(pwa.browser.reloads).toBe(0);
   });
 
   test("an unusable link says why", () => {

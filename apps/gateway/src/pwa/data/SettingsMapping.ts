@@ -6,11 +6,12 @@ import {
   EModelRole,
   EServiceTier,
   type TAiModel,
+  type TChatProvider,
   type TModelSettings,
   type TRoleModel,
 } from "../model/Models";
 import type { TPersonality } from "../model/Settings";
-import type { TModelStateBody, TPersonalityBody } from "./remote/SettingsBodies";
+import type { TModelCatalogBody, TModelStateBody, TPersonalityBody } from "./remote/SettingsBodies";
 
 // `default` and anything unknown read as undefined: the model's own default
 function effortOf(name: string): TOption<EEffort> {
@@ -37,14 +38,29 @@ export function toModelSettings(body: TModelStateBody): TModelSettings {
     };
   }
 
-  const models: TAiModel[] = body.availableModels.map((model) => ({
+  return {
+    providerId: body.provider,
+    providers: body.providers,
+    roles,
+    models: body.availableModels.map(toAiModel),
+  };
+}
+
+export function toChatProviders(body: TModelCatalogBody): TChatProvider[] {
+  return body.providers.map((provider) => ({
+    id: provider.id,
+    isUsable: provider.usable,
+    models: provider.models.map(toAiModel),
+  }));
+}
+
+function toAiModel(model: TModelStateBody["availableModels"][number]): TAiModel {
+  return {
     id: model.id,
     name: model.name,
     efforts: model.supportedEfforts.flatMap((name) => effortOf(name) ?? []),
     supportsServiceTier: model.supportsServiceTier,
-  }));
-
-  return { providerId: body.provider, providers: body.providers, roles, models };
+  };
 }
 
 export function toPersonality(body: TPersonalityBody): TPersonality {

@@ -46,6 +46,7 @@ export function createAppContainer() {
   const chats = new ChatRepository({
     api,
     sessionStore,
+    settings: settings.settings,
     foreground,
     onListsChanged: () => lists.refresh(),
   });

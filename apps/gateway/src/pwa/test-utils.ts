@@ -91,7 +91,7 @@ export function modelAnswer(
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
 // connection; failing: paths whose next request answers 503, once each; requests: every request
 // sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
-// cleared its site data; beforeFetch: awaited with each request's path before it is answered.
+// cleared its site data, and reloads: how many times it then loaded the page again; beforeFetch: awaited with each request's path before it is answered.
 // reader: the assistant's database. models: the assistant's answers to GET (model) and PUT
 // /api/model (update), modelAnswer() until a test sets another, and every PUT body, oldest first
 export function createPwaTest(reader?: TChatReader) {
@@ -113,9 +113,10 @@ export function createPwaTest(reader?: TChatReader) {
   const browser: {
     offline: boolean;
     cleared: number;
+    reloads: number;
     failing: string[];
     beforeFetch: TOption<(path: string) => Promise<void>>;
-  } = { offline: false, cleared: 0, failing, beforeFetch: undefined };
+  } = { offline: false, cleared: 0, reloads: 0, failing, beforeFetch: undefined };
   const storage = new MemoryStorage();
 
   const fetcher: TFetch = async (path, init) => {
@@ -178,9 +179,13 @@ export function createPwaTest(reader?: TChatReader) {
       api,
       sessionStore,
       origin: ORIGIN,
-      clearSiteData: async () => {
+      clearSiteData: async (shouldReload) => {
         storage.clear();
         browser.cleared += 1;
+
+        if (shouldReload) {
+          browser.reloads += 1;
+        }
       },
       sleep: () => Bun.sleep(1),
     });
@@ -191,6 +196,7 @@ export function createPwaTest(reader?: TChatReader) {
     const chats = new ChatRepository({
       api,
       sessionStore,
+      settings: settings.settings,
       foreground,
       onListsChanged: () => lists.refresh(),
       retryMs: options.retryMs ?? 1,

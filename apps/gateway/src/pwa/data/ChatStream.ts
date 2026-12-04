@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { EAuthor, type TCommandRun } from "../model/Message";
+import { EAuthor, ESendState, type TCommandRun } from "../model/Message";
 import {
   chatIdOf,
   conversationOf,
@@ -20,7 +20,8 @@ const UNAUTHORIZED = 401;
 // firstRetryMs, doubling to maxRetryMs. A `check` or `changed` has sync read the list, and sync's
 // failed reads are tried again while the stream runs. A `deleted` event drops the conversation; a
 // `reply` is dated by now. A `step` is kept until its conversation's typing ends or a `check`. A
-// `check` or `lists` event calls onListsChanged, so the lists are read again
+// `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
+// command catalog and the contacts to mention, and a `contacts` event the contacts
 export class ChatStream {
   readonly #api: ApiClient;
   readonly #state: MutableState<TChatState>;
@@ -108,9 +109,13 @@ export class ChatStream {
         steps: new Map(),
       }));
       void this.#sync.refreshList();
+      void this.#sync.refreshCommands();
+      void this.#sync.refreshMentions();
       this.#onListsChanged();
     } else if (type === "lists") {
       this.#onListsChanged();
+    } else if (type === "contacts") {
+      void this.#sync.refreshMentions();
     } else if (type === "changed") {
       void this.#sync.refreshList();
     } else if (type === "typing" && key !== undefined) {
@@ -186,6 +191,8 @@ export class ChatStream {
           text,
           sentAt: Date.now(),
           images: [],
+          sendState: ESendState.Stored,
+          failure: undefined,
           steps: [],
           scheduled: false,
           finishedList: undefined,

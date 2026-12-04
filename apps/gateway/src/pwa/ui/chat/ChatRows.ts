@@ -2,6 +2,7 @@ import type { TOption } from "@bellaclaw/shared";
 import {
   EAuthor,
   ECommandState,
+  ESendState,
   type TActivityStep,
   type TCommandRow,
   type TCommandRun,
@@ -29,7 +30,10 @@ export type TCommandLine = { text: string; state: ECommandState; rows: TCommandR
 // first step). The reply keeps its live card's key, so the card stays one list item.
 //
 // A command's run is one card in place of its request and reply rows: headed by the command as
-// sent, with the state and outcome of its newest row and one line per reply or notice
+// sent, with the state and outcome of its newest row and one line per reply or notice. It is keyed
+// by the request's client message id when it has one, so a send's pending card stays the same
+// item once history has the run. A send that failed has sendState Failed, its failure text when
+// the server gave one, and retryId to send it again
 export type TChatRow =
   | { kind: "day"; key: string; day: number }
   | { kind: "item"; key: string; message: TMessage }
@@ -42,6 +46,9 @@ export type TChatRow =
       outcome: TOption<string>;
       lines: TCommandLine[];
       isFolded: boolean;
+      sendState: ESendState;
+      failure: TOption<string>;
+      retryId: TOption<string>;
     };
 
 // messages (oldest first) as list rows, newest first, with a day row above each day's messages and
@@ -114,11 +121,16 @@ export function chatRows(
   return rows.reverse();
 }
 
-// The card of one run's rows, oldest first. Its state and outcome are the newest row's. A reply
-// that only repeats its outcome adds no line. A finished card starts folded
+// The card of one run's rows, oldest first. Its state and outcome are the newest stored or streamed
+// row's, the pending send's only while it has none. A reply that only repeats its outcome adds no
+// line. A failed send's card shows open, so its retry shows; any other finished one starts folded
 function commandCard(cardKey: string, rows: [TMessage, TCommandRun][]): TChatRow {
   const request = rows.find(([message]) => message.author === EAuthor.User)?.[0];
-  const newest = rows[rows.length - 1]?.[1];
+  const newest = (rows.findLast(
+    ([message, command]) => command.runId !== `pending-${message.clientMessageId}`,
+  ) ?? rows[rows.length - 1])?.[1];
+  const sendState = request?.sendState ?? ESendState.Stored;
+  const failed = sendState === ESendState.Failed;
   const replies = rows.filter(
     ([message, command]) =>
       message.author === EAuthor.Assistant && message.text !== command.outcome,
@@ -133,7 +145,15 @@ function commandCard(cardKey: string, rows: [TMessage, TCommandRun][]): TChatRow
 
     return { text: message.text, state, rows: command.rows };
   });
-  const state = newest?.state ?? ECommandState.Done;
+  let state = newest?.state ?? ECommandState.Done;
+  let failure: TOption<string>;
+  let retryId: TOption<string>;
+
+  if (failed) {
+    state = ECommandState.Failed;
+    failure = request?.failure;
+    retryId = request?.id;
+  }
 
   return {
     kind: "command",
@@ -142,7 +162,10 @@ function commandCard(cardKey: string, rows: [TMessage, TCommandRun][]): TChatRow
     state,
     outcome: newest?.outcome,
     lines,
-    isFolded: state !== ECommandState.Running,
+    isFolded: state !== ECommandState.Running && !failed,
+    sendState,
+    failure,
+    retryId,
   };
 }
 

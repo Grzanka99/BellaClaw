@@ -1,16 +1,25 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { ChatRepository } from "../../data/ChatRepository";
 import type { ListsRepository } from "../../data/ListsRepository";
+import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
-import type { TChat } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../../model/Chat";
+import type { TCommandEntry } from "../../model/Commands";
+import type { TMention } from "../../model/Mentions";
 import {
   EAuthor,
+  type EImageRefusal,
   type TActivityStep,
   type TMessage,
   type TMessageImage,
+  type TPickedImage,
 } from "../../model/Message";
+import type { EEffort, TChatProvider, TModelChoice } from "../../model/Models";
+import { mapLoadable, type TLoadable } from "../../model/Settings";
 import type { TTodoList } from "../../model/TodoList";
 import { activityRows, chatRows, type TChatRow } from "./ChatRows";
+import type { TModelPickerState } from "./ModelPickerSheet";
+import { pickerSelection } from "./PickerSelection";
 
 const SETTLE_MS = 10_000;
 
@@ -18,16 +27,55 @@ const SETTLE_MS = 10_000;
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; the screen then returns to Home. lists: the
-// account's lists for BellaClaw's pill, the one it shows first
+// account's lists for BellaClaw's pill, the one it shows first. attachment: the picked image;
+// attachmentRefusal: why the last picked image was not attached, until another is picked, it is
+// removed or a send goes. picker: the open model picker; only plain chats have one.
+// isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
+// nothing can be sent. commands and mentions: the command catalog and the contacts to mention, in
+// BellaClaw's chat only, empty until read
 export type TChatUiState = {
   kind: TChat["kind"];
   title: TOption<string>;
   rows: TChatRow[];
   isStreamOpen: boolean;
+  draft: string;
+  attachment: TOption<TPickedImage>;
+  attachmentRefusal: TOption<EImageRefusal>;
   viewedImage: TOption<TMessageImage>;
+  picker: TOption<TModelPickerState>;
   isMissing: boolean;
+  isReadyToSend: boolean;
+  canSend: boolean;
   lists: TTodoList[];
+  commands: TCommandEntry[];
+  mentions: TMention[];
 };
+
+// What only this screen knows: the draft, the picked image or why the last pick was refused, the
+// image open full screen, whether the picker is open and its selection as last set (the picker
+// shows it made valid for the model list), and, by row key, whether each command card the reader
+// tapped is folded
+type TLocalState = {
+  draft: string;
+  attachment: TOption<TPickedImage>;
+  attachmentRefusal: TOption<EImageRefusal>;
+  viewedImage: TOption<TMessageImage>;
+  isPickerOpen: boolean;
+  pickerSelection: TOption<TModelChoice>;
+  cardFolds: ReadonlyMap<string, boolean>;
+};
+
+// selection made valid for the model list; undefined while the list is not loaded
+function validSelection(
+  selection: TOption<TModelChoice>,
+  chatModels: TLoadable<TChatProvider[]>,
+): TOption<TModelChoice> {
+  if (chatModels.kind !== "loaded") {
+    return undefined;
+  }
+
+  return pickerSelection(selection, chatModels.value);
+}
 
 // A reply in progress, or one whose typing ended and whose reply has not shown yet: its card's key
 // and its steps, kept once typing ends. newestAtEnd is the newest reply then; another one is this
@@ -127,11 +175,14 @@ function nextTurns(
   return { current: turn, keys, count };
 }
 
-// One chat's screen.
+// One chat's screen. A new chat's screen keeps its new chat id, which names the created chat once
+// its first send created it.
 export class ChatState {
   readonly #chats: ChatRepository;
   readonly #lists: ListsRepository;
+  readonly #settings: SettingsRepository;
   readonly #chatId: string;
+  readonly #lookup: ReturnType<ChatRepository["chat"]>;
   readonly #messages: TState<TMessage[]>;
   readonly #typing: TState<boolean>;
   readonly #steps: TState<TActivityStep[]>;
@@ -140,24 +191,40 @@ export class ChatState {
   #scanned: TTurns = NO_TURNS;
   readonly #turns = new MutableState<TTurns>(NO_TURNS);
   #settle: TOption<ReturnType<typeof setTimeout>>;
-  // the image open full screen, and, by row key, whether each command card the reader tapped is
-  // folded
-  readonly #local = new MutableState<{
-    viewedImage: TOption<TMessageImage>;
-    cardFolds: ReadonlyMap<string, boolean>;
-  }>({ viewedImage: undefined, cardFolds: new Map() });
+  readonly #local = new MutableState<TLocalState>({
+    draft: "",
+    attachment: undefined,
+    attachmentRefusal: undefined,
+    viewedImage: undefined,
+    isPickerOpen: false,
+    pickerSelection: undefined,
+    cardFolds: new Map(),
+  });
 
   readonly uiState: TState<TChatUiState>;
 
-  constructor(options: { chats: ChatRepository; lists: ListsRepository; chatId: string }) {
-    const { chats, lists, chatId } = options;
+  constructor(options: {
+    chats: ChatRepository;
+    lists: ListsRepository;
+    settings: SettingsRepository;
+    chatId: string;
+  }) {
+    const { chats, lists, settings, chatId } = options;
     this.#chats = chats;
     this.#lists = lists;
+    this.#settings = settings;
     this.#chatId = chatId;
     this.#messages = chats.messages(chatId);
     this.#typing = chats.isTyping(chatId);
     this.#steps = chats.liveSteps(chatId);
     const lookup = chats.chat(chatId);
+    this.#lookup = lookup;
+    const canSend = chats.canSend(chatId);
+
+    if (chatId !== BELLACLAW_CHAT_ID) {
+      settings.reloadChatModels(false);
+    }
+
     const chatRowsState = derived([this.#messages, this.#turns], () => {
       const rows = chatRows(this.#messages.value, this.#turns.value.keys);
       const turn = this.#turns.value.current;
@@ -178,7 +245,17 @@ export class ChatState {
       return [live, ...rows];
     });
     this.uiState = derived(
-      [lookup, chatRowsState, chats.isStreamOpen, lists.lists, this.#local],
+      [
+        lookup,
+        chatRowsState,
+        chats.isStreamOpen,
+        lists.lists,
+        this.#local,
+        canSend,
+        settings.settings,
+        chats.commands,
+        chats.mentions,
+      ],
       () => {
         const chat = lookup.value;
         const local = this.#local.value;
@@ -202,14 +279,50 @@ export class ChatState {
           return { ...row, isFolded: local.cardFolds.get(row.key) ?? row.isFolded };
         });
 
+        let picker: TOption<TModelPickerState>;
+
+        if (local.isPickerOpen) {
+          const chatModels = settings.settings.value.chatModels;
+          const selection = validSelection(local.pickerSelection, chatModels);
+          const providers = mapLoadable(chatModels, (list) =>
+            list.filter((provider) => provider.isUsable),
+          );
+          let efforts: EEffort[] = [];
+
+          if (providers.kind === "loaded") {
+            efforts =
+              providers.value
+                .find((provider) => provider.id === selection?.providerId)
+                ?.models.find((model) => model.id === selection?.model)?.efforts ?? [];
+          }
+
+          picker = { providers, selection, efforts };
+        }
+
+        let commands: TCommandEntry[] = [];
+        let mentions: TMention[] = [];
+
+        if (kind === "bellaclaw") {
+          commands = chats.commands.value;
+          mentions = chats.mentions.value;
+        }
+
         return {
           kind,
           title,
           rows,
           isStreamOpen: chats.isStreamOpen.value,
+          draft: local.draft,
+          attachment: local.attachment,
+          attachmentRefusal: local.attachmentRefusal,
           viewedImage: local.viewedImage,
+          picker,
           isMissing: chat.kind === "missing",
+          isReadyToSend: canSend.value,
+          canSend: canSend.value && (local.draft.trim() !== "" || local.attachment !== undefined),
           lists: lists.lists.value ?? [],
+          commands,
+          mentions,
         };
       },
     );
@@ -234,7 +347,122 @@ export class ChatState {
 
       clearTimeout(this.#settle);
       close();
+
+      // a new chat closed for good without a send keeps no pick
+      if (isNewChatId(this.#chatId)) {
+        this.#chats.forgetNewChat(this.#chatId);
+      }
     };
+  }
+
+  onDraftChange(text: string) {
+    this.#local.update((local) => ({ ...local, draft: text }));
+  }
+
+  // attaches the picked file if the server takes it; otherwise keeps what was attached and says
+  // why not
+  onAttach(file: Blob) {
+    const check = this.#chats.checkImage(file);
+
+    if (check.kind === "ready") {
+      this.#local.update((local) => ({
+        ...local,
+        attachment: check.image,
+        attachmentRefusal: undefined,
+      }));
+    } else {
+      this.#local.update((local) => ({ ...local, attachmentRefusal: check.reason }));
+    }
+  }
+
+  onRemoveAttachment() {
+    this.#local.update((local) => ({
+      ...local,
+      attachment: undefined,
+      attachmentRefusal: undefined,
+    }));
+  }
+
+  // sends the draft's text and the attached image; one of them is enough
+  send() {
+    const { draft, attachment } = this.#local.value;
+
+    if (draft.trim() === "" && attachment === undefined) {
+      return;
+    }
+
+    if (this.#chats.send(this.#chatId, draft.trim(), attachment)) {
+      this.#local.update((local) => ({
+        ...local,
+        draft: "",
+        attachment: undefined,
+        attachmentRefusal: undefined,
+      }));
+    }
+  }
+
+  // sends the failed message messageId again
+  retry(messageId: string) {
+    this.#chats.retry(this.#chatId, messageId);
+  }
+
+  // opens the picker on the chat's model and reads the model list again, and the account's models
+  // if they failed
+  openModelPicker() {
+    this.#settings.reloadChatModels(true);
+    const lookup = this.#lookup.value;
+
+    if (lookup.kind === "found" && lookup.chat.kind === "plain") {
+      const model = lookup.chat.model;
+      this.#local.update((local) => ({ ...local, isPickerOpen: true, pickerSelection: model }));
+    }
+  }
+
+  // reads the model list again after it failed
+  retryModelPicker() {
+    this.#settings.reloadChatModels(true);
+  }
+
+  // picks model of providerId; the effort stays if the model supports it
+  onPickerModel(providerId: string, model: string) {
+    this.#updatePicker((selection) => ({ ...selection, providerId, model }));
+  }
+
+  onPickerEffort(effort: EEffort) {
+    this.#updatePicker((selection) => ({ ...selection, effort }));
+  }
+
+  confirmModelPicker() {
+    const selection = validSelection(
+      this.#local.value.pickerSelection,
+      this.#settings.settings.value.chatModels,
+    );
+
+    // with no provider connected there is nothing to store: Done just closes
+    if (selection !== undefined) {
+      this.#chats.setModel(this.#chatId, selection);
+    }
+
+    this.dismissModelPicker();
+  }
+
+  dismissModelPicker() {
+    this.#local.update((local) => ({ ...local, isPickerOpen: false, pickerSelection: undefined }));
+  }
+
+  // changes the selection the picker shows
+  #updatePicker(change: (selection: TModelChoice) => TModelChoice) {
+    const chatModels = this.#settings.settings.value.chatModels;
+    this.#local.update((local) => {
+      const selection = validSelection(local.pickerSelection, chatModels);
+      let next: TOption<TModelChoice>;
+
+      if (selection !== undefined) {
+        next = change(selection);
+      }
+
+      return { ...local, pickerSelection: next };
+    });
   }
 
   // the image mediaId of this chat; undefined when there is none to show now

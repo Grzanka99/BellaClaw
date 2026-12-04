@@ -1,8 +1,13 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { TSession } from "../model/Account";
-import { BELLACLAW_CHAT_ID, type TChat } from "../model/Chat";
-import type { TActivityStep, TMessage } from "../model/Message";
+import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../model/Chat";
+import type { TCommandEntry } from "../model/Commands";
+import type { TMention } from "../model/Mentions";
+import type { TActivityStep, TImageCheck, TMessage, TPickedImage } from "../model/Message";
+import { EEffort, EModelRole, type TModelChoice } from "../model/Models";
+import type { TSettingsSnapshot } from "../model/Settings";
 import { ChatImages } from "./ChatImages";
+import { ChatSends } from "./ChatSends";
 import {
   BELLA,
   chatIdOf,
@@ -12,6 +17,8 @@ import {
   messagesOf,
   type TChatState,
   toMessage,
+  withEntry,
+  withoutEntry,
 } from "./ChatState";
 import { ChatStream } from "./ChatStream";
 import { ChatSync } from "./ChatSync";
@@ -35,9 +42,15 @@ const BELLACLAW_LOOKUP: TChatLookup = {
   chat: { kind: "bellaclaw", id: BELLACLAW_CHAT_ID },
 };
 
+// What the page keeps of the plain chats' models, in memory only: the model picked for each, by
+// conversation key, and the model a plain chat was last set to or sent with
+type TLocalModels = { models: ReadonlyMap<string, TModelChoice>; lastModel: TOption<TModelChoice> };
+
 export type TChatRepositoryOptions = {
   api: ApiClient;
   sessionStore: SessionStore;
+  // the account's models and the plain chats' model list, for a chat with no pick
+  settings: TState<TSettingsSnapshot>;
   // whether the page is visible: the stream is open while signed in and visible
   foreground: TState<boolean>;
   // the stream's check and lists events: the lists are read again
@@ -46,15 +59,20 @@ export type TChatRepositoryOptions = {
   retryMs?: number;
 };
 
-// The account's conversations from the gateway: the list, history and the live stream, held in
-// memory for the current session and dropped when it changes. The newest row seen with each
+// The account's conversations from the gateway: the list, history, sends and the live stream, held
+// in memory for the current session and dropped when it changes. The newest row seen with each
 // chat's screen open is kept in memory too, for unread; the first list read counts as seen. History's images are kept for the
-// signed-in session only.
+// signed-in session only. Each plain chat's model and the model used last are kept in memory for
+// the page's life; a chat with no picked model uses the model used last, else the settings'
+// provider and Main model, and has none while neither is known. A send outlives its screen.
 export class ChatRepository {
   readonly #state = new MutableState<TChatState>(emptyChatState(0));
   readonly #sync: ChatSync;
   readonly #stream: ChatStream;
   readonly #images: ChatImages;
+  readonly #sends: ChatSends;
+  readonly #settings: TState<TSettingsSnapshot>;
+  readonly #local = new MutableState<TLocalModels>({ models: new Map(), lastModel: undefined });
   readonly #sessionStore: SessionStore;
   readonly #foreground: TState<boolean>;
   // the newest row id seen with the chat's screen open, by conversation key
@@ -73,28 +91,37 @@ export class ChatRepository {
   // whether the live stream to the server is open
   readonly isStreamOpen: TState<boolean>;
 
+  // the command catalog as last read on a stream's connect; empty until read
+  readonly commands: TState<TCommandEntry[]>;
+
+  // the contacts to mention as last read on a stream's connect or a contacts event; empty until read
+  readonly mentions: TState<TMention[]>;
+
   constructor(options: TChatRepositoryOptions) {
     const retryMs = options.retryMs ?? FIRST_RETRY_MS;
     this.#sessionStore = options.sessionStore;
     this.#foreground = options.foreground;
+    this.#settings = options.settings;
     this.#sync = new ChatSync(options.api, this.#state, retryMs, MAX_RETRY_MS);
     this.#stream = new ChatStream({
       api: options.api,
       state: this.#state,
       sync: this.#sync,
-      forget: (key) => {
-        this.#lastSeen.update((seen) => {
-          const next = new Map(seen);
-          next.delete(key);
-
-          return next;
-        });
-      },
+      forget: (key) => this.#forget(key),
       firstRetryMs: retryMs,
       maxRetryMs: MAX_RETRY_MS,
       onListsChanged: options.onListsChanged,
     });
     this.#images = new ChatImages(options.api, options.sessionStore);
+    this.#sends = new ChatSends({
+      api: options.api,
+      state: this.#state,
+      sync: this.#sync,
+      images: this.#images,
+      modelOf: (key) => this.#modelOf(key),
+      setModel: (key, model) => this.#setModel(key, model),
+      forget: (key) => this.#forget(key),
+    });
     options.sessionStore.session.subscribe(() => {
       this.#state.update((current) => emptyChatState(current.generation + 1));
       this.#images.onSession();
@@ -123,9 +150,9 @@ export class ChatRepository {
       });
     });
     const conversations = derived([this.#state], () => this.#state.value.conversations);
-    this.chats = derived([conversations], () => [
+    this.chats = derived([conversations, this.#local, options.settings], () => [
       { kind: "bellaclaw", id: BELLACLAW_CHAT_ID },
-      ...plainChats(conversations.value),
+      ...this.#plainChats(conversations.value),
     ]);
     this.latestMessages = derived([this.#state], () => {
       const current = this.#state.value;
@@ -138,7 +165,8 @@ export class ChatRepository {
         if (conversation.lastMessage !== undefined) {
           row = toMessage(conversation.lastMessage, chatId);
         } else {
-          row = messagesOf(current, chatId).at(-1);
+          // a confidential reply is never a preview
+          row = messagesOf({ ...current, replies: new Map() }, chatId).at(-1);
         }
 
         if (row !== undefined) {
@@ -165,6 +193,8 @@ export class ChatRepository {
       return unread;
     });
     this.isStreamOpen = derived([this.#state], () => this.#state.value.isStreamOpen);
+    this.commands = derived([this.#state], () => this.#state.value.commands);
+    this.mentions = derived([this.#state], () => this.#state.value.mentions);
   }
 
   // reads the list again; a failure keeps the one held and tries again while the stream runs
@@ -173,47 +203,93 @@ export class ChatRepository {
   }
 
   // The chat once it is known. A plain chat waits for the list, and is missing once the list no
-  // longer has it
+  // longer has it. A new chat is an untitled plain chat until its first send creates it, then the
+  // created chat
   chat(chatId: string): TState<TChatLookup> {
-    let last: TOption<{ conversations: TConversationBody[]; lookup: TChatLookup }>;
+    let last: TOption<{ inputs: unknown[]; lookup: TChatLookup }>;
 
-    return derived([this.#state], () => {
-      const { conversations, isListLoaded } = this.#state.value;
+    return derived([this.#state, this.#local, this.#settings], () => {
+      const { conversations, isListLoaded, createdChats } = this.#state.value;
 
       if (chatId === BELLACLAW_CHAT_ID) {
         return BELLACLAW_LOOKUP;
       }
 
-      if (last !== undefined && last.conversations === conversations) {
+      const settings = this.#settings.value;
+      const inputs = [
+        conversations,
+        createdChats.get(chatId),
+        this.#local.value,
+        settings.models,
+        settings.chatModels,
+      ];
+
+      if (last !== undefined && inputs.every((input, index) => input === last?.inputs[index])) {
         return last.lookup;
       }
 
       let lookup: TChatLookup = { kind: "waiting" };
-      const chat = plainChats(conversations).find((candidate) => candidate.id === chatId);
+      let id = chatId;
 
-      if (chat !== undefined) {
+      if (isNewChatId(chatId)) {
+        id = createdChats.get(chatId) ?? chatId;
+      }
+
+      const chat = this.#plainChats(conversations).find((candidate) => candidate.id === id);
+
+      if (id === chatId && isNewChatId(chatId)) {
+        lookup = {
+          kind: "found",
+          chat: {
+            kind: "plain",
+            id: chatId,
+            title: undefined,
+            icon: iconOf(chatId),
+            model: this.#modelOf(chatId),
+          },
+        };
+      } else if (chat !== undefined) {
         lookup = { kind: "found", chat };
       } else if (isListLoaded) {
         lookup = { kind: "missing" };
       }
 
-      last = { conversations, lookup };
+      last = { inputs, lookup };
 
       return lookup;
     });
   }
 
-  // The chat's rows, oldest first: history and replies by time
+  // whether chatId's conversation is known and, for a plain chat, its model, so a message can be
+  // sent to it
+  canSend(chatId: string): TState<boolean> {
+    return derived([this.#state, this.#local, this.#settings], () => {
+      const key = keyOf(this.#state.value, chatId);
+
+      return (
+        key !== undefined && (chatId === BELLACLAW_CHAT_ID || this.#modelOf(key) !== undefined)
+      );
+    });
+  }
+
+  // The chat's rows, oldest first: history, replies and accepted sends by time, then the sends the
+  // server has not accepted
   messages(chatId: string): TState<TMessage[]> {
     let last: TOption<{ inputs: unknown[]; messages: TMessage[] }>;
 
     return derived([this.#state], () => {
       const current = this.#state.value;
       const key = keyOf(current, chatId);
-      let inputs: unknown[] = [undefined, undefined, undefined];
+      let inputs: unknown[] = [undefined, undefined, undefined, undefined, undefined];
 
       if (key !== undefined) {
-        inputs = [key, current.histories.get(key), current.replies.get(key)];
+        inputs = [
+          key,
+          current.histories.get(key),
+          current.replies.get(key),
+          current.pending.get(key),
+          current.commands,
+        ];
       }
 
       if (last !== undefined && inputs.every((input, index) => input === last?.inputs[index])) {
@@ -326,6 +402,113 @@ export class ChatRepository {
     return this.#images.blob(key, mediaId);
   }
 
+  // the picked file ready to send, or why the server would refuse it
+  checkImage(file: Blob): TImageCheck {
+    return this.#images.check(file);
+  }
+
+  // shows text and image at once as pending and sends them; see ChatSends.send
+  send(chatId: string, text: string, image: TOption<TPickedImage>): boolean {
+    return this.#sends.send(chatId, text, image);
+  }
+
+  // sends the failed message messageId again; see ChatSends.retry
+  retry(chatId: string, messageId: string) {
+    this.#sends.retry(chatId, messageId);
+  }
+
+  // picks model for chatId, a new chat's created chat included; it becomes the model used last
+  setModel(chatId: string, model: TModelChoice) {
+    this.#setModel(this.#state.value.createdChats.get(chatId) ?? chatId, model);
+  }
+
+  // forgets the model picked in the new chat newChatId, closed without a send
+  forgetNewChat(newChatId: string) {
+    this.#forget(newChatId);
+  }
+
+  #setModel(key: string, model: TModelChoice) {
+    this.#local.update((local) => ({
+      models: withEntry(local.models, key, model),
+      lastModel: model,
+    }));
+  }
+
+  // forgets key's pick and what was seen of it
+  #forget(key: string) {
+    this.#local.update((local) => ({ ...local, models: withoutEntry(local.models, key) }));
+    this.#lastSeen.update((seen) => withoutEntry(seen, key));
+  }
+
+  // the plain chats of list, in its order
+  #plainChats(list: TConversationBody[]): TChat[] {
+    return list
+      .filter((conversation) => conversation.kind !== BELLA)
+      .map((conversation) => ({
+        kind: "plain",
+        id: conversation.conversationKey,
+        title: conversation.title,
+        icon: iconOf(conversation.conversationKey),
+        model: this.#modelOf(conversation.conversationKey),
+      }));
+  }
+
+  // The model picked for key, else the model used last unless the loaded list refuses it, else the
+  // account's provider and Main model at Main's effort; for the model's default effort, Medium if
+  // the model lists it, else its first. Undefined while none of them is known
+  #modelOf(key: string): TOption<TModelChoice> {
+    const local = this.#local.value;
+    const settings = this.#settings.value;
+    const picked = local.models.get(key);
+
+    if (picked !== undefined) {
+      return picked;
+    }
+
+    const last = local.lastModel;
+
+    if (
+      last !== undefined &&
+      (settings.chatModels.kind !== "loaded" ||
+        settings.chatModels.value.some(
+          (provider) =>
+            provider.isUsable &&
+            provider.id === last.providerId &&
+            provider.models.some(
+              (model) => model.id === last.model && model.efforts.includes(last.effort),
+            ),
+        ))
+    ) {
+      return last;
+    }
+
+    if (settings.models.kind !== "loaded") {
+      return undefined;
+    }
+
+    const models = settings.models.value;
+    const main = models.roles[EModelRole.Main];
+
+    if (main === undefined) {
+      return undefined;
+    }
+
+    const efforts = models.models.find((model) => model.id === main.model)?.efforts ?? [];
+    let effort = main.effort;
+
+    if (effort === undefined && efforts.includes(EEffort.Medium)) {
+      effort = EEffort.Medium;
+    }
+
+    effort = effort ?? efforts[0];
+
+    if (effort === undefined) {
+      return undefined;
+    }
+
+    return { providerId: models.providerId, model: main.model, effort };
+  }
+
   // the stream runs while signed in and the page is visible; a session change starts it anew
   #follow() {
     const session = this.#sessionStore.session.value;
@@ -349,16 +532,4 @@ export class ChatRepository {
       }
     });
   }
-}
-
-// the plain chats of list, in its order
-function plainChats(list: TConversationBody[]): TChat[] {
-  return list
-    .filter((conversation) => conversation.kind !== BELLA)
-    .map((conversation) => ({
-      kind: "plain",
-      id: conversation.conversationKey,
-      title: conversation.title,
-      icon: iconOf(conversation.conversationKey),
-    }));
 }

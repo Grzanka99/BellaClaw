@@ -1,10 +1,12 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
-import { EAuthor, type TMessage, type TMessageImage } from "../../model/Message";
+import type { TMention } from "../../model/Mentions";
+import { EAuthor, ESendState, type TMessage, type TMessageImage } from "../../model/Message";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
 import { MessageText } from "../components/MessageText";
 import { formatTime } from "../components/TimeFormat";
+import { mentionSpans, spannedText } from "./MentionComposer";
 import { BubbleImage, type TImageLoader } from "./MessageImages";
 
 // the longest first line a scheduled card shows as its title
@@ -12,13 +14,22 @@ const TITLE_MAX_CHARS = 60;
 
 type TMessageItemProps = {
   message: TMessage;
+  onRetry: (messageId: string) => void;
   loader: TImageLoader;
   onOpenImage: (image: TMessageImage) => void;
+  mentions: TMention[];
 };
 
-// A user message in a bubble at the end; an assistant reply as plain full-width text with its time
-// below
-export function MessageItem({ message, loader, onOpenImage }: TMessageItemProps) {
+// A user message in a bubble at the end, its mentions in bold; an assistant reply as plain
+// full-width text with its time below. A send shows Sending… until accepted; a failed one says so
+// and sends again on a tap
+export function MessageItem({
+  message,
+  onRetry,
+  loader,
+  onOpenImage,
+  mentions,
+}: TMessageItemProps) {
   if (message.scheduled) {
     return <ScheduledCard message={message} />;
   }
@@ -48,15 +59,53 @@ export function MessageItem({ message, loader, onOpenImage }: TMessageItemProps)
     );
   }
 
+  const failed = message.sendState === ESendState.Failed;
+  let status = formatTime(message.sentAt);
+
+  if (message.sendState === ESendState.Pending) {
+    status = strings.message_sending;
+  } else if (failed) {
+    status = strings.message_not_sent;
+  }
+
+  // a failed send's images open nothing: its whole bubble sends it again
+  const openImage = (image: TMessageImage) => {
+    if (failed) {
+      return undefined;
+    }
+
+    return () => onOpenImage(image);
+  };
+  const content = (
+    <>
+      {message.images.map((image) => (
+        <BubbleImage image={image} loader={loader} onOpen={openImage(image)} />
+      ))}
+      {message.text !== "" && (
+        <span class="bubble-text">
+          {spannedText(message.text, mentionSpans(message.text, mentions), (part) => (
+            <strong>{part}</strong>
+          ))}
+        </span>
+      )}
+      {message.failure !== undefined && <span class="bubble-failure">{message.failure}</span>}
+      <span class="bubble-time">{status}</span>
+    </>
+  );
+
+  if (failed) {
+    return (
+      <div class="bubble-row">
+        <button class="bubble" type="button" onClick={() => onRetry(message.id)}>
+          {content}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div class="bubble-row">
-      <div class="bubble">
-        {message.images.map((image) => (
-          <BubbleImage image={image} loader={loader} onOpen={() => onOpenImage(image)} />
-        ))}
-        {message.text !== "" && <p class="bubble-text">{message.text}</p>}
-        <span class="bubble-time">{formatTime(message.sentAt)}</span>
-      </div>
+      <div class="bubble">{content}</div>
     </div>
   );
 }

@@ -1,14 +1,29 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { appMediaTable, listItemsTable, listsTable, memoriesTable } from "@bellaclaw/database";
-import type { TGatewayStreamEvent } from "@bellaclaw/shared";
+import type {
+  TGatewayAppMessage,
+  TGatewayModelCatalog,
+  TGatewayStreamEvent,
+} from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
+import type { TInternalApiResult } from "../../../internal-api";
 import { createAssistantDatabase, registerApp } from "../../../test-utils";
+import type { TChatLookup } from "../../data/ChatRepository";
 import type { TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID } from "../../model/Chat";
-import { EAuthor, ECommandState, ECommandTone } from "../../model/Message";
-import { createPwaTest, PASSWORD } from "../../test-utils";
+import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
+import {
+  EAuthor,
+  ECommandState,
+  ECommandTone,
+  EImageRefusal,
+  ESendState,
+} from "../../model/Message";
+import { EEffort, type TChatProvider, type TModelChoice } from "../../model/Models";
+import { createPwaTest, modelAnswer, PASSWORD } from "../../test-utils";
+import { HomeState } from "../home/HomeState";
 import { chatRows, type TActivityRow } from "./ChatRows";
 import { ChatState, type TChatUiState } from "./ChatState";
+import type { TModelPickerState } from "./ModelPickerSheet";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -57,12 +72,83 @@ function liveCard(state: TChatUiState) {
   return undefined;
 }
 
+// the picker's providers once its list is loaded; none before
+function loaded(picker: TModelPickerState | undefined): TChatProvider[] {
+  if (picker?.providers.kind === "loaded") {
+    return picker.providers.value;
+  }
+
+  return [];
+}
+
+// opens chat's model picker and waits for its list
+async function openedPicker(chat: ChatState): Promise<TModelPickerState> {
+  chat.openModelPicker();
+  const ui = await until(chat.uiState, (state) => loaded(state.picker).length > 0);
+
+  return ui.picker as TModelPickerState;
+}
+
+// the model of a plain chat found
+function modelOf(lookup: TChatLookup): TModelChoice | undefined {
+  if (lookup.kind === "found" && lookup.chat.kind === "plain") {
+    return lookup.chat.model;
+  }
+
+  return undefined;
+}
+
+// GET /api/models as the Android app's tests answer it: opencode-go's Kimi and GLM 5, and Codex's
+// GPT 5.5, usable when isCodexUsable
+function catalog(isCodexUsable = false): TGatewayModelCatalog {
+  let reason: string | undefined = "The OpenAI Codex login is not connected";
+
+  if (isCodexUsable) {
+    reason = undefined;
+  }
+
+  return {
+    providers: [
+      {
+        id: "opencode-go",
+        usable: true,
+        models: [
+          {
+            id: "kimi-k3.1-pro",
+            name: "Kimi K3.1 Pro",
+            supportedEfforts: ["low", "medium", "high"],
+          },
+          { id: "glm-5", name: "GLM 5", supportedEfforts: ["low", "high"] },
+        ],
+      },
+      {
+        id: "openai-codex",
+        usable: isCodexUsable,
+        reason,
+        models: [
+          { id: "gpt-5.5", name: "GPT 5.5", supportedEfforts: ["low", "medium", "high", "xhigh"] },
+        ],
+      },
+    ],
+  };
+}
+
+const PHOTO = new Uint8Array([1, 2, 3]);
+
 // The PWA signed in as ada, the page visible, with the gateway following the assistant's stream;
 // retryMs: the first retry of a failed read
-async function signedIn(options: { foreground?: boolean; retryMs?: number } = {}) {
+// isCodexUsable: the model list's Codex can be used
+async function signedIn(
+  options: { foreground?: boolean; retryMs?: number; isCodexUsable?: boolean } = {},
+) {
   const database = await createAssistantDatabase();
   cleanups.push(database.remove);
   const pwa = createPwaTest(database.reader);
+  // the assistant's answer to GET /api/models, catalog() until a test sets another
+  const chatModels = {
+    answer: { data: catalog(options.isCodexUsable) } as TInternalApiResult<TGatewayModelCatalog>,
+  };
+  pwa.gateway.assistant.internalApi.getModels = async () => chatModels.answer;
   const ada = await registerApp(pwa.gateway.sendApp, pwa.gateway.store, "ada");
   cleanups.push(await pwa.gateway.startFollowing());
   const app = pwa.start({ now: 1_000, retryMs: options.retryMs });
@@ -86,12 +172,14 @@ async function signedIn(options: { foreground?: boolean; retryMs?: number } = {}
       command?: unknown;
       listFinished?: unknown;
       attachments?: unknown;
+      clientMessageId?: string;
     } = {},
   ) {
-    const row = await database.insertRow(chatId, author, "message", text);
+    const { clientMessageId, ...json } = columns;
+    const row = await database.insertRow(chatId, author, "message", text, clientMessageId);
     const set: Record<string, string> = {};
 
-    for (const [column, value] of Object.entries(columns)) {
+    for (const [column, value] of Object.entries(json)) {
       set[column] = JSON.stringify(value);
     }
 
@@ -107,8 +195,8 @@ async function signedIn(options: { foreground?: boolean; retryMs?: number } = {}
     pwa.gateway.assistant.push({ accountId, ...event } as TGatewayStreamEvent);
   }
 
-  // bella's transcript changed; rewrite: rows were removed or replaced
-  async function changed(rewrite = false) {
+  // key's transcript changed, bella's by default; rewrite: rows were removed or replaced
+  async function changed(rewrite = false, key = bella) {
     revision += 1;
     let rewriteRevision = 0;
 
@@ -116,18 +204,63 @@ async function signedIn(options: { foreground?: boolean; retryMs?: number } = {}
       rewriteRevision = revision;
     }
 
-    await database.setRevision(bella, owner, revision, rewriteRevision);
-    push({ type: "changed", conversationKey: bella, revision, rewriteRevision });
+    await database.setRevision(key, owner, revision, rewriteRevision);
+    push({ type: "changed", conversationKey: key, revision, rewriteRevision });
+  }
+
+  // the count-th message the assistant was sent, once it arrives
+  async function sent(count: number): Promise<TGatewayAppMessage> {
+    const sends = pwa.gateway.assistant.sends;
+
+    for (let attempt = 0; attempt < 3_000 && sends.length < count; attempt++) {
+      await Bun.sleep(1);
+    }
+
+    const send = sends[count - 1];
+
+    if (send === undefined) {
+      throw new Error("no send arrived");
+    }
+
+    return send.message;
+  }
+
+  // a plain chat of ada's account, keyed `plain:<account>:<name>`
+  async function plainChat(name: string) {
+    const chatId = `plain:${accountId}:${name}`;
+    await database.createPlain(chatId, owner);
+    await app.chats.refreshList();
+
+    return chatId;
   }
 
   function screen(chatId: string) {
-    const state = new ChatState({ chats: app.chats, lists: app.lists, chatId });
+    const state = new ChatState({
+      chats: app.chats,
+      lists: app.lists,
+      settings: app.settings,
+      chatId,
+    });
     cleanups.push(state.open());
 
     return state;
   }
 
-  return { pwa, ...app, database, accountId, owner, bella, addRow, push, changed, screen };
+  return {
+    pwa,
+    ...app,
+    database,
+    accountId,
+    owner,
+    bella,
+    chatModels,
+    addRow,
+    push,
+    changed,
+    sent,
+    plainChat,
+    screen,
+  };
 }
 
 const STEP = {
@@ -171,8 +304,8 @@ describe("ChatViewModelTest", () => {
       EAuthor.User,
     ]);
     expect(messages(state)[0]?.images).toEqual([
-      { mediaId: "m1", mimeType: "image/jpeg" },
-      { mediaId: undefined, mimeType: "image/jpeg" },
+      { mediaId: "m1", mimeType: "image/jpeg", local: undefined },
+      { mediaId: undefined, mimeType: "image/jpeg", local: undefined },
     ]);
     expect(liveCard(state)).toBeUndefined();
   });
@@ -497,7 +630,12 @@ describe("ChatViewModelTest", () => {
     cleanups.push(() => {
       app.foreground.value = false;
     });
-    const chat = new ChatState({ chats: app.chats, lists: app.lists, chatId });
+    const chat = new ChatState({
+      chats: app.chats,
+      lists: app.lists,
+      settings: app.settings,
+      chatId,
+    });
     cleanups.push(chat.open());
 
     const loaded = await until(chat.uiState, (ui) => messages(ui).length === 1);
@@ -556,6 +694,671 @@ describe("ChatViewModelTest", () => {
     expect(pwa.requests.filter((request) => request.path === "/api/stream").length).toBe(2);
   });
 
+  test("an image sends without text, shows at once from the picked file, uploads, then posts with the upload's answer", async () => {
+    const { pwa, bella, accountId, addRow, changed, database, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
+    const file = new Blob([PHOTO], { type: "image/jpeg" });
+
+    chat.onAttach(file);
+    await until(chat.uiState, (ui) => ui.attachment?.file === file && ui.canSend);
+    chat.send();
+
+    const shown = await until(chat.uiState, (ui) => messages(ui).length === 1);
+    expect(messages(shown)[0]?.images).toEqual([
+      { mediaId: undefined, mimeType: "image/jpeg", local: file },
+    ]);
+    expect(shown.attachment).toBeUndefined();
+    const body = await sent(1);
+    const upload = pwa.gateway.assistant.uploads[0];
+    expect(upload?.mimeType).toBe("image/jpeg");
+    expect(new Uint8Array(upload?.data ?? new ArrayBuffer(0))).toEqual(PHOTO);
+    expect(body.text).toBe("");
+    expect(body.images).toEqual([{ id: "media-1", mimeType: "image/jpeg" }]);
+
+    await database.db.insert(appMediaTable).values({
+      id: "media-1",
+      accountId,
+      conversationKey: bella,
+      mimeType: "image/jpeg",
+      createdAt: new Date(1_000),
+    });
+    await addRow(bella, "user", "", {
+      clientMessageId: body.clientMessageId,
+      attachments: [{ id: "media-1", mimeType: "image/jpeg", channel: "app" }],
+    });
+    await changed();
+
+    await until(chat.uiState, (ui) => messages(ui)[0]?.images[0]?.mediaId === "media-1");
+    // kept from the upload, so it shows without a download
+    const image = await chat.image("media-1");
+    expect(new Uint8Array(await (image ?? new Blob()).arrayBuffer())).toEqual(PHOTO);
+    expect(pwa.requests.filter((request) => request.path.includes("/media/")).length).toBe(0);
+  });
+
+  test("a refused upload shows the server's text, and a retry after a failed post does not upload again", async () => {
+    const { pwa, sent, screen } = await signedIn();
+    const assistant = pwa.gateway.assistant;
+    const upload = assistant.internalApi.uploadMedia;
+    assistant.internalApi.uploadMedia = async () => {
+      assistant.internalApi.uploadMedia = upload;
+
+      return { error: "The image is over 5 MB", status: 413 };
+    };
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend);
+    chat.onAttach(new Blob([PHOTO], { type: "image/png" }));
+    await until(chat.uiState, (ui) => ui.attachment !== undefined && ui.canSend);
+    chat.send();
+
+    const failed = await until(
+      chat.uiState,
+      (ui) => messages(ui)[0]?.sendState === ESendState.Failed,
+    );
+    const message = messages(failed)[0];
+    expect(message?.failure).toBe("The image is over 5 MB");
+
+    const send = assistant.internalApi.sendMessage;
+    assistant.internalApi.sendMessage = async () => {
+      assistant.internalApi.sendMessage = send;
+
+      return { error: "Unavailable", status: 502 };
+    };
+    chat.retry(message?.id ?? "");
+    await until(
+      chat.uiState,
+      (ui) =>
+        assistant.uploads.length === 1 &&
+        messages(ui)[0]?.sendState === ESendState.Failed &&
+        messages(ui)[0]?.failure === undefined,
+    );
+
+    chat.retry(message?.id ?? "");
+    const body = await sent(1);
+    await until(chat.uiState, (ui) => messages(ui)[0]?.sendState !== ESendState.Failed);
+    expect(body.images).toEqual([{ id: "media-1", mimeType: "image/png" }]);
+    expect(assistant.uploads.length).toBe(1);
+  });
+
+  test("an image over 5 MB or of a type the server does not take is refused on the phone", async () => {
+    const { screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    const ok = new Blob([PHOTO], { type: "image/webp" });
+    chat.onAttach(ok);
+    await until(chat.uiState, (ui) => ui.attachment?.file === ok);
+
+    chat.onAttach(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/jpeg" }));
+
+    const tooLarge = await until(
+      chat.uiState,
+      (ui) => ui.attachmentRefusal === EImageRefusal.TooLarge,
+    );
+    expect(tooLarge.attachment?.file).toBe(ok);
+    chat.onAttach(new Blob([PHOTO], { type: "image/heic" }));
+    await until(chat.uiState, (ui) => ui.attachmentRefusal === EImageRefusal.UnsupportedType);
+    chat.onRemoveAttachment();
+    await until(
+      chat.uiState,
+      (ui) => ui.attachment === undefined && ui.attachmentRefusal === undefined,
+    );
+  });
+
+  test("a send shows pending, then the stored row and the reply the stream announces", async () => {
+    const { bella, addRow, changed, push, sent, screen } = await signedIn();
+    await addRow(bella, "assistant", "Hi");
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => messages(ui).length === 1 && ui.isStreamOpen);
+
+    chat.onDraftChange("  Ship it  ");
+    chat.send();
+
+    const pending = await until(chat.uiState, (ui) =>
+      messages(ui).some((message) => message.sendState === ESendState.Pending),
+    );
+    expect(pending.draft).toBe("");
+    expect(messages(pending)[0]?.text).toBe("Ship it");
+    const body = await sent(1);
+    expect(body.text).toBe("Ship it");
+    expect(body.model).toBeUndefined();
+
+    push({ type: "typing", conversationKey: bella, typing: true });
+    await until(chat.uiState, (ui) => liveCard(ui) !== undefined);
+    await addRow(bella, "user", "Ship it", { clientMessageId: body.clientMessageId });
+    await addRow(bella, "assistant", "Shipped.");
+    push({ type: "typing", conversationKey: bella, typing: false });
+    await changed();
+
+    const stored = await until(
+      chat.uiState,
+      (ui) => messages(ui).length === 3 && liveCard(ui) === undefined,
+    );
+    expect(messages(stored).map((message) => message.text)).toEqual(["Shipped.", "Ship it", "Hi"]);
+    expect(new Set(messages(stored).map((message) => message.sendState))).toEqual(
+      new Set([ESendState.Stored]),
+    );
+  });
+
+  test("a refused send shows the server's text and a retry sends it again with the same id", async () => {
+    const { pwa, sent, plainChat, screen } = await signedIn();
+    const assistant = pwa.gateway.assistant;
+    const send = assistant.internalApi.sendMessage;
+    assistant.internalApi.sendMessage = async (accountId, conversationKey, message) => {
+      assistant.internalApi.sendMessage = send;
+      await send(accountId, conversationKey, message);
+
+      return { error: "The provider has no API key", status: 400 };
+    };
+    const chat = screen(await plainChat("k1"));
+    await until(chat.uiState, (ui) => ui.isReadyToSend);
+
+    chat.onDraftChange("Hello");
+    chat.send();
+
+    const failed = await until(chat.uiState, (ui) =>
+      messages(ui).some((message) => message.sendState === ESendState.Failed),
+    );
+    const message = messages(failed)[0];
+    expect(message?.failure).toBe("The provider has no API key");
+    const first = await sent(1);
+    expect(first.model).toEqual({
+      provider: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: "medium",
+    });
+
+    chat.retry(message?.id ?? "");
+
+    expect((await sent(2)).clientMessageId).toBe(first.clientMessageId);
+    await until(chat.uiState, (ui) => messages(ui)[0]?.sendState === ESendState.Stored);
+  });
+
+  test("a command send shows an open pending card that stays the same card as its run goes on, and folds once it finishes", async () => {
+    const { bella, addRow, changed, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!update");
+    chat.send();
+
+    const sending = await until(chat.uiState, (ui) => cards(ui).length > 0);
+    expect(messages(sending)).toEqual([]);
+    const pending = cards(sending)[0];
+    expect(pending?.kind === "command" && pending.header).toBe("!update");
+    expect(pending?.kind === "command" && pending.state).toBe(ECommandState.Running);
+    expect(pending?.kind === "command" && pending.isFolded).toBe(false);
+    const id = (await sent(1)).clientMessageId;
+    const running = { runId: "r2", name: "update", state: "running", outcome: "checking" };
+    await addRow(bella, "user", "!update", { clientMessageId: id, command: running });
+    await addRow(bella, "assistant", "Checking for an update.", { command: running });
+    await changed();
+
+    const runningCard = (
+      await until(chat.uiState, (ui) => {
+        const card = cards(ui)[0];
+
+        return card?.kind === "command" && card.lines.length === 1;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(runningCard?.key).toBe(pending?.key ?? "");
+    expect(runningCard?.kind === "command" && runningCard.outcome).toBe("checking");
+    expect(runningCard?.kind === "command" && runningCard.isFolded).toBe(false);
+
+    await addRow(bella, "assistant", "Updated to 3f9c2a1.", {
+      command: { runId: "r2", name: "update", state: "done", outcome: "updated to 3f9c2a1" },
+    });
+    await changed();
+
+    const done = (
+      await until(chat.uiState, (ui) => {
+        const card = cards(ui)[0];
+
+        return card?.kind === "command" && card.state === ECommandState.Done;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(done?.kind === "command" && done.lines.map((line) => line.text)).toEqual([
+      "Checking for an update.",
+      "Updated to 3f9c2a1.",
+    ]);
+    expect(done?.kind === "command" && done.isFolded).toBe(true);
+    expect(chat.uiState.value.rows.filter((row) => row.kind === "item").length).toBe(0);
+  });
+
+  test("a command send that starts a model turn becomes a bubble once history has it", async () => {
+    const { bella, addRow, changed, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!mcp-prompt github review");
+    chat.send();
+    await until(chat.uiState, (ui) => cards(ui).length > 0);
+    await addRow(bella, "user", "!mcp-prompt github review", {
+      clientMessageId: (await sent(1)).clientMessageId,
+    });
+    await changed();
+
+    const stored = await until(chat.uiState, (ui) => messages(ui).length > 0);
+    expect(cards(stored)).toEqual([]);
+    expect(messages(stored).map((message) => message.text)).toEqual(["!mcp-prompt github review"]);
+  });
+
+  test("a refused command send shows the failure in its card and a retry sends it again", async () => {
+    const { pwa, sent, screen } = await signedIn();
+    const assistant = pwa.gateway.assistant;
+    const send = assistant.internalApi.sendMessage;
+    assistant.internalApi.sendMessage = async (accountId, conversationKey, message) => {
+      assistant.internalApi.sendMessage = send;
+      await send(accountId, conversationKey, message);
+
+      return { error: "Connectors are off", status: 400 };
+    };
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!connector list");
+    chat.send();
+
+    const failed = (
+      await until(chat.uiState, (ui) => {
+        const card = cards(ui)[0];
+
+        return card?.kind === "command" && card.sendState === ESendState.Failed;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(failed?.kind === "command" && failed.state).toBe(ECommandState.Failed);
+    expect(failed?.kind === "command" && failed.failure).toBe("Connectors are off");
+    expect(failed?.kind === "command" && failed.isFolded).toBe(false);
+    const first = (await sent(1)).clientMessageId;
+
+    chat.retry((failed?.kind === "command" && failed.retryId) || "");
+
+    expect((await sent(2)).clientMessageId).toBe(first);
+    await until(chat.uiState, (ui) => {
+      const card = cards(ui)[0];
+
+      return card?.kind === "command" && card.sendState === ESendState.Stored;
+    });
+  });
+
+  test("a confidential command reply that arrives while the send is pending sets its card's state", async () => {
+    const { pwa, bella, push, sent, screen } = await signedIn();
+    const assistant = pwa.gateway.assistant;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const send = assistant.internalApi.sendMessage;
+    assistant.internalApi.sendMessage = async (accountId, conversationKey, message) => {
+      const result = await send(accountId, conversationKey, message);
+      await held;
+
+      return result;
+    };
+    cleanups.push(release);
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!ai-auth login openai");
+    chat.send();
+    const id = (await sent(1)).clientMessageId;
+    push({
+      type: "reply",
+      conversationKey: bella,
+      text: "Open this link to sign in",
+      command: { runId: "r3", name: "ai-auth", state: "done", outcome: "login started" },
+      clientMessageId: id,
+    });
+
+    const card = (
+      await until(chat.uiState, (ui) => {
+        const first = cards(ui)[0];
+
+        return first?.kind === "command" && first.lines.length > 0;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(card?.kind === "command" && card.sendState).toBe(ESendState.Pending);
+    expect(card?.kind === "command" && card.state).toBe(ECommandState.Done);
+    expect(card?.kind === "command" && card.outcome).toBe("login started");
+  });
+
+  test("a confidential command reply shows in its card until the chat is read again", async () => {
+    const { bella, addRow, changed, push, sent, screen, accounts } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!ai-auth login openai");
+    chat.send();
+    const id = (await sent(1)).clientMessageId;
+    const run = { runId: "r3", name: "ai-auth", state: "done", outcome: "login started" };
+    push({
+      type: "reply",
+      conversationKey: bella,
+      text: "Open this link to sign in",
+      command: run,
+      clientMessageId: id,
+    });
+
+    const replied = (
+      await until(chat.uiState, (ui) => {
+        const first = cards(ui)[0];
+
+        return first?.kind === "command" && first.lines.length > 0;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(replied?.kind === "command" && replied.lines.map((line) => line.text)).toEqual([
+      "Open this link to sign in",
+    ]);
+    expect(replied?.kind === "command" && replied.header).toBe("!ai-auth login openai");
+
+    await addRow(bella, "user", "!ai-auth", { clientMessageId: id, command: run });
+    await addRow(bella, "assistant", "login started", { command: run });
+    await changed();
+
+    const history = await until(chat.uiState, (ui) => {
+      const first = cards(ui)[0];
+
+      return first?.kind === "command" && first.header === "!ai-auth";
+    });
+    expect(messages(history)).toEqual([]);
+    const stored = history.rows.find((row) => row.kind === "command");
+    expect(stored?.key).toBe(replied?.key ?? "");
+    expect(stored?.kind === "command" && stored.lines.map((line) => line.text)).toEqual([
+      "Open this link to sign in",
+    ]);
+
+    // read again: a new session reads history only
+    await accounts.signOut();
+    await accounts.signIn("ada", PASSWORD);
+    const reread = (
+      await until(chat.uiState, (ui) => {
+        const first = cards(ui)[0];
+
+        return first?.kind === "command" && first.lines.length === 0;
+      })
+    ).rows.find((row) => row.kind === "command");
+    expect(reread?.kind === "command" && reread.outcome).toBe("login started");
+  });
+
+  test("a confidential command reply is never the chat's preview on Home", async () => {
+    const { bella, chats, push, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!ai-auth login openai");
+    chat.send();
+    const id = (await sent(1)).clientMessageId;
+    push({
+      type: "reply",
+      conversationKey: bella,
+      text: "Open this link to sign in",
+      command: { runId: "r3", name: "ai-auth", state: "done", outcome: "login started" },
+      clientMessageId: id,
+    });
+    await until(chat.uiState, (ui) => {
+      const card = cards(ui)[0];
+
+      return card?.kind === "command" && card.lines.length > 0;
+    });
+
+    expect(chats.latestMessages.value.get(BELLACLAW_CHAT_ID)?.text).toBe("!ai-auth login openai");
+  });
+
+  test("the list loads and Send becomes available after its first read failed while the stream stays open", async () => {
+    const { pwa, bella, addRow } = await signedIn({ foreground: false });
+    await addRow(bella, "assistant", "Hi");
+    pwa.browser.failing.push("/api/conversations");
+    const app = pwa.start({ retryMs: 1 });
+    await app.accounts.restore();
+    app.foreground.value = true;
+    cleanups.push(() => {
+      app.foreground.value = false;
+    });
+    const chat = new ChatState({
+      chats: app.chats,
+      lists: app.lists,
+      settings: app.settings,
+      chatId: BELLACLAW_CHAT_ID,
+    });
+    cleanups.push(chat.open());
+    chat.onDraftChange("Hello");
+
+    const loaded = await until(chat.uiState, (ui) => ui.canSend && messages(ui).length === 1);
+
+    expect(messages(loaded)[0]?.text).toBe("Hi");
+    expect(pwa.requests.filter((request) => request.path === "/api/stream").length).toBe(1);
+  });
+
+  test("Send is disabled and the draft kept until the chat's conversation is known", async () => {
+    const { foreground, sent, screen } = await signedIn({ foreground: false });
+    const chat = screen(BELLACLAW_CHAT_ID);
+    chat.onDraftChange("Hi");
+    chat.send();
+
+    const waiting = await until(chat.uiState, (ui) => ui.draft === "Hi");
+    expect(waiting.canSend).toBe(false);
+
+    foreground.value = true;
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.send();
+
+    await until(chat.uiState, (ui) => ui.draft === "" && messages(ui).length === 1);
+    expect((await sent(1)).text).toBe("Hi");
+  });
+
+  test("BellaClaw's chat gets the contacts once the stream opens, and reads them again on a contacts event", async () => {
+    const { pwa, push, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+
+    await until(chat.uiState, (ui) => ui.mentions[0]?.name === "Ola Nowak");
+
+    pwa.gateway.assistant.internalApi.getMentions = async () => ({
+      data: { mentions: [{ kind: "contact", id: "c2", name: "Wika", aliases: [] }] },
+    });
+    push({ type: "contacts" });
+
+    const read = await until(chat.uiState, (ui) => ui.mentions[0]?.name === "Wika");
+    expect(read.mentions).toEqual([{ name: "Wika", aliases: [] }]);
+  });
+
+  test("a plain chat has no contacts to mention", async () => {
+    const { chats, plainChat, screen } = await signedIn();
+    const chat = screen(await plainChat("k1"));
+    await until(chats.mentions, (mentions) => mentions.length > 0);
+
+    expect(chat.uiState.value.mentions).toEqual([]);
+  });
+
+  test("the picker lists every provider's models, and the pick is kept on the page and goes with the chat's sends", async () => {
+    const { chats, sent, plainChat, screen } = await signedIn({ isCodexUsable: true });
+    const chatId = await plainChat("k1");
+    const chat = screen(chatId);
+
+    const opened = await openedPicker(chat);
+    expect(loaded(opened).map((provider) => provider.id)).toEqual(["opencode-go", "openai-codex"]);
+    expect(loaded(opened)[0]?.models.map((model) => model.name)).toEqual([
+      "Kimi K3.1 Pro",
+      "GLM 5",
+    ]);
+    expect(opened.selection).toEqual({
+      providerId: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: EEffort.Medium,
+    });
+    // another provider's model keeps the effort it supports; GLM 5 has no medium, so its first
+    chat.onPickerModel("openai-codex", "gpt-5.5");
+    const codex = await until(chat.uiState, (ui) => ui.picker?.selection?.model === "gpt-5.5");
+    expect(codex.picker?.selection?.effort).toBe(EEffort.Medium);
+    chat.onPickerModel("opencode-go", "glm-5");
+    const glm = await until(chat.uiState, (ui) => ui.picker?.selection?.model === "glm-5");
+    expect(glm.picker?.selection?.effort).toBe(EEffort.Low);
+    expect(glm.picker?.efforts).toEqual([EEffort.Low, EEffort.High]);
+    chat.onPickerEffort(EEffort.High);
+    chat.confirmModelPicker();
+    const picked: TModelChoice = {
+      providerId: "opencode-go",
+      model: "glm-5",
+      effort: EEffort.High,
+    };
+    await until(chats.chat(chatId), (lookup) => Bun.deepEquals(modelOf(lookup), picked));
+
+    const reopened = screen(chatId);
+    expect((await openedPicker(reopened)).selection).toEqual(picked);
+    reopened.dismissModelPicker();
+    reopened.onDraftChange("Hi");
+    await until(reopened.uiState, (ui) => ui.canSend);
+    reopened.send();
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "glm-5",
+      effort: "high",
+    });
+  });
+
+  test("a chat with no pick starts with the model used last on this page", async () => {
+    const { chats, sent, plainChat, screen } = await signedIn();
+    const firstId = await plainChat("k1");
+    const secondId = await plainChat("k2");
+    const first = screen(firstId);
+    await openedPicker(first);
+    first.onPickerModel("opencode-go", "glm-5");
+    first.confirmModelPicker();
+    await until(chats.chat(firstId), (lookup) => modelOf(lookup)?.model === "glm-5");
+
+    const second = screen(secondId);
+    await until(second.uiState, (ui) => ui.isReadyToSend);
+    second.onDraftChange("Hi");
+    second.send();
+
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "glm-5",
+      effort: "low",
+    });
+  });
+
+  test("a pick the list no longer allows stays on the chat, and the picker starts from a valid choice", async () => {
+    const { chats, chatModels, plainChat, screen } = await signedIn({ isCodexUsable: true });
+    const chatId = await plainChat("k1");
+    const chat = screen(chatId);
+    await openedPicker(chat);
+    chat.onPickerModel("openai-codex", "gpt-5.5");
+    chat.onPickerEffort(EEffort.Xhigh);
+    chat.confirmModelPicker();
+    const codex: TModelChoice = {
+      providerId: "openai-codex",
+      model: "gpt-5.5",
+      effort: EEffort.Xhigh,
+    };
+    await until(chats.chat(chatId), (lookup) => Bun.deepEquals(modelOf(lookup), codex));
+    await until(chat.uiState, (ui) => ui.picker === undefined);
+
+    chatModels.answer = { data: catalog() };
+    chat.openModelPicker();
+
+    // Codex is no longer connected, so the picker leaves it out
+    const reopened = await until(
+      chat.uiState,
+      (ui) =>
+        ui.picker !== undefined &&
+        JSON.stringify(loaded(ui.picker).map((provider) => provider.id)) === '["opencode-go"]',
+    );
+    expect(reopened.picker?.selection).toEqual({
+      providerId: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: EEffort.Medium,
+    });
+    chat.dismissModelPicker();
+    await until(chat.uiState, (ui) => ui.picker === undefined);
+    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+  });
+
+  test("the picker shows the list it holds at once while reading it again", async () => {
+    const { pwa, settings, plainChat, screen } = await signedIn();
+    const chat = screen(await plainChat("k1"));
+    await until(settings.settings, (snapshot) => snapshot.chatModels.kind === "loaded");
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    cleanups.push(release);
+    pwa.gateway.assistant.internalApi.getModels = async () => {
+      await held;
+
+      return { data: catalog(true) };
+    };
+
+    chat.openModelPicker();
+
+    const shown = await until(chat.uiState, (ui) => ui.picker !== undefined);
+    expect(loaded(shown.picker).map((provider) => provider.id)).toEqual(["opencode-go"]);
+    release();
+    await until(chat.uiState, (ui) => loaded(ui.picker).length === 2);
+  });
+
+  test("a failed read of the list shows in the picker until Retry reads it", async () => {
+    const { accounts, chatModels, plainChat, screen } = await signedIn();
+    chatModels.answer = { error: "Unavailable", status: 502 };
+    // the list fails from the session's start
+    await accounts.signOut();
+    await accounts.signIn("ada", PASSWORD);
+    const chat = screen(await plainChat("k1"));
+
+    chat.openModelPicker();
+
+    const failed = await until(chat.uiState, (ui) => ui.picker?.providers.kind === "failed");
+    expect(failed.picker?.selection).toBeUndefined();
+    chatModels.answer = { data: catalog() };
+    chat.retryModelPicker();
+    const read = await until(chat.uiState, (ui) => ui.picker?.providers.kind === "loaded");
+    expect(read.picker?.selection).toEqual({
+      providerId: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: EEffort.Medium,
+    });
+  });
+
+  test("a plain chat waits for the account's models, read again when the chat or picker opens, then sends Main's model at an effort it supports", async () => {
+    const { pwa, settings, sent, plainChat, screen } = await signedIn();
+    pwa.models.model = { error: "Unavailable", status: 502 };
+    const chatId = await plainChat("k1");
+    settings.reloadModels();
+    await until(settings.settings, (snapshot) => snapshot.models.kind === "failed");
+    const chat = screen(chatId);
+    // the read the chat's opening started
+    await until(settings.settings, (snapshot) => snapshot.models.kind === "failed");
+    await until(chat.uiState, (ui) => ui.kind === "plain");
+    chat.onDraftChange("Hello");
+
+    chat.send();
+
+    expect((await until(chat.uiState, (ui) => ui.draft === "Hello")).canSend).toBe(false);
+
+    // GLM 5 lists low and high, no medium
+    pwa.models.model = { data: modelAnswer("glm-5") };
+    chat.openModelPicker();
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.dismissModelPicker();
+    chat.send();
+
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "glm-5",
+      effort: "low",
+    });
+  });
+
+  test("a blank draft does not send", async () => {
+    const { sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    chat.onDraftChange("   ");
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.draft === "   ");
+    chat.send();
+    chat.onDraftChange("Hello");
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.send();
+
+    expect((await sent(1)).text).toBe("Hello");
+  });
+
   test("day rows get distinct keys when one date heads two sections", () => {
     const now = new Date(2026, 10, 19, 12).getTime();
     const earlier = now - 2 * 86_400_000;
@@ -571,6 +1374,8 @@ describe("ChatViewModelTest", () => {
       finishedList: undefined,
       command: undefined,
       clientMessageId: undefined,
+      sendState: ESendState.Stored,
+      failure: undefined,
     });
 
     const days = chatRows([message("a", now), message("b", earlier), message("c", now)])
@@ -670,5 +1475,114 @@ describe("ChatListsTest", () => {
     const state = await until(chat.uiState, (ui) => messages(ui).length === 1);
 
     expect(messages(state)[0]?.finishedList).toEqual({ name: "Shopping", total: 3 });
+  });
+});
+
+describe("NewChatTest", () => {
+  test("New chat opens ready to send with no request, and keeps its pick until it sends", async () => {
+    const test = await signedIn();
+    const key = `plain:${test.accountId}:a`;
+    let creates = 0;
+    test.pwa.gateway.assistant.internalApi.createConversation = async () => {
+      creates += 1;
+      await test.database.createPlain(key, test.owner);
+
+      return { data: { conversationKey: key, createdAt: 1_000 } };
+    };
+    const chat = test.screen(newChatId());
+
+    const opened = await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
+    expect(opened.kind).toBe("plain");
+    expect(opened.title).toBeUndefined();
+    await openedPicker(chat);
+    chat.onPickerModel("opencode-go", "glm-5");
+    chat.confirmModelPicker();
+    await until(chat.uiState, (ui) => ui.picker === undefined);
+    chat.onDraftChange("Half a thought");
+    await until(chat.uiState, (ui) => ui.canSend);
+    expect(creates).toBe(0);
+    chat.send();
+
+    expect((await test.sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "glm-5",
+      effort: "low",
+    });
+    expect(creates).toBe(1);
+  });
+
+  test("the first send shows at once, creates the chat, then sends, and the screen and Home then have that chat", async () => {
+    const test = await signedIn();
+    const key = `plain:${test.accountId}:a`;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    cleanups.push(release);
+    test.pwa.gateway.assistant.internalApi.createConversation = async () => {
+      await held;
+      await test.database.createPlain(key, test.owner);
+
+      return { data: { conversationKey: key, createdAt: 1_000 } };
+    };
+    const home = new HomeState(test.chats);
+    const chat = test.screen(newChatId());
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
+
+    chat.onDraftChange("Hello");
+    chat.send();
+
+    const sending = await until(
+      chat.uiState,
+      (ui) => messages(ui)[0]?.sendState === ESendState.Pending,
+    );
+    expect(sending.draft).toBe("");
+    expect(test.pwa.gateway.assistant.sends.length).toBe(0);
+    release();
+    const body = await test.sent(1);
+    expect(body.text).toBe("Hello");
+    await until(chat.uiState, (ui) => messages(ui)[0]?.sendState === ESendState.Stored);
+    await until(home.uiState, (ui) => ui.chats.map((summary) => summary.id).includes(key));
+
+    await test.addRow(key, "user", "Hello", { clientMessageId: body.clientMessageId });
+    await test.addRow(key, "assistant", "Hi there");
+    await test.changed(false, key);
+    await until(
+      chat.uiState,
+      (ui) =>
+        JSON.stringify(messages(ui).map((message) => message.text)) === '["Hi there","Hello"]',
+    );
+  });
+
+  test("a failed create shows the message as not sent, and a retry creates the chat and sends it", async () => {
+    const test = await signedIn();
+    const key = `plain:${test.accountId}:a`;
+    let isFailing = true;
+    test.pwa.gateway.assistant.internalApi.createConversation = async () => {
+      if (isFailing) {
+        return { error: "Internal error", status: 502 };
+      }
+
+      await test.database.createPlain(key, test.owner);
+
+      return { data: { conversationKey: key, createdAt: 1_000 } };
+    };
+    const chat = test.screen(newChatId());
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
+
+    chat.onDraftChange("Hello");
+    chat.send();
+
+    const failed = await until(
+      chat.uiState,
+      (ui) => messages(ui)[0]?.sendState === ESendState.Failed,
+    );
+    const message = messages(failed)[0];
+    expect(test.pwa.gateway.assistant.sends.length).toBe(0);
+    isFailing = false;
+    chat.retry(message?.id ?? "");
+
+    expect((await test.sent(1)).clientMessageId).toBe(message?.id ?? "");
+    await until(chat.uiState, (ui) => messages(ui)[0]?.sendState === ESendState.Stored);
   });
 });

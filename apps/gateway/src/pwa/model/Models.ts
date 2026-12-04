@@ -27,13 +27,20 @@ export enum EModelRole {
   ScheduledTask = "ScheduledTask",
 }
 
-// one model of a provider, with the efforts it supports and whether it takes a service tier
+// one model of a provider, with the efforts it supports and whether it takes a service tier (a
+// plain chat's list does not say)
 export type TAiModel = {
   id: string;
   name: string;
   efforts: EEffort[];
   supportsServiceTier: boolean;
 };
+
+// a provider a plain chat may use, with its models; a send can use it now only when it isUsable
+export type TChatProvider = { id: string; isUsable: boolean; models: TAiModel[] };
+
+// provider, model and effort picked for one plain chat
+export type TModelChoice = { providerId: string; model: string; effort: EEffort };
 
 // a role's model id, its effort (undefined: the model's own default) and its service tier
 export type TRoleModel = {

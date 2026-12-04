@@ -1,4 +1,5 @@
-// Answer bodies of the gateway's conversation routes and its live stream, checked as they arrive.
+// Request and answer bodies of the gateway's conversation routes and its live stream; answers are
+// checked as they arrive.
 import { z } from "zod";
 
 const SCommandStateBody = z.enum(["running", "done", "failed"]);
@@ -72,6 +73,36 @@ export const SHistoryBody = z.object({
   nextAfter: z.number().optional(),
 });
 
+// GET /api/commands: the command catalog, in its order
+export const SCommandsBody = z.object({
+  commands: z.array(
+    z.object({ name: z.string(), group: z.string(), description: z.string(), usage: z.string() }),
+  ),
+});
+
+// GET /api/mentions: the account's contacts, oldest first
+export const SMentionsBody = z.object({
+  mentions: z.array(z.object({ name: z.string(), aliases: z.array(z.string()) })),
+});
+
+// the answer of POST /api/conversations/{key}/media: the uploaded image, as a send names it
+export const SMediaBody = z.object({ id: z.string(), mimeType: z.string() });
+
+// POST /api/conversations: the new plain chat
+export const SConversationCreatedBody = z.object({ conversationKey: z.string() });
+
+// the answer of POST /api/conversations/{key}/messages, whose clientMessageId this app holds already
+export const SSentBody = z.object({});
+
+// POST /api/conversations/{key}/messages; model only for a plain chat, effort in the server's
+// names; images as their uploads answered. An undefined field is left out
+export type TSendBody = {
+  clientMessageId: string;
+  text: string;
+  model?: { provider: string; model: string; effort: string };
+  images?: TMediaBody[];
+};
+
 // The data of one event of GET /api/stream; which fields it has depends on the event's type. A
 // step has stepId, tool, label, detail, state (started, then completed or failed with durationMs)
 // and startedAt, epoch ms. A reply to a command sent from the app has its command and the send's
@@ -96,3 +127,4 @@ export type TCommandToneBody = z.infer<typeof SCommandToneBody>;
 export type THistoryRowBody = z.infer<typeof SHistoryRowBody>;
 export type TConversationBody = z.infer<typeof SConversationBody>;
 export type TStreamEventBody = z.infer<typeof SStreamEventBody>;
+export type TMediaBody = z.infer<typeof SMediaBody>;

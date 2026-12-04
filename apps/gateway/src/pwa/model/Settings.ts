@@ -1,6 +1,6 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { TAccountError } from "./Account";
-import type { TModelSettings } from "./Models";
+import type { TChatProvider, TModelSettings } from "./Models";
 
 export enum EThemeMode {
   System = "system",
@@ -29,13 +29,15 @@ export function mapLoadable<T, R>(
   return loadable;
 }
 
-// Every setting as one value: the account's models and personality from the server, and the
-// browser's theme. isChangingModels: the server verifies a change of models; no second change
+// Every setting as one value: the account's models and personality from the server, the providers
+// and models a plain chat may use (chatModels, in the server's order; a held list stays while it is
+// read again), and the browser's theme. isChangingModels: the server verifies a change of models; no second change
 // starts meanwhile. modelsChangeError: why the server refused the last change of models
 export type TSettingsSnapshot = {
   models: TLoadable<TModelSettings>;
   isChangingModels: boolean;
   modelsChangeError: TOption<TAccountError>;
   personality: TLoadable<TPersonality>;
+  chatModels: TLoadable<TChatProvider[]>;
   theme: TThemeSettings;
 };

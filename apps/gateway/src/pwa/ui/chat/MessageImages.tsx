@@ -14,8 +14,8 @@ const MAX_SIZE = 240;
 // a decoded picture: its blob: URL and size
 type TPicture = { url: string; width: number; height: number };
 
-// image's picture, decoded, so it shows at its size at once; its blob: URL is revoked when the
-// element using it goes. Undefined until decoded
+// image's picture, decoded, so it shows at its size at once: a send's picked file, else the
+// server's image; its blob: URL is revoked when the element using it goes. Undefined until decoded
 function usePicture(image: TMessageImage, loader: TImageLoader): TOption<TPicture> {
   const [picture, setPicture] = useState<TOption<TPicture>>(undefined);
 
@@ -24,9 +24,16 @@ function usePicture(image: TMessageImage, loader: TImageLoader): TOption<TPictur
     let created: TOption<string>;
     let isGone = false;
     setPicture(undefined);
+    let loading: TOption<Promise<TOption<Blob>>>;
 
-    if (mediaId !== undefined) {
-      void loader(mediaId).then(async (blob) => {
+    if (image.local !== undefined) {
+      loading = Promise.resolve(image.local);
+    } else if (mediaId !== undefined) {
+      loading = loader(mediaId);
+    }
+
+    if (loading !== undefined) {
+      void loading.then(async (blob) => {
         if (blob === undefined || isGone) {
           return;
         }
@@ -50,7 +57,7 @@ function usePicture(image: TMessageImage, loader: TImageLoader): TOption<TPictur
         URL.revokeObjectURL(created);
       }
     };
-  }, [image.mediaId, loader]);
+  }, [image.mediaId, image.local, loader]);
 
   return picture;
 }
@@ -64,7 +71,8 @@ export function BubbleImage({
 }: {
   image: TMessageImage;
   loader: TImageLoader;
-  onOpen: () => void;
+  // undefined: the image opens nothing, as inside a failed send's bubble
+  onOpen: TOption<() => void>;
 }) {
   const picture = usePicture(image, loader);
 
@@ -73,16 +81,23 @@ export function BubbleImage({
   }
 
   const scale = MAX_SIZE / Math.max(picture.width, picture.height);
+  const img = (
+    <img
+      class="bubble-image"
+      src={picture.url}
+      alt={strings.image}
+      width={Math.round(picture.width * scale)}
+      height={Math.round(picture.height * scale)}
+    />
+  );
+
+  if (onOpen === undefined) {
+    return img;
+  }
 
   return (
     <button class="bubble-image-button" type="button" onClick={onOpen}>
-      <img
-        class="bubble-image"
-        src={picture.url}
-        alt={strings.image}
-        width={Math.round(picture.width * scale)}
-        height={Math.round(picture.height * scale)}
-      />
+      {img}
     </button>
   );
 }

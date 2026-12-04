@@ -2,9 +2,14 @@
    list pill and the image viewer. Sizes are the reference screenshots' dp. */
 
 /* ---------- Screen and bars: the conversation scrolls under them ---------- */
-/* the bars cover the status bar themselves */
-.chat-screen {
+/* the bars cover the status bar themselves. The screen fits the visual viewport, which the keyboard
+   shrinks on iPhone without moving the layout; a relative offset, not a transform, keeps fixed
+   layers (a dropdown's dismissal) on the page */
+.screen.chat-screen {
   --chat-header-height: 64px;
+  --chat-composer-height: 80px;
+  top: var(--viewport-top, 0px);
+  height: var(--viewport-height, 100%);
   padding-top: 0;
 }
 
@@ -66,7 +71,7 @@
   min-height: 100%;
   justify-content: flex-end;
   padding: calc(12px + var(--chat-header-height)) calc(16px + env(safe-area-inset-right))
-    calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+    calc(12px + var(--chat-composer-height)) calc(16px + env(safe-area-inset-left));
 }
 
 .message-list-top {
@@ -808,4 +813,445 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* ---------- Sending: a message on its way or not sent ---------- */
+/* a failed send's bubble is a button that sends it again */
+button.bubble {
+  border: 0;
+  font: inherit;
+  text-align: left;
+}
+
+.bubble-failure {
+  padding-top: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+}
+
+.command-send-status {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+}
+
+.command-retry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.command-failure {
+  color: var(--error);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+}
+
+/* ---------- Composer: frosted glass over the conversation's bottom ---------- */
+/* only its controls catch taps; the conversation shows and scrolls around them */
+/* it stays below the bars: the suggestions shrink to the room left and scroll */
+.composer {
+  anchor-name: --chat-composer;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100% - var(--chat-header-height));
+  padding: 8px calc(8px + env(safe-area-inset-right))
+    calc(8px + max(0px, env(safe-area-inset-bottom) - var(--keyboard-height, 0px)))
+    calc(8px + env(safe-area-inset-left));
+}
+
+/* a snackbar sits above an open chat's composer, as Android puts a chat's snackbars; with no
+   composer it keeps its place above Home's button */
+.snackbar {
+  bottom: anchor(--chat-composer top, calc(88px + env(safe-area-inset-bottom)));
+}
+
+.composer,
+.composer-content,
+.composer-row,
+.command-hints {
+  pointer-events: none;
+}
+
+.composer-box,
+.send-button,
+.command-usage,
+.command-choices {
+  pointer-events: auto;
+}
+
+.composer-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 0;
+}
+
+.composer-box {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--surface-container-high) 75%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+}
+
+/* a recognised command: the primary colour round the box, drawn over it as Compose's border is */
+.composer-box.recognised {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.composer-line {
+  display: flex;
+  align-items: flex-end;
+}
+
+.composer-line > .icon-button,
+.composer-lead {
+  margin: 4px 0;
+}
+
+.composer-lead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  color: var(--primary);
+}
+
+/* the field: its text drawn by a mirror under a transparent textarea, so the command word and
+   mentions take the primary colour; five lines, then it scrolls */
+.composer-field {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.composer-mirror,
+.composer-input {
+  grid-area: 1 / 1;
+  min-height: 56px;
+  max-height: 152px;
+  margin: 0;
+  padding: 16px 16px 16px 0;
+  border: 0;
+  font: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  letter-spacing: 0.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.composer-mirror {
+  overflow: hidden;
+  color: var(--on-surface);
+  pointer-events: none;
+}
+
+.composer-input {
+  overflow-y: auto;
+  resize: none;
+  outline: none;
+  background: none;
+  color: transparent;
+  caret-color: var(--primary);
+  scrollbar-width: none;
+}
+
+.composer-input::-webkit-scrollbar {
+  display: none;
+}
+
+.composer-input::placeholder {
+  color: var(--on-surface-variant);
+}
+
+.composer-mark {
+  color: var(--primary);
+}
+
+.composer-picker {
+  display: none;
+}
+
+.send-button {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.send-button:active:not([disabled]) {
+  background: color-mix(in srgb, var(--on-primary) 12%, var(--primary));
+}
+
+.send-button[disabled] {
+  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+/* the picked image, and why the last pick was refused */
+.composer-attachment {
+  position: relative;
+  align-self: flex-start;
+  margin: 12px 12px 0;
+}
+
+.attachment-image {
+  display: block;
+  width: 88px;
+  height: 88px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
+.attachment-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.attachment-remove .icon {
+  font-size: 16px;
+}
+
+.composer-refusal {
+  margin: 12px 16px 0;
+  color: var(--error);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+}
+
+/* the commands palette and the mention picker, inside the box above the field */
+.composer-suggestions {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--outline-variant);
+}
+
+.command-group {
+  display: block;
+  padding: 8px 20px 4px;
+  color: var(--primary);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.suggestion {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 20px;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  text-align: left;
+}
+
+.suggestion:active {
+  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+.suggestion-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.suggestion-detail {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mono {
+  font-family: "Roboto Mono", monospace;
+  letter-spacing: 0;
+}
+
+/* above a recognised command's box: its usage and chips for the next word */
+.command-hints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 6px;
+  padding: 0 8px;
+}
+
+.command-usage {
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-container-high) 75%, transparent);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.command-choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 8px 0 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.command-choices::-webkit-scrollbar {
+  display: none;
+}
+
+.suggestion-chip {
+  flex: none;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+/* ---------- Model picker: only the models scroll ---------- */
+.sheet-scrim:has(.model-picker) {
+  animation: fade-in 250ms ease-out both;
+}
+
+.model-picker {
+  position: relative;
+  --field-background: var(--surface-container-low);
+  gap: 0;
+  max-height: calc(100% - 48px - env(safe-area-inset-top));
+  animation: sheet-up 350ms cubic-bezier(0.05, 0.7, 0.1, 1);
+}
+
+.model-picker .sheet-handle {
+  flex: none;
+}
+
+.model-picker h2 {
+  margin: 0 0 16px;
+}
+
+.picker-models {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin-top: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.list-item.picker-model {
+  padding: 0;
+}
+
+.picker-effort-label {
+  margin: 16px 0 8px;
+}
+
+.picker-actions {
+  margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-scrim:has(.model-picker),
+  .model-picker {
+    animation: none;
+  }
+}
+
+/* ---------- Effort chips: wrapping onto more lines ---------- */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-chip {
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: none;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.filter-chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
 }

@@ -5,6 +5,7 @@ import { IconButton } from "../components/Buttons";
 import { Icon } from "../components/Icon";
 import { SectionHeader } from "../components/ListItem";
 import { TopBar } from "../components/TopBar";
+import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "./AddToHomeScreenSheet";
 import { BellaClawRow, PlainChatRow } from "./ChatRows";
@@ -18,6 +19,7 @@ type THomeScreenProps = {
   // true while Home is the screen on top: the list is read each time it becomes so
   isOnTop: boolean;
   onOpenChat: (chatId: string) => void;
+  onNewChat: () => void;
   onOpenSettings: () => void;
 };
 
@@ -27,10 +29,13 @@ export function HomeScreen({
   install,
   isOnTop,
   onOpenChat,
+  onNewChat,
   onOpenSettings,
 }: THomeScreenProps) {
   const ui = useStateValue(state.uiState);
   const offer = useStateValue(install.uiState);
+
+  useBackCloses(offer.showHomeScreenSheet && isOnTop, () => install.dismissSheetForNow());
 
   useEffect(() => {
     if (isOnTop) {
@@ -59,7 +64,7 @@ export function HomeScreen({
           <PlainChatRow key={chat.id} summary={chat} onClick={() => onOpenChat(chat.id)} />
         ))}
       </div>
-      <button class="extended-fab" type="button">
+      <button class="extended-fab" type="button" onClick={onNewChat}>
         <Icon name="edit_note" />
         {strings.action_new_chat}
       </button>
