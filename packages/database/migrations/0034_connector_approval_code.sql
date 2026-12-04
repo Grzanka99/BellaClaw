@@ -1,0 +1,1 @@
+ALTER TABLE `connectors` ADD `approvalCode` text DEFAULT '' NOT NULL;

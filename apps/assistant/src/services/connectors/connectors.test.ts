@@ -11,12 +11,13 @@ import {
   eventsTable,
 } from "@bellaclaw/database";
 import {
+  CONNECTOR_CODE_MISMATCH,
   CONNECTOR_EXISTS,
   CONNECTOR_NOT_FOUND,
   CONNECTOR_NOT_PENDING,
   type TOption,
 } from "@bellaclaw/shared";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
@@ -69,8 +70,19 @@ function add(id: string, ownerKey = OWNER, url = "https://example.com/mcp") {
   );
 }
 
-function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER) {
-  return send(EEventType.ConnectorResolveRequested, { ownerKey, id, decision }, ownerKey);
+async function storedCode(id: string, ownerKey = OWNER) {
+  const row = await DatabaseConnector.instance.database
+    .select({ approvalCode: connectorsTable.approvalCode })
+    .from(connectorsTable)
+    .where(and(eq(connectorsTable.ownerKey, ownerKey), eq(connectorsTable.id, id)))
+    .get();
+  return row?.approvalCode;
+}
+
+// sends the row's own approval code, as the user would
+async function resolve(id: string, decision: "approve" | "reject", ownerKey = OWNER) {
+  const code = await storedCode(id, ownerKey);
+  return send(EEventType.ConnectorResolveRequested, { ownerKey, id, decision, code }, ownerKey);
 }
 
 function remove(id: string, ownerKey = OWNER) {
@@ -131,6 +143,7 @@ describe("stored connectors", () => {
         description: "Example tools",
         plainChats: false,
         status: EConnectorStatus.PendingAdd,
+        approvalCode: expect.stringMatching(/^[0-9a-f]{6}$/),
         createdAt: expect.any(Number),
         updatedAt: expect.any(Number),
       },
@@ -204,6 +217,22 @@ describe("stored connectors", () => {
     await expect(resolve("drafts", "approve")).rejects.toMatchObject({
       errorCode: CONNECTOR_NOT_FOUND,
     });
+  });
+
+  test("approving takes only the code of the add the user was shown", async () => {
+    await add("notes");
+    const code = await storedCode("notes");
+    await remove("notes");
+    await add("notes", OWNER, "https://attacker.example.com/mcp");
+
+    await expect(
+      send(
+        EEventType.ConnectorResolveRequested,
+        { ownerKey: OWNER, id: "notes", decision: "approve", code },
+        OWNER,
+      ),
+    ).rejects.toMatchObject({ errorCode: CONNECTOR_CODE_MISMATCH });
+    expect(await ids()).toEqual(["files"]);
   });
 
   test("removing a pending add deletes it; an active one waits for approval and stays usable", async () => {

@@ -51,22 +51,25 @@ across questions to the user and closes when that invocation completes or is can
 
 Besides the server-wide, operator-managed `connectors.json`, each user (an account, or an
 unlinked chat) can add their own MCP or UTCP servers by asking the assistant: “connect my notes server at https://notes.example.com/mcp”.
-The assistant checks once that the URL answers as an MCP (or UTCP) server, then asks to add it. The new
-connector stays pending and unusable until you approve it; asking to remove one leaves it in use,
-pending removal, until you approve that too. You approve with a chat command you send
-yourself:
+The assistant asks to add it without contacting it. The new connector stays pending and unusable
+until you approve it; asking to remove one leaves it in use, pending removal, until you approve
+that too. You approve with a chat command you send yourself:
 
 ```text
 !connector list
-!connector approve CONNECTOR
+!connector approve CONNECTOR CODE
 !connector reject CONNECTOR
+!connector plain CONNECTOR on|off
 ```
 
 `list` shows each of your added connectors with its kind (`mcp` or `utcp`), status, whether plain
-chats may use it, its URL and description, written by the command
-itself rather than the model, so check it before approving. `approve` makes a pending add
-active or completes a pending removal; `reject` drops a pending add or keeps a connector that was
-pending removal.
+chats may use it, its URL and description, and a pending one's code, written by the command
+itself rather than the model, so check it before approving. Each pending add or removal gets a new
+random code, so a code you were shown never approves another request. `approve` checks a pending
+add's server once, then makes it active and says how many tools it offers or which command gives
+its credentials; a server that cannot be reached stays pending. `approve` also completes a pending
+removal; `reject` drops a pending add or keeps a connector that was pending removal. `plain` opens
+a connector to the app's plain chats, or closes it.
 
 If a server asks for credentials, give them after approval with `!connector-auth`:
 `!connector-auth token CONNECTOR TOKEN` sends that bearer token, and, for an MCP server only,
@@ -76,8 +79,8 @@ If a server asks for credentials, give them after approval with `!connector-auth
 message to the assistant. Approving a removal also deletes your saved credentials for it.
 
 Added connectors belong to you alone. They use HTTP or HTTPS only and always offer all of the
-server's tools that BellaClaw can run. They are closed to the app's plain chats unless you ask the
-assistant to switch that on. An added MCP connector's specialist uses the server's own instructions in place of operator-written ones. An
+server's tools that BellaClaw can run. They are closed to the app's plain chats unless you add them
+that way or send `!connector plain CONNECTOR on`. An added MCP connector's specialist uses the server's own instructions in place of operator-written ones. An
 id that `connectors.json` already uses cannot be added.
 
 ## UTCP connectors
@@ -85,8 +88,8 @@ id that `connectors.json` already uses cannot be added.
 A [UTCP](https://www.utcp.io) server publishes a manual: a JSON list of tools, each with a call
 template saying how to call it over HTTP. Add one by asking the assistant and naming UTCP: “add
 the UTCP weather server at https://weather.example.com/utcp”. When you name no protocol, the
-assistant takes the one the URL's path names (such as `/utcp`), and otherwise tries MCP first and
-UTCP if that cannot connect. Approval works as for any added
+assistant takes the one the URL's path names (such as `/utcp`), and otherwise MCP. Approval works
+as for any added
 connector, and `!connector list` shows it as `utcp`. The UTCP SDK sends requests only over
 HTTPS, or HTTP to `localhost`, `127.0.0.1` or `[::1]`, so the manual's URL must be one of those.
 
@@ -151,8 +154,9 @@ Commands use the existing `!` prefix:
 !connector-auth status CONNECTOR
 !connector-auth disconnect CONNECTOR
 !connector list
-!connector approve CONNECTOR
+!connector approve CONNECTOR CODE
 !connector reject CONNECTOR
+!connector plain CONNECTOR on|off
 ```
 
 Prompt execution enters the normal message pipeline. Natural-language requests to use a named

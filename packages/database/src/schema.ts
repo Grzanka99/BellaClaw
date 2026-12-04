@@ -195,7 +195,8 @@ export const listMembersTable = sqliteTable(
 // the agent chose, unique per owner; kind: the protocol; url: the server's http or https URL;
 // description: the routing line the delegating agents see; plainChats: the app's plain chats may use
 // it; status: pending_add until the user approves, active, pending_removal until the user approves
-// the removal (still usable)
+// the removal (still usable); approvalCode: a random code, new for each pending add or removal, that
+// the user's approval must name
 export const connectorsTable = sqliteTable(
   "connectors",
   {
@@ -206,6 +207,7 @@ export const connectorsTable = sqliteTable(
     description: text("description").notNull(),
     plainChats: integer("plainChats", { mode: "boolean" }).notNull().default(false),
     status: text("status").$type<EConnectorStatus>().notNull(),
+    approvalCode: text("approvalCode").notNull().default(""),
     createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
   },

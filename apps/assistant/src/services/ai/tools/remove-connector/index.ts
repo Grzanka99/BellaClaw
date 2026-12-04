@@ -41,7 +41,7 @@ export const removeConnector = defineTool({
       return {
         id: args.id,
         status: changed.payload.connector.status,
-        approvalCommand: `!connector approve ${args.id}`,
+        approvalCommand: `!connector approve ${args.id} ${changed.payload.connector.approvalCode}`,
         rejectCommand: `!connector reject ${args.id}`,
       };
     } catch (error) {
