@@ -163,7 +163,7 @@ export class ApiClient {
         const lines = buffered.split("\n");
         buffered = lines.pop() ?? "";
 
-        // any other line, a ":" comment included, is skipped
+        // the blank line that ends each event is skipped
         for (const line of lines) {
           if (line.startsWith("event:")) {
             type = line.slice("event:".length).trim();

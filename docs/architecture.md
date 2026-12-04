@@ -78,7 +78,8 @@ images older than three compactions and a message delete remove app files too, a
 consumer of `conversation.deleted` removes a deleted plain chat's images, sent or only uploaded.
 
 The App channel also owns the app's devices (`app_devices`: the id the gateway made for an app
-session, the account, the FCM token and the RFC 8291 key material). Its durable consumer `app` handles
+session, the account, its kind, an FCM token or a Web Push endpoint, and the RFC 8291 key
+material). Its durable consumer `app` handles
 `app.device.register.requested` (answered by `app.device.registered`) and
 `app.device.unregister.requested` (answered by `app.device.unregistered`, or `command.rejected`
 with `device-not-found`), both on the `global` lane. The internal API unregisters every device of
@@ -87,16 +88,18 @@ device. Its live consumer `app-cache` keeps which account has a device, loaded a
 the audience of a global notice, which also holds the Bella conversation of every account with a
 device. It also keeps in memory which accounts have an
 open stream at the gateway, as the gateway reports it over its live connection; a stream counts
-only while the app acked its last ping within 40 seconds, and a dropped connection or a restart
+only while the app acked its last check or ping within 40 seconds, and a dropped connection or a restart
 reads closed for every account.
 
 The same consumer `app` sends the push. `conversation.changed` carries `messageId` when a reply,
 delivery or notice appended an assistant row; a confidential reply has no row, so it has none.
 When that row's channel is `app` and the account has no open stream, the consumer encrypts a
 small payload (`SAppPush` in `@bellaclaw/shared`) for each of the account's devices with RFC 8291
-(`services/app/web-push.ts`) and sends it to FCM HTTP v1 as a data-only message
+(`services/app/web-push.ts`) and sends it: for an FCM token to FCM HTTP v1 as a data-only message
 (`services/app/fcm.ts`, with the service-account key from `BELLACLAW_FCM_CREDENTIALS_PATH`, read
-only by the assistant). A token FCM no longer knows becomes an `app.device.unregister.requested`.
+only by the assistant), for a Web Push endpoint as a POST with a VAPID JWT, following no redirect
+(`services/app/web-push.ts`). A device whose kind is off is skipped. A token FCM no longer knows, or
+an endpoint answering 404 or 410, becomes an `app.device.unregister.requested`.
 When the push services knew none of the account's devices, FCM tokens and Web Push endpoints
 alike, the app is gone: the row's text goes as a
 `reply.ready` with neither transcript nor display to Identity's destination, the oldest active
