@@ -6,7 +6,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PWA_COOKIE_FLAGS = "Max-Age=7776000; Path=/; HttpOnly; Secure; SameSite=Strict";
 
 test("register, login and link login of the PWA set its cookie session, with no token in the answer", async () => {
-  const { send, sendPwa, register, token, cookieOf, store } = createTestApp();
+  const { sendPwa, register, token, cookieOf, store } = createTestApp();
   await register("bob", "signal:+200");
 
   const registered = await sendPwa("POST", "/api/register", {
@@ -41,36 +41,11 @@ test("register, login and link login of the PWA set its cookie session, with no 
   const me = await sendPwa("GET", "/api/me", undefined, alice);
   expect([me.status, await me.json()]).toEqual([200, { username: "alice", chats: [] }]);
 
-  // the cookie is no bearer token, and no dashboard cookie
-  expect(
-    (await send("GET", "/api/me", undefined, `bellaclaw_dashboard_session=${aliceToken}`)).status,
-  ).toBe(401);
+  // the cookie is no bearer token
   const asBearer = await sendPwa("GET", "/api/me", undefined, undefined, {
     Authorization: `Bearer ${aliceToken}`,
   });
   expect(asBearer.status).toBe(401);
-});
-
-test("a browser holding both cookies gets the dashboard's session without the PWA's header and the PWA's session with it", async () => {
-  const { send, sendPwa, register, cookieOf } = createTestApp();
-  const dashboard = await register("bob", "signal:+200");
-  const pwa = cookieOf(
-    await sendPwa("POST", "/api/register", {
-      username: "alice",
-      password: PASSWORD,
-      activationCode: "open-sesame",
-    }),
-  );
-
-  const both = `${dashboard.cookie}; ${pwa}`;
-
-  expect((await (await send("GET", "/api/me", undefined, both, "bob")).json()).username).toBe(
-    "bob",
-  );
-  expect((await (await sendPwa("GET", "/api/me", undefined, both)).json()).username).toBe("alice");
-  // the dashboard's login starts a dashboard session
-  const login = await send("POST", "/api/login", { username: "bob", password: PASSWORD }, both);
-  expect(login.headers.get("Set-Cookie")).toStartWith("bellaclaw_dashboard_session=");
 });
 
 test("a write of the PWA needs the public Origin, and any request another site or the address bar started is refused", async () => {
@@ -186,13 +161,13 @@ test("PWA logout unregisters the session's device, ends the session, clears the 
 });
 
 test("a new password set through a login link ends the account's PWA sessions", async () => {
-  const { send, sendPwa, register, token, cookieOf } = createTestApp();
+  const { sendApp, sendPwa, register, token, cookieOf } = createTestApp();
   await register("alice", "signal:+100");
   const pwa = cookieOf(
     await sendPwa("POST", "/api/login", { username: "alice", password: PASSWORD }),
   );
 
-  const reset = await send("POST", "/api/link/login", {
+  const reset = await sendApp("POST", "/api/link/login", {
     token: token("signal:+100"),
     password: "another good password",
   });

@@ -73,12 +73,6 @@ export const COMMAND_CATALOG = {
     description: "Check for a new version now and install it.",
     usage: "!update",
   },
-  dashboard: {
-    name: "dashboard",
-    group: "App",
-    description: "Get a one-time link that connects this chat to your dashboard account",
-    usage: "!dashboard",
-  },
   app: {
     name: "app",
     group: "App",

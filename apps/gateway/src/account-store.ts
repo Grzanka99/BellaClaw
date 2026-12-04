@@ -2,7 +2,6 @@ import { Database } from "bun:sqlite";
 import { createHash, randomBytes } from "node:crypto";
 import type { TGatewayLinkToken, TOption } from "@bellaclaw/shared";
 
-export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PWA_SESSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 
 // id: the row id, which never leaves the gateway; publicId: the account's id for the assistant
@@ -11,10 +10,10 @@ export type TAccount = { id: number; publicId: string; username: string };
 // the new account, or why none was created
 export type TRegistration = { account: TAccount } | { failure: "usernameTaken" | "linkUsed" };
 
-// cookie: a session of the web client, which ends SESSION_TTL_MS after its last request; bearer: a
-// session of the app, which lasts until logout or a new password, and has its own device id; pwa: an
-// app session held in the PWA's cookie, which also ends PWA_SESSION_TTL_MS after its last request
-export type TSessionKind = "cookie" | "bearer" | "pwa";
+// bearer: a session of the app, which lasts until logout or a new password, and has its own device
+// id; pwa: an app session held in the PWA's cookie, which also ends PWA_SESSION_TTL_MS after its
+// last request
+export type TSessionKind = "bearer" | "pwa";
 
 // a row of account_chats: its chat, and its account's row id and public id
 export type TImportRow = { chatId: string; accountId: number; publicId: string };
@@ -28,7 +27,7 @@ function createPublicId(): string {
   return randomBytes(16).toString("base64url");
 }
 
-// Accounts, sessions of both kinds and used link tokens. Every `now` is epoch ms.
+// Accounts, app sessions and used link tokens. Every `now` is epoch ms.
 export class AccountStore {
   private db: Database;
 
@@ -42,11 +41,6 @@ export class AccountStore {
         passwordHash TEXT NOT NULL,
         createdAt INTEGER NOT NULL,
         publicId TEXT
-      );
-      CREATE TABLE IF NOT EXISTS sessions (
-        tokenHash TEXT PRIMARY KEY,
-        accountId INTEGER NOT NULL,
-        expiresAt INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS app_sessions (
         tokenHash TEXT PRIMARY KEY,
@@ -149,7 +143,7 @@ export class AccountStore {
   }
 
   // Uses up the link, sets the password hash when one is given (ending the account's other
-  // sessions of both kinds), and returns a new session token of the kind, all in one transaction.
+  // sessions), and returns a new session token of the kind, all in one transaction.
   // Undefined, with nothing changed, when the link was already used or has expired.
   public redeemLoginLink(
     accountId: number,
@@ -167,15 +161,10 @@ export class AccountStore {
         this.db
           .query("UPDATE accounts SET passwordHash = ? WHERE id = ?")
           .run(passwordHash, accountId);
-        this.db.query("DELETE FROM sessions WHERE accountId = ?").run(accountId);
         this.db.query("DELETE FROM app_sessions WHERE accountId = ?").run(accountId);
       }
 
-      if (kind !== "cookie") {
-        return this.createAppSession(accountId, kind, now);
-      }
-
-      return this.createSession(accountId, now);
+      return this.createAppSession(accountId, kind, now);
     })();
   }
 
@@ -244,58 +233,10 @@ export class AccountStore {
     })();
   }
 
-  // Returns the session token for the cookie.
-  public createSession(accountId: number, now: number): string {
-    const token = randomBytes(32).toString("base64url");
-
-    this.db.query("DELETE FROM sessions WHERE expiresAt <= ?").run(now);
-    this.db
-      .query("INSERT INTO sessions (tokenHash, accountId, expiresAt) VALUES (?, ?, ?)")
-      .run(hashSessionToken(token), accountId, now + SESSION_TTL_MS);
-
-    return token;
-  }
-
-  // The account of a live session; its expiry stays as it is.
-  public findSession(token: string, now: number): TOption<TAccount> {
-    return (
-      this.db
-        .query<TAccount, [string, number]>(
-          `SELECT accounts.id, accounts.publicId, accounts.username FROM sessions
-           JOIN accounts ON accounts.id = sessions.accountId
-           WHERE sessions.tokenHash = ? AND sessions.expiresAt > ?`,
-        )
-        .get(hashSessionToken(token), now) ?? undefined
-    );
-  }
-
-  // The account of a live session, whose expiry moves a full lifetime ahead.
-  public touchSession(token: string, now: number): TOption<TAccount> {
-    const account = this.findSession(token, now);
-
-    if (account === undefined) {
-      return undefined;
-    }
-
-    this.db
-      .query("UPDATE sessions SET expiresAt = ? WHERE tokenHash = ?")
-      .run(now + SESSION_TTL_MS, hashSessionToken(token));
-
-    return account;
-  }
-
-  public deleteSession(token: string): void {
-    this.db.query("DELETE FROM sessions WHERE tokenHash = ?").run(hashSessionToken(token));
-  }
-
   // Returns the token of a new app session and makes its device id, which only the assistant
   // learns. A bearer session has no expiry; a PWA session has one, and only its expiry tells the
   // two apart.
-  public createAppSession(
-    accountId: number,
-    kind: Exclude<TSessionKind, "cookie">,
-    now: number,
-  ): string {
+  public createAppSession(accountId: number, kind: TSessionKind, now: number): string {
     const token = randomBytes(32).toString("base64url");
     let expiresAt: number | null = null;
 

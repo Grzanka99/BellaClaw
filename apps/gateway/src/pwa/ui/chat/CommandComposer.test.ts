@@ -39,7 +39,6 @@ const CATALOG: TCommandEntry[] = [
   },
   { name: "ai-auth", group: "AI", description: "", usage: "!ai-auth login|status|logout PROVIDER" },
   { name: "update", group: "App", description: "", usage: "!update" },
-  { name: "dashboard", group: "App", description: "", usage: "!dashboard" },
   { name: "app", group: "App", description: "", usage: "!app" },
 ];
 
@@ -66,7 +65,6 @@ describe("CommandComposerTest", () => {
       "calendar_add-read": [],
       "ai-auth": ["login", "status", "logout"],
       update: [],
-      dashboard: [],
       app: [],
     });
   });

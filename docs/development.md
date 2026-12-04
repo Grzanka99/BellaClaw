@@ -32,7 +32,7 @@ bunx turbo run dev --filter=@bellaclaw/log-viewer
 
 ## PWA
 
-The gateway serves the PWA at `/` and the dashboard at `/dashboard`. Run the gateway with
+The gateway serves the PWA at `/`. Run the gateway with
 `bun run dev` (or alone: `bunx turbo run dev --filter=@bellaclaw/gateway`) and open
 `http://localhost:8988/` (`BELLACLAW_GATEWAY_PORT`). Its session cookie is `__Host-` and
 `Secure`, which browsers accept on `http://localhost` only, so use that name, not `127.0.0.1` or

@@ -1,6 +1,6 @@
 // The PWA's service worker, served at the fixed /sw.js. It precaches the build's own files and serves
-// the app shell for the PWA's page loads. Everything else goes to the network untouched: the API, the
-// dashboard and its links are never cached.
+// the app shell for the PWA's page loads. Everything else goes to the network untouched: the API is
+// never cached.
 
 // What the worker uses of its scope; TypeScript's DOM library, which the rest of the PWA needs, does
 // not declare a worker's
@@ -30,7 +30,7 @@ const CACHE_PREFIX = "bellaclaw-";
 const CACHE = `${CACHE_PREFIX}${BUILD_VERSION}`;
 const SHELL = "/";
 // the gateway's paths that are not the PWA's
-const NOT_PWA = /^\/(api|dashboard|link)(\/|$)/;
+const NOT_PWA = /^\/api(\/|$)/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...PATHS])));

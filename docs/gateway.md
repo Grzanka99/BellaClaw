@@ -1,9 +1,8 @@
 # Gateway
 
-The gateway serves the PWA, the installable web app for phones, at `/`; the dashboard, a web
-control panel for the people who chat with BellaClaw, at `/dashboard`; and the API both apps and
-the Android app use. Each user has an account and sees only the chats linked to it. The gateway is meant to be reachable from the internet behind
-a TLS reverse proxy.
+The gateway serves the PWA, the installable web app for phones, at `/`, and the API both the PWA
+and the Android app use. Each user has an account and sees only the chats linked to it. The
+gateway is meant to be reachable from the internet behind a TLS reverse proxy.
 
 It lives in the `@bellaclaw/gateway` workspace (`apps/gateway`). The log viewer is a separate
 app and stays private; see [Behavior Logs](behavior-logs.md).
@@ -14,7 +13,7 @@ Set both variables in `.env`; the other gateway variables have defaults (see
 [Configuration](configuration.md#gateway)):
 
 ```dotenv
-BELLACLAW_GATEWAY_PUBLIC_URL=https://dashboard.example.com
+BELLACLAW_GATEWAY_PUBLIC_URL=https://bella.example.com
 BELLACLAW_GATEWAY_SECRET=
 ```
 
@@ -24,9 +23,9 @@ Generate the secret with:
 openssl rand -base64 32
 ```
 
-The assistant and the gateway read the same two values. Without either of them, `!dashboard`
-replies that the dashboard is not configured, and the gateway process logs one line and exits
-with code `0`. Without the secret, the assistant does not start its internal listener.
+The assistant and the gateway read the same two values. Without either of them, `!app` replies
+that the gateway is not configured, and the gateway process logs one line and exits with code
+`0`. Without the secret, the assistant does not start its internal listener.
 
 The gateway also reads `TURSO_CONNECTION_URL` and `TURSO_AUTH_TOKEN` from `.env`.
 
@@ -48,7 +47,7 @@ The assistant publishes no port for the internal listener.
 
 Bun serves plain HTTP. Terminate TLS in a reverse proxy and forward `443` to `127.0.0.1:8988`.
 
-- The session cookies are `Secure`, so `BELLACLAW_GATEWAY_PUBLIC_URL` must be HTTPS, or
+- The PWA's session cookie is `Secure`, so `BELLACLAW_GATEWAY_PUBLIC_URL` must be HTTPS, or
   `http://localhost` in development.
 - Changes from the browser are accepted only when its `Origin` matches the public URL. Use the
   exact origin users open. Requests of the app are exempt; see [The App](#the-app). The PWA's
@@ -61,7 +60,7 @@ Bun serves plain HTTP. Terminate TLS in a reverse proxy and forward `443` to `12
 Example for Caddy:
 
 ```text
-dashboard.example.com {
+bella.example.com {
 	reverse_proxy 127.0.0.1:8988 {
 		transport http {
 			read_timeout 255s
@@ -72,22 +71,23 @@ dashboard.example.com {
 
 ## Linking a Chat
 
-1. Send `!dashboard` in the chat.
-2. BellaClaw replies with `BELLACLAW_GATEWAY_PUBLIC_URL/link?token=…`. The link works once and
+1. Send `!app` in the chat.
+2. BellaClaw replies with `BELLACLAW_GATEWAY_PUBLIC_URL/app?token=…`. The link works once and
    expires after 10 minutes.
-3. Open it, then create an account or log in. The chat is linked to that account.
+3. Open it in the PWA or the app, then create an account or log in. The chat is linked to that
+   account.
 
 An account is created from a link, or in the app with the activation code.
 
 One account can hold many chats. A chat belongs to one account at a time; the latest redeemed link
 wins.
 
-If you forget the password, send `!dashboard` again and create a new account. The chat moves to
-it.
+If you forget the password, send `!app` in a linked chat: its link signs in to the chat's account
+without the password.
 
 ## The App
 
-The Android app talks only to the gateway and uses the same `/api` routes as the web client.
+The Android app talks only to the gateway and uses the same `/api` routes as the PWA.
 
 Its requests carry `Authorization: Bearer <token>`, or, to start a session,
 `X-BellaClaw-Client: app`. They never use a cookie and need no `Origin`. Register, login and
@@ -104,13 +104,13 @@ Device, for notifications:
   most 4096 characters); `publicKey` (the P-256 public key, 65 bytes uncompressed, a point on the
   curve) and `authSecret` (16 bytes) are the RFC 8291 key material, base64url. Registering again
   replaces the token and keys, as after a refreshed FCM token. Only a bearer session registers a
-  device; the PWA and the web client get 403.
+  device; the PWA gets 403.
 - The assistant's device route also takes `{ endpoint, publicKey, authSecret }`, a browser's push
   subscription with its `p256dh` and `auth` as the keys. The endpoint must be an `https` URL on
   `fcm.googleapis.com`, a host ending in `.push.apple.com` or `updates.push.services.mozilla.com`;
   any other is refused with 400.
 - `DELETE /api/device`: unregisters it and answers `{ ok: true }`; 404 when it is not registered.
-  The PWA and the web client get 403.
+  The PWA gets 403.
 - Logout unregisters the session's device before it ends the session; when the assistant cannot
   be reached, logout answers 502 and the session stays, so the app can try again. A new password
   set through a login link first unregisters every device of the account; when the assistant
@@ -222,8 +222,8 @@ Conversations:
   keeps the message's event: 30 days. A client that still holds a pending send after that looks
   for its `clientMessageId` in history before sending again. The reply appears in history. A
   command whose reply is confidential (`!ai-auth`, `!connector-auth`) gets no history row for the
-  command or the reply: the reply arrives only as the stream's `reply` event. `!app` and
-  `!dashboard` sent from the app answer with a plain stored reply. An
+  command or the reply: the reply arrives only as the stream's `reply` event. `!app` sent
+  from the app answers with a plain stored reply. An
   image that was not uploaded by this account to this conversation, or is named with another type,
   answers 400 and nothing is sent.
 - `GET /api/models`: every provider a plain chat's `model` may name, in the assistant's order, as
@@ -274,9 +274,9 @@ Live stream, while the app is in the foreground:
 - While that stream is open, the gateway tells the assistant which accounts have an app stream
   open (`POST /internal/presence` with `{ accountIds }`, the whole set): on each connection, and
   when an account's first app stream opens or its last one closes. A failed report is sent again
-  after 2 seconds until one succeeds. Only app sessions' streams count, the PWA's included; a
-  dashboard stream still gets every event but `reply`. The assistant keeps it in memory: when the stream drops, or the
-  assistant restarts, every account reads closed until the next report.
+  after 2 seconds until one succeeds. The PWA's streams count too. The assistant keeps it in memory:
+  when the stream drops, or the assistant restarts, every account reads closed until the next
+  report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that
 does not exist, for reading, sending, deleting, uploading and downloading. The gateway checks ownership in the
@@ -289,7 +289,7 @@ are plain text there. Its persona is the account's setting for all plain chats: 
 Bella's persona followed by the chats text, the chats text alone, or none when Bella's persona is
 off and the chats text is empty. The Bella conversation always speaks with Bella's persona.
 
-Personality, the same settings as the Personality tab:
+Personality:
 
 - `GET /api/personality`: `{ bellaPersona, plainChatsUseBellaPersona, plainChatsPersona }`.
 - `PUT /api/personality` with any of those fields, at least one: changes them and answers the new
@@ -298,6 +298,9 @@ Personality, the same settings as the Personality tab:
   any other text, `{{commands}}` included, stays as written. A change to any setting that leaves
   them unresolvable is refused. `plainChatsPersona` may be empty. An invalid change answers 400 and changes nothing. Values are
   trimmed.
+
+A change of the model or the personality runs the same checks and provider verification as asking
+BellaClaw in chat.
 
 ## The PWA
 
@@ -314,7 +317,7 @@ through a login link ends it.
   Path=/`). No script reads it.
 - The session ends 90 days after its last request. Each request moves the end, and the cookie's
   `Max-Age` with it.
-- A write needs `Origin` equal to the public URL, as for the dashboard.
+- A write needs `Origin` equal to the public URL.
 - Every `/api` request of the PWA, reads included, whose `Sec-Fetch-Site` is present and not
   `same-origin` answers 403.
 - `POST /api/logout` unregisters the session's device as the app's logout does, ends the session,
@@ -323,21 +326,20 @@ through a login link ends it.
 One session serves a request, never a mix:
 
 1. A bearer token or `X-BellaClaw-Client: app`: the app's session. Cookies are ignored.
-2. Else `X-BellaClaw-Client: pwa`: the PWA's cookie. The dashboard's cookie is ignored.
-3. Else the dashboard's cookie. The PWA's cookie is ignored.
+2. Else `X-BellaClaw-Client: pwa`: the PWA's cookie.
+3. Else no session: the cookie is ignored, and register, login and link login answer
+   `400 { "error": "Unknown client" }`.
 
-A request that starts a session gets one of the same kind. A browser that holds both cookies opens
-the dashboard as its own session.
+A request that starts a session gets one of the same kind.
 
 ### Serving
 
-The gateway bundles both clients in memory when it starts (`src/clients.ts`). `bun run dev`
-bundles again on every page load.
+The gateway bundles the PWA in memory when it starts (`src/clients.ts`). `bun run dev` bundles
+again on every page load.
 
 | Path | Answer |
 | --- | --- |
 | `/api/…` | The API |
-| `/dashboard`, `/dashboard/…`, `/link` | The dashboard: its page, or one of its assets |
 | Anything else, `/app` included | The PWA: its page, or one of its files |
 
 - Bundled assets carry a content hash in their names and are cached for good
@@ -365,7 +367,7 @@ The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
 - precaches the build's files and the page at `/`, in a cache named after the build;
 - answers the PWA's page loads with the cached page, and the build's files from the cache, falling
   back to the network when the cache was cleared;
-- leaves everything else to the network, uncached: `/api`, `/dashboard` and `/link` included.
+- leaves everything else to the network, uncached: `/api` included.
 
 A new build installs a new worker, which waits. The page then shows "A new version is ready" with
 Reload, which lets the new worker take over and loads the page again.
@@ -432,25 +434,17 @@ and switch lists with the chips.
 - The screen closes when no list is left to show.
 - Lists live in memory only, like messages.
 
-## Tabs
+## Facts
 
-| Tab | Action |
-| --- | --- |
-| Model | View and change the AI provider, and the model, effort and service tier per model purpose. |
-| Personality | Edit Bella's persona, whether plain chats start from it, and the plain chats' own text. |
-| History | Browse the Bella conversation's messages, newest first, and delete single messages. |
-| Facts | A 3D graph of the facts BellaClaw remembers. Each fact links to its nearest neighbours by embedding similarity. |
-
-An account with no linked chat sees no tabs: a hint to link a chat and the Personality settings.
-Unsaved Personality edits stay while the page reloads the same account's tab.
-
-A settings change runs the same checks and provider verification as asking BellaClaw in chat.
+`GET /api/facts`: the facts BellaClaw remembers about the account, as `{ nodes, links }`. Each node
+is a fact (`id`, `text`, `createdAt`); each link joins a fact to one of its nearest neighbours by
+embedding similarity.
 
 ## Deleting a Message
 
-The gateway asks the assistant to delete the message. The assistant publishes
-`conversation.message.delete.requested`, and the conversation service answers with
-`conversation.message.deleted`.
+`DELETE /api/messages/:messageId`: the gateway asks the assistant to delete the message. The
+assistant publishes `conversation.message.delete.requested`, and the conversation service answers
+with `conversation.message.deleted`.
 
 Deleting a message also removes:
 
@@ -485,16 +479,15 @@ State:
 
 | Data | Location |
 | --- | --- |
-| Accounts, password hashes, web and app sessions (the app's and the PWA's, each with its device id), chat links, used link tokens | Gateway SQLite file, `BELLACLAW_GATEWAY_DB_PATH` |
+| Accounts, password hashes, app sessions (the app's and the PWA's, each with its device id), chat links, used link tokens | Gateway SQLite file, `BELLACLAW_GATEWAY_DB_PATH` |
 | Messages, facts, settings | Assistant database |
 | App devices: FCM token or Web Push endpoint, and RFC 8291 key material | Assistant database, `app_devices` |
 | FCM service-account key | Assistant only, `BELLACLAW_FCM_CREDENTIALS_PATH` |
 | VAPID key pair | Assistant only, `BELLACLAW_VAPID_KEY_PATH` |
 | Images uploaded from the app | Assistant's data volume, `BELLACLAW_APP_MEDIA_DIR`, listed in the assistant database |
 
-Web sessions last 30 days from the last request, PWA sessions 90 days; the app's bearer sessions
-last until logout. Only a hash of each session token is stored. After five failed logins, a
-username is locked for 15 minutes.
+PWA sessions last 90 days from the last request; the app's bearer sessions last until logout. Only a
+hash of each session token is stored. After five failed logins, a username is locked for 15 minutes.
 
 Every answer carries `Cross-Origin-Opener-Policy: same-origin`,
 `Cross-Origin-Resource-Policy: same-origin`, a `Permissions-Policy` that turns off camera,

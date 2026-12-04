@@ -239,7 +239,7 @@ test("a phone that comes back mid-turn sees typing and the steps so far right af
 });
 
 test("a confidential reply reaches the account's app streams only", async () => {
-  const { send, sendApp, register, assistant, store, startFollowing } = createTestApp();
+  const { sendApp, register, assistant, store, startFollowing } = createTestApp();
   const alice = await register("alice", "signal:+100");
   const loggedIn = await sendApp("POST", "/api/login", { username: "alice", password: PASSWORD });
   const aliceToken = String((await loggedIn.json()).token);
@@ -249,8 +249,6 @@ test("a confidential reply reaches the account's app streams only", async () => 
   try {
     const aliceApp = await openAppStream(sendApp, aliceToken);
     const bobApp = await openAppStream(sendApp, bob.token);
-    const browser = await send("GET", "/api/stream", undefined, alice.cookie);
-    const browserReader = browser.body?.getReader();
     expect(await aliceApp.next(1)).toEqual([{ type: "check" }]);
     expect(await bobApp.next(1)).toEqual([{ type: "check" }]);
 
@@ -260,14 +258,6 @@ test("a confidential reply reaches the account's app streams only", async () => 
       accountId: alice.publicId ?? "",
       conversationKey,
       text: "https://example.test/login",
-    });
-    // the browser's stream reads up to this nudge, after the reply
-    assistant.push({
-      type: "changed",
-      accountId: alice.publicId ?? "",
-      conversationKey,
-      revision: 1,
-      rewriteRevision: 0,
     });
     // bob's stream reads up to this event, after the reply
     const bobKey = `bella:${bob.publicId}`;
@@ -285,17 +275,8 @@ test("a confidential reply reaches the account's app streams only", async () => 
       { type: "typing", conversationKey: bobKey, typing: true },
     ]);
 
-    const decoder = new TextDecoder();
-    let received = "";
-    while (!received.includes("event: changed")) {
-      const chunk = await browserReader?.read();
-      received += decoder.decode(chunk?.value);
-    }
-    expect(received).not.toContain("event: reply");
-
     await aliceApp.close();
     await bobApp.close();
-    await browserReader?.cancel();
   } finally {
     await stopFollowing();
   }
@@ -476,7 +457,7 @@ test("a phone that reconnects is told to check, sees the revision differ, and fe
       "Reply",
     ]);
 
-    // a message deleted in the dashboard: a nudge whose rewrite revision passed the synced one
+    // a deleted message: a nudge whose rewrite revision passed the synced one
     await database.deleteRow(reply.id);
     await database.setRevision(conversationKey, ownerKey, 4, 4);
     assistant.push({
@@ -768,35 +749,6 @@ test("the edge reports every account with an open stream on each connection and 
   await waitUntil(() => assistant.presence.length === 5);
   expect(assistant.presence[4]).toEqual([]);
 
-  await stopFollowing();
-});
-
-test("a browser's stream receives events but does not count toward presence", async () => {
-  const { send, register, assistant, startFollowing } = createTestApp();
-  const web = await register("bob", "signal:+100");
-  const stopFollowing = await startFollowing();
-  await waitUntil(() => assistant.presence.length === 1);
-
-  const response = await send("GET", "/api/stream", undefined, web.cookie);
-  expect(response.status).toBe(200);
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-  let received = "";
-  assistant.push({
-    type: "changed",
-    accountId: web.publicId ?? "",
-    conversationKey: "bella:bob",
-    revision: 1,
-    rewriteRevision: 0,
-  });
-  while (!received.includes("event: changed")) {
-    const chunk = await reader?.read();
-    received += decoder.decode(chunk?.value);
-  }
-  await Bun.sleep(5);
-  expect(assistant.presence).toEqual([[]]);
-
-  await reader?.cancel();
   await stopFollowing();
 });
 

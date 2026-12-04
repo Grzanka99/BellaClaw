@@ -9,7 +9,6 @@ import {
 import type { Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
-import { ACCOUNT_HEADER } from "./account-header";
 import type { TAccount } from "./account-store";
 import type {
   TApiError,
@@ -35,16 +34,14 @@ import {
   describeAccount,
   invalidBody,
   LINKED_ELSEWHERE,
-  OTHER_ACCOUNT,
   PWA_COOKIE,
   PWA_COOKIE_OPTIONS,
   parseBody,
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
   SNewPassword,
   sessionKind,
   type TEnv,
   type TGatewayDependencies,
+  UNKNOWN_CLIENT,
   WRONG_CREDENTIALS,
 } from "./route-support";
 
@@ -96,7 +93,7 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
 
   // NOTE: the account is read first, so a failed read starts no session. verifiedHash: the password
   // hash a login verified; when the stored hash is another one by then, the login is refused. An
-  // app request gets a bearer token in the answer, the PWA and the web client their cookie.
+  // app request gets a bearer token in the answer, the PWA its cookie.
   async function startSession(
     c: Context,
     account: TAccount,
@@ -132,13 +129,6 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
         PWA_COOKIE,
         store.createAppSession(account.id, kind, Date.now()),
         PWA_COOKIE_OPTIONS,
-      );
-    } else {
-      setCookie(
-        c,
-        SESSION_COOKIE,
-        store.createSession(account.id, Date.now()),
-        SESSION_COOKIE_OPTIONS,
       );
     }
 
@@ -194,6 +184,10 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   // use of its link commit first and the link request follows, so a link never names an account
   // that does not exist. A failed request leaves the account, which logs in with its password.
   app.post("/api/register", async (c) => {
+    if (sessionKind(c) === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SRegisterBody);
 
     if (!body.success) {
@@ -251,6 +245,10 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   });
 
   app.post("/api/login", async (c) => {
+    if (sessionKind(c) === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SLoginBody);
 
     if (!body.success) {
@@ -337,7 +335,7 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   app.post("/api/logout", async (c) => {
     const kind = sessionKind(c);
 
-    if (kind !== "cookie") {
+    if (kind !== undefined) {
       let token: TOption<string>;
       let deviceId: TOption<string>;
       let account: TOption<TAccount>;
@@ -379,33 +377,13 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
       return c.json<TLogoutResponse>({ ok: true });
     }
 
-    const token = getCookie(c, SESSION_COOKIE);
-
-    if (token !== undefined) {
-      // a page that shows another account leaves this account's session alone
-      const account = store.touchSession(token, Date.now());
-      const shownAccount = c.req.header(ACCOUNT_HEADER);
-
-      if (
-        account !== undefined &&
-        shownAccount !== undefined &&
-        shownAccount !== account.username
-      ) {
-        return c.json<TApiError>({ error: OTHER_ACCOUNT, code: "otherAccount" }, 409);
-      }
-
-      store.deleteSession(token);
-    }
-
-    deleteCookie(c, SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
-
     return c.json<TLogoutResponse>({ ok: true });
   });
 
   app.get("/api/me", requireSession, (c) => describeAccount(c, internalApi, c.var.account));
 
   // NOTE: the device of the app session, by the id the session was made with: registering again
-  // replaces its token and keys, and logout unregisters it. The web client has no device
+  // replaces its token and keys, and logout unregisters it
   app.put("/api/device", requireSession, async (c) => {
     const bearer = bearerToken(c);
 

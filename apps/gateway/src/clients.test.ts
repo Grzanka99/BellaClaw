@@ -22,22 +22,11 @@ function pathOf(pattern: RegExp): string {
   return path ?? "";
 }
 
-test("/dashboard, its assets and /link are the dashboard; the API is the API; every other path is the PWA", async () => {
+test("the API is the API; every other path is the PWA", async () => {
   const { app } = createTestApp();
   const answers: Record<string, string> = {};
 
-  for (const path of [
-    "/",
-    "/app?token=t",
-    "/settings",
-    "/sw.js",
-    "/dashboard",
-    "/dashboard/chunk-a.js",
-    "/link?token=t",
-    "/api/nothing",
-    "/dashboards",
-    "/linked",
-  ]) {
+  for (const path of ["/", "/app?token=t", "/settings", "/sw.js", "/api/nothing"]) {
     answers[path] = await (await app.request(path)).text();
   }
 
@@ -46,16 +35,11 @@ test("/dashboard, its assets and /link are the dashboard; the API is the API; ev
     "/app?token=t": "pwa",
     "/settings": "pwa",
     "/sw.js": "pwa",
-    "/dashboard": "dashboard",
-    "/dashboard/chunk-a.js": "dashboard",
-    "/link?token=t": "dashboard",
     "/api/nothing": '{"error":"Not found"}',
-    "/dashboards": "pwa",
-    "/linked": "pwa",
   });
 });
 
-test("every PWA answer carries its CSP, and no dashboard or API answer does", async () => {
+test("every PWA answer carries its CSP, and no API answer does", async () => {
   const { app } = createTestApp(":memory:", undefined, 60_000, { servePwa });
   const paths = [
     "/",
@@ -74,11 +58,7 @@ test("every PWA answer carries its CSP, and no dashboard or API answer does", as
     expect(response.headers.get("Content-Security-Policy"), path).toBe(PWA_CSP);
   }
 
-  for (const path of ["/dashboard", "/link?token=t", "/api/me"]) {
-    expect((await app.request(path)).headers.get("Content-Security-Policy"), path).not.toBe(
-      PWA_CSP,
-    );
-  }
+  expect((await app.request("/api/me")).headers.get("Content-Security-Policy")).not.toBe(PWA_CSP);
 });
 
 test("the page and the service worker are checked again on every load; hashed assets are cached for good", async () => {

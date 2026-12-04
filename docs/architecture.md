@@ -81,8 +81,8 @@ session, the account, the FCM token and the RFC 8291 key material). Its durable 
 `app.device.register.requested` (answered by `app.device.registered`) and
 `app.device.unregister.requested` (answered by `app.device.unregistered`, or `command.rejected`
 with `device-not-found`), both on the `global` lane. The internal API unregisters every device of
-an account, as a new password at the dashboard asks, with one unregister command per device. Its
-live consumer `app-cache` keeps which account has a device, loaded at boot, for Outbound and for
+an account, as a new password set through a login link asks, with one unregister command per
+device. Its live consumer `app-cache` keeps which account has a device, loaded at boot, for Outbound and for
 the audience of a global notice, which also holds the Bella conversation of every account with a
 device. It also keeps in memory which accounts have an
 open stream at the gateway, as the gateway reports it over its live connection; a dropped

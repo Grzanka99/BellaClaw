@@ -157,7 +157,7 @@ describe("ModelsViewModelTest", () => {
     state.selectProvider("openai-codex");
     await waitFor(state.uiState, (it) => it.changeError !== undefined);
 
-    // meanwhile Main was changed in the dashboard; the reload shows it
+    // meanwhile Main was changed on another device; the reload shows it
     pwa.models.model = { data: modelAnswer("glm-5") };
 
     const reopened = new ModelsState(settings);
@@ -177,7 +177,7 @@ describe("ModelsViewModelTest", () => {
     const { pwa, state } = await loadedModels();
     state.openRole(EModelRole.Main);
     expect(state.uiState.value.editor).toBeDefined();
-    // the provider was changed in the dashboard: its catalog has no Kimi
+    // the provider was changed on another device: its catalog has no Kimi
     pwa.models.model = {
       data: {
         provider: "openai-codex",

@@ -36,14 +36,13 @@ export type {
   TGatewayServiceTier,
 } from "@bellaclaw/shared";
 
-// body of every answer outside 2xx. code otherAccount: the session belongs to another account than
-// the one the request's account header names
-export type TApiError = { error: string; code?: "otherAccount" };
+// body of every answer outside 2xx
+export type TApiError = { error: string };
 
 // POST /api/link/check body
 export type TLinkRequest = { token: string };
 
-// POST /api/link body; the account header names the signed-in account the confirmation shows
+// POST /api/link body
 export type TLinkConfirmRequest = { token: string };
 
 // POST /api/link/check answer. chatKey: the link's address. username: present when the address is
@@ -82,18 +81,6 @@ export type TLogoutResponse = { ok: true };
 
 // PUT and DELETE /api/device answer
 export type TDeviceResponse = { ok: true };
-
-// createdAt: epoch ms
-export type TChatMessage = {
-  id: number;
-  author: "user" | "assistant";
-  text: string;
-  createdAt: number;
-};
-
-// GET /api/messages answer: the account's Bella conversation, newest first. nextBefore is the `before` of the next
-// page, absent on the last one
-export type TMessagesResponse = { messages: TChatMessage[]; nextBefore?: number };
 
 // DELETE /api/messages/:messageId answer
 export type TMessageDeletedResponse = TGatewayMessageDeleted;

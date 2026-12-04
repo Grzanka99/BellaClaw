@@ -1,6 +1,6 @@
-// The gateway's two single-page clients, bundled in memory: the PWA at / and the old dashboard at
-// /dashboard. Bundled asset names carry a content hash, so those are cached for good; the pages,
-// the service worker and the icons keep their names and are checked again on every load.
+// The gateway's single-page client, the PWA at /, bundled in memory. Bundled asset names carry a
+// content hash, so those are cached for good; the page, the service worker and the icons keep their
+// names and are checked again on every load.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
@@ -13,7 +13,6 @@ const PWA_ROOT = join(import.meta.dir, "pwa");
 const IMMUTABLE = "public, max-age=31536000, immutable";
 
 export const PWA_PAGE = "/index.html";
-export const DASHBOARD_PAGE = "/dashboard/index.html";
 // the service worker's fixed address, which a new build keeps
 export const SW_PATH = "/sw.js";
 
@@ -39,10 +38,6 @@ async function bundle(entry: string, publicPath: string): Promise<TClientBuild> 
   }
 
   return files;
-}
-
-export function buildDashboard(): Promise<TClientBuild> {
-  return bundle(join(import.meta.dir, "client", "index.html"), "/dashboard/");
 }
 
 // The PWA's page and assets, its icons at the fixed /icons/ paths the manifest names, its fonts at

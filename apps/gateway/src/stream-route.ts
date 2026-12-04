@@ -6,7 +6,6 @@ import {
   bearerToken,
   createRequireSession,
   PWA_COOKIE,
-  SESSION_COOKIE,
   sessionKind,
   type TEnv,
   type TGatewayDependencies,
@@ -32,8 +31,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
   // ends its oldest, so a phone that reconnects past dead connections is served and no account
   // holds connections without bound. An app session holds one stream: a new one ends the older,
   // which a phone that changed network may have left dead and counting toward presence. The PWA's
-  // session is an app session here too. Dashboard tabs share their session, so a stream of the
-  // dashboard's cookie is not replaced this way
+  // session is an app session here too
   app.get("/api/stream", requireSession, (c) => {
     const headers = { "Content-Type": "text/event-stream", "Cache-Control": "no-store" };
 
@@ -49,13 +47,10 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
       const bearer = bearerToken(c) ?? "";
       appSession = bearer;
       sessionLive = () => store.findAppSession(bearer) !== undefined;
-    } else if (kind === "pwa") {
+    } else {
       const token = getCookie(c, PWA_COOKIE) ?? "";
       appSession = token;
       sessionLive = () => store.findPwaSession(token, Date.now()) !== undefined;
-    } else {
-      const token = getCookie(c, SESSION_COOKIE) ?? "";
-      sessionLive = () => store.findSession(token, Date.now()) !== undefined;
     }
 
     const accountId = c.var.account.publicId;
