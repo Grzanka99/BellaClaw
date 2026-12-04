@@ -75,9 +75,9 @@ async function loginApp(sendApp: ReturnType<typeof createTestApp>["sendApp"], us
 function countSubscriptions(liveStream: ReturnType<typeof createLiveStream>) {
   const counter = { open: 0 };
   const subscribe = liveStream.subscribe;
-  liveStream.subscribe = (accountId, listener, app) => {
+  liveStream.subscribe = (accountId, listener) => {
     counter.open += 1;
-    const close = subscribe(accountId, listener, app);
+    const close = subscribe(accountId, listener);
 
     return () => {
       counter.open -= 1;
@@ -433,7 +433,7 @@ test("a phone that reconnects is told to check, sees the revision differ, and fe
     const reply = await database.insertRow(conversationKey, "assistant", "message", "Reply");
     await database.setRevision(conversationKey, ownerKey, 3, 0);
     const seen: unknown[] = [];
-    const stopWatching = liveStream.subscribe(accountId, (event) => seen.push(event), false);
+    const stopWatching = liveStream.subscribe(accountId, (event) => seen.push(event));
     assistant.push({
       type: "changed",
       accountId,

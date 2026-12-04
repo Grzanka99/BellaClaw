@@ -53,6 +53,7 @@ export class AccountStore {
         nonce TEXT PRIMARY KEY,
         expiresAt INTEGER NOT NULL
       );
+      DROP TABLE IF EXISTS sessions;
     `);
 
     const columns = this.db.query<{ name: string }, []>("PRAGMA table_info(accounts)").all();

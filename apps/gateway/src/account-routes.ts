@@ -123,14 +123,12 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
       });
     }
 
-    if (kind === "pwa") {
-      setCookie(
-        c,
-        PWA_COOKIE,
-        store.createAppSession(account.id, kind, Date.now()),
-        PWA_COOKIE_OPTIONS,
-      );
-    }
+    setCookie(
+      c,
+      PWA_COOKIE,
+      store.createAppSession(account.id, "pwa", Date.now()),
+      PWA_COOKIE_OPTIONS,
+    );
 
     return c.json<TMeResponse>({ username: account.username, chats: result.data.links });
   }
@@ -335,46 +333,46 @@ export function registerAccountRoutes(app: Hono<TEnv>, dependencies: TGatewayDep
   app.post("/api/logout", async (c) => {
     const kind = sessionKind(c);
 
-    if (kind !== undefined) {
-      let token: TOption<string>;
-      let deviceId: TOption<string>;
-      let account: TOption<TAccount>;
-
-      if (kind === "bearer") {
-        token = bearerToken(c);
-      } else {
-        token = getCookie(c, PWA_COOKIE);
-      }
-
-      if (token !== undefined) {
-        deviceId = store.findAppSessionDevice(token);
-      }
-
-      if (token !== undefined && kind === "bearer") {
-        account = store.findAppSession(token);
-      } else if (token !== undefined) {
-        account = store.findPwaSession(token, Date.now());
-      }
-
-      if (deviceId !== undefined && account !== undefined) {
-        const unregistered = await internalApi.unregisterDevice(account.publicId, deviceId);
-
-        // 404: the assistant holds no device of this session
-        if ("error" in unregistered && unregistered.status !== 404) {
-          return apiFailed(c, unregistered);
-        }
-      }
-
-      if (token !== undefined) {
-        store.deleteAppSession(token);
-      }
-
-      if (kind === "pwa") {
-        deleteCookie(c, PWA_COOKIE, PWA_COOKIE_OPTIONS);
-        c.header("Clear-Site-Data", '"cache", "storage"');
-      }
-
+    if (kind === undefined) {
       return c.json<TLogoutResponse>({ ok: true });
+    }
+
+    let token: TOption<string>;
+    let deviceId: TOption<string>;
+    let account: TOption<TAccount>;
+
+    if (kind === "bearer") {
+      token = bearerToken(c);
+    } else {
+      token = getCookie(c, PWA_COOKIE);
+    }
+
+    if (token !== undefined) {
+      deviceId = store.findAppSessionDevice(token);
+    }
+
+    if (token !== undefined && kind === "bearer") {
+      account = store.findAppSession(token);
+    } else if (token !== undefined) {
+      account = store.findPwaSession(token, Date.now());
+    }
+
+    if (deviceId !== undefined && account !== undefined) {
+      const unregistered = await internalApi.unregisterDevice(account.publicId, deviceId);
+
+      // 404: the assistant holds no device of this session
+      if ("error" in unregistered && unregistered.status !== 404) {
+        return apiFailed(c, unregistered);
+      }
+    }
+
+    if (token !== undefined) {
+      store.deleteAppSession(token);
+    }
+
+    if (kind === "pwa") {
+      deleteCookie(c, PWA_COOKIE, PWA_COOKIE_OPTIONS);
+      c.header("Clear-Site-Data", '"cache", "storage"');
     }
 
     return c.json<TLogoutResponse>({ ok: true });

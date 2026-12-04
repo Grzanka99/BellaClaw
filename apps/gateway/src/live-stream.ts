@@ -5,9 +5,9 @@ import type { TInternalApi } from "./internal-api";
 type TAppStreamListener = (event: TAppStreamEvent) => void;
 
 export type TLiveStream = {
-  // listener: called with every event of the account while its stream is open; app: whether the
-  // stream is an app session's, which counts toward presence. Returns what closes it
-  subscribe(accountId: string, listener: TAppStreamListener, app: boolean): () => void;
+  // listener: called with every event of the account while its stream is open; the stream counts
+  // toward presence. Returns what closes it
+  subscribe(accountId: string, listener: TAppStreamListener): () => void;
   // sends listener the account's running turns: for each conversation typing, if on, then its steps
   replay(accountId: string, listener: TAppStreamListener): void;
 };
@@ -18,20 +18,19 @@ type TTurn = { typing: boolean; steps: Map<string, TAppStreamEvent> };
 const logger = createLogger("LIVE-STREAM");
 
 // NOTE: one stream from the assistant for every account, fanned out to the app streams of each
-// account; a reply goes to its account's app session streams only. Typing and steps of running
-// turns are kept, so a newly opened app stream is sent them right after its check; replies are
-// not. Whenever that stream opens or drops, the kept turns are forgotten and every app stream is
-// told to check revisions, because events of the time between are lost and typing may have
-// stopped unseen.
-// The assistant learns which accounts have an open app session stream here: the whole set, sent on
-// each connection and whenever an account's first such stream opens or its last one closes, one
-// report at a time; a failed report is sent again after retryMs. retryMs: the wait before
+// account, replies included. Typing and steps of running turns are kept, so a newly opened app
+// stream is sent them right after its check; replies are not. Whenever that stream opens or drops,
+// the kept turns are forgotten and every app stream is told to check revisions, because events of
+// the time between are lost and typing may have stopped unseen.
+// The assistant learns which accounts have an open app stream here: the whole set, sent on each
+// connection and whenever an account's first stream opens or its last one closes, one report at a
+// time; a failed report is sent again after retryMs. retryMs: the wait before
 // connecting or reporting again; silenceMs: how long the stream may send nothing, not even a
 // keep-alive, before it counts as lost
 export function createLiveStream(internalApi: TInternalApi, retryMs: number, silenceMs: number) {
-  // by account public id: each listener with whether its stream is an app session's
-  const listeners = new Map<string, Map<TAppStreamListener, boolean>>();
-  // the number of open app session streams, by account public id
+  // the listeners of the open streams, by account public id
+  const listeners = new Map<string, Set<TAppStreamListener>>();
+  // the number of open streams, by account public id
   const appStreams = new Map<string, number>();
   const presence = { connected: false, reporting: false, changed: false };
   // by account public id, then conversationKey; a turn's steps are kept until its typing ends
@@ -67,7 +66,7 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
     turns.clear();
 
     for (const accountListeners of listeners.values()) {
-      for (const listener of accountListeners.keys()) {
+      for (const listener of accountListeners) {
         listener({ type: "check" });
       }
     }
@@ -113,10 +112,8 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
       }
     }
 
-    for (const [listener, app] of listeners.get(accountId) ?? []) {
-      if (event.type !== "reply" || app) {
-        listener(event);
-      }
+    for (const listener of listeners.get(accountId) ?? []) {
+      listener(event);
     }
   }
 
@@ -159,23 +156,20 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
   }
 
   return {
-    subscribe(accountId: string, listener: TAppStreamListener, app: boolean): () => void {
+    subscribe(accountId: string, listener: TAppStreamListener): () => void {
       let accountListeners = listeners.get(accountId);
 
       if (accountListeners === undefined) {
-        accountListeners = new Map();
+        accountListeners = new Set();
         listeners.set(accountId, accountListeners);
       }
 
-      accountListeners.set(listener, app);
+      accountListeners.add(listener);
+      const count = appStreams.get(accountId) ?? 0;
+      appStreams.set(accountId, count + 1);
 
-      if (app) {
-        const count = appStreams.get(accountId) ?? 0;
-        appStreams.set(accountId, count + 1);
-
-        if (count === 0) {
-          void reportPresence();
-        }
+      if (count === 0) {
+        void reportPresence();
       }
 
       let open = true;
@@ -193,15 +187,13 @@ export function createLiveStream(internalApi: TInternalApi, retryMs: number, sil
           listeners.delete(accountId);
         }
 
-        if (app) {
-          const count = (appStreams.get(accountId) ?? 1) - 1;
+        const count = (appStreams.get(accountId) ?? 1) - 1;
 
-          if (count === 0) {
-            appStreams.delete(accountId);
-            void reportPresence();
-          } else {
-            appStreams.set(accountId, count);
-          }
+        if (count === 0) {
+          appStreams.delete(accountId);
+          void reportPresence();
+        } else {
+          appStreams.set(accountId, count);
         }
       };
     },

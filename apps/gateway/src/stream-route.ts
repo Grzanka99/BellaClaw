@@ -1,4 +1,3 @@
-import type { TOption } from "@bellaclaw/shared";
 import type { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { TAppStreamEvent } from "./api-types";
@@ -19,10 +18,10 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
   const requireSession = createRequireSession(store);
   // what ends each open stream, with the token of its app session, by account public id, oldest
   // first
-  const streamEnds = new Map<string, { end: () => void; appSession: TOption<string> }[]>();
+  const streamEnds = new Map<string, { end: () => void; appSession: string }[]>();
 
   // NOTE: the app's live stream: nudges, typing and steps of the signed-in account only, keys and
-  // revisions, and to an app session the account's confidential replies. It opens with a check,
+  // revisions, and the account's confidential replies. It opens with a check,
   // so the client compares revisions for whatever changed before it connected, then the typing and
   // steps of the account's running turns, which the check made the client drop. It belongs to the
   // session that opened it: before each event and keep-alive the session is read, without sliding
@@ -40,7 +39,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
     }
 
     let sessionLive: () => boolean;
-    let appSession: TOption<string>;
+    let appSession: string;
     const kind = sessionKind(c);
 
     if (kind === "bearer") {
@@ -81,7 +80,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
         const send = ({ type, ...data }: TAppStreamEvent) => {
           write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
         };
-        const close = liveStream.subscribe(accountId, send, appSession !== undefined);
+        const close = liveStream.subscribe(accountId, send);
         const keepAlive = setInterval(() => {
           write(": keep-alive\n\n");
         }, STREAM_KEEP_ALIVE_MS);
@@ -95,9 +94,7 @@ export function registerStreamRoute(app: Hono<TEnv>, { store, liveStream }: TGat
           }
         };
 
-        if (appSession !== undefined) {
-          accountEnds.find((entry) => entry.appSession === appSession)?.end();
-        }
+        accountEnds.find((entry) => entry.appSession === appSession)?.end();
 
         if (accountEnds.length >= MAX_ACCOUNT_STREAMS) {
           accountEnds[0]?.end();
