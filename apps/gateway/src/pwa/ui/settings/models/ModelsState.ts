@@ -211,13 +211,17 @@ export class ModelsState {
   }
 
   // The draft while its sheet is open: settings that lack its model, or that model's effort, close
-  // the sheet.
+  // the sheet and drop the draft, so settings that have them again do not reopen it.
   #openDraft(): TOption<TEditorDraft> {
     const draft = this.#editor.value;
     const model = this.#loadedModels()?.models.find((it) => it.id === draft?.model.model);
     const effort = draft?.model.effort;
 
     if (model === undefined || (effort !== undefined && !model.efforts.includes(effort))) {
+      if (draft !== undefined) {
+        this.#editor.value = undefined;
+      }
+
       return undefined;
     }
 
