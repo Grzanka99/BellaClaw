@@ -1,6 +1,12 @@
 import type { EConversationKind } from "@bellaclaw/database";
 import { appDevicesTable, EEventType } from "@bellaclaw/database";
-import { APP_PUSH_MAX_BYTES, createLogger, type TAppPush, type TOption } from "@bellaclaw/shared";
+import {
+  APP_PUSH_MAX_BYTES,
+  createLogger,
+  repositoryPath,
+  type TAppPush,
+  type TOption,
+} from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { ConversationStore } from "../conversation";
 import { DatabaseConnector } from "../database";
@@ -9,7 +15,7 @@ import { IdentityService } from "../identity";
 import { EMessagePlatform } from "../messaging/types";
 import type { AppChannel } from ".";
 import { EPushResult, FcmClient } from "./fcm";
-import { encryptForDevice } from "./web-push";
+import { encryptForDevice, WebPushClient } from "./web-push";
 
 const DEFAULT_FCM_URL = "https://fcm.googleapis.com";
 const logger = createLogger("APP");
@@ -48,15 +54,22 @@ export function appPush(
   return { ...push, text: cut, truncated: true };
 }
 
-// The App channel's push: subscribes, and returns what loads the FCM credential. channel: whose
-// open streams hold a push back
-export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promise<void> {
-  // undefined while push is off: no FCM credential is configured
+// The App channel's push: subscribes, and returns what loads the FCM credential and the VAPID
+// key, which answers the VAPID public key while Web Push is on. channel: whose open streams hold
+// a push back
+export function setupPush(
+  channel: AppChannel,
+  backoffMs: number[],
+): () => Promise<TOption<string>> {
+  // undefined while FCM push is off: no FCM credential is configured
   let fcmClient: TOption<FcmClient>;
+  // undefined while Web Push is off: no gateway public URL, or no usable VAPID key
+  let webPushClient: TOption<WebPushClient>;
 
   // NOTE: one push for each reply, delivery or notice row on the app channel, to every device of
-  // the account, while it has no app stream open. The row is stored already, whatever FCM does.
-  // A token FCM no longer knows unregisters its device and is not tried again; any other failure
+  // the account, while it has no app stream open: FCM for an Android device, Web Push for a
+  // browser. The row is stored already, whatever the push service does. A token or endpoint the
+  // push service no longer knows unregisters its device and is not tried again; any other failure
   // is retried, then logged and acked
   EventBus.instance.subscribe({
     consumer: "app",
@@ -66,9 +79,14 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
     handler: async (event, ctx) => {
       const { conversationKey, ownerKey, revision, messageId } = event.payload;
       const fcm = fcmClient;
+      const webPush = webPushClient;
       const accountId = IdentityService.instance.accountIdOf(ownerKey);
 
-      if (fcm === undefined || messageId === undefined || accountId === undefined) {
+      if (
+        (fcm === undefined && webPush === undefined) ||
+        messageId === undefined ||
+        accountId === undefined
+      ) {
         return;
       }
 
@@ -93,9 +111,18 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
 
       for (const device of devices) {
         try {
-          const ciphertext = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
+          let result: TOption<EPushResult>;
 
-          if ((await fcm.send(device.fcmToken, ciphertext)) === EPushResult.Unregistered) {
+          // a device whose push service is off is skipped
+          if (device.endpoint !== null && webPush !== undefined) {
+            const body = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
+            result = await webPush.send(device.endpoint, body);
+          } else if (device.fcmToken !== null && fcm !== undefined) {
+            const body = await encryptForDevice(plaintext, device.publicKey, device.authSecret);
+            result = await fcm.send(device.fcmToken, Buffer.from(body).toString("base64url"));
+          }
+
+          if (result === EPushResult.Unregistered) {
             gone.push(device.id);
           }
         } catch (error) {
@@ -105,7 +132,9 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
       }
 
       if (gone.length > 0) {
-        logger.info(`FCM no longer knows devices ${gone.join(", ")}; unregistering them`);
+        logger.info(
+          `The push service no longer knows devices ${gone.join(", ")}; unregistering them`,
+        );
         await ctx.transact(async (_tx, emit) => {
           for (const deviceId of gone) {
             emit(
@@ -131,26 +160,52 @@ export function setupPush(channel: AppChannel, backoffMs: number[]): () => Promi
   });
 
   return async () => {
-    fcmClient = await loadPush();
+    fcmClient = await loadFcm();
+    webPushClient = await loadWebPush();
+
+    return webPushClient?.publicKey;
   };
 }
 
-// NOTE: the credential is read only here, in the assistant; push stays off without it
-async function loadPush(): Promise<TOption<FcmClient>> {
+// NOTE: the credential is read only here, in the assistant; FCM push stays off without it
+async function loadFcm(): Promise<TOption<FcmClient>> {
   const path = Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH?.trim() ?? "";
 
   if (path.length === 0 || !(await Bun.file(path).exists())) {
-    logger.info("Push is off: no FCM credential is configured");
+    logger.info("FCM push is off: no FCM credential is configured");
     return undefined;
   }
 
   try {
     const fcm = await FcmClient.load(path, Bun.env.BELLACLAW_FCM_URL?.trim() || DEFAULT_FCM_URL);
-    logger.info("Push is on");
+    logger.info("FCM push is on");
     return fcm;
   } catch {
     // the error's text could quote the file
-    logger.error(`Push is off: the FCM credential at ${path} is not a service-account key`);
+    logger.error(`FCM push is off: the FCM credential at ${path} is not a service-account key`);
+    return undefined;
+  }
+}
+
+// NOTE: the VAPID key is read only here, in the assistant, and created on the first boot with a
+// gateway. The JWT's sub is the gateway's public URL
+async function loadWebPush(): Promise<TOption<WebPushClient>> {
+  const subject = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL?.trim() ?? "";
+  const path =
+    Bun.env.BELLACLAW_VAPID_KEY_PATH?.trim() || repositoryPath(".secrets", "vapid-key.json");
+
+  if (subject.length === 0) {
+    logger.info("Web Push is off: no gateway public URL is configured");
+    return undefined;
+  }
+
+  try {
+    const webPush = await WebPushClient.load(path, subject);
+    logger.info("Web Push is on");
+    return webPush;
+  } catch {
+    // the error's text could quote the file
+    logger.error(`Web Push is off: the VAPID key at ${path} cannot be read or created`);
     return undefined;
   }
 }

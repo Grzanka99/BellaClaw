@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { rm, stat } from "node:fs/promises";
 import { appDevicesTable, EEventType, eventsTable } from "@bellaclaw/database";
 import {
   GATEWAY_PRESENCE_PATH,
+  GATEWAY_VAPID_PUBLIC_KEY_PATH,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
+  isP256PublicKey,
 } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
@@ -52,6 +55,7 @@ function devices() {
       id: appDevicesTable.id,
       accountId: appDevicesTable.accountId,
       fcmToken: appDevicesTable.fcmToken,
+      endpoint: appDevicesTable.endpoint,
       publicKey: appDevicesTable.publicKey,
       authSecret: appDevicesTable.authSecret,
     })
@@ -107,7 +111,7 @@ describe("AppChannel devices", () => {
     expect((await register("acct-1", "phone-1", "token-b", 1)).status).toBe(200);
 
     expect(await devices()).toEqual([
-      { id: "phone-1", accountId: "acct-1", fcmToken: "token-b", ...keys(1) },
+      { id: "phone-1", accountId: "acct-1", fcmToken: "token-b", endpoint: null, ...keys(1) },
     ]);
     expect(await AppChannel.instance.hasDevice("acct-1")).toBe(true);
     // the command's key material leaves the log once it is handled
@@ -117,6 +121,76 @@ describe("AppChannel devices", () => {
       .where(eq(eventsTable.type, EEventType.AppDeviceRegisterRequested))
       .orderBy(asc(eventsTable.seq));
     expect(commands).toEqual([{ payload: null }, { payload: null }]);
+  });
+
+  test("a browser's subscription registers a Web Push device", async () => {
+    await start();
+    const endpoint = "https://fcm.googleapis.com/fcm/send/subscription-1";
+
+    expect(
+      await (
+        await internalRequest(
+          "PUT",
+          gatewayAccountDevicePath("acct-1", "browser-1"),
+          JSON.stringify({ endpoint, ...keys(0) }),
+        )
+      ).json(),
+    ).toEqual({ deviceId: "browser-1" });
+
+    expect(await devices()).toEqual([
+      { id: "browser-1", accountId: "acct-1", fcmToken: null, endpoint, ...keys(0) },
+    ]);
+    expect(await AppChannel.instance.hasDevice("acct-1")).toBe(true);
+  });
+
+  test("an endpoint on another host or scheme is refused with a 400 that says so, before any command", async () => {
+    await start();
+
+    for (const endpoint of [
+      "http://fcm.googleapis.com/fcm/send/1",
+      "https://example.com/push/1",
+      "https://fcm.googleapis.com.example.com/push/1",
+      "https://push.apple.com.example.com/push/1",
+      "https://127.0.0.1/push/1",
+      "https://fcm.googleapis.com:8443/fcm/send/1",
+      "https://user:pass@fcm.googleapis.com/fcm/send/1",
+      "not a url",
+    ]) {
+      const response = await internalRequest(
+        "PUT",
+        gatewayAccountDevicePath("acct-1", "browser-1"),
+        JSON.stringify({ endpoint, ...keys(0) }),
+      );
+
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toContain("endpoint");
+    }
+
+    // each allowed push service
+    for (const endpoint of [
+      "https://fcm.googleapis.com/fcm/send/1",
+      "https://web.push.apple.com/QGuQ",
+      "https://updates.push.services.mozilla.com/wpush/v2/1",
+    ]) {
+      expect(
+        (
+          await internalRequest(
+            "PUT",
+            gatewayAccountDevicePath("acct-1", "browser-1"),
+            JSON.stringify({ endpoint, ...keys(0) }),
+          )
+        ).status,
+      ).toBe(200);
+    }
+
+    expect(
+      (
+        await DatabaseConnector.instance.database
+          .select()
+          .from(eventsTable)
+          .where(eq(eventsTable.type, EEventType.AppDeviceRegisterRequested))
+      ).length,
+    ).toBe(3);
   });
 
   test("an unregister removes the account's device; an unknown id or another account's device is a 404 that changes nothing", async () => {
@@ -247,5 +321,41 @@ describe("AppChannel presence", () => {
       JSON.stringify({ accountIds: ["acct-2"] }),
     );
     expect(AppChannel.instance.hasOpenStream("acct-2")).toBe(false);
+  });
+});
+
+describe("AppChannel VAPID key", () => {
+  const original = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
+
+  afterEach(() => {
+    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = original;
+  });
+
+  test("without a gateway public URL the key read is a 503", async () => {
+    delete Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
+    await start();
+
+    expect((await internalRequest("GET", GATEWAY_VAPID_PUBLIC_KEY_PATH)).status).toBe(503);
+  });
+
+  test("the key is created once, kept private to the assistant's file, and the same after a restart", async () => {
+    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = "https://bella.example";
+    await rm(Bun.env.BELLACLAW_VAPID_KEY_PATH ?? "", { force: true });
+    await start();
+
+    const first = (await (await internalRequest("GET", GATEWAY_VAPID_PUBLIC_KEY_PATH)).json()) as {
+      publicKey: string;
+    };
+    expect(await isP256PublicKey(first.publicKey)).toBe(true);
+    expect((await stat(Bun.env.BELLACLAW_VAPID_KEY_PATH ?? "")).mode & 0o777).toBe(0o600);
+
+    await EventBus.instance.idle();
+    await EventBus.instance.stop();
+    reset();
+    await start();
+
+    expect(await (await internalRequest("GET", GATEWAY_VAPID_PUBLIC_KEY_PATH)).json()).toEqual(
+      first,
+    );
   });
 });
