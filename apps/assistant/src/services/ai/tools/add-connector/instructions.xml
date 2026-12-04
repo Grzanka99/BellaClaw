@@ -13,7 +13,7 @@
       server's protocol), url (http or https),
       description (one line saying when to use the server) and optional plainChats (true lets the
       app's plain chats use it; false when omitted).
-      Returns id, status pending_add, approvalCommand (with this request's code) and
+      Returns id, url, status pending_add, approvalCommand (with this request's code) and
       rejectCommand. Fails with nothing added when the id is taken.
     </description>
   </tool>
@@ -24,7 +24,7 @@
     <rule>Set kind to the protocol the user named (MCP or UTCP), otherwise to one the URL's path names (such as /utcp), otherwise to mcp</rule>
     <rule>Write the description as one line saying when to use the server, in terms of the user's tasks</rule>
     <rule>Leave plainChats out unless the user asks for the app's plain chats to use the server</rule>
-    <rule>After it succeeds, quote approvalCommand and rejectCommand exactly as returned, and say that approving checks the server and names any credentials it needs</rule>
+    <rule>After it succeeds, name the returned url and quote approvalCommand and rejectCommand exactly as returned, and say that approving contacts that url and names any credentials it needs</rule>
     <rule>If the id is taken, call list-connectors and pick another id</rule>
   </usage_rules>
 

@@ -79,6 +79,7 @@ export const addConnector = defineTool({
 
     return {
       id: args.id,
+      url: args.url,
       status: EConnectorStatus.PendingAdd,
       approvalCommand: `!connector approve ${args.id} ${changed.payload.connector.approvalCode}`,
       rejectCommand: `!connector reject ${args.id}`,

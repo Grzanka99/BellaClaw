@@ -91,6 +91,7 @@ describe("add-connector", () => {
 
       expect(result?.details).toEqual({
         id: "notes",
+        url,
         status: EConnectorStatus.PendingAdd,
         approvalCommand: `!connector approve notes ${(await storedRows())[0]?.approvalCode}`,
         rejectCommand: "!connector reject notes",
