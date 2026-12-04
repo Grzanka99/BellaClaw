@@ -120,6 +120,8 @@ class TestServer : ExternalResource() {
         settings: SettingsRepository = settingsRepository(store, scope),
         retryMillis: Long = 1_000L,
         onListsChanged: () -> Unit = {},
+        onResearchChanged: () -> Unit = {},
+        onBellaChanged: () -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
         store.session,
@@ -131,6 +133,8 @@ class TestServer : ExternalResource() {
         scope,
         retryMillis = retryMillis,
         onListsChanged = onListsChanged,
+        onResearchChanged = onResearchChanged,
+        onBellaChanged = onBellaChanged,
     )
 
     /** The real lists repository on [store]'s session, shown at the times [now] ticks, [LISTS_NOW] unless the test passes its own. */
@@ -139,6 +143,10 @@ class TestServer : ExternalResource() {
         scope: CoroutineScope,
         now: Flow<Instant> = MutableStateFlow(LISTS_NOW),
     ) = ListsRepository(ApiClient(store), store.session, ChatStore(File(folder, "lists-chats.json")), scope, Clock.fixed(LISTS_NOW, ZoneOffset.UTC), now)
+
+    /** The real research repository on [store]'s session. */
+    fun researchRepository(store: SessionStore, scope: CoroutineScope) =
+        ResearchRepository(ApiClient(store), store.session, ChatStore(File(folder, "research-chats.json")), scope)
 
     fun answer(code: Int, body: String) {
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -270,3 +278,25 @@ fun listAnswer(id: String, name: String, items: List<Pair<String, Pair<String, B
 }
 
 fun listsAnswer(vararg lists: String) = """{"lists":[${lists.joinToString(",")}]}"""
+
+/**
+ * A `GET /api/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its
+ * [steps] from [researchStep].
+ */
+fun researchAnswer(
+    id: String = "r1",
+    state: String = "running",
+    steps: List<String> = emptyList(),
+    endedAt: Long? = null,
+    answerMessageId: String? = null,
+): String {
+    val end = endedAt?.toString() ?: "null"
+    val answer = answerMessageId?.let { "\"$it\"" } ?: "null"
+    return """{"run":{"id":"$id","topic":"EU AI Act fines","state":"$state","startedAt":${FakeGateway.CREATED_AT},""" +
+        """"endedAt":$end,"answerMessageId":$answer,"steps":[${steps.joinToString(",")}]}}"""
+}
+
+/** A step of [researchAnswer]: [tool] on [detail], in [state]. */
+fun researchStep(id: String, tool: String, detail: String, state: String): String =
+    """{"stepId":"$id","tool":"$tool","label":"$tool","detail":"$detail","result":null,"state":"$state",""" +
+        """"startedAt":${FakeGateway.CREATED_AT},"durationMs":null}"""

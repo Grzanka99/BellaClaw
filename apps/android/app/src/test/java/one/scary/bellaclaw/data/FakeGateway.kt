@@ -92,6 +92,10 @@ class FakeGateway : Dispatcher() {
     @Volatile
     var lists: String = """{"lists":[]}"""
 
+    /** The answer of `GET /api/research`, as JSON. */
+    @Volatile
+    var research: String = """{"run":null}"""
+
     /** The answer of `GET /api/commands`, as JSON. */
     private val commands = """{"commands":[""" +
         """{"name":"connector","group":"Connectors","description":"Manage connectors","usage":"!connector list | !connector approve|reject CONNECTOR"},""" +
@@ -180,6 +184,7 @@ class FakeGateway : Dispatcher() {
             request.url.encodedPath == "/api/stream" -> stream()
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
+            request.url.encodedPath == "/api/research" -> json(research)
             request.url.encodedPath == "/api/commands" -> json(commands)
             request.url.encodedPath == "/api/mentions" -> json(mentions)
             request.url.encodedPath == "/api/lists/changes" -> {

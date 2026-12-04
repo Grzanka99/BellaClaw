@@ -1,5 +1,10 @@
 export { fetchWeb } from "./fetch";
-export { extractVisibleText, formatWebContent, isSupportedTextContentType } from "./html";
+export {
+  extractTitle,
+  extractVisibleText,
+  formatWebContent,
+  isSupportedTextContentType,
+} from "./html";
 export { createBrowserHeaders, fetchTextWithLimit, validatePublicHttpUrl } from "./http";
 export { searchWeb } from "./search";
 export type {

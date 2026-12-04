@@ -19,6 +19,8 @@ export type TFetchWebResult = {
   truncated: boolean;
   // the `start` that reads the next part
   nextStart: TOption<number>;
+  // an HTML page's <title>
+  title: TOption<string>;
   content: string;
 };
 

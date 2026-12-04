@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { appMediaTable, listMembersTable, memoriesTable } from "@bellaclaw/database";
+import {
+  appMediaTable,
+  EResearchState,
+  listMembersTable,
+  memoriesTable,
+  researchRunsTable,
+} from "@bellaclaw/database";
 import { COMMAND_CATALOG, type TListOperation } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { createAssistantDatabase, createTestApp, PASSWORD, registerApp } from "./test-utils";
@@ -592,6 +598,171 @@ test("the app's list changes go to the assistant for its account and answer its 
 
     expect((await change({ operations }, "wrong-token"))[0]).toBe(401);
     expect(assistant.listUpdates).toHaveLength(1);
+  } finally {
+    await database.remove();
+  }
+});
+
+test("the app reads the latest research run of its Bella conversation with its answer's row, null before any, and needs a session", async () => {
+  const database = await createAssistantDatabase();
+
+  try {
+    const { sendApp, store } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const bob = await registerApp(sendApp, store, "bob");
+    const conversationKey = `bella:${alice.publicId}`;
+    const read = async (token: string) => {
+      const response = await sendApp("GET", "/api/research", undefined, token);
+      return [response.status, await response.json()];
+    };
+    // a run of the account's Bella conversation
+    const run = (id: string, accountId: string, createdAt: number) => ({
+      id,
+      ownerKey: `account:${accountId}`,
+      conversationKey: `bella:${accountId}`,
+      topic: `topic ${id}`,
+      task: "Compare brands.",
+      state: EResearchState.Completed,
+      steps: [],
+      createdAt: new Date(createdAt),
+      endedAt: new Date(createdAt + 500),
+    });
+
+    expect(await read(alice.token)).toEqual([200, { run: null }]);
+
+    await database.db.insert(researchRunsTable).values([
+      run("older", alice.publicId, 1_000),
+      {
+        ...run("latest", alice.publicId, 3_000),
+        steps: [
+          {
+            stepId: "call-1",
+            tool: "web-search",
+            label: "Web search",
+            detail: "heat pumps",
+            result: "8 results",
+            state: "completed",
+            startedAt: 3_100,
+            durationMs: 200,
+          },
+          {
+            stepId: "call-2",
+            tool: "web-fetch",
+            label: "Web fetch",
+            detail: "example.com",
+            result: undefined,
+            state: "started",
+            startedAt: 3_300,
+            durationMs: undefined,
+          },
+        ],
+      },
+      run("bobs", bob.publicId, 9_000),
+    ]);
+    const answer = await database.db
+      .insert(memoriesTable)
+      .values({
+        chatId: conversationKey,
+        channel: "app",
+        author: "assistant",
+        kind: "message",
+        message: "Brand A wins.",
+        createdAt: new Date(3_500),
+        researchRunId: "latest",
+      })
+      .returning({ id: memoriesTable.id })
+      .get();
+
+    expect(await read(alice.token)).toEqual([
+      200,
+      {
+        run: {
+          id: "latest",
+          topic: "topic latest",
+          state: "completed",
+          startedAt: 3_000,
+          endedAt: 3_500,
+          answerMessageId: String(answer.id),
+          steps: [
+            {
+              stepId: "call-1",
+              tool: "web-search",
+              label: "Web search",
+              detail: "heat pumps",
+              result: "8 results",
+              state: "completed",
+              startedAt: 3_100,
+              durationMs: 200,
+            },
+            {
+              stepId: "call-2",
+              tool: "web-fetch",
+              label: "Web fetch",
+              detail: "example.com",
+              result: null,
+              state: "started",
+              startedAt: 3_300,
+              durationMs: null,
+            },
+          ],
+        },
+      },
+    ]);
+    expect(await read(bob.token)).toEqual([
+      200,
+      { run: expect.objectContaining({ id: "bobs", answerMessageId: null }) },
+    ]);
+    expect((await sendApp("GET", "/api/research", undefined, "wrong-token")).status).toBe(401);
+  } finally {
+    await database.remove();
+  }
+});
+
+test("the app's research cancel goes to the assistant for its account and answers the run read after it; with nothing running it is 409 research-not-running, and it needs a session", async () => {
+  const database = await createAssistantDatabase();
+
+  try {
+    const { sendApp, store, assistant } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const cancel = async (token = alice.token) => {
+      const response = await sendApp("POST", "/api/research/cancel", undefined, token);
+      return [response.status, await response.json()];
+    };
+    // the run as the assistant's cancel leaves it
+    await database.db.insert(researchRunsTable).values({
+      id: "run-1",
+      ownerKey: `account:${alice.publicId}`,
+      conversationKey: `bella:${alice.publicId}`,
+      topic: "heat pumps",
+      task: "Compare brands.",
+      state: EResearchState.Cancelled,
+      steps: [],
+      createdAt: new Date(1_000),
+      endedAt: new Date(2_000),
+    });
+    assistant.researching.set(alice.publicId, "run-1");
+
+    expect(await cancel()).toEqual([
+      200,
+      {
+        run: {
+          id: "run-1",
+          topic: "heat pumps",
+          state: "cancelled",
+          startedAt: 1_000,
+          endedAt: 2_000,
+          answerMessageId: null,
+          steps: [],
+        },
+      },
+    ]);
+    expect(assistant.calls).toContainEqual({ method: "cancelResearch", accountId: alice.publicId });
+
+    expect(await cancel()).toEqual([
+      409,
+      { error: "No research run is running in this chat.", code: "research-not-running" },
+    ]);
+    expect((await cancel("wrong-token"))[0]).toBe(401);
   } finally {
     await database.remove();
   }

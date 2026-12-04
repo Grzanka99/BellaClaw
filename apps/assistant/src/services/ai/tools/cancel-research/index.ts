@@ -20,7 +20,7 @@ export const cancelResearch = defineTool({
     try {
       const changed = await context.events.request(
         EEventType.ResearchCancelRequested,
-        { ownerKey, conversationKey },
+        { ownerKey, conversationKey, notice: false },
         {
           outcome: EEventType.ResearchChanged,
           step: undefined,

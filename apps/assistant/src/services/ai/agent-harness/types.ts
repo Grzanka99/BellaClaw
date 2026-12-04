@@ -43,12 +43,14 @@ export type TAgentRunArgs = {
 
 // a tool call of the reply turn. stepId: the tool call id; tool: the tool's name; label: the
 // tool's; detail: the argument a person recognises, such as a search's query, empty when none;
+// result: once it ended, a short line of what it found, such as a search's result count;
 // startedAt: epoch ms; durationMs: once it ended
 export type TAgentStep = {
   stepId: string;
   tool: string;
   label: string;
   detail: string;
+  result: TOption<string>;
   state: "started" | "completed" | "failed";
   startedAt: number;
   durationMs: TOption<number>;

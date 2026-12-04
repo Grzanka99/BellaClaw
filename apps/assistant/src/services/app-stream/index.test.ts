@@ -527,6 +527,29 @@ test("a change of an account's lists streams a lists event for the account", asy
   await stream.close();
 });
 
+test("a change of a research run of an account's Bella conversation streams a research event for the account; an unlinked chat's streams nothing", async () => {
+  await start();
+  const accountId = `acct-${crypto.randomUUID()}`;
+  const stream = await openStream();
+  const publishChanged = (ownerKey: string, conversationKey: string) =>
+    EventBus.instance.publish({
+      type: EEventType.ResearchChanged,
+      source: "test",
+      key: conversationKey,
+      trace: { turnId: "test:research", chatId: conversationKey, platform: undefined },
+      payload: { ownerKey, conversationKey, runId: "run-1" },
+      causationId: undefined,
+      dedupeKey: undefined,
+    });
+
+  await publishChanged("signal:+100", "signal:+100");
+  await publishChanged(`account:${accountId}`, `bella:${accountId}`);
+  await EventBus.instance.idle();
+
+  expect(await stream.drainToMarker()).toEqual([{ type: "research", accountId }]);
+  await stream.close();
+});
+
 test("a contact added to an account streams a contacts event for the account", async () => {
   await start();
   const accountId = `acct-${crypto.randomUUID()}`;

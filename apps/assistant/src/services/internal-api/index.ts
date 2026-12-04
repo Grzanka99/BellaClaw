@@ -20,6 +20,7 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
+  gatewayAccountResearchCancelPath,
   gatewayChatLinkPath,
   MAX_IMAGE_BYTES,
   type TOption,
@@ -47,6 +48,7 @@ import {
   handleMediaUpload,
   handleMentions,
   handleMessageDelete,
+  handleResearchCancel,
   handleVapidPublicKey,
 } from "./app-routes";
 import { createModelCatalog, handleModel, handlePersonality } from "./settings-routes";
@@ -88,7 +90,8 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "devices"] or
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
-  // ["", "internal", "accounts", accountId, "mentions"], ["", "internal", "presence"],
+  // ["", "internal", "accounts", accountId, "mentions"],
+  // ["", "internal", "accounts", accountId, "research", "cancel"], ["", "internal", "presence"],
   // ["", "internal", "push", "vapid-public-key"]
   const segments = pathname.split("/");
   const messageId = Number(segments[5]);
@@ -166,6 +169,10 @@ export async function handleInternalApiRequest(
     request.method === "POST" && key.length > 0 && pathname === gatewayAccountListsPath(key);
   const mentionsRoute =
     request.method === "GET" && key.length > 0 && pathname === gatewayAccountMentionsPath(key);
+  const researchCancelRoute =
+    request.method === "POST" &&
+    key.length > 0 &&
+    pathname === gatewayAccountResearchCancelPath(key);
 
   if (
     !activationRoute &&
@@ -187,7 +194,8 @@ export async function handleInternalApiRequest(
     !deviceRoute &&
     !accountDevicesRoute &&
     !listsRoute &&
-    !mentionsRoute
+    !mentionsRoute &&
+    !researchCancelRoute
   ) {
     return errorResponse("Not found", 404, undefined);
   }
@@ -267,6 +275,10 @@ export async function handleInternalApiRequest(
 
     if (mentionsRoute) {
       return await handleMentions(account);
+    }
+
+    if (researchCancelRoute) {
+      return await handleResearchCancel(account);
     }
 
     if (conversationCreateRoute) {

@@ -275,7 +275,7 @@ export class ResearchService {
     event: TEvent<EEventType.ResearchCancelRequested>,
     ctx: TEventContext,
   ) {
-    const { ownerKey, conversationKey } = event.payload;
+    const { ownerKey, conversationKey, notice } = event.payload;
     let runId: TOption<string>;
 
     try {
@@ -298,6 +298,16 @@ export class ResearchService {
         }
 
         await this.end(tx, run.id, EResearchState.Cancelled);
+
+        if (notice) {
+          emit(
+            EEventType.NoticeReady,
+            { chatId: conversationKey, text: `The research on ${run.topic} was cancelled.` },
+            undefined,
+            conversationKey,
+          );
+        }
+
         emit(
           EEventType.ResearchChanged,
           { ownerKey, conversationKey, runId: run.id },

@@ -1,5 +1,6 @@
 import {
   factsTable,
+  findLatestResearch,
   findOwnedConversation,
   listConversations,
   listHistory,
@@ -12,6 +13,7 @@ import {
 import type { TListSnapshot, TOption } from "@bellaclaw/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
+import type { TResearchRunView } from "./api-types";
 import type { TFact } from "./fact-graph";
 
 export type TChatReader = {
@@ -36,6 +38,8 @@ export type TChatReader = {
   ): Promise<THistoryMessage[]>;
   // the owner's lists that have not ended at now (epoch ms), oldest first, items by position
   listLists(ownerKey: string, now: number): Promise<TListSnapshot[]>;
+  // the conversation's latest research run, by its start
+  findResearch(conversationKey: string): Promise<TOption<TResearchRunView>>;
 };
 
 // NOTE: the assistant's database. The gateway only reads it; writes go through the internal API.
@@ -55,6 +59,40 @@ export function createChatReader(url: string, authToken: string): TChatReader {
       const lists = await listLists(db, ownerKey);
 
       return lists.filter((list) => list.expiresAt === null || list.expiresAt > now);
+    },
+
+    async findResearch(conversationKey) {
+      const latest = await findLatestResearch(db, conversationKey);
+
+      if (latest === undefined) {
+        return undefined;
+      }
+
+      const { run, answerMessageId } = latest;
+      let answer: string | null = null;
+
+      if (answerMessageId !== undefined) {
+        answer = String(answerMessageId);
+      }
+
+      return {
+        id: run.id,
+        topic: run.topic,
+        state: run.state,
+        startedAt: run.createdAt.getTime(),
+        endedAt: run.endedAt?.getTime() ?? null,
+        answerMessageId: answer,
+        steps: run.steps.map((step) => ({
+          stepId: step.stepId,
+          tool: step.tool,
+          label: step.label,
+          detail: step.detail,
+          result: step.result ?? null,
+          state: step.state,
+          startedAt: step.startedAt,
+          durationMs: step.durationMs ?? null,
+        })),
+      };
     },
 
     async listFacts(ownerKey) {

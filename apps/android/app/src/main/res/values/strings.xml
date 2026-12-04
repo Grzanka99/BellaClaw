@@ -39,6 +39,40 @@
     <string name="activity_thinking">Thinking…</string>
     <string name="activity_duration">%1$.1fs</string>
     <string name="activity_failed">Failed</string>
+    <string name="research_starting">Starting</string>
+    <string name="research_searching">Searching</string>
+    <string name="research_searched">Searched</string>
+    <string name="research_reading">Reading</string>
+    <string name="research_read">Read</string>
+    <string name="research_writing">Writing</string>
+    <string name="research_the_answer">the answer</string>
+    <string name="research_stopping">Stopping…</string>
+    <string name="research_quoted">“%1$s”</string>
+    <string name="research_time">%1$d:%2$02d</string>
+    <string name="research_meta">%1$s\u00A0·\u00A0%2$d</string>
+    <string name="research_separator">\u00A0·\u00A0</string>
+    <string name="research_answer_posted">Answer posted below</string>
+    <string name="research_elapsed">elapsed</string>
+    <string name="research_cancel">Cancel research</string>
+    <string name="research_show">Show the research</string>
+    <string name="research_hide">Hide the research</string>
+    <string name="research_dismiss">Dismiss</string>
+    <plurals name="research_sources">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+    <plurals name="research_sources_read">
+        <item quantity="one">source read</item>
+        <item quantity="other">sources read</item>
+    </plurals>
+    <plurals name="research_steps">
+        <item quantity="one">step</item>
+        <item quantity="other">steps</item>
+    </plurals>
+    <plurals name="research_earlier">
+        <item quantity="one">%1$d earlier step</item>
+        <item quantity="other">%1$d earlier steps</item>
+    </plurals>
     <string name="command_show">Show result</string>
     <string name="command_hide">Hide result</string>
     <string name="day_today">Today</string>

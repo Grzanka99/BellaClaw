@@ -727,9 +727,10 @@ const SResearchStarted = z
 // checkpoint: the agent run of research.started began
 const SResearchRunStarted = z.object({ runId: z.string() }).strict();
 
-// cancels the chat's running research run
+// cancels the chat's running research run. notice: the cancel also posts a notice to the chat,
+// for a requester that does not answer in it (the app's research pill)
 const SResearchCancelRequested = z
-  .object({ ownerKey: z.string(), conversationKey: z.string() })
+  .object({ ownerKey: z.string(), conversationKey: z.string(), notice: z.boolean() })
   .strict();
 
 // the run's row changed: its state or its steps

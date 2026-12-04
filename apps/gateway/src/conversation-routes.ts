@@ -17,6 +17,7 @@ import type {
   THistoryResponse,
   TListsResponse,
   TMediaUploadedResponse,
+  TResearchResponse,
 } from "./api-types";
 import { buildFactGraph } from "./fact-graph";
 import {
@@ -38,8 +39,8 @@ const SHistoryQuery = z
     "Send after or before, not both",
   );
 
-// the routes of the signed-in account's data: its messages, facts, lists, mentions, conversations
-// and their media, and its model and personality settings
+// the routes of the signed-in account's data: its messages, facts, lists, research, mentions,
+// conversations and their media, and its model and personality settings
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -125,6 +126,43 @@ export function registerConversationRoutes(
 
     return c.json<TListsResponse>({
       lists: await reader.listLists(account.data.ownerKey, Date.now()),
+    });
+  });
+
+  // the latest research run of the account's Bella conversation
+  app.get("/api/research", requireSession, async (c) => {
+    const account = await internalApi.getAccount(c.var.account.publicId);
+
+    if ("error" in account) {
+      return apiFailed(c, account);
+    }
+
+    return c.json<TResearchResponse>({
+      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
+    });
+  });
+
+  // NOTE: the assistant cancels the run on the chat's lane and posts the notice; the answer is the
+  // run read after it, as GET answers
+  app.post("/api/research/cancel", requireSession, async (c) => {
+    const account = await internalApi.getAccount(c.var.account.publicId);
+
+    if ("error" in account) {
+      return apiFailed(c, account);
+    }
+
+    const result = await internalApi.cancelResearch(c.var.account.publicId);
+
+    if ("error" in result && result.status === 409) {
+      return c.json<TApiError>({ error: result.error, code: "research-not-running" }, 409);
+    }
+
+    if ("error" in result) {
+      return apiFailed(c, result);
+    }
+
+    return c.json<TResearchResponse>({
+      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
     });
   });
 
