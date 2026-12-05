@@ -40,6 +40,17 @@ export enum EPushState {
   Unavailable = "unavailable",
 }
 
-// Why turning notifications on failed: the server refused the registration or could not be
-// reached; browser: the browser refused to subscribe, message is its error's text
-export type TPushError = TAccountError | { kind: "browser"; message: string };
+// The step of turning notifications on: the browser's prompt, finding the page's service worker,
+// subscribing to the push service, and registering the subscription with the server
+export enum EPushStep {
+  Permission = "permission",
+  ServiceWorker = "serviceWorker",
+  Subscribe = "subscribe",
+  Register = "register",
+}
+
+// Why turning notifications on failed, and at which step: the server's error for register, the
+// browser's own words for the others
+export type TPushError =
+  | { step: EPushStep.Register; error: TAccountError }
+  | { step: Exclude<EPushStep, EPushStep.Register>; message: string };

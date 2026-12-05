@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { deviceKeys } from "../../../test-utils";
 import { BELLACLAW_CHAT_ID } from "../../model/Chat";
-import { EPushState } from "../../model/Push";
+import { EPushState, EPushStep } from "../../model/Push";
 import { createPwaTest, lastRequest, MemoryStorage, waitFor } from "../../test-utils";
 import { NotificationAskState } from "../../ui/chat/NotificationAskState";
 import { InstallStore } from "../local/InstallStore";
@@ -102,7 +102,10 @@ describe("PushRepositoryTest", () => {
     await app.push.turnOn();
     expect(pwa.push.subscription).toBeDefined();
     expect(app.push.state.value).toBe(EPushState.Off);
-    expect(app.push.registrationError.value?.kind).toBe("server");
+    expect(app.push.registrationError.value).toEqual({
+      step: EPushStep.Register,
+      error: { kind: "server", status: 502, message: "The assistant is unavailable" },
+    });
     expect(pwa.gateway.assistant.devices.size).toBe(0);
 
     await app.push.turnOn();
@@ -122,13 +125,13 @@ describe("PushRepositoryTest", () => {
     );
     expect(ask.uiState.value.isShown).toBe(true);
 
-    pwa.push.refusal = new Error("AbortError: Registration failed - push service error");
+    pwa.push.refusal = "AbortError: Registration failed - push service error";
     await app.push.turnOn();
     expect(pwa.push.permissionState).toBe("granted");
     expect(app.push.state.value).toBe(EPushState.Off);
     expect(app.push.registrationError.value).toEqual({
-      kind: "browser",
-      message: "Error: AbortError: Registration failed - push service error",
+      step: EPushStep.Subscribe,
+      message: "AbortError: Registration failed - push service error",
     });
     expect(ask.uiState.value.isShown).toBe(true);
     expect(ask.uiState.value.error).toEqual(app.push.registrationError.value);

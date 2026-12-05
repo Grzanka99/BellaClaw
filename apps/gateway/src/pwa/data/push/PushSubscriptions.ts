@@ -1,5 +1,11 @@
 import type { TOption } from "@bellaclaw/shared";
-import type { TPushSubscription } from "../../model/Push";
+import { EPushStep, type TPushError, type TPushSubscription } from "../../model/Push";
+import { webStrings } from "../../webStrings";
+
+// a subscription, or the step that failed and why
+export type TSubscribeResult =
+  | { kind: "subscribed"; subscription: TPushSubscription }
+  | { kind: "failed"; error: TPushError };
 
 // Where the browser's push subscription comes from, and its notifications
 export type TPushSubscriptions = {
@@ -9,9 +15,8 @@ export type TPushSubscriptions = {
   requestPermission(): Promise<NotificationPermission>;
   // the current subscription; undefined when there is none
   current(): Promise<TOption<TPushSubscription>>;
-  // a subscription to the server's VAPID public key; undefined when the browser gave no keys.
-  // Throws the browser's error when the push service refused it or could not be reached
-  subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>>;
+  // a subscription to the server's VAPID public key
+  subscribe(vapidPublicKey: string): Promise<TSubscribeResult>;
   unsubscribe(): Promise<void>;
   // closes the shown notifications of chatIds; every one without chatIds
   closeNotifications(chatIds?: string[]): Promise<void>;
@@ -93,14 +98,45 @@ export class BrowserPushSubscriptions implements TPushSubscriptions {
     return subscriptionOf(subscription);
   }
 
-  async subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>> {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: fromBase64Url(vapidPublicKey),
-    });
+  // NOTE: not navigator.serviceWorker.ready, which waits for good when no worker activates
+  async subscribe(vapidPublicKey: string): Promise<TSubscribeResult> {
+    const registration = await navigator.serviceWorker.getRegistration();
 
-    return subscriptionOf(subscription);
+    if (registration === undefined) {
+      return {
+        kind: "failed",
+        error: { step: EPushStep.ServiceWorker, message: webStrings.notifications_no_worker },
+      };
+    }
+
+    if (registration.active === null) {
+      return {
+        kind: "failed",
+        error: { step: EPushStep.ServiceWorker, message: webStrings.notifications_worker_inactive },
+      };
+    }
+
+    let subscription: PushSubscription;
+
+    try {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: fromBase64Url(vapidPublicKey),
+      });
+    } catch (error) {
+      return { kind: "failed", error: { step: EPushStep.Subscribe, message: String(error) } };
+    }
+
+    const subscribed = subscriptionOf(subscription);
+
+    if (subscribed === undefined) {
+      return {
+        kind: "failed",
+        error: { step: EPushStep.Subscribe, message: webStrings.notifications_no_keys },
+      };
+    }
+
+    return { kind: "subscribed", subscription: subscribed };
   }
 
   // NOTE: these two look the worker up without waiting for it: sign-out's Clear-Site-Data may have

@@ -17,25 +17,25 @@ import { ChatStore } from "./data/local/ChatStore";
 import { SessionStore } from "./data/local/SessionStore";
 import { ThemeStore } from "./data/local/ThemeStore";
 import { PushRepository } from "./data/push/PushRepository";
-import type { TPushSubscriptions } from "./data/push/PushSubscriptions";
+import type { TPushSubscriptions, TSubscribeResult } from "./data/push/PushSubscriptions";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState, type TState } from "./data/State";
-import type { TPushSubscription } from "./model/Push";
+import { EPushStep, type TPushSubscription } from "./model/Push";
 
 export { ORIGIN, PASSWORD };
 
 // The browser's Push API in memory. permissionState: the site's permission, undefined for a browser
 // without push; promptAnswer: what the prompt turns a "default" into; subscription: the current
-// one, each new one with the next endpoint on host; refusal: what subscribing throws, as a browser
-// whose push service refused; closed: the chat ids whose notifications were closed, "*" for all
+// one, each new one with the next endpoint on host; refusal: the browser's error when its push
+// service refuses to subscribe; closed: the chat ids whose notifications were closed, "*" for all
 export class FakePushSubscriptions implements TPushSubscriptions {
   permissionState: TOption<NotificationPermission> = "default";
   promptAnswer: NotificationPermission = "granted";
   subscription: TOption<TPushSubscription>;
   host = "fcm.googleapis.com";
-  refusal: TOption<Error>;
+  refusal: TOption<string>;
   closed: string[] = [];
   #count = 0;
 
@@ -55,9 +55,9 @@ export class FakePushSubscriptions implements TPushSubscriptions {
     return this.subscription;
   }
 
-  async subscribe(vapidPublicKey: string) {
+  async subscribe(vapidPublicKey: string): Promise<TSubscribeResult> {
     if (this.refusal !== undefined) {
-      throw this.refusal;
+      return { kind: "failed", error: { step: EPushStep.Subscribe, message: this.refusal } };
     }
 
     this.#count += 1;
@@ -69,7 +69,7 @@ export class FakePushSubscriptions implements TPushSubscriptions {
       applicationServerKey: vapidPublicKey,
     };
 
-    return this.subscription;
+    return { kind: "subscribed", subscription: this.subscription };
   }
 
   async unsubscribe() {

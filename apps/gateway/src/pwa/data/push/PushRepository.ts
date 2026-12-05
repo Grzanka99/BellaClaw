@@ -1,6 +1,6 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { TSession } from "../../model/Account";
-import { EPushState, type TPushError, type TPushSubscription } from "../../model/Push";
+import { EPushState, EPushStep, type TPushError, type TPushSubscription } from "../../model/Push";
 import { failureOf } from "../AccountRepository";
 import { SOkBody } from "../remote/ApiBodies";
 import type { ApiClient } from "../remote/ApiClient";
@@ -24,8 +24,8 @@ export type TPushRepositoryOptions = {
 // Push for the signed-in account. The browser's subscription registers (PUT /api/device) whenever
 // a session starts (sign-in, or a page load with a session), as the Android app's FCM token does;
 // one made with another VAPID key than the server's is replaced first. Only a tap turns
-// notifications on (the browser prompts only then), and Settings turns them off. A failed
-// subscription or registration leaves notifications off with its error, until a tap or the next
+// notifications on (the browser prompts only then), and Settings turns them off. A failed step of
+// turning them on leaves notifications off with the step and its error, until a tap or the next
 // session start tries again; one the server refuses (an endpoint it does not send to) unsubscribes, and push is
 // unavailable here. A chat whose screen shows loses its
 // notification.
@@ -120,8 +120,16 @@ export class PushRepository {
     this.#isBusy = true;
 
     try {
+      let permission: NotificationPermission;
+
       // NOTE: first, while the tap is still being handled: Safari prompts only then
-      const permission = await this.#subscriptions.requestPermission();
+      try {
+        permission = await this.#subscriptions.requestPermission();
+      } catch (error) {
+        this.registrationError.value = { step: EPushStep.Permission, message: String(error) };
+        return;
+      }
+
       this.permission.value = permission;
 
       if (permission !== "granted") {
@@ -177,15 +185,16 @@ export class PushRepository {
     await this.#register(subscription);
   }
 
-  // the browser's subscription; undefined, with the browser's error, when it refused
+  // the browser's subscription; undefined, with why, when it failed
   async #subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>> {
-    try {
-      return await this.#subscriptions.subscribe(vapidPublicKey);
-    } catch (error) {
-      this.registrationError.value = { kind: "browser", message: String(error) };
+    const result = await this.#subscriptions.subscribe(vapidPublicKey);
 
+    if (result.kind === "failed") {
+      this.registrationError.value = result.error;
       return undefined;
     }
+
+    return result.subscription;
   }
 
   async #register(subscription: TPushSubscription) {
@@ -198,7 +207,7 @@ export class PushRepository {
       await this.#subscriptions.unsubscribe();
       this.#refused.value = true;
     } else {
-      this.registrationError.value = failureOf(result);
+      this.registrationError.value = { step: EPushStep.Register, error: failureOf(result) };
     }
   }
 }

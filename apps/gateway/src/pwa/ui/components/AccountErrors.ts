@@ -1,5 +1,5 @@
 import { EServerUrlProblem, type TAccountError, type TLoginLinkProblem } from "../../model/Account";
-import type { TPushError } from "../../model/Push";
+import { EPushStep, type TPushError } from "../../model/Push";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 
@@ -12,12 +12,20 @@ export function accountErrorText(error: TAccountError): string {
   return error.message ?? strings.error_server_status(error.status);
 }
 
+const PUSH_STEPS: Record<EPushStep, string> = {
+  [EPushStep.Permission]: webStrings.notifications_step_permission,
+  [EPushStep.ServiceWorker]: webStrings.notifications_step_service_worker,
+  [EPushStep.Subscribe]: webStrings.notifications_step_subscribe,
+  [EPushStep.Register]: webStrings.notifications_step_register,
+};
+
+// names the step that failed, so the phone tells why
 export function pushErrorText(error: TPushError): string {
-  if (error.kind === "browser") {
-    return webStrings.notifications_failed(error.message);
+  if (error.step === EPushStep.Register) {
+    return webStrings.notifications_failed(PUSH_STEPS[error.step], accountErrorText(error.error));
   }
 
-  return accountErrorText(error);
+  return webStrings.notifications_failed(PUSH_STEPS[error.step], error.message);
 }
 
 export function loginLinkProblemText(problem: TLoginLinkProblem): string {
