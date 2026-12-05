@@ -1,16 +1,20 @@
 /** @jsxImportSource hono/jsx/dom */
+import { useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { SubmitButton } from "../components/Buttons";
 import { BackTopBar } from "../components/TopBar";
+import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { Form, RequestErrorText, SecretField, SignInColumn, UsernameField } from "./AccountFields";
 import type { RegisterState } from "./RegisterState";
 
 export function RegisterScreen({ state, onBack }: { state: RegisterState; onBack: () => void }) {
   const ui = useStateValue(state.uiState);
+  const screen = useRef<HTMLDivElement>(null);
+  useFitViewport(screen);
 
   return (
-    <div class="screen">
+    <div ref={screen} class="screen fits-viewport">
       <BackTopBar title={strings.register_title} onBack={onBack} />
       <SignInColumn>
         <p class="body-large">{strings.register_intro}</p>
@@ -31,7 +35,7 @@ export function RegisterScreen({ state, onBack }: { state: RegisterState; onBack
             value={ui.activationCode}
             onValueChange={(text) => state.onActivationCodeChange(text)}
             label={strings.label_activation_code}
-            autocomplete="off"
+            autocomplete="one-time-code"
             enabled={!ui.isLoading}
           />
           <RequestErrorText error={ui.error} />

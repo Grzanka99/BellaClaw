@@ -492,8 +492,8 @@ and switch lists with the chips.
   never scrolls under a drag.
 - The menu and its dialogs are a history entry, so Back closes them first.
 - The screen fits the visual viewport, as the chat does, so on iPhone the keyboard leaves the top
-  bar in place, and a focused row the keyboard would cover scrolls into view. Personality and
-  sign-in fit it too.
+  bar in place, and a focused row the keyboard would cover scrolls into view. Personality,
+  sign-in, registration and the login-link screen fit it too.
 - The screen closes when no list is left to show.
 - Lists live in memory only, like messages.
 

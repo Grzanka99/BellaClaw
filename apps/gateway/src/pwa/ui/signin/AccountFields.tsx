@@ -45,7 +45,8 @@ export function UsernameField(props: TFieldProps) {
 }
 
 // A hidden field, for the password and the activation code. autocomplete: the password's role for
-// a password manager; off for the activation code
+// a password manager; one-time-code for the activation code, as iPhone offers a password for any
+// hidden field marked off
 export function SecretField(props: TFieldProps & { label: string; autocomplete: string }) {
   return <OutlinedTextField {...props} type="password" />;
 }
