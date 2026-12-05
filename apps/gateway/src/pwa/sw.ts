@@ -70,14 +70,19 @@ self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...PATHS])));
 });
 
-// the old builds' caches go; open pages come under this worker, so they work offline from now on
+// Older builds' caches go, except the previous build's: at a cold start the old worker may answer
+// the page from its cache and this one activate while that page still loads, as no page is its
+// client yet, so the old page's files must stay. Open pages come under this worker, so they work
+// offline from now on. caches.keys() lists caches in the order they were made
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) {
-        if (name.startsWith(CACHE_PREFIX) && name !== CACHE) {
-          await caches.delete(name);
-        }
+      const older = (await caches.keys()).filter(
+        (name) => name.startsWith(CACHE_PREFIX) && name !== CACHE,
+      );
+
+      for (const name of older.slice(0, -1)) {
+        await caches.delete(name);
       }
 
       await self.clients.claim();
@@ -85,9 +90,10 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// a precached answer, or the network's when the cache was cleared (sign-out clears it)
+// a precached answer, this build's first; a hashed file of the previous build, which a page loaded
+// from its cache asks for; or the network's when the cache was cleared (sign-out clears it)
 async function fromCache(request: Request, path: string): Promise<Response> {
-  const cached = await caches.match(path, { cacheName: CACHE });
+  const cached = (await caches.match(path, { cacheName: CACHE })) ?? (await caches.match(path));
 
   if (cached !== undefined) {
     return cached;
@@ -100,13 +106,15 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  if (NOT_PWA.test(url.pathname)) {
+  if (url.origin !== self.location.origin || NOT_PWA.test(url.pathname)) {
     return;
   }
 
+  // not only this build's files: a page of the previous build, which came under this worker as it
+  // activated, asks for its own
   if (request.mode === "navigate") {
     event.respondWith(fromCache(request, SHELL));
-  } else if (PATHS.has(url.pathname)) {
+  } else {
     event.respondWith(fromCache(request, url.pathname));
   }
 });
