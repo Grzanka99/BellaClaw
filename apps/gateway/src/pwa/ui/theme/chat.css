@@ -1351,6 +1351,7 @@ button.bubble {
 /* ---------- Composer: frosted glass over the conversation's bottom ---------- */
 /* only its controls catch taps; the conversation shows and scrolls around them */
 /* it stays below the bars: the suggestions shrink to the room left and scroll */
+/* it clears the home indicator, which the keyboard covers while the text has focus */
 .composer {
   anchor-name: --chat-composer;
   position: absolute;
@@ -1361,9 +1362,12 @@ button.bubble {
   display: flex;
   flex-direction: column;
   max-height: calc(100% - var(--chat-header-height));
-  padding: 8px calc(8px + env(safe-area-inset-right))
-    calc(8px + max(0px, env(safe-area-inset-bottom) - var(--keyboard-height, 0px)))
+  padding: 8px calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
     calc(8px + env(safe-area-inset-left));
+}
+
+.composer:has(.composer-input:focus) {
+  padding-bottom: 8px;
 }
 
 /* a snackbar sits above an open chat's composer, as Android puts a chat's snackbars; with no

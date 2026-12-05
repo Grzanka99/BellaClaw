@@ -88,10 +88,6 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
     const fit = () => {
       element.style.setProperty("--viewport-height", `${viewport.height}px`);
       element.style.setProperty("--viewport-top", `${viewport.offsetTop}px`);
-      element.style.setProperty(
-        "--keyboard-height",
-        `${Math.max(0, window.innerHeight - viewport.height)}px`,
-      );
     };
     fit();
     viewport.addEventListener("resize", fit);
