@@ -43,8 +43,8 @@ export class PushRepository {
   // why the last subscription or registration failed; undefined once one succeeded
   readonly registrationError = new MutableState<TOption<TPushError>>(undefined);
 
-  // the site's notification permission, read without holding the start and again whenever the page
-  // shows; undefined until read, and where the browser has no push
+  // the site's notification permission, read again whenever the page shows; undefined where the
+  // browser has no push
   readonly permission: MutableState<TOption<NotificationPermission>>;
   readonly state: TState<EPushState>;
 
@@ -52,8 +52,7 @@ export class PushRepository {
     this.#api = options.api;
     this.#session = options.session;
     this.#subscriptions = options.subscriptions;
-    this.permission = new MutableState<TOption<NotificationPermission>>(undefined);
-    void this.#readPermission();
+    this.permission = new MutableState(options.subscriptions.permission());
     this.state = derived(
       [options.session, this.permission, this.#subscribed, this.#refused],
       () => {
@@ -108,7 +107,7 @@ export class PushRepository {
       }
     });
     options.foreground.subscribe(() => {
-      void this.#readPermission();
+      this.permission.value = this.#subscriptions.permission();
       closeOnScreen();
     });
   }
@@ -168,14 +167,10 @@ export class PushRepository {
     }
   }
 
-  async #readPermission() {
-    this.permission.value = await this.#subscriptions.permission();
-  }
-
   async #start(session: TSession) {
     const vapidPublicKey = session.vapidPublicKey;
 
-    if (vapidPublicKey === undefined || (await this.#subscriptions.permission()) !== "granted") {
+    if (vapidPublicKey === undefined || this.#subscriptions.permission() !== "granted") {
       return;
     }
 

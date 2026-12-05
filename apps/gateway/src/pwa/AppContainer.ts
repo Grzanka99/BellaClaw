@@ -45,7 +45,7 @@ export function createAppContainer() {
     // push; the server already unregistered its device. A failed cleanup never keeps the site data
     // and the page
     clearSiteData: async (shouldReload) => {
-      if ((await subscriptions.permission()) !== undefined) {
+      if (subscriptions.permission() !== undefined) {
         try {
           await subscriptions.unsubscribe();
           await subscriptions.closeNotifications();

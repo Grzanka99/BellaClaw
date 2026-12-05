@@ -10,7 +10,7 @@ export type TSubscribeResult =
 // Where the browser's push subscription comes from, and its notifications
 export type TPushSubscriptions = {
   // the site's notification permission; undefined where this browser has no push
-  permission(): Promise<TOption<NotificationPermission>>;
+  permission(): TOption<NotificationPermission>;
   // the browser's prompt; it shows only while a tap is being handled
   requestPermission(): Promise<NotificationPermission>;
   // the current subscription; undefined when there is none
@@ -71,9 +71,7 @@ export function deviceBody(subscription: TPushSubscription) {
 
 // The browser's Push API, through the page's service worker
 export class BrowserPushSubscriptions implements TPushSubscriptions {
-  // NOTE: the Permissions API, which answers asynchronously: a Home Screen app on iPhone asks the
-  // push daemon for Notification.permission, which can hold the page's start for seconds
-  async permission(): Promise<TOption<NotificationPermission>> {
+  permission(): TOption<NotificationPermission> {
     if (
       !("serviceWorker" in navigator) ||
       !("PushManager" in window) ||
@@ -82,13 +80,7 @@ export class BrowserPushSubscriptions implements TPushSubscriptions {
       return undefined;
     }
 
-    const status = await navigator.permissions.query({ name: "notifications" });
-
-    if (status.state === "prompt") {
-      return "default";
-    }
-
-    return status.state;
+    return Notification.permission;
   }
 
   requestPermission(): Promise<NotificationPermission> {
