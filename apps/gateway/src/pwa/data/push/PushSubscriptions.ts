@@ -9,8 +9,8 @@ export type TPushSubscriptions = {
   requestPermission(): Promise<NotificationPermission>;
   // the current subscription; undefined when there is none
   current(): Promise<TOption<TPushSubscription>>;
-  // a subscription to the server's VAPID public key; undefined when the push service refused it
-  // or could not be reached
+  // a subscription to the server's VAPID public key; undefined when the browser gave no keys.
+  // Throws the browser's error when the push service refused it or could not be reached
   subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>>;
   unsubscribe(): Promise<void>;
   // closes the shown notifications of chatIds; every one without chatIds
@@ -94,17 +94,13 @@ export class BrowserPushSubscriptions implements TPushSubscriptions {
   }
 
   async subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>> {
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: fromBase64Url(vapidPublicKey),
-      });
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: fromBase64Url(vapidPublicKey),
+    });
 
-      return subscriptionOf(subscription);
-    } catch {
-      return undefined;
-    }
+    return subscriptionOf(subscription);
   }
 
   // NOTE: these two look the worker up without waiting for it: sign-out's Clear-Site-Data may have

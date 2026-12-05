@@ -1,6 +1,6 @@
 import type { TOption } from "@bellaclaw/shared";
-import type { TAccountError, TSession } from "../../model/Account";
-import { EPushState, type TPushSubscription } from "../../model/Push";
+import type { TSession } from "../../model/Account";
+import { EPushState, type TPushError, type TPushSubscription } from "../../model/Push";
 import { failureOf } from "../AccountRepository";
 import { SOkBody } from "../remote/ApiBodies";
 import type { ApiClient } from "../remote/ApiClient";
@@ -25,8 +25,8 @@ export type TPushRepositoryOptions = {
 // a session starts (sign-in, or a page load with a session), as the Android app's FCM token does;
 // one made with another VAPID key than the server's is replaced first. Only a tap turns
 // notifications on (the browser prompts only then), and Settings turns them off. A failed
-// registration leaves notifications off with its error, until a tap or the next session start
-// tries again; one the server refuses (an endpoint it does not send to) unsubscribes, and push is
+// subscription or registration leaves notifications off with its error, until a tap or the next
+// session start tries again; one the server refuses (an endpoint it does not send to) unsubscribes, and push is
 // unavailable here. A chat whose screen shows loses its
 // notification.
 export class PushRepository {
@@ -37,8 +37,8 @@ export class PushRepository {
   readonly #refused = new MutableState(false);
   #isBusy = false;
 
-  // why the last registration failed; undefined once one succeeded
-  readonly registrationError = new MutableState<TOption<TAccountError>>(undefined);
+  // why the last subscription or registration failed; undefined once one succeeded
+  readonly registrationError = new MutableState<TOption<TPushError>>(undefined);
 
   // the site's notification permission, read again whenever the page shows; undefined where the
   // browser has no push
@@ -128,7 +128,7 @@ export class PushRepository {
         return;
       }
 
-      const subscription = await this.#subscriptions.subscribe(vapidPublicKey);
+      const subscription = await this.#subscribe(vapidPublicKey);
 
       if (subscription !== undefined) {
         await this.#register(subscription);
@@ -167,7 +167,7 @@ export class PushRepository {
 
     if (subscription !== undefined && subscription.applicationServerKey !== vapidPublicKey) {
       await this.#subscriptions.unsubscribe();
-      subscription = await this.#subscriptions.subscribe(vapidPublicKey);
+      subscription = await this.#subscribe(vapidPublicKey);
     }
 
     if (subscription === undefined || this.#session.value !== session) {
@@ -175,6 +175,17 @@ export class PushRepository {
     }
 
     await this.#register(subscription);
+  }
+
+  // the browser's subscription; undefined, with the browser's error, when it refused
+  async #subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>> {
+    try {
+      return await this.#subscriptions.subscribe(vapidPublicKey);
+    } catch (error) {
+      this.registrationError.value = { kind: "browser", message: String(error) };
+
+      return undefined;
+    }
   }
 
   async #register(subscription: TPushSubscription) {

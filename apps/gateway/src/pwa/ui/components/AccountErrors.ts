@@ -1,4 +1,5 @@
 import { EServerUrlProblem, type TAccountError, type TLoginLinkProblem } from "../../model/Account";
+import type { TPushError } from "../../model/Push";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 
@@ -9,6 +10,14 @@ export function accountErrorText(error: TAccountError): string {
   }
 
   return error.message ?? strings.error_server_status(error.status);
+}
+
+export function pushErrorText(error: TPushError): string {
+  if (error.kind === "browser") {
+    return webStrings.notifications_failed(error.message);
+  }
+
+  return accountErrorText(error);
 }
 
 export function loginLinkProblemText(problem: TLoginLinkProblem): string {

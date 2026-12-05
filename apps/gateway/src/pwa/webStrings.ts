@@ -1,4 +1,4 @@
-// Wording only the web app has: the install card, the Add to Home Screen sheet, the notifications ask, the Settings row's notification states, the notification of an unreadable push, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
+// Wording only the web app has: the install card, the Add to Home Screen sheet, the notifications ask, the Settings row's notification states and why turning them on failed, the notification of an unreadable push, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
 export const webStrings = {
   install_title: "Install BellaClaw",
   install_text: "Opens in its own window, starts faster and can show notifications.",
@@ -18,6 +18,7 @@ export const webStrings = {
   notifications_blocked: "Blocked in the browser's site settings",
   notifications_home_screen: "Add BellaClaw to the Home Screen first",
   notifications_unavailable: "Not available here",
+  notifications_failed: (reason: string) => `Notifications could not be turned on: ${reason}`,
   notification_unreadable: "New message",
   action_not_now: "Not now",
   action_got_it: "Got it",

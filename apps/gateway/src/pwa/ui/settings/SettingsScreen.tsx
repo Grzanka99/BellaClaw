@@ -4,7 +4,7 @@ import type { Child } from "hono/jsx";
 import { EPushState } from "../../model/Push";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
-import { accountErrorText } from "../components/AccountErrors";
+import { accountErrorText, pushErrorText } from "../components/AccountErrors";
 import { Spinner } from "../components/Buttons";
 import { Icon } from "../components/Icon";
 import { THEME_MODE_LABELS } from "../components/Labels";
@@ -68,9 +68,7 @@ export function SettingsScreen({
   let notificationsSummary: Child = NOTIFICATIONS_SUMMARIES[ui.notifications];
 
   if (ui.notifications === EPushState.Off && ui.notificationsError !== undefined) {
-    notificationsSummary = (
-      <span class="error-text">{accountErrorText(ui.notificationsError)}</span>
-    );
+    notificationsSummary = <span class="error-text">{pushErrorText(ui.notificationsError)}</span>;
   }
 
   return (

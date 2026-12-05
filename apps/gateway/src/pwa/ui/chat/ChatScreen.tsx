@@ -124,7 +124,13 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
   let askCard: Child = null;
 
   if (askUi.isShown) {
-    askCard = <NotificationAskCard onTurnOn={() => ask.turnOn()} onNotNow={() => ask.notNow()} />;
+    askCard = (
+      <NotificationAskCard
+        error={askUi.error}
+        onTurnOn={() => ask.turnOn()}
+        onNotNow={() => ask.notNow()}
+      />
+    );
   }
 
   let bars: Child;

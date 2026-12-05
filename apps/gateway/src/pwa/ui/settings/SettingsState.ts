@@ -5,7 +5,7 @@ import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
 import type { TAccountError } from "../../model/Account";
 import { EModelRole, modelName } from "../../model/Models";
-import { EPushState } from "../../model/Push";
+import { EPushState, type TPushError } from "../../model/Push";
 import { type EThemeMode, mapLoadable, type TLoadable } from "../../model/Settings";
 
 // the provider and the Main role's model name
@@ -19,7 +19,7 @@ export type TSettingsUiState = {
   themeMode: EThemeMode;
   notifications: EPushState;
   // why turning notifications on failed; a tap on the row tries again
-  notificationsError: TOption<TAccountError>;
+  notificationsError: TOption<TPushError>;
   isHomeScreenSheetShown: boolean;
   username: string;
   serverUrl: string;

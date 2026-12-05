@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import { deviceKeys } from "../../../test-utils";
 import { BELLACLAW_CHAT_ID } from "../../model/Chat";
 import { EPushState } from "../../model/Push";
-import { createPwaTest, lastRequest, waitFor } from "../../test-utils";
+import { createPwaTest, lastRequest, MemoryStorage, waitFor } from "../../test-utils";
+import { NotificationAskState } from "../../ui/chat/NotificationAskState";
+import { InstallStore } from "../local/InstallStore";
+import { MutableState } from "../State";
 
 // two P-256 points, as the assistant's VAPID public key before and after it changed
 const VAPID_KEY = deviceKeys(1).publicKey;
@@ -106,6 +109,30 @@ describe("PushRepositoryTest", () => {
     expect(app.push.state.value).toBe(EPushState.On);
     expect(app.push.registrationError.value).toBeUndefined();
     expect(pwa.gateway.assistant.devices.size).toBe(1);
+  });
+
+  test("a subscription the browser refuses leaves notifications off with its error, and the ask stays", async () => {
+    const pwa = createPwaTest();
+    pwa.gateway.assistant.state.vapidPublicKey = VAPID_KEY;
+    const app = await pwa.startSignedIn();
+    const ask = new NotificationAskState(
+      app.push,
+      new InstallStore(new MemoryStorage()),
+      new MutableState(true),
+    );
+    expect(ask.uiState.value.isShown).toBe(true);
+
+    pwa.push.refusal = new Error("AbortError: Registration failed - push service error");
+    await app.push.turnOn();
+    expect(pwa.push.permissionState).toBe("granted");
+    expect(app.push.state.value).toBe(EPushState.Off);
+    expect(app.push.registrationError.value).toEqual({
+      kind: "browser",
+      message: "Error: AbortError: Registration failed - push service error",
+    });
+    expect(ask.uiState.value.isShown).toBe(true);
+    expect(ask.uiState.value.error).toEqual(app.push.registrationError.value);
+    expect(pwa.gateway.assistant.devices.size).toBe(0);
   });
 
   test("a chat whose screen shows loses its notification", async () => {

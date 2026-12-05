@@ -1,4 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
+import type { TAccountError } from "./Account";
 
 // A new message, as a push brings it, in conversation conversationKey. kind is the conversation's
 // kind as the list names it (`bella`, else a plain chat). text is the row's
@@ -38,3 +39,7 @@ export enum EPushState {
   HomeScreen = "homeScreen",
   Unavailable = "unavailable",
 }
+
+// Why turning notifications on failed: the server refused the registration or could not be
+// reached; browser: the browser refused to subscribe, message is its error's text
+export type TPushError = TAccountError | { kind: "browser"; message: string };
