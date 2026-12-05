@@ -75,6 +75,24 @@ test("existing accounts get a public id when the store opens, kept across restar
   expect(reopened.findByPublicId(alice ?? "")?.username).toBe("alice");
 });
 
+test("the old cookie sessions table is dropped when the store opens", () => {
+  seedOldDatabase([]);
+  const db = new Database(path);
+  db.run(`
+    CREATE TABLE sessions (tokenHash TEXT PRIMARY KEY, accountId INTEGER NOT NULL, expiresAt INTEGER NOT NULL);
+    INSERT INTO sessions VALUES ('hash', 1, 1);
+  `);
+  db.close();
+
+  new AccountStore(path);
+
+  const reopened = new Database(path);
+  expect(
+    reopened.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").get(),
+  ).toBeNull();
+  reopened.close();
+});
+
 test("a new account gets a public id of its own", () => {
   const store = new AccountStore(path);
   const link = { chatId: "signal:+1", nonce: "n", expiresAt: Date.now() + 60_000 };

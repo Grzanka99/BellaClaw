@@ -8,7 +8,7 @@ import {
 import type { Context, Hono } from "hono";
 import { setCookie } from "hono/cookie";
 import { z } from "zod";
-import type { TAccount, TSessionKind } from "./account-store";
+import type { TAccount } from "./account-store";
 import type {
   TApiError,
   TAppSessionResponse,
@@ -16,22 +16,24 @@ import type {
   TLinkConfirmRequest,
   TLinkLoginRequest,
   TLinkRequest,
-  TMeResponse,
 } from "./api-types";
 import type { TInternalApiResult } from "./internal-api";
 import {
   apiFailed,
   createRequireSession,
   describeAccount,
+  endExpiredPwaSessions,
   invalidBody,
-  isAppRequest,
   LINKED_ELSEWHERE,
+  meResponse,
+  PWA_COOKIE,
+  PWA_COOKIE_OPTIONS,
   parseBody,
-  SESSION_COOKIE,
-  SESSION_COOKIE_OPTIONS,
   SNewPassword,
+  sessionKind,
   type TEnv,
   type TGatewayDependencies,
+  UNKNOWN_CLIENT,
   WRONG_CREDENTIALS,
 } from "./route-support";
 
@@ -162,7 +164,7 @@ export async function linkChat(
 // the routes of a chat's link: its check, the login by a link and the link of a signed-in account
 export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDependencies) {
   const { store, internalApi } = dependencies;
-  const requireSession = createRequireSession(store);
+  const requireSession = createRequireSession(store, internalApi);
 
   app.post("/api/link/check", async (c) => {
     const body = await parseBody(c.req.raw, SLinkBody);
@@ -196,6 +198,12 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
   // assistant read comes first; the use of the link, the new password and the session then commit
   // together, so a failed read changes nothing.
   app.post("/api/link/login", async (c) => {
+    const kind = sessionKind(c);
+
+    if (kind === undefined) {
+      return c.json<TApiError>({ error: UNKNOWN_CLIENT }, 400);
+    }
+
     const body = await parseBody(c.req.raw, SLinkLoginBody);
 
     if (!body.success) {
@@ -231,12 +239,6 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       passwordHash = await Bun.password.hash(body.data.password);
     }
 
-    let kind: TSessionKind = "cookie";
-
-    if (isAppRequest(c)) {
-      kind = "bearer";
-    }
-
     // a new password ends every app session, so the account's devices go first: when the
     // assistant cannot remove them nothing changes, and the reset can be tried again
     if (passwordHash !== undefined) {
@@ -247,6 +249,7 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       }
     }
 
+    await endExpiredPwaSessions(store, internalApi);
     const session = store.redeemLoginLink(account.id, link, passwordHash, kind, Date.now());
 
     if (session === undefined) {
@@ -271,14 +274,12 @@ export function registerLinkRoutes(app: Hono<TEnv>, dependencies: TGatewayDepend
       });
     }
 
-    setCookie(c, SESSION_COOKIE, session, SESSION_COOKIE_OPTIONS);
+    setCookie(c, PWA_COOKIE, session, PWA_COOKIE_OPTIONS);
 
-    return c.json<TMeResponse>({ username: account.username, chats: described.data.links });
+    return c.json(await meResponse(c, internalApi, account.username, described.data.links));
   });
 
-  // NOTE: the confirmation names its account in the account header, so another signed-in account
-  // is refused before the link is used. So is a link of another account's chat, which still logs
-  // into it.
+  // NOTE: a link of another account's chat is refused unused, and still logs into it.
   app.post("/api/link", requireSession, async (c) => {
     const body = await parseBody(c.req.raw, SLinkConfirmBody);
 

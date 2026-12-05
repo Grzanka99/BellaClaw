@@ -423,7 +423,7 @@ test("a confidential command reply streams with its run and the request's client
   await stream.close();
 });
 
-test("!app and !dashboard from the app answer with a stored plain reply and no link; from Signal they send a confidential link and store only its card", async () => {
+test("!app from the app answers with a stored plain reply and no link; from Signal it sends a confidential link and stores only its card", async () => {
   const originalUrl = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
   const originalSecret = Bun.env.BELLACLAW_GATEWAY_SECRET;
   Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = "https://dashboard.test";
@@ -438,30 +438,24 @@ test("!app and !dashboard from the app answer with a stored plain reply and no l
     const stream = await openStream();
 
     await sendApp(accountId, "!app", "m-1");
-    await sendApp(accountId, "!dashboard", "m-2");
 
     expect(await stream.drainToMarker()).toEqual([
       { type: "changed", accountId, conversationKey, revision: 1, rewriteRevision: 0 },
-      { type: "changed", accountId, conversationKey, revision: 2, rewriteRevision: 0 },
     ]);
     const texts = (
       await listHistory(DatabaseConnector.instance.database, conversationKey, undefined, 50)
     ).map((message) => message.text);
-    expect(texts).toHaveLength(4);
+    expect(texts).toHaveLength(2);
     expect(texts).toContain("!app");
-    expect(texts).toContain("!dashboard");
-    expect(texts.filter((text) => text.startsWith("This app is signed in"))).toHaveLength(2);
+    expect(texts.filter((text) => text.startsWith("This app is signed in"))).toHaveLength(1);
     expect(texts.join("\n")).not.toContain("token=");
 
     await publishTestMessage(`signal:${address}`, "!app");
-    await publishTestMessage(`signal:${address}`, "!dashboard");
 
-    expect(sendText.mock.calls.map((call) => call[0])).toEqual([address, address]);
+    expect(sendText.mock.calls.map((call) => call[0])).toEqual([address]);
     expect(sendText.mock.calls[0]?.[1]).toStartWith("https://dashboard.test/app?token=");
-    expect(sendText.mock.calls[1]?.[1]).toStartWith("https://dashboard.test/link?token=");
     expect(await stream.drainToMarker()).toEqual([
-      { type: "changed", accountId, conversationKey, revision: 3, rewriteRevision: 0 },
-      { type: "changed", accountId, conversationKey, revision: 4, rewriteRevision: 0 },
+      { type: "changed", accountId, conversationKey, revision: 2, rewriteRevision: 0 },
     ]);
     expect(
       JSON.stringify(
@@ -475,7 +469,7 @@ test("!app and !dashboard from the app answer with a stored plain reply and no l
   }
 });
 
-test("a message deleted in the dashboard streams a nudge whose rewrite revision moved", async () => {
+test("a deleted message streams a nudge whose rewrite revision moved", async () => {
   await start();
   const accountId = `acct-${crypto.randomUUID()}`;
   const conversationKey = `bella:${accountId}`;

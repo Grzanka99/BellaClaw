@@ -5,6 +5,7 @@ import {
   GATEWAY_LINKS_PATH,
   GATEWAY_PRESENCE_PATH,
   GATEWAY_STREAM_PATH,
+  GATEWAY_VAPID_PUBLIC_KEY_PATH,
   gatewayAccountConversationMediaFilePath,
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
@@ -48,6 +49,7 @@ import {
   handleMentions,
   handleMessageDelete,
   handleResearchCancel,
+  handleVapidPublicKey,
 } from "./app-routes";
 import { createModelCatalog, handleModel, handlePersonality } from "./settings-routes";
 import { errorResponse } from "./shared";
@@ -89,7 +91,8 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
   // ["", "internal", "accounts", accountId, "mentions"],
-  // ["", "internal", "accounts", accountId, "research", "cancel"], ["", "internal", "presence"]
+  // ["", "internal", "accounts", accountId, "research", "cancel"], ["", "internal", "presence"],
+  // ["", "internal", "push", "vapid-public-key"]
   const segments = pathname.split("/");
   const messageId = Number(segments[5]);
   let key = "";
@@ -109,6 +112,7 @@ export async function handleInternalApiRequest(
   const linkRequestRoute = request.method === "POST" && pathname === GATEWAY_LINKS_PATH;
   const streamRoute = request.method === "GET" && pathname === GATEWAY_STREAM_PATH;
   const presenceRoute = request.method === "POST" && pathname === GATEWAY_PRESENCE_PATH;
+  const vapidRoute = request.method === "GET" && pathname === GATEWAY_VAPID_PUBLIC_KEY_PATH;
   const chatLinkRoute =
     request.method === "GET" && key.length > 0 && pathname === gatewayChatLinkPath(key);
   const accountRoute =
@@ -175,6 +179,7 @@ export async function handleInternalApiRequest(
     !linkRequestRoute &&
     !streamRoute &&
     !presenceRoute &&
+    !vapidRoute &&
     !chatLinkRoute &&
     !accountRoute &&
     !modelRoute &&
@@ -211,6 +216,10 @@ export async function handleInternalApiRequest(
 
     if (presenceRoute) {
       return await handlePresence(request);
+    }
+
+    if (vapidRoute) {
+      return handleVapidPublicKey();
     }
 
     if (linkRequestRoute) {

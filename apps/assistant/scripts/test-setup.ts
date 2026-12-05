@@ -1,3 +1,4 @@
+import { afterAll } from "bun:test";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,11 @@ Bun.env.BELLACLAW_AI_CREDENTIALS_PATH = join(
 // tests that push start their own fake FCM
 delete Bun.env.BELLACLAW_FCM_CREDENTIALS_PATH;
 delete Bun.env.BELLACLAW_FCM_URL;
+// tests keep their VAPID key in a temporary file, out of the repository's .secrets, removed when
+// the run ends
+const vapidKeyPath = join(tmpdir(), `bellaclaw-test-vapid-key-${crypto.randomUUID()}.json`);
+Bun.env.BELLACLAW_VAPID_KEY_PATH = vapidKeyPath;
+afterAll(() => rm(vapidKeyPath, { force: true }));
 
 await rm("./test.db", { force: true });
 

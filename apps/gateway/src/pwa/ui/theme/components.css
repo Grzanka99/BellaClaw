@@ -1,0 +1,624 @@
+/* Material 3 components as the Android app draws them. Sizes are the reference screenshots' dp. */
+
+/* ---------- Icons: Material Symbols Outlined, or an inline outline of one the subset lacks ---------- */
+.icon {
+  font-family: "Material Symbols Outlined", sans-serif;
+  font-weight: normal;
+  font-style: normal;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  display: inline-block;
+  white-space: nowrap;
+  direction: ltr;
+  flex: none;
+  font-variation-settings:
+    "FILL" 0,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+}
+
+.icon.filled {
+  font-variation-settings:
+    "FILL" 1,
+    "wght" 400,
+    "GRAD" 0,
+    "opsz" 24;
+}
+
+.icon.small {
+  font-size: 18px;
+  vertical-align: -3px;
+}
+
+svg.icon {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+svg.icon.small {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Top app bar ---------- */
+.top-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
+  color: var(--on-surface);
+}
+
+.top-bar-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar.with-navigation .top-bar-title {
+  padding-left: 4px;
+}
+
+.icon-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--on-surface-variant);
+}
+
+.top-bar > .icon-button:first-child {
+  color: var(--on-surface);
+}
+
+.icon-button:active {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+/* ---------- Buttons ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 20px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* 40 tall in a 48 touch target, as Compose lays a button out */
+.sign-in-column .button {
+  width: 100%;
+  margin: 4px 0;
+}
+
+.button.filled {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.button.tonal {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.button.outlined {
+  background: none;
+  border: 1px solid var(--outline-variant);
+  color: var(--on-surface-variant);
+}
+
+.button.text {
+  background: none;
+  padding: 0 12px;
+  color: var(--primary);
+}
+
+.button:active:not([disabled]) {
+  filter: brightness(0.92);
+}
+
+.button[disabled] {
+  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+.button.outlined[disabled],
+.button.text[disabled] {
+  background: none;
+  border-color: color-mix(in srgb, var(--on-surface) 12%, transparent);
+}
+
+.spinner {
+  flex: none;
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--primary);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.extended-fab {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.18),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* ---------- Outlined text field: the label floats onto the outline once focused or filled ---------- */
+/* the room the floating label takes above the outline, as Compose keeps it */
+.text-field {
+  padding-top: 8px;
+}
+
+.text-field-box {
+  position: relative;
+}
+
+.text-field-input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 16px;
+  border: 1px solid var(--outline);
+  border-radius: 4px;
+  outline: none;
+  background: transparent;
+  color: var(--on-surface);
+  /* 16px: smaller makes Safari zoom in on focus */
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.text-field-label {
+  position: absolute;
+  top: 16px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 0 4px;
+  color: var(--on-surface-variant);
+  font-size: 16px;
+  line-height: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  transition:
+    top 150ms,
+    font-size 150ms,
+    line-height 150ms;
+}
+
+.text-field-input:focus + .text-field-label,
+.text-field-input:not(:placeholder-shown) + .text-field-label {
+  top: -8px;
+  background: var(--background);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.text-field-input:focus {
+  padding: 15px;
+  border: 2px solid var(--primary);
+}
+
+.text-field-input:focus + .text-field-label {
+  color: var(--primary);
+}
+
+.text-field.error .text-field-input {
+  border-color: var(--error);
+}
+
+.text-field.error .text-field-label,
+.text-field-supporting {
+  color: var(--error);
+}
+
+.text-field-supporting {
+  padding: 4px 16px 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.text-field-input:disabled {
+  border-color: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+.text-field-input:disabled + .text-field-label {
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+.text-field-input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 100px var(--background) inset;
+  -webkit-text-fill-color: var(--on-surface);
+}
+
+/* ---------- Lists ---------- */
+.section-header {
+  padding: 16px 16px 8px;
+  color: var(--primary);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.divider {
+  flex: none;
+  height: 1px;
+  margin: 0;
+  border: 0;
+  background: var(--outline-variant);
+}
+
+.divider.inset {
+  margin: 8px 16px;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 24px 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  text-align: left;
+}
+
+.list-item.clickable:active:not([disabled]) {
+  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+.list-item-leading,
+.list-item-trailing {
+  flex: none;
+  display: flex;
+  color: var(--on-surface-variant);
+}
+
+.list-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-item-headline {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.list-item-supporting {
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.list-item:has(.list-item-supporting) {
+  min-height: 72px;
+}
+
+.radio {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  border: 2px solid var(--on-surface-variant);
+  border-radius: 50%;
+}
+
+.radio:checked {
+  border-color: var(--primary);
+}
+
+.radio:checked::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* ---------- Home's chat rows ---------- */
+.chat-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  text-align: left;
+  --muted: var(--on-surface-variant);
+}
+
+.chat-row:active {
+  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+/* BellaClaw's pill: its own colours, the time in its middle */
+.chat-row.bellaclaw {
+  width: calc(100% - 32px);
+  margin: 4px 16px 8px;
+  padding: 16px;
+  border-radius: 9999px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  --muted: color-mix(in srgb, var(--on-primary-container) 80%, transparent);
+}
+
+.chat-row.bellaclaw:active {
+  filter: brightness(0.95);
+}
+
+.bellaclaw-avatar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.bellaclaw-avatar .icon {
+  font-size: 28px;
+}
+
+.chat-tile {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+}
+
+.chat-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin-left: 16px;
+}
+
+.chat-row-title,
+.chat-row-preview {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chat-row-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  letter-spacing: 0.15px;
+}
+
+.chat-row.bellaclaw .chat-row-title {
+  font-weight: 700;
+}
+
+.chat-row-preview {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* a plain row's time lines up with its title */
+.chat-row-time {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: flex-start;
+  margin-left: 12px;
+  padding-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+.chat-row.bellaclaw .chat-row-time {
+  align-self: center;
+  padding-top: 0;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* ---------- Install card (Chrome) and Add to Home Screen sheet (Safari on iPhone) ---------- */
+.install-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 16px 8px;
+  padding: 4px 16px 16px;
+  border-radius: 12px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.install-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-right: -12px;
+}
+
+.install-card-head h2 {
+  flex: 1;
+}
+
+.install-card-head .icon-button {
+  color: inherit;
+}
+
+.install-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-end;
+  background: color-mix(in srgb, var(--scrim) 32%, transparent);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 0 24px calc(24px + env(safe-area-inset-bottom));
+  border-radius: 28px 28px 0 0;
+  background: var(--surface-container-low);
+  color: var(--on-surface);
+}
+
+.sheet-handle {
+  width: 32px;
+  height: 4px;
+  margin: 22px auto 14px;
+  border-radius: 2px;
+  background: var(--on-surface-variant);
+}
+
+.sheet-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet-steps li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.step-number {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---------- Snackbar: above Home's button ---------- */
+.snackbar {
+  position: absolute;
+  left: calc(16px + env(safe-area-inset-left));
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 8px 4px 16px;
+  border-radius: 4px;
+  background: var(--inverse-surface);
+  color: var(--inverse-on-surface);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18);
+}
+
+.snackbar span {
+  flex: 1;
+}
+
+.snackbar-action {
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: var(--inverse-primary);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}

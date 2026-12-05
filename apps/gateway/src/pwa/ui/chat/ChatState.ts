@@ -1,0 +1,579 @@
+import type { TOption } from "@bellaclaw/shared";
+import type { ChatRepository } from "../../data/ChatRepository";
+import type { ListsRepository } from "../../data/ListsRepository";
+import type { ResearchRepository } from "../../data/ResearchRepository";
+import type { SettingsRepository } from "../../data/SettingsRepository";
+import { derived, MutableState, type TState } from "../../data/State";
+import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../../model/Chat";
+import type { TCommandEntry } from "../../model/Commands";
+import type { TMention } from "../../model/Mentions";
+import {
+  EAuthor,
+  type EImageRefusal,
+  type TActivityStep,
+  type TMessage,
+  type TMessageImage,
+  type TPickedImage,
+} from "../../model/Message";
+import type { EEffort, TChatProvider, TModelChoice } from "../../model/Models";
+import { mapLoadable, type TLoadable } from "../../model/Settings";
+import type { TTodoList } from "../../model/TodoList";
+import { activityRows, chatRows, type TChatRow } from "./ChatRows";
+import type { TModelPickerState } from "./ModelPickerSheet";
+import { pickerSelection } from "./PickerSelection";
+import { researchPill, type TResearchPillState } from "./ResearchPillState";
+
+const SETTLE_MS = 10_000;
+
+// kind is plain and title undefined while a plain chat waits for the list. rows: the conversation
+// newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
+// first the live activity card while a reply is in progress. viewedImage: the image open full
+// screen. isMissing: no chat has this screen's id; the screen then returns to Home. lists: the
+// account's lists for BellaClaw's pill, the one it shows first. research: BellaClaw's research
+// pill, under the lists' one; undefined when there is none to show. isResearchOpen: whether it is
+// unwrapped into its card. attachment: the picked image;
+// attachmentRefusal: why the last picked image was not attached, until another is picked, it is
+// removed or a send goes. picker: the open model picker; only plain chats have one.
+// isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
+// nothing can be sent. commands and mentions: the command catalog and the contacts to mention, in
+// BellaClaw's chat only, empty until read
+export type TChatUiState = {
+  kind: TChat["kind"];
+  title: TOption<string>;
+  rows: TChatRow[];
+  isStreamOpen: boolean;
+  draft: string;
+  attachment: TOption<TPickedImage>;
+  attachmentRefusal: TOption<EImageRefusal>;
+  viewedImage: TOption<TMessageImage>;
+  picker: TOption<TModelPickerState>;
+  isMissing: boolean;
+  isReadyToSend: boolean;
+  canSend: boolean;
+  lists: TTodoList[];
+  research: TOption<TResearchPillState>;
+  isResearchOpen: boolean;
+  commands: TCommandEntry[];
+  mentions: TMention[];
+};
+
+// What only this screen knows: the draft, the picked image or why the last pick was refused, the
+// image open full screen, whether the picker is open and its selection as last set (the picker
+// shows it made valid for the model list), by row key, whether each command card the reader
+// tapped is folded, and the research run whose pill is unwrapped
+type TLocalState = {
+  draft: string;
+  attachment: TOption<TPickedImage>;
+  attachmentRefusal: TOption<EImageRefusal>;
+  viewedImage: TOption<TMessageImage>;
+  isPickerOpen: boolean;
+  pickerSelection: TOption<TModelChoice>;
+  cardFolds: ReadonlyMap<string, boolean>;
+  openResearch: TOption<string>;
+};
+
+// selection made valid for the model list; undefined while the list is not loaded
+function validSelection(
+  selection: TOption<TModelChoice>,
+  chatModels: TLoadable<TChatProvider[]>,
+): TOption<TModelChoice> {
+  if (chatModels.kind !== "loaded") {
+    return undefined;
+  }
+
+  return pickerSelection(selection, chatModels.value);
+}
+
+// A reply in progress, or one whose typing ended and whose reply has not shown yet: its card's key
+// and its steps, kept once typing ends. newestAtEnd is the newest reply then; another one is this
+// turn's. lastAtEnd is the newest message then
+type TTurn = {
+  key: string;
+  steps: TActivityStep[];
+  isTyping: boolean;
+  newestAtEnd: TOption<string>;
+  lastAtEnd: TOption<string>;
+};
+
+// the current turn, and the card key of every turn that took steps, by its first step's start;
+// count names the next
+type TTurns = { current: TOption<TTurn>; keys: ReadonlyMap<number, string>; count: number };
+
+const NO_TURNS: TTurns = { current: undefined, keys: new Map(), count: 0 };
+
+function sameTurn(left: TOption<TTurn>, right: TOption<TTurn>): boolean {
+  if (left === undefined || right === undefined) {
+    return left === right;
+  }
+
+  return (
+    left.key === right.key &&
+    left.steps === right.steps &&
+    left.isTyping === right.isTyping &&
+    left.newestAtEnd === right.newestAtEnd &&
+    left.lastAtEnd === right.lastAtEnd
+  );
+}
+
+function nextTurns(
+  turns: TTurns,
+  typing: boolean,
+  steps: TActivityStep[],
+  newestReply: TOption<string>,
+  newest: TOption<string>,
+): TTurns {
+  const current = turns.current;
+  let ongoing: TOption<TTurn>;
+
+  if (current !== undefined && (current.isTyping || current.newestAtEnd === newestReply)) {
+    ongoing = current;
+  }
+
+  // A reconnect's check ends the turn and its replay types again: with no message since, it is the
+  // same turn and keeps its card and steps until they come again. After a message it is a new turn
+  let running: TOption<TTurn>;
+
+  if (ongoing !== undefined && (ongoing.isTyping || ongoing.lastAtEnd === newest)) {
+    running = ongoing;
+  }
+
+  let turn: TOption<TTurn>;
+
+  if (typing || steps.length > 0) {
+    let kept = steps;
+
+    if (steps.length === 0) {
+      kept = running?.steps ?? steps;
+    }
+
+    turn = {
+      key: running?.key ?? `activity-live-${turns.count}`,
+      steps: kept,
+      isTyping: true,
+      newestAtEnd: undefined,
+      lastAtEnd: undefined,
+    };
+  } else if (ongoing?.isTyping === true) {
+    turn = { ...ongoing, isTyping: false, newestAtEnd: newestReply, lastAtEnd: newest };
+  } else {
+    turn = ongoing;
+  }
+
+  const first = turn?.steps[0];
+  let keys = turns.keys;
+
+  if (turn !== undefined && first !== undefined && keys.get(first.startedAt) !== turn.key) {
+    const next = new Map(keys);
+    next.set(first.startedAt, turn.key);
+    keys = next;
+  }
+
+  let count = turns.count;
+
+  if (turn?.isTyping === true && running === undefined) {
+    count += 1;
+  }
+
+  // an unchanged turn keeps its object, so the screen draws nothing new
+  if (sameTurn(turn, turns.current) && keys === turns.keys && count === turns.count) {
+    return turns;
+  }
+
+  return { current: turn, keys, count };
+}
+
+// One chat's screen. A new chat's screen keeps its new chat id, which names the created chat once
+// its first send created it.
+export class ChatState {
+  readonly #chats: ChatRepository;
+  readonly #lists: ListsRepository;
+  readonly #research: ResearchRepository;
+  readonly #settings: SettingsRepository;
+  readonly #chatId: string;
+  readonly #lookup: ReturnType<ChatRepository["chat"]>;
+  readonly #messages: TState<TMessage[]>;
+  readonly #typing: TState<boolean>;
+  readonly #steps: TState<TActivityStep[]>;
+  // the turns as the stream and history went, and as the screen shows them: an ended turn leaves
+  // the screen after settle
+  #scanned: TTurns = NO_TURNS;
+  readonly #turns = new MutableState<TTurns>(NO_TURNS);
+  #settle: TOption<ReturnType<typeof setTimeout>>;
+  readonly #local = new MutableState<TLocalState>({
+    draft: "",
+    attachment: undefined,
+    attachmentRefusal: undefined,
+    viewedImage: undefined,
+    isPickerOpen: false,
+    pickerSelection: undefined,
+    cardFolds: new Map(),
+    openResearch: undefined,
+  });
+
+  readonly uiState: TState<TChatUiState>;
+
+  constructor(options: {
+    chats: ChatRepository;
+    lists: ListsRepository;
+    research: ResearchRepository;
+    settings: SettingsRepository;
+    chatId: string;
+  }) {
+    const { chats, lists, research, settings, chatId } = options;
+    this.#chats = chats;
+    this.#lists = lists;
+    this.#research = research;
+    this.#settings = settings;
+    this.#chatId = chatId;
+    this.#messages = chats.messages(chatId);
+    this.#typing = chats.isTyping(chatId);
+    this.#steps = chats.liveSteps(chatId);
+    const lookup = chats.chat(chatId);
+    this.#lookup = lookup;
+    const canSend = chats.canSend(chatId);
+
+    if (chatId !== BELLACLAW_CHAT_ID) {
+      settings.reloadChatModels(false);
+    }
+
+    const chatRowsState = derived([this.#messages, this.#turns], () => {
+      const rows = chatRows(this.#messages.value, this.#turns.value.keys);
+      const turn = this.#turns.value.current;
+
+      // once the reply holds the turn's card, the card shows there only
+      if (turn === undefined || rows.some((row) => row.key === turn.key)) {
+        return rows;
+      }
+
+      const live: TChatRow = {
+        kind: "activity",
+        key: turn.key,
+        rows: activityRows(turn.steps, turn.isTyping),
+        seconds: 0,
+        isLive: true,
+      };
+
+      return [live, ...rows];
+    });
+    this.uiState = derived(
+      [
+        lookup,
+        chatRowsState,
+        chats.isStreamOpen,
+        lists.lists,
+        research.research,
+        this.#local,
+        canSend,
+        settings.settings,
+        chats.commands,
+        chats.mentions,
+      ],
+      () => {
+        const chat = lookup.value;
+        const local = this.#local.value;
+        let kind: TChat["kind"] = "plain";
+        let title: TOption<string>;
+
+        if (chat.kind === "found") {
+          kind = chat.chat.kind;
+
+          if (chat.chat.kind === "plain") {
+            title = chat.chat.title;
+          }
+        }
+
+        // a card the reader tapped keeps their choice; any other folds once its run finishes
+        const rows = chatRowsState.value.map((row) => {
+          if (row.kind !== "command") {
+            return row;
+          }
+
+          return { ...row, isFolded: local.cardFolds.get(row.key) ?? row.isFolded };
+        });
+
+        let picker: TOption<TModelPickerState>;
+
+        if (local.isPickerOpen) {
+          const chatModels = settings.settings.value.chatModels;
+          const selection = validSelection(local.pickerSelection, chatModels);
+          const providers = mapLoadable(chatModels, (list) =>
+            list.filter((provider) => provider.isUsable),
+          );
+          let efforts: EEffort[] = [];
+
+          if (providers.kind === "loaded") {
+            efforts =
+              providers.value
+                .find((provider) => provider.id === selection?.providerId)
+                ?.models.find((model) => model.id === selection?.model)?.efforts ?? [];
+          }
+
+          picker = { providers, selection, efforts };
+        }
+
+        let commands: TCommandEntry[] = [];
+        let mentions: TMention[] = [];
+        let pill: TOption<TResearchPillState>;
+
+        if (kind === "bellaclaw") {
+          commands = chats.commands.value;
+          mentions = chats.mentions.value;
+          pill = researchPill(research.research.value);
+        }
+
+        return {
+          kind,
+          title,
+          rows,
+          isStreamOpen: chats.isStreamOpen.value,
+          draft: local.draft,
+          attachment: local.attachment,
+          attachmentRefusal: local.attachmentRefusal,
+          viewedImage: local.viewedImage,
+          picker,
+          isMissing: chat.kind === "missing",
+          isReadyToSend: canSend.value,
+          canSend: canSend.value && (local.draft.trim() !== "" || local.attachment !== undefined),
+          lists: lists.lists.value ?? [],
+          research: pill,
+          isResearchOpen: pill !== undefined && pill.runId === local.openResearch,
+          commands,
+          mentions,
+        };
+      },
+    );
+  }
+
+  // The screen shows: the chat opens and its history is read; its turns follow the stream. Returns
+  // what closes it
+  open(): () => void {
+    const close = this.#chats.open(this.#chatId);
+    const onChange = () => this.#onChange();
+    const unsubscribes = [
+      this.#typing.subscribe(onChange),
+      this.#steps.subscribe(onChange),
+      this.#messages.subscribe(onChange),
+    ];
+    onChange();
+
+    return () => {
+      for (const unsubscribe of unsubscribes) {
+        unsubscribe();
+      }
+
+      clearTimeout(this.#settle);
+      close();
+
+      // a new chat closed for good without a send keeps no pick
+      if (isNewChatId(this.#chatId)) {
+        this.#chats.forgetNewChat(this.#chatId);
+      }
+    };
+  }
+
+  onDraftChange(text: string) {
+    this.#local.update((local) => ({ ...local, draft: text }));
+  }
+
+  // attaches the picked file if the server takes it; otherwise keeps what was attached and says
+  // why not
+  onAttach(file: Blob) {
+    const check = this.#chats.checkImage(file);
+
+    if (check.kind === "ready") {
+      this.#local.update((local) => ({
+        ...local,
+        attachment: check.image,
+        attachmentRefusal: undefined,
+      }));
+    } else {
+      this.#local.update((local) => ({ ...local, attachmentRefusal: check.reason }));
+    }
+  }
+
+  onRemoveAttachment() {
+    this.#local.update((local) => ({
+      ...local,
+      attachment: undefined,
+      attachmentRefusal: undefined,
+    }));
+  }
+
+  // sends the draft's text and the attached image; one of them is enough
+  send() {
+    const { draft, attachment } = this.#local.value;
+
+    if (draft.trim() === "" && attachment === undefined) {
+      return;
+    }
+
+    if (this.#chats.send(this.#chatId, draft.trim(), attachment)) {
+      this.#local.update((local) => ({
+        ...local,
+        draft: "",
+        attachment: undefined,
+        attachmentRefusal: undefined,
+      }));
+    }
+  }
+
+  // sends the failed message messageId again
+  retry(messageId: string) {
+    this.#chats.retry(this.#chatId, messageId);
+  }
+
+  // opens the picker on the chat's model and reads the model list again, and the account's models
+  // if they failed
+  openModelPicker() {
+    this.#settings.reloadChatModels(true);
+    const lookup = this.#lookup.value;
+
+    if (lookup.kind === "found" && lookup.chat.kind === "plain") {
+      const model = lookup.chat.model;
+      this.#local.update((local) => ({ ...local, isPickerOpen: true, pickerSelection: model }));
+    }
+  }
+
+  // reads the model list again after it failed
+  retryModelPicker() {
+    this.#settings.reloadChatModels(true);
+  }
+
+  // picks model of providerId; the effort stays if the model supports it
+  onPickerModel(providerId: string, model: string) {
+    this.#updatePicker((selection) => ({ ...selection, providerId, model }));
+  }
+
+  onPickerEffort(effort: EEffort) {
+    this.#updatePicker((selection) => ({ ...selection, effort }));
+  }
+
+  confirmModelPicker() {
+    const selection = validSelection(
+      this.#local.value.pickerSelection,
+      this.#settings.settings.value.chatModels,
+    );
+
+    // with no provider connected there is nothing to store: Done just closes
+    if (selection !== undefined) {
+      this.#chats.setModel(this.#chatId, selection);
+    }
+
+    this.dismissModelPicker();
+  }
+
+  dismissModelPicker() {
+    this.#local.update((local) => ({ ...local, isPickerOpen: false, pickerSelection: undefined }));
+  }
+
+  // changes the selection the picker shows
+  #updatePicker(change: (selection: TModelChoice) => TModelChoice) {
+    const chatModels = this.#settings.settings.value.chatModels;
+    this.#local.update((local) => {
+      const selection = validSelection(local.pickerSelection, chatModels);
+      let next: TOption<TModelChoice>;
+
+      if (selection !== undefined) {
+        next = change(selection);
+      }
+
+      return { ...local, pickerSelection: next };
+    });
+  }
+
+  // the image mediaId of this chat; undefined when there is none to show now
+  image(mediaId: string): Promise<TOption<Blob>> {
+    return this.#chats.image(this.#chatId, mediaId);
+  }
+
+  openImage(image: TMessageImage) {
+    this.#local.update((local) => ({ ...local, viewedImage: image }));
+  }
+
+  closeImage() {
+    this.#local.update((local) => ({ ...local, viewedImage: undefined }));
+  }
+
+  // hides the finished list until it changes again
+  dismissList(list: TTodoList) {
+    this.#lists.dismiss(list);
+  }
+
+  // unwraps the research pill into its card, or folds it back
+  toggleResearch() {
+    const runId = this.uiState.value.research?.runId;
+
+    if (runId === undefined) {
+      return;
+    }
+
+    this.#local.update((local) => {
+      let openResearch: TOption<string> = runId;
+
+      if (local.openResearch === runId) {
+        openResearch = undefined;
+      }
+
+      return { ...local, openResearch };
+    });
+  }
+
+  // asks the server to stop the running research
+  cancelResearch() {
+    this.#research.cancel();
+  }
+
+  // hides the research run runId's Done pill on this page
+  dismissResearch(runId: string) {
+    this.#research.dismiss(runId);
+  }
+
+  // folds or unfolds the command card key, for as long as this screen lives
+  toggleCard(key: string) {
+    const card = this.uiState.value.rows.find((row) => row.key === key);
+
+    if (card?.kind !== "command") {
+      return;
+    }
+
+    this.#local.update((local) => {
+      const cardFolds = new Map(local.cardFolds);
+      cardFolds.set(key, !card.isFolded);
+
+      return { ...local, cardFolds };
+    });
+  }
+
+  // the reader reached the oldest loaded row
+  loadOlder() {
+    this.#chats.loadOlder(this.#chatId);
+  }
+
+  // The turn of the chat: from typing on, or a step, to its reply, which typing off comes before. An
+  // ended turn waits settle at most for another newest reply
+  #onChange() {
+    const messages = this.#messages.value;
+    const newestReply = messages.findLast((message) => message.author === EAuthor.Assistant)?.id;
+    const scanned = nextTurns(
+      this.#scanned,
+      this.#typing.value,
+      this.#steps.value,
+      newestReply,
+      messages.at(-1)?.id,
+    );
+
+    if (scanned === this.#scanned) {
+      return;
+    }
+
+    this.#scanned = scanned;
+    clearTimeout(this.#settle);
+    this.#turns.value = scanned;
+
+    if (scanned.current?.isTyping === false) {
+      this.#settle = setTimeout(() => {
+        this.#turns.value = { ...scanned, current: undefined };
+      }, SETTLE_MS);
+    }
+  }
+}

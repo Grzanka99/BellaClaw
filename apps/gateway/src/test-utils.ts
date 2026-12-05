@@ -26,13 +26,12 @@ import {
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
-import { ACCOUNT_HEADER } from "./account-header";
 import { AccountStore } from "./account-store";
 import { createApp } from "./app";
 import { createChatReader, type TChatReader } from "./chat-reader";
 import type { TInternalApi } from "./internal-api";
 import { createLiveStream } from "./live-stream";
-import { CLIENT_HEADER } from "./route-support";
+import { CLIENT_HEADER, type TGatewayDependencies } from "./route-support";
 
 // the catalog the fake assistant's getModels answers
 export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
@@ -62,7 +61,8 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // presence: every set reportPresence delivered, oldest first; failingPresenceReports: how many
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
 // does without changing rows, except one naming the list id "missing", which answers 404.
-// getMentions answers one contact whose id names the account. researching: the accounts whose
+// getMentions answers one contact whose id names the account. getVapidPublicKey answers
+// state.vapidPublicKey, undefined (Web Push off) by default. researching: the accounts whose
 // research a cancel finds running, by account id, with the run id; a cancel takes the account out
 // without changing rows, and answers 409 research-not-running for any other
 export function createFakeAssistant() {
@@ -79,10 +79,12 @@ export function createFakeAssistant() {
     unreachableCalls: number;
     activationCode: TOption<string>;
     failingPresenceReports: number;
+    vapidPublicKey: TOption<string>;
   } = {
     unreachableCalls: 0,
     activationCode: "open-sesame",
     failingPresenceReports: 0,
+    vapidPublicKey: undefined,
   };
   const codeChecks: string[] = [];
   const sends: { accountId: string; conversationKey: string; message: TGatewayAppMessage }[] = [];
@@ -255,6 +257,7 @@ export function createFakeAssistant() {
 
       return { data: { ok: true } };
     },
+    getVapidPublicKey: async () => state.vapidPublicKey,
     registerDevice: async (accountId, deviceId, registration) => {
       if (!reachable()) {
         return unavailable;
@@ -380,17 +383,19 @@ export function createFakeAssistant() {
   };
 }
 
-const ORIGIN = "https://dashboard.test";
+export const ORIGIN = "https://dashboard.test";
 const SECRET = "test-secret";
 export const PASSWORD = "correct horse battery";
 
 // an app on a store at path, in memory by default, and a fake assistant; reads collects the keys
-// the fake reader got. reader: a real one instead
+// the fake reader got. reader: a real one instead. clients: the real PWA instead of an answer that
+// names it
 export function createTestApp(
   path = ":memory:",
   reader?: TChatReader,
   streamSilenceMs = 60_000,
   streamAckMs = 60_000,
+  clients: Partial<Pick<TGatewayDependencies, "servePwa">> = {},
 ) {
   const reads: string[] = [];
   const assistant = createFakeAssistant();
@@ -401,11 +406,6 @@ export function createTestApp(
     config: { publicOrigin: ORIGIN, secret: SECRET },
     store,
     reader: reader ?? {
-      listMessages: async (conversationKey) => {
-        reads.push(conversationKey);
-
-        return [];
-      },
       listFacts: async (ownerKey) => {
         reads.push(ownerKey);
 
@@ -427,23 +427,8 @@ export function createTestApp(
     },
     internalApi: assistant.internalApi,
     liveStream,
-    serveClient: async () => new Response("client"),
+    servePwa: clients.servePwa ?? (async () => new Response("pwa")),
   });
-
-  // account: the username of the account header, as a page that shows it sends
-  function send(method: string, path: string, body?: unknown, cookie?: string, account?: string) {
-    const headers = new Headers({ Origin: ORIGIN });
-
-    if (cookie !== undefined) {
-      headers.set("Cookie", cookie);
-    }
-
-    if (account !== undefined) {
-      headers.set(ACCOUNT_HEADER, account);
-    }
-
-    return app.request(path, { method, headers, body: JSON.stringify(body) });
-  }
 
   // a request of the app: no Origin and no cookie unless headers has one; the bearer token, or the
   // client header that asks for one
@@ -465,6 +450,32 @@ export function createTestApp(
     return app.request(path, { method, headers: appHeaders, body: JSON.stringify(body) });
   }
 
+  // a request of the PWA, as its own page sends it: the public Origin, Sec-Fetch-Site same-origin,
+  // the client header, and the PWA's cookie when given; headers add to or replace these
+  function sendPwa(
+    method: string,
+    path: string,
+    body?: unknown,
+    cookie?: string,
+    headers: Record<string, string> = {},
+  ) {
+    const pwaHeaders = new Headers({
+      Origin: ORIGIN,
+      "Sec-Fetch-Site": "same-origin",
+      [CLIENT_HEADER]: "pwa",
+    });
+
+    if (cookie !== undefined) {
+      pwaHeaders.set("Cookie", cookie);
+    }
+
+    for (const [name, value] of Object.entries(headers)) {
+      pwaHeaders.set(name, value);
+    }
+
+    return app.request(path, { method, headers: pwaHeaders, body: JSON.stringify(body) });
+  }
+
   function cookieOf(response: Response) {
     return response.headers.get("Set-Cookie")?.split(";")[0] ?? "";
   }
@@ -473,9 +484,9 @@ export function createTestApp(
     return createGatewayLinkToken(SECRET, chatKey, Date.now());
   }
 
-  // registers an account with a fresh link to the chat; its link becomes active
+  // registers an account with a fresh link to the chat, signed in to the PWA; its link becomes active
   async function register(username: string, chatKey: string) {
-    const response = await send("POST", "/api/register", {
+    const response = await sendPwa("POST", "/api/register", {
       token: token(chatKey),
       username,
       password: PASSWORD,
@@ -509,8 +520,8 @@ export function createTestApp(
 
   return {
     app,
-    send,
     sendApp,
+    sendPwa,
     register,
     token,
     cookieOf,
@@ -671,5 +682,16 @@ export function deviceKeys(index: number) {
     fcmToken: `token-${index}`,
     publicKey: PUBLIC_KEYS[index] ?? "",
     authSecret: Buffer.from(new Uint8Array(16).fill(index + 1)).toString("base64url"),
+  };
+}
+
+// a browser's push subscription with the key material of PUBLIC_KEYS[index], as the PWA registers it
+export function subscriptionKeys(index: number) {
+  const { publicKey, authSecret } = deviceKeys(index);
+
+  return {
+    endpoint: `https://fcm.googleapis.com/fcm/send/browser-${index}`,
+    publicKey,
+    authSecret,
   };
 }

@@ -65,6 +65,8 @@ Small Bun + TypeScript assistant monorepo. Prefer small, targeted changes that p
 BellaClaw is designed for a single human user interacting at normal conversational pace. Evaluate
 concurrency and background processing under this human usage model.
 
+The Android app and the PWA (`apps/gateway/src/pwa`) are twins: load the `app-parity` skill before changing either.
+
 ## Commands
 
 - Install dependencies: `bun install`

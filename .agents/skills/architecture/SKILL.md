@@ -233,7 +233,10 @@ address).
 The App channel owns the app's devices: its durable consumer `app` answers
 `app.device.register.requested` with `app.device.registered` (insert or replace by the device id,
 which the gateway makes per app session) and `app.device.unregister.requested` with `app.device.unregistered`, or `command.rejected` with
-`device-not-found` for a device the account does not hold; both on the `global` lane. The register
+`device-not-found` for a device the account does not hold; both on the `global` lane. A device is
+the Android app's FCM token or a PWA's Web Push endpoint, which the internal API and the gateway
+accept only on the allowlist `isWebPushEndpoint` in `@bellaclaw/shared` (https on the default port, no credentials, on
+`fcm.googleapis.com`, `*.push.apple.com` or `updates.push.services.mozilla.com`). The register
 command carries the key material and is in `EVENT_SCRUBBED`. Its live consumer `app-cache` feeds
 the device read model. Who owns a conversation is one rule, `findOwnedConversation` in
 `@bellaclaw/database`: the registry's owner, or, before its first row, the account whose Bella
@@ -242,14 +245,18 @@ app message all use it.
 
 The same consumer `app` pushes: on `conversation.changed` with a `messageId` whose row went out on
 the `app` channel, for an account with no open stream, it encrypts the payload (`SAppPush`) for each
-of the account's devices (RFC 8291, `app/web-push.ts`) and sends it to FCM HTTP v1 (`app/fcm.ts`),
-outside any transaction, on the conversation's lane. A token FCM reports as unregistered becomes an
-`app.device.unregister.requested` on `global`, emitted with `ctx.transact`, never requested. When
-every device was unregistered that way, the same transaction emits a `reply.ready` of the row's text,
-with neither transcript nor display, to Identity's destination when that is not the app; a finished
-list's card never falls back. Any
-other failure is retried per its backoff; on `ctx.lastAttempt` it is logged and acked. Without
-`BELLACLAW_FCM_CREDENTIALS_PATH` (or its file) push is off and the change is acked.
+of the account's devices (RFC 8291, `app/web-push.ts`) and sends it, outside any transaction, on
+the conversation's lane: to FCM HTTP v1 for an FCM token (`app/fcm.ts`), or POSTed with a VAPID
+JWT to a Web Push endpoint, following no redirect (`app/web-push.ts`). A token FCM reports as
+unregistered, or an endpoint answering 404 or 410, becomes an `app.device.unregister.requested` on
+`global`, emitted with `ctx.transact`, never requested. When every device it pushed to, of either
+kind, was unregistered that way, the same transaction emits a `reply.ready` of the row's text, with neither
+transcript nor display, to Identity's destination when that is not the app; a finished list's card
+never falls back. Any other failure is retried per its backoff; on `ctx.lastAttempt` it is logged
+and acked. FCM is off without `BELLACLAW_FCM_CREDENTIALS_PATH` (or its file); Web Push is off
+without `BELLACLAW_GATEWAY_PUBLIC_URL` or a usable VAPID key (`.secrets/vapid-key.json`, or
+`BELLACLAW_VAPID_KEY_PATH`; created when the assistant starts with a public URL and no file); a
+device whose kind is off is skipped.
 
 Lists owns an owner's named to-do lists: its durable consumer `lists` answers
 `lists.update.requested` (an owner key and up to 50 operations, applied in order, all or none) with

@@ -10,7 +10,11 @@ import {
 
 // a phone's event stream: next reads the next events; state.ended: the stream ended
 async function openAppStream(sendApp: ReturnType<typeof createTestApp>["sendApp"], bearer: string) {
-  const response = await sendApp("GET", "/api/stream", undefined, bearer);
+  return readStream(await sendApp("GET", "/api/stream", undefined, bearer));
+}
+
+// the events of an opened stream: next reads the next events; state.ended: the stream ended
+function readStream(response: Response) {
   expect(response.status).toBe(200);
   expect(response.headers.get("Content-Type")).toBe("text/event-stream");
   const reader = response.body?.getReader();
@@ -77,9 +81,9 @@ async function ack(sendApp: ReturnType<typeof createTestApp>["sendApp"], bearer:
 function countSubscriptions(liveStream: ReturnType<typeof createLiveStream>) {
   const counter = { open: 0 };
   const subscribe = liveStream.subscribe;
-  liveStream.subscribe = (accountId, listener, app) => {
+  liveStream.subscribe = (accountId, listener) => {
     counter.open += 1;
-    const close = subscribe(accountId, listener, app);
+    const close = subscribe(accountId, listener);
 
     return () => {
       counter.open -= 1;
@@ -267,7 +271,7 @@ test("a phone that comes back mid-turn sees typing and the steps so far right af
 });
 
 test("a confidential reply reaches the account's app streams only", async () => {
-  const { send, sendApp, register, assistant, store, startFollowing } = createTestApp();
+  const { sendApp, register, assistant, store, startFollowing } = createTestApp();
   const alice = await register("alice", "signal:+100");
   const loggedIn = await sendApp("POST", "/api/login", { username: "alice", password: PASSWORD });
   const aliceToken = String((await loggedIn.json()).token);
@@ -277,8 +281,6 @@ test("a confidential reply reaches the account's app streams only", async () => 
   try {
     const aliceApp = await openAppStream(sendApp, aliceToken);
     const bobApp = await openAppStream(sendApp, bob.token);
-    const browser = await send("GET", "/api/stream", undefined, alice.cookie);
-    const browserReader = browser.body?.getReader();
     expect(await aliceApp.next(1)).toEqual([{ type: "check" }]);
     expect(await bobApp.next(1)).toEqual([{ type: "check" }]);
 
@@ -288,14 +290,6 @@ test("a confidential reply reaches the account's app streams only", async () => 
       accountId: alice.publicId ?? "",
       conversationKey,
       text: "https://example.test/login",
-    });
-    // the browser's stream reads up to this nudge, after the reply
-    assistant.push({
-      type: "changed",
-      accountId: alice.publicId ?? "",
-      conversationKey,
-      revision: 1,
-      rewriteRevision: 0,
     });
     // bob's stream reads up to this event, after the reply
     const bobKey = `bella:${bob.publicId}`;
@@ -313,17 +307,8 @@ test("a confidential reply reaches the account's app streams only", async () => 
       { type: "typing", conversationKey: bobKey, typing: true },
     ]);
 
-    const decoder = new TextDecoder();
-    let received = "";
-    while (!received.includes("event: changed")) {
-      const chunk = await browserReader?.read();
-      received += decoder.decode(chunk?.value);
-    }
-    expect(received).not.toContain("event: reply");
-
     await aliceApp.close();
     await bobApp.close();
-    await browserReader?.cancel();
   } finally {
     await stopFollowing();
   }
@@ -480,7 +465,7 @@ test("a phone that reconnects is told to check, sees the revision differ, and fe
     const reply = await database.insertRow(conversationKey, "assistant", "message", "Reply");
     await database.setRevision(conversationKey, ownerKey, 3, 0);
     const seen: unknown[] = [];
-    const stopWatching = liveStream.subscribe(accountId, (event) => seen.push(event), false);
+    const stopWatching = liveStream.subscribe(accountId, (event) => seen.push(event));
     assistant.push({
       type: "changed",
       accountId,
@@ -504,7 +489,7 @@ test("a phone that reconnects is told to check, sees the revision differ, and fe
       "Reply",
     ]);
 
-    // a message deleted in the dashboard: a nudge whose rewrite revision passed the synced one
+    // a deleted message: a nudge whose rewrite revision passed the synced one
     await database.deleteRow(reply.id);
     await database.setRevision(conversationKey, ownerKey, 4, 4);
     assistant.push({
@@ -721,6 +706,53 @@ test("a second stream of an app session ends the first; once it closes the accou
   await stopFollowing();
 });
 
+test("a PWA session's stream gets confidential replies, counts toward presence once acked, and its second stream ends the first; its ack keeps the PWA's Origin rules", async () => {
+  const { sendPwa, cookieOf, assistant, store, startFollowing } = createTestApp();
+  const alice = cookieOf(
+    await sendPwa("POST", "/api/register", {
+      username: "alice",
+      password: PASSWORD,
+      activationCode: "open-sesame",
+    }),
+  );
+  const publicId = store.findCredentials("alice")?.publicId ?? "";
+  const ackPwa = async (headers: Record<string, string> = {}) =>
+    (await sendPwa("POST", "/api/stream/ack", undefined, alice, headers)).status;
+  const stopFollowing = await startFollowing();
+  await waitUntil(() => assistant.presence.length === 1);
+
+  const first = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
+  expect(await first.next(1)).toEqual([{ type: "check" }]);
+  // another site's ack, or one the address bar started, is refused and counts nothing
+  expect(await ackPwa({ Origin: "https://evil.test" })).toBe(403);
+  expect(await ackPwa({ "Sec-Fetch-Site": "cross-site" })).toBe(403);
+  await Bun.sleep(20);
+  expect(assistant.presence).toHaveLength(1);
+
+  expect(await ackPwa()).toBe(200);
+  await waitUntil(() => assistant.presence.length === 2);
+  expect(assistant.presence[1]).toEqual([publicId]);
+  const second = readStream(await sendPwa("GET", "/api/stream", undefined, alice));
+  expect(await first.next(1)).toEqual([]);
+  expect(first.state.ended).toBe(true);
+  await waitUntil(() => assistant.presence.length === 3);
+  expect(await second.next(1)).toEqual([{ type: "check" }]);
+  expect(await ackPwa()).toBe(200);
+  await waitUntil(() => assistant.presence.length === 4);
+
+  const conversationKey = `bella:${publicId}`;
+  assistant.push({ type: "reply", accountId: publicId, conversationKey, text: "https://x.test" });
+  expect(await second.next(1)).toEqual([
+    { type: "reply", conversationKey, text: "https://x.test" },
+  ]);
+
+  await second.close();
+  await waitUntil(() => assistant.presence.length === 5);
+  expect(assistant.presence).toEqual([[], [publicId], [], [publicId], []]);
+
+  await stopFollowing();
+});
+
 test("HEAD of the stream opens no stream and no subscription", async () => {
   const { sendApp, store, liveStream } = createTestApp();
   const subscriptions = countSubscriptions(liveStream);
@@ -770,35 +802,6 @@ test("the edge reports every account with an acked stream on each connection and
   await waitUntil(() => assistant.presence.length === 5);
   expect(assistant.presence[4]).toEqual([]);
 
-  await stopFollowing();
-});
-
-test("a browser's stream receives events but does not count toward presence", async () => {
-  const { send, register, assistant, startFollowing } = createTestApp();
-  const web = await register("bob", "signal:+100");
-  const stopFollowing = await startFollowing();
-  await waitUntil(() => assistant.presence.length === 1);
-
-  const response = await send("GET", "/api/stream", undefined, web.cookie);
-  expect(response.status).toBe(200);
-  const reader = response.body?.getReader();
-  const decoder = new TextDecoder();
-  let received = "";
-  assistant.push({
-    type: "changed",
-    accountId: web.publicId ?? "",
-    conversationKey: "bella:bob",
-    revision: 1,
-    rewriteRevision: 0,
-  });
-  while (!received.includes("event: changed")) {
-    const chunk = await reader?.read();
-    received += decoder.decode(chunk?.value);
-  }
-  await Bun.sleep(5);
-  expect(assistant.presence).toEqual([[]]);
-
-  await reader?.cancel();
   await stopFollowing();
 });
 

@@ -65,6 +65,8 @@ export class AppChannel implements TAttachmentStore {
   private edgeConnections = 0;
   // the push's retries
   private pushBackoffMs = [5_000, 30_000, 120_000];
+  // undefined while Web Push is off
+  private webPushKey: TOption<string>;
 
   private constructor() {}
 
@@ -118,16 +120,32 @@ export class AppChannel implements TAttachmentStore {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: async (event, ctx) => {
-        const { deviceId, accountId, fcmToken, publicKey, authSecret } = event.payload;
+        const { deviceId, accountId, publicKey, authSecret } = event.payload;
         const registeredAt = new Date();
+        let fcmToken: string | null = null;
+        let endpoint: string | null = null;
+
+        if ("endpoint" in event.payload) {
+          endpoint = event.payload.endpoint;
+        } else {
+          fcmToken = event.payload.fcmToken;
+        }
 
         await ctx.complete(async (tx, emit) => {
           await tx
             .insert(appDevicesTable)
-            .values({ id: deviceId, accountId, fcmToken, publicKey, authSecret, registeredAt })
+            .values({
+              id: deviceId,
+              accountId,
+              fcmToken,
+              endpoint,
+              publicKey,
+              authSecret,
+              registeredAt,
+            })
             .onConflictDoUpdate({
               target: appDevicesTable.id,
-              set: { accountId, fcmToken, publicKey, authSecret, registeredAt },
+              set: { accountId, fcmToken, endpoint, publicKey, authSecret, registeredAt },
             });
           emit(
             EEventType.AppDeviceRegistered,
@@ -190,7 +208,14 @@ export class AppChannel implements TAttachmentStore {
       },
     });
 
-    await Promise.all([this.load(), loadPush()]);
+    const [, webPushKey] = await Promise.all([this.load(), loadPush()]);
+    this.webPushKey = webPushKey;
+  }
+
+  // the VAPID public key (RFC 8292), base64url, for the gateway to hand to browsers; undefined
+  // while Web Push is off
+  public vapidPublicKey(): TOption<string> {
+    return this.webPushKey;
   }
 
   // whether the account has a registered device: the app is then its main channel

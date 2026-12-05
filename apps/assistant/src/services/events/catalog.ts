@@ -551,16 +551,29 @@ const SConversationDeleted = z
   .strict();
 
 // the device of an app session of the account, by the id the edge made for the session; the token
-// and keys replace any it had. publicKey and authSecret: base64url (RFC 8291)
-const SAppDeviceRegisterRequested = z
-  .object({
-    deviceId: z.string(),
-    accountId: z.string(),
-    fcmToken: z.string(),
-    publicKey: z.string(),
-    authSecret: z.string(),
-  })
-  .strict();
+// or endpoint and the keys replace any it had. Its kind is which it carries: fcmToken, the Android
+// app's FCM registration token, or endpoint, a browser's Web Push endpoint. publicKey and
+// authSecret: base64url (RFC 8291)
+const SAppDeviceRegisterRequested = z.union([
+  z
+    .object({
+      deviceId: z.string(),
+      accountId: z.string(),
+      fcmToken: z.string(),
+      publicKey: z.string(),
+      authSecret: z.string(),
+    })
+    .strict(),
+  z
+    .object({
+      deviceId: z.string(),
+      accountId: z.string(),
+      endpoint: z.string(),
+      publicKey: z.string(),
+      authSecret: z.string(),
+    })
+    .strict(),
+]);
 
 // registeredAt: epoch ms
 const SAppDeviceRegistered = z

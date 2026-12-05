@@ -5,25 +5,18 @@ import {
   listConversations,
   listHistory,
   listLists,
-  memoriesTable,
   type THistoryCursor,
   type THistoryMessage,
   type TListedConversation,
   type TOwnedConversation,
 } from "@bellaclaw/database";
 import type { TListSnapshot, TOption } from "@bellaclaw/shared";
-import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
-import type { TChatMessage, TResearchRunView } from "./api-types";
+import type { TResearchRunView } from "./api-types";
 import type { TFact } from "./fact-graph";
 
 export type TChatReader = {
-  // the conversation's user and assistant messages with an id below `before`, newest first
-  listMessages(
-    conversationKey: string,
-    before: TOption<number>,
-    limit: number,
-  ): Promise<TChatMessage[]>;
   // the owner's live facts
   listFacts(ownerKey: string): Promise<TFact[]>;
   // the conversation's revisions when it belongs to the account, by the rule the assistant
@@ -54,45 +47,6 @@ export function createChatReader(url: string, authToken: string): TChatReader {
   const db = drizzle({ connection: { url, authToken } });
 
   return {
-    async listMessages(conversationKey, before, limit) {
-      const conditions = [
-        eq(memoriesTable.chatId, conversationKey),
-        eq(memoriesTable.kind, "message"),
-        inArray(memoriesTable.author, ["user", "assistant"]),
-      ];
-
-      if (before !== undefined) {
-        conditions.push(lt(memoriesTable.id, before));
-      }
-
-      const rows = await db
-        .select({
-          id: memoriesTable.id,
-          author: memoriesTable.author,
-          message: memoriesTable.message,
-          createdAt: memoriesTable.createdAt,
-        })
-        .from(memoriesTable)
-        .where(and(...conditions))
-        .orderBy(desc(memoriesTable.id))
-        .limit(limit);
-      const messages: TChatMessage[] = [];
-
-      for (const row of rows) {
-        // the query selects only these authors; the check narrows the column's type
-        if (row.author === "user" || row.author === "assistant") {
-          messages.push({
-            id: row.id,
-            author: row.author,
-            text: row.message,
-            createdAt: row.createdAt.getTime(),
-          });
-        }
-      }
-
-      return messages;
-    },
-
     findConversation: (conversationKey, account) =>
       findOwnedConversation(db, conversationKey, account),
 
