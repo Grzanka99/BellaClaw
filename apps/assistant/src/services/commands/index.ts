@@ -5,10 +5,10 @@ import type { TEvent } from "../events/catalog";
 import type { TChatAddress } from "../identity";
 import { MessagingAdapter } from "../messaging";
 import { aiAuthCommand } from "./ai-auth";
+import { appCommand } from "./app";
 import { calendarAddReadCommand, calendarAddWriteCommand } from "./calendar-add";
 import { connectorCommand } from "./connector";
 import { connectorAuthCommand } from "./connector-auth";
-import { appCommand, dashboardCommand } from "./dashboard";
 import { linkCommand } from "./link";
 import { mcpPromptCommand, mcpPromptsCommand } from "./mcp-prompts";
 import { stopCommand } from "./stop";
@@ -25,7 +25,6 @@ const REGISTERED_COMMANDS: TCommand[] = [
   aiAuthCommand,
   stopCommand,
   updateCommand,
-  dashboardCommand,
   appCommand,
   linkCommand,
 ];

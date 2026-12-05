@@ -94,3 +94,21 @@ test("a list change only the list's owner may make passes the assistant's 403 on
     await server.stop(true);
   }
 });
+
+test("a VAPID key lookup the assistant does not answer gives up after a few seconds, without the key", async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Promise<Response>(() => {}),
+  });
+
+  try {
+    const api = createInternalApi(`http://127.0.0.1:${server.port}`, "secret");
+    const started = Date.now();
+
+    expect(await api.getVapidPublicKey()).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(4_000);
+  } finally {
+    await server.stop(true);
+  }
+});

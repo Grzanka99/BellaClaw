@@ -127,19 +127,27 @@ export const appMediaTable = sqliteTable(
 );
 
 // the app's devices, one per app session, by the id the edge made for the session; accountId: the
-// session's account. fcmToken: its FCM registration token; publicKey and authSecret: its RFC 8291
-// key material, the P-256 public key and the auth secret, base64url
+// session's account. Its kind is which of the two is set: fcmToken, the Android app's FCM
+// registration token, or endpoint, a browser's Web Push endpoint. publicKey and authSecret: its
+// RFC 8291 key material, the P-256 public key and the auth secret, base64url
 export const appDevicesTable = sqliteTable(
   "app_devices",
   {
     id: text("id").primaryKey(),
     accountId: text("accountId").notNull(),
-    fcmToken: text("fcmToken").notNull(),
+    fcmToken: text("fcmToken"),
+    endpoint: text("endpoint"),
     publicKey: text("publicKey").notNull(),
     authSecret: text("authSecret").notNull(),
     registeredAt: integer("registeredAt", { mode: "timestamp_ms" }).notNull(),
   },
-  (table) => [index("app_devices_account_idx").on(table.accountId)],
+  (table) => [
+    index("app_devices_account_idx").on(table.accountId),
+    check(
+      "app_devices_kind_check",
+      sql`(${table.fcmToken} is null) <> (${table.endpoint} is null)`,
+    ),
+  ],
 );
 
 // named to-do lists, such as a shopping list; ownerKey: an account's or an unlinked address's owner key;

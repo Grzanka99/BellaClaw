@@ -17,7 +17,6 @@ import type {
   THistoryResponse,
   TListsResponse,
   TMediaUploadedResponse,
-  TMessagesResponse,
   TResearchResponse,
 } from "./api-types";
 import { buildFactGraph } from "./fact-graph";
@@ -46,7 +45,7 @@ export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
 ) {
-  const requireSession = createRequireSession(store);
+  const requireSession = createRequireSession(store, internalApi);
 
   // The conversation's revisions when the signed-in account owns it, by the keys the assistant
   // names for the account; else the answer, 404 for a conversation of another account or one that
@@ -72,34 +71,6 @@ export function registerConversationRoutes(
 
   // NOTE: every account route reaches only the signed-in account's data, by the keys the
   // assistant names for its public id
-  app.get("/api/messages", requireSession, async (c) => {
-    const before = SMessageId.optional().safeParse(c.req.query("before"));
-
-    if (!before.success) {
-      return c.json<TApiError>({ error: "Invalid before" }, 400);
-    }
-
-    const account = await internalApi.getAccount(c.var.account.publicId);
-
-    if ("error" in account) {
-      return apiFailed(c, account);
-    }
-
-    // one row more than a page tells whether another page follows
-    const messages = await reader.listMessages(
-      account.data.conversationKey,
-      before.data,
-      MESSAGES_PAGE_SIZE + 1,
-    );
-    const response: TMessagesResponse = { messages: messages.slice(0, MESSAGES_PAGE_SIZE) };
-
-    if (messages.length > MESSAGES_PAGE_SIZE) {
-      response.nextBefore = response.messages.at(-1)?.id;
-    }
-
-    return c.json(response);
-  });
-
   app.delete("/api/messages/:messageId", requireSession, async (c) => {
     const messageId = SMessageId.safeParse(c.req.param("messageId"));
 

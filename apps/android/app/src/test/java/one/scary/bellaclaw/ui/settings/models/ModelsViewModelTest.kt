@@ -162,7 +162,7 @@ class ModelsViewModelTest {
         viewModel.uiState.first { it.changeError != null }
         gateway.takeRequest("PUT", "/api/model")
 
-        // Meanwhile Main was changed in the dashboard; the reload shows it.
+        // Meanwhile Main was changed on another device; the reload shows it.
         gateway.route("GET", "/api/model", 200, modelAnswer(mainModel = "glm-5"))
 
         val reopened = ModelsViewModel(repository)
@@ -177,7 +177,7 @@ class ModelsViewModelTest {
         val viewModel = loadedModels()
         viewModel.openRole(ModelRole.MAIN)
         viewModel.uiState.first { it.editor != null }
-        // The provider was changed in the dashboard: its catalog has no Kimi.
+        // The provider was changed on another device: its catalog has no Kimi.
         val purposes = listOf("Utility", "Main", "Specialist", "SpecialistAccurate", "ScheduledTask").joinToString(",") {
             """{"purpose":"$it","model":"gpt-6","effort":"high","serviceTier":"default"}"""
         }

@@ -1,14 +1,14 @@
 import { mkdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { createLogger, MAX_IMAGE_BYTES, repositoryPath } from "@bellaclaw/shared";
 import { AccountStore } from "./account-store";
 import { createApp } from "./app";
 import { createChatReader } from "./chat-reader";
+import { buildPwa, createClientServer, PWA_PAGE } from "./clients";
 import { createInternalApi } from "./internal-api";
 import { importAccountChats } from "./link-import";
 import { createLiveStream } from "./live-stream";
 
-const PAGE_PATH = "/index.html";
 const LINK_IMPORT_WAIT_MS = 5_000;
 const STREAM_RETRY_MS = 2_000;
 // a little over two keep-alive intervals of the assistant's stream (25 s, in its internal API)
@@ -26,20 +26,6 @@ function requireEnv(name: string): string {
   }
 
   return value;
-}
-
-// The client's page and assets by URL path, bundled in memory. Asset names carry a content hash.
-async function buildClient(): Promise<Map<string, Blob>> {
-  const build = await Bun.build({
-    entrypoints: [join(import.meta.dir, "client", "index.html")],
-    minify: true,
-    splitting: true,
-    // absolute asset URLs, so the page works on any path
-    publicPath: "/",
-  });
-
-  // an output path is relative: ./index.html
-  return new Map(build.outputs.map((output) => [output.path.slice(1), output]));
 }
 
 const publicUrl = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL?.trim();
@@ -72,7 +58,7 @@ const reader = createChatReader(requireEnv("TURSO_CONNECTION_URL"), requireEnv("
 
 mkdirSync(dirname(databasePath), { recursive: true });
 
-let client = await buildClient();
+const servePwa = await createClientServer(buildPwa, PWA_PAGE);
 const store = new AccountStore(databasePath);
 const internalApi = createInternalApi(internalApiUrl.replace(/\/+$/, ""), secret);
 const liveStream = createLiveStream(internalApi, STREAM_RETRY_MS, STREAM_SILENCE_MS, STREAM_ACK_MS);
@@ -83,23 +69,7 @@ const app = createApp({
   reader,
   internalApi,
   liveStream,
-  serveClient: async (request) => {
-    const path = new URL(request.url).pathname;
-    const asset = client.get(path);
-
-    if (asset !== undefined && path !== PAGE_PATH) {
-      return new Response(asset, {
-        headers: { "Cache-Control": "public, max-age=31536000, immutable" },
-      });
-    }
-
-    // `bun run dev` bundles again for every page load, so a refresh shows client edits
-    if (Bun.env.NODE_ENV === "development") {
-      client = await buildClient();
-    }
-
-    return new Response(client.get(PAGE_PATH), { headers: { "Cache-Control": "no-cache" } });
-  },
+  servePwa,
 });
 
 const server = Bun.serve({

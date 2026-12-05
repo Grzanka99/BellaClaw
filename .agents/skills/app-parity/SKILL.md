@@ -1,0 +1,64 @@
+---
+name: app-parity
+description: The Android app and the PWA are twins. Use before changing a screen, repository, model type, string or colour in apps/android or apps/gateway/src/pwa, or a route or stream event of the gateway's app API.
+---
+
+# app-parity
+
+`apps/android/app/src/main/java/one/scary/bellaclaw` and `apps/gateway/src/pwa` are **twins**: one
+design, one API (`docs/gateway.md`), the same layout (`model`, `data`, `ui/<feature>`). A change to
+one lands in its twin in the same pull request.
+
+## Steps
+
+1. **Find the twin**: the file of the same name, other extension (`ui/chat/ListPill.kt` ↔
+   `ui/chat/ListPill.tsx`); where names differ, the file with the same role in the same folder. A
+   screen's `XViewModel.kt` with its `XUiState.kt` ↔ `XState.ts` (pure, tested); `XRoute.kt` with
+   `XScreen.kt` ↔ `XScreen.tsx`. Done when you hold both paths.
+2. **Logic, test first, in both.** Add the case to both suites under the same name: the Android
+   test class name is the PWA's `describe` name. Run `./gradlew testDebugUnitTest` in
+   `apps/android` and `bun test --cwd apps/gateway src/pwa`. Done when both pass.
+3. **Strings and colours.** Edit only Android's `res/values/strings.xml` or `ui/theme/Color.kt`,
+   then `bun run pwa:tokens`. Wording only the browser needs goes in `pwa/webStrings.ts`. Done when
+   the diff holds the regenerated `strings.ts`, `ui/theme/tokens.css` or `manifest.webmanifest`.
+4. **API change.** `docs/gateway.md` first, then each client's API layer: `data/remote/*Bodies.kt`
+   and `ApiClient.kt` ↔ `pwa/data/remote/*Bodies.ts` and `ApiClient.ts`.
+5. **Look at both at 412 px wide, light and dark**: Android on the AVD `T3_Pixel_9_API_36`, the PWA
+   in headless Chromium at 412×915. Done when they differ only by a Differences row.
+6. **Behaviour for one twin only**: add its Differences row, with the reason. A new `ui/` folder or
+   Android test class needs its twin, or `pwa/parity.test.ts` fails; a test class that stays
+   Android-only goes into that test's list, with its reason.
+
+Finished when every changed file's twin is changed too, already behaves as intended, or the
+behaviour has its row. New UI on
+either twin starts from the user's design.
+
+## Differences
+
+Behaviour that differs between the twins. Android test classes without a twin are listed in
+`pwa/parity.test.ts`.
+
+| Android | PWA | Why |
+| --- | --- | --- |
+| Server address field on sign-in; a login code names its server | None; a code naming another server is refused | The server is the page's origin |
+| Bearer token in `SessionStore`, no idle expiry | HttpOnly cookie, ends 90 days after the last request | Script never holds the session |
+| On disk: drafts, image cache, model per chat, last model, last seen row, swiped finished lists, personality draft | Memory only; gone on reload. Nothing is unread right after a load; swiped lists come back | Nothing about chats is stored in the browser |
+| Theme and the research run whose Done pill was dismissed kept across sign-out | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id); sign-out or a session the server ends clears it, theme back to System | Sign-out clears site data |
+| A session that ends shows sign-in | The page reloads, unless a login link waits: then it stays on the link's signed-out step | Leaves nothing of the session in memory |
+| Session read from disk at start | The network error as a snackbar while the server is unreachable and the session unknown | Only the server knows the session |
+| Dictation, mic button | None | The browser's speech API sends audio to Google or Apple |
+| Dynamic color | None | Reads the Android wallpaper |
+| The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
+| Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
+| Removed chat rows and list rows fade out | Removed at once | Not built |
+| A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
+| Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
+| FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |
+| Drops the push for the chat on screen | Shows every push; the page closes its open chat's notifications | A browser may revoke a subscription whose push shows nothing |
+| Plain chat's notification has the chat's title and fetches the full text | Titled "Chats", the payload's text | The worker shows from the payload alone |
+| Asks the notification permission once, at start; Settings row opens Android's notification settings | Ask card under a chat's bar after a reply arrived; Settings row turns notifications on and off; on iPhone outside the Home Screen both open the Add to Home Screen steps | The browser prompts only on a tap |
+| None | Install card, Add to Home Screen sheet, new-version snackbar | Browser-only needs |
+| None | The `!app` link page also offers "Open in app" and the code to paste; on iPhone only the code | The PWA is that page |
+| Deleting the last list closes the screen at once | Waits for the answer, then closes | A refused delete shows why |
+| A row just added takes actions under a placeholder id, which the server refuses | No tick, edit, delete or move until the server gave it an id | Changes name items by server id |
+| A confidential reply can be a chat's Home preview while the chat has no stored row | Never | Android bug: fix it there |

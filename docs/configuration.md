@@ -129,7 +129,7 @@ See [Behavior Logs](behavior-logs.md).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `BELLACLAW_GATEWAY_PUBLIC_URL` | — | Public HTTPS origin of the gateway. Builds the `!dashboard` and `!app` links and is checked against the browser's `Origin`. |
+| `BELLACLAW_GATEWAY_PUBLIC_URL` | — | Public HTTPS origin of the gateway. Builds the `!app` links and is checked against the browser's `Origin`. |
 | `BELLACLAW_GATEWAY_SECRET` | — | Shared secret. Signs link tokens and authenticates the gateway to the assistant's internal listener. |
 | `BELLACLAW_GATEWAY_HOSTNAME` | `127.0.0.1` | Gateway bind address. Compose sets `0.0.0.0` inside the container. |
 | `BELLACLAW_GATEWAY_PORT` | `8988` | Gateway listen port. |
@@ -151,8 +151,14 @@ See [Gateway](gateway.md).
 | --- | --- | --- |
 | `BELLACLAW_FCM_CREDENTIALS_PATH` | — | Firebase service-account JSON key for FCM. Blank, or no file at the path, turns push off. |
 | `BELLACLAW_FCM_URL` | `https://fcm.googleapis.com` | Where the assistant sends FCM messages. Change it only for a test endpoint. |
+| `BELLACLAW_VAPID_KEY_PATH` | `.secrets/vapid-key.json` in the repository | The assistant's VAPID key pair for Web Push, created there on the first boot with a gateway public URL. |
 
 Only the assistant reads them. Compose sets the path to
 `/app/.secrets/fcm-service-account.json`, so the key goes to `.secrets/fcm-service-account.json`;
-the gateway and log-viewer containers get neither the variable nor the `.secrets` mount. The
-assistant logs at boot whether push is on. See [Gateway](gateway.md#the-app).
+the gateway and log-viewer containers get none of these variables and no `.secrets` mount.
+
+FCM push reaches the Android app and needs the FCM credential. Web Push reaches browsers and needs
+`BELLACLAW_GATEWAY_PUBLIC_URL`, which names the sender in each message's VAPID JWT. Keep the VAPID key file: a
+new key ends every browser's subscription until the PWA next starts and subscribes again. The
+gateway hands the public key to the PWA in its account answers. The assistant logs at boot whether each is on. See
+[Gateway](gateway.md#the-app).

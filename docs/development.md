@@ -30,6 +30,37 @@ bunx turbo run dev --filter=@bellaclaw/assistant
 bunx turbo run dev --filter=@bellaclaw/log-viewer
 ```
 
+## PWA
+
+The gateway serves the PWA at `/`. Run the gateway with
+`bun run dev` (or alone: `bunx turbo run dev --filter=@bellaclaw/gateway`) and open
+`http://localhost:8988/` (`BELLACLAW_GATEWAY_PORT`). Its session cookie is `__Host-` and
+`Secure`, which browsers accept on `http://localhost` only, so use that name, not `127.0.0.1` or
+a LAN address. Chrome 133 (an emulator's) still refuses it there with "InvalidPrefix"; newer
+Chrome accepts it. Set `BELLACLAW_GATEWAY_PUBLIC_URL` to the same origin, or writes answer 403.
+
+To open it on an Android emulator or a phone on USB, forward the port and open
+`http://localhost:8988/` in Chrome there:
+
+```bash
+adb reverse tcp:8988 tcp:8988
+```
+
+`bun run dev` bundles the PWA again on every page load and every request for `/sw.js`, but the
+service worker serves the page it cached: after an edit, reload, then tap Reload on "A new version
+is ready". DevTools'
+Application tab can also bypass the worker.
+
+The PWA's wording and colours come from the Android app. After changing `strings.xml` or
+`Color.kt`, write the PWA's copies again:
+
+```bash
+bun run pwa:tokens
+```
+
+It writes `apps/gateway/src/pwa/strings.ts`, `ui/theme/tokens.css` and `manifest.webmanifest`. A
+gateway test fails while they are stale.
+
 ## Signal Simulator
 
 Hold real conversations with the assistant from the shell, with no Signal account:

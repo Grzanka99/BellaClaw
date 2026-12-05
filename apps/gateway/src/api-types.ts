@@ -36,15 +36,14 @@ export type {
   TGatewayServiceTier,
 } from "@bellaclaw/shared";
 
-// body of every answer outside 2xx. code otherAccount: the session belongs to another account than
-// the one the request's account header names; research-not-running: a research cancel found no
-// running run
-export type TApiError = { error: string; code?: "otherAccount" | "research-not-running" };
+// body of every answer outside 2xx. code research-not-running: a research cancel found no running
+// run
+export type TApiError = { error: string; code?: "research-not-running" };
 
 // POST /api/link/check body
 export type TLinkRequest = { token: string };
 
-// POST /api/link body; the account header names the signed-in account the confirmation shows
+// POST /api/link body
 export type TLinkConfirmRequest = { token: string };
 
 // POST /api/link/check answer. chatKey: the link's address. username: present when the address is
@@ -71,8 +70,9 @@ export type TLoginRequest = { username: string; password: string; token?: string
 export type TLinkedChat = { chatKey: string; state: TGatewayLinkState; linkedAt: number };
 
 // GET /api/me answer, and the answer of register, login, link login and link. chats: oldest link
-// first
-export type TMeResponse = { username: string; chats: TLinkedChat[] };
+// first. vapidPublicKey: to the PWA only, the assistant's VAPID public key for a push subscription,
+// an uncompressed P-256 point, base64url; absent while the assistant has Web Push off
+export type TMeResponse = { username: string; chats: TLinkedChat[]; vapidPublicKey?: string };
 
 // the answer of register, login and link login to the app (a request with a bearer token or the
 // client header "app"): the account and the bearer token of its new session
@@ -83,18 +83,6 @@ export type TLogoutResponse = { ok: true };
 
 // PUT and DELETE /api/device answer
 export type TDeviceResponse = { ok: true };
-
-// createdAt: epoch ms
-export type TChatMessage = {
-  id: number;
-  author: "user" | "assistant";
-  text: string;
-  createdAt: number;
-};
-
-// GET /api/messages answer: the account's Bella conversation, newest first. nextBefore is the `before` of the next
-// page, absent on the last one
-export type TMessagesResponse = { messages: TChatMessage[]; nextBefore?: number };
 
 // DELETE /api/messages/:messageId answer
 export type TMessageDeletedResponse = TGatewayMessageDeleted;
