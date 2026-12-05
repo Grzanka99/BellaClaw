@@ -22,34 +22,12 @@
   background: var(--surface);
 }
 
-/* BellaClaw's bar is frosted glass: Haze's thin material, drawn by a layer under the bar's content */
+/* BellaClaw's bar is frosted glass: Haze's thin material */
 .chat-header-glass {
-  position: relative;
-  overflow: hidden;
   padding-top: env(safe-area-inset-top);
-}
-
-.chat-header-glass::before {
-  content: "";
-  position: absolute;
-  inset: 0;
   background: color-mix(in srgb, var(--surface) 60%, transparent);
   -webkit-backdrop-filter: blur(24px);
   backdrop-filter: blur(24px);
-}
-
-/* above the glass, which is positioned too */
-.chat-header-glass > .top-bar {
-  position: relative;
-}
-
-/* iPhone: WebKit blurs what lies outside the filtered box as transparent, which darkens the blur's
-   edges, so the glass reaches three blur radii past the bar's sides and bottom and is clipped back.
-   Chrome mirrors the edges instead, where reaching past them blurs the content below into the bar */
-@supports (-webkit-touch-callout: none) {
-  .chat-header-glass::before {
-    inset: 0 -72px -72px;
-  }
 }
 
 .bellaclaw-top-bar .bellaclaw-avatar {
