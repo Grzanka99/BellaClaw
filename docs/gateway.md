@@ -381,11 +381,12 @@ again on every page load.
 The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
 
 - precaches the build's files and the page at `/`, in a cache named after the build;
-- answers the PWA's page loads with the cached page, and every other same-origin request outside
-  `/api` from the app's caches, this build's before the others, falling back to the network when
-  the cache was cleared;
-- keeps the previous build's cache when it activates, so a page loaded from the old build during
-  the switch still gets its files;
+- answers the PWA's page loads with its build's cached page, and every other same-origin request
+  outside `/api` from the app's caches, this build's before the others, falling back to the network
+  when the cache was cleared;
+- deletes no cache when it activates or an install fails: a page loaded from the old build during
+  the switch still gets its files. It deletes the app's other caches when it answers a page load
+  from its own cache and no newer worker is installing or waiting;
 - leaves `/api` and other origins to the network, uncached;
 - shows a notification for every push (a browser may stop a worker's push subscription when one
   shows none). The payload is checked against `SAppPush`: the title is BellaClaw for the Bella

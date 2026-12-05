@@ -1,6 +1,6 @@
 // The PWA's service worker, served at the fixed /sw.js. It precaches the build's own files, serves
-// the app shell for the PWA's page loads and the app's files from its caches; /api and other origins
-// go to the network untouched. It shows each push as its chat's notification, opens the chat on a tap, and
+// the app shell for the PWA's page loads and the app's files from its caches, and deletes older
+// builds' caches once its own page loads; /api and other origins go to the network untouched. It shows each push as its chat's notification, opens the chat on a tap, and
 // registers a subscription the browser replaced.
 import type { TOption } from "@bellaclaw/shared";
 import { chatIdOf, chatPath, notificationOf } from "./data/push/PushNotifications";
@@ -65,42 +65,18 @@ const SHELL = "/";
 // the gateway's paths that are not the PWA's
 const NOT_PWA = /^\/api(\/|$)/;
 
-// an install that fails deletes its cache, so activate never keeps a half-filled one as the previous
-// build's
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(PRECACHE))
-      .catch(async (error) => {
-        await caches.delete(CACHE);
-        throw error;
-      }),
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
 });
 
-// Older builds' caches go, except the previous build's: at a cold start the old worker may answer
-// the page from its cache and this one activate while that page still loads, as no page is its
-// client yet, so the old page's files must stay. Open pages come under this worker, so they work
-// offline from now on. caches.keys() lists caches in the order they were made
+// open pages come under this worker, so they work offline from now on. It deletes no cache: a page
+// of the previous build may still be loading and ask for its files
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    (async () => {
-      const older = (await caches.keys()).filter(
-        (name) => name.startsWith(CACHE_PREFIX) && name !== CACHE,
-      );
-
-      for (const name of older.slice(0, -1)) {
-        await caches.delete(name);
-      }
-
-      await self.clients.claim();
-    })(),
-  );
+  event.waitUntil(self.clients.claim());
 });
 
-// a precached answer, this build's first; a hashed file of the previous build, which a page loaded
-// from its cache asks for; or the network's when the cache was cleared (sign-out clears it)
+// a precached answer, this build's first; a file of the previous build, which a page loaded from its
+// cache asks for; or the network's when the cache was cleared (sign-out clears it)
 async function fromCache(request: Request, path: string): Promise<Response> {
   const cached = (await caches.match(path, { cacheName: CACHE })) ?? (await caches.match(path));
 
@@ -111,6 +87,20 @@ async function fromCache(request: Request, path: string): Promise<Response> {
   return fetch(request);
 }
 
+// the app's other caches, once this build's page is loading and no newer worker is installing or
+// waiting with its own cache
+async function prune() {
+  if (self.registration.installing !== null || self.registration.waiting !== null) {
+    return;
+  }
+
+  for (const name of await caches.keys()) {
+    if (name.startsWith(CACHE_PREFIX) && name !== CACHE) {
+      await caches.delete(name);
+    }
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
@@ -119,10 +109,19 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // not only this build's files: a page of the previous build, which came under this worker as it
-  // activated, asks for its own
+  // A page load gets this build's page, which no longer needs an older build's files, or the
+  // network's. Other files come from any of the app's caches: a page of the previous build, which
+  // came under this worker as it activated, asks for its own
   if (request.mode === "navigate") {
-    event.respondWith(fromCache(request, SHELL));
+    const page = caches.match(SHELL, { cacheName: CACHE });
+    event.respondWith(page.then((cached) => cached ?? fetch(request)));
+    event.waitUntil(
+      page.then(async (cached) => {
+        if (cached !== undefined) {
+          await prune();
+        }
+      }),
+    );
   } else {
     event.respondWith(fromCache(request, url.pathname));
   }
