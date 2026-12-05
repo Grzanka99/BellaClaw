@@ -49,6 +49,16 @@ input {
   color: inherit;
 }
 
+/* a long press on a control or an icon only presses it: iPhone would select its text and show its
+   callout. Safari reads only the prefixed user-select */
+button,
+input[type="checkbox"],
+.icon {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 h1,
 h2,
 p,

@@ -151,11 +151,6 @@
   color: var(--on-surface-variant);
   touch-action: none;
   cursor: grab;
-  /* a long press only drags: iPhone selects the icon's text and shows its callout otherwise, and
-     Safari reads only the prefixed user-select */
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
 }
 
 .list-row-slot.dragged .list-row-handle {
