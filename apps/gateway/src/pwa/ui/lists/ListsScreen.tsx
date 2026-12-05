@@ -18,8 +18,7 @@ import { ReorderState } from "./Reorder";
 const PLACEMENT_MS = 250;
 
 // One list on its own screen: its progress, a chip per list when there are more, its items and a
-// row to add one. It fits the visual viewport, so the keyboard leaves the top bar in place. The menu
-// and its dialogs are a history entry, so Back closes them first. onGone:
+// row to add one. The menu and its dialogs are a history entry, so Back closes them first. onGone:
 // no list is left to show, and the screen closes
 export function ListsScreen({
   state,

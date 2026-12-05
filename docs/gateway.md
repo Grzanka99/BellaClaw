@@ -356,6 +356,7 @@ again on every page load.
 | --- | --- |
 | `/api/…` | The API |
 | Anything else, `/app` included | The PWA: its page, or one of its files |
+| A missing path whose last segment has a file extension | 404 |
 
 - Bundled assets carry a content hash in their names and are cached for good
   (`Cache-Control: public, max-age=31536000, immutable`).
@@ -380,9 +381,12 @@ again on every page load.
 The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
 
 - precaches the build's files and the page at `/`, in a cache named after the build;
-- answers the PWA's page loads with the cached page, and the build's files from the cache, falling
-  back to the network when the cache was cleared;
-- leaves everything else to the network, uncached: `/api` included;
+- answers the PWA's page loads with the cached page, and every other same-origin request outside
+  `/api` from the app's caches, this build's before the others, falling back to the network when
+  the cache was cleared;
+- keeps the previous build's cache when it activates, so a page loaded from the old build during
+  the switch still gets its files;
+- leaves `/api` and other origins to the network, uncached;
 - shows a notification for every push (a browser may stop a worker's push subscription when one
   shows none). The payload is checked against `SAppPush`: the title is BellaClaw for the Bella
   conversation and Chats for a plain chat, the body is the text without Markdown marks, and the
@@ -419,9 +423,8 @@ worker shows every push, which Safari requires.
   browser never asked. Turn on prompts, subscribes with the VAPID key and registers the
   subscription. Not now hides the ask for good.
 - A turn-on that fails leaves notifications Off and shows why, under the Settings row and in the
-  ask, which then stays. The text names the step that failed (asking for permission, finding the
-  service worker, subscribing, registering with the server) and gives the browser's own error, or
-  the server's. Turn-on looks the service worker up without waiting for one to activate, and a
+  ask, which then stays. The text names the step that failed (finding the service worker,
+  subscribing, registering with the server) and gives the browser's own error, or the server's. Turn-on looks the service worker up without waiting for one to activate, and a
   subscribe the browser has not answered in 15 s fails as subscribing. A subscription that arrives
   later is registered at the next session start, which registers whatever subscription it finds.
   A tap tries again.
