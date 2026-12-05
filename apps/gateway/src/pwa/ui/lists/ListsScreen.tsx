@@ -8,6 +8,7 @@ import { IconButton, TextButton } from "../components/Buttons";
 import { OutlinedTextField } from "../components/OutlinedTextField";
 import { formatEndTime } from "../components/TimeFormat";
 import { BackTopBar } from "../components/TopBar";
+import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { AddRow, ItemRow, type TListsEvents } from "./ListRows";
 import { EListDialog, type ListsState, type TListsUiState } from "./ListsState";
@@ -17,7 +18,8 @@ import { ReorderState } from "./Reorder";
 const PLACEMENT_MS = 250;
 
 // One list on its own screen: its progress, a chip per list when there are more, its items and a
-// row to add one. The menu and its dialogs are a history entry, so Back closes them first. onGone:
+// row to add one. It fits the visual viewport, so the keyboard leaves the top bar in place. The menu
+// and its dialogs are a history entry, so Back closes them first. onGone:
 // no list is left to show, and the screen closes
 export function ListsScreen({
   state,
@@ -32,6 +34,7 @@ export function ListsScreen({
   const [reorder] = useState(() => new ReorderState((itemId, index) => state.move(itemId, index)));
   const dragging = useStateValue(reorder.state);
   const [isMenuOpen, setMenuOpen] = useState(false);
+  const screen = useRef<HTMLDivElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   // each row's top at the last draw, by item id, so a row that moved slides to its place
   const [placed] = useState<{ tops: Map<string, number> }>(() => ({ tops: new Map() }));
@@ -42,6 +45,7 @@ export function ListsScreen({
   }));
   const hasOverlay = isMenuOpen || ui.dialog !== undefined;
   const list = ui.list;
+  useFitViewport(screen);
 
   useEffect(() => {
     if (!hasOverlay) {
@@ -199,7 +203,7 @@ export function ListsScreen({
   }
 
   return (
-    <div class="screen lists-screen">
+    <div ref={screen} class="screen lists-screen fits-viewport">
       <BackTopBar title={list?.name ?? ""} onBack={onBack} actions={actions} />
       {content}
       {isMenuOpen && (

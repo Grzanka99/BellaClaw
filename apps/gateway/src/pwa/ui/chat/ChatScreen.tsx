@@ -4,6 +4,7 @@ import type { Child } from "hono/jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { useBackCloses } from "../components/useBackCloses";
+import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
 import type { ChatState } from "./ChatState";
@@ -76,28 +77,7 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
     };
   }, []);
 
-  // the screen fits the visual viewport: the keyboard's height comes off the bottom
-  useLayoutEffect(() => {
-    const element = screen.current;
-    const viewport = window.visualViewport;
-
-    if (element === null || viewport === null) {
-      return;
-    }
-
-    const fit = () => {
-      element.style.setProperty("--viewport-height", `${viewport.height}px`);
-      element.style.setProperty("--viewport-top", `${viewport.offsetTop}px`);
-    };
-    fit();
-    viewport.addEventListener("resize", fit);
-    viewport.addEventListener("scroll", fit);
-
-    return () => {
-      viewport.removeEventListener("resize", fit);
-      viewport.removeEventListener("scroll", fit);
-    };
-  }, []);
+  useFitViewport(screen);
 
   useBackCloses(ui.picker !== undefined, () => state.dismissModelPicker());
   useBackCloses(askUi.isSheetShown, () => ask.closeSheet());
@@ -173,7 +153,7 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
   }
 
   return (
-    <div ref={screen} class="screen chat-screen">
+    <div ref={screen} class="screen chat-screen fits-viewport">
       {bars}
       <MessageList
         rows={ui.rows}

@@ -1,11 +1,13 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
+import { useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { loginLinkProblemText } from "../components/AccountErrors";
 import { OutlinedButton, SubmitButton, TextButton } from "../components/Buttons";
 import { Divider } from "../components/ListItem";
 import { OutlinedTextField } from "../components/OutlinedTextField";
 import { TopBar } from "../components/TopBar";
+import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { Form, RequestErrorText, SecretField, SignInColumn, UsernameField } from "./AccountFields";
 import type { SignInState } from "./SignInState";
@@ -19,6 +21,8 @@ export function SignInScreen({
   onCreateAccount: () => void;
 }) {
   const ui = useStateValue(state.uiState);
+  const screen = useRef<HTMLDivElement>(null);
+  useFitViewport(screen);
   let codeProblem: TOption<string>;
 
   if (ui.codeProblem !== undefined) {
@@ -26,7 +30,7 @@ export function SignInScreen({
   }
 
   return (
-    <div class="screen">
+    <div ref={screen} class="screen fits-viewport">
       <TopBar title={strings.sign_in_title} />
       <SignInColumn>
         <p class="body-large">{strings.sign_in_intro}</p>

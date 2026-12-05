@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx/dom */
-import { useEffect } from "hono/jsx/dom";
+import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../../strings";
 import { accountErrorText } from "../../components/AccountErrors";
 import { Spinner, TextButton } from "../../components/Buttons";
@@ -7,6 +7,7 @@ import { Divider, SectionHeader } from "../../components/ListItem";
 import { LoadFailedContent, LoadingContent } from "../../components/LoadState";
 import { OutlinedTextField } from "../../components/OutlinedTextField";
 import { BackTopBar } from "../../components/TopBar";
+import { useFitViewport } from "../../components/useFitViewport";
 import { useStateValue } from "../../components/useStateValue";
 import type { PersonalityState, TPersonalityUiState } from "./PersonalityState";
 
@@ -18,6 +19,8 @@ export function PersonalityScreen({
   onBack: () => void;
 }) {
   const ui = useStateValue(state.uiState);
+  const screen = useRef<HTMLDivElement>(null);
+  useFitViewport(screen);
 
   // goes back once the edits are stored, and acknowledges it in the same step
   useEffect(() => {
@@ -48,7 +51,7 @@ export function PersonalityScreen({
   }
 
   return (
-    <div class="screen">
+    <div ref={screen} class="screen fits-viewport">
       <BackTopBar title={strings.personality_title} onBack={onBack} actions={action} />
       {content}
     </div>

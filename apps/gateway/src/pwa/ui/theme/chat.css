@@ -2,14 +2,10 @@
    list pill and the image viewer. Sizes are the reference screenshots' dp. */
 
 /* ---------- Screen and bars: the conversation scrolls under them ---------- */
-/* the bars cover the status bar themselves. The screen fits the visual viewport, which the keyboard
-   shrinks on iPhone without moving the layout; a relative offset, not a transform, keeps fixed
-   layers (a dropdown's dismissal) on the page */
+/* the bars cover the status bar themselves */
 .screen.chat-screen {
   --chat-header-height: 64px;
   --chat-composer-height: 80px;
-  top: var(--viewport-top, 0px);
-  height: var(--viewport-height, 100%);
   padding-top: 0;
 }
 
