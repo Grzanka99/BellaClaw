@@ -123,16 +123,8 @@ export class PushRepository {
     this.#isBusy = true;
 
     try {
-      let permission: NotificationPermission;
-
       // NOTE: first, while the tap is still being handled: Safari prompts only then
-      try {
-        permission = await this.#subscriptions.requestPermission();
-      } catch (error) {
-        this.registrationError.value = { step: EPushStep.Permission, message: String(error) };
-        return;
-      }
-
+      const permission = await this.#subscriptions.requestPermission();
       this.permission.value = permission;
 
       if (permission !== "granted") {

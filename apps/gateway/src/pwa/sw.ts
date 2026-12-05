@@ -1,6 +1,6 @@
-// The PWA's service worker, served at the fixed /sw.js. It precaches the build's own files and serves
-// the app shell for the PWA's page loads. Everything else goes to the network untouched: the API is
-// never cached. It shows each push as its chat's notification, opens the chat on a tap, and
+// The PWA's service worker, served at the fixed /sw.js. It precaches the build's own files, serves
+// the app shell for the PWA's page loads and the app's files from its caches; /api and other origins
+// go to the network untouched. It shows each push as its chat's notification, opens the chat on a tap, and
 // registers a subscription the browser replaced.
 import type { TOption } from "@bellaclaw/shared";
 import { chatIdOf, chatPath, notificationOf } from "./data/push/PushNotifications";
@@ -66,8 +66,18 @@ const SHELL = "/";
 // the gateway's paths that are not the PWA's
 const NOT_PWA = /^\/api(\/|$)/;
 
+// an install that fails deletes its cache, so activate never keeps a half-filled one as the previous
+// build's
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll([...PATHS])));
+  event.waitUntil(
+    caches
+      .open(CACHE)
+      .then((cache) => cache.addAll([...PATHS]))
+      .catch(async (error) => {
+        await caches.delete(CACHE);
+        throw error;
+      }),
+  );
 });
 
 // Older builds' caches go, except the previous build's: at a cold start the old worker may answer

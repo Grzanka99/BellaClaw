@@ -40,10 +40,9 @@ export enum EPushState {
   Unavailable = "unavailable",
 }
 
-// The step of turning notifications on: the browser's prompt, finding the page's service worker,
-// subscribing to the push service, and registering the subscription with the server
+// The step of turning notifications on: finding the page's service worker, subscribing to the push
+// service, and registering the subscription with the server
 export enum EPushStep {
-  Permission = "permission",
   ServiceWorker = "serviceWorker",
   Subscribe = "subscribe",
   Register = "register",

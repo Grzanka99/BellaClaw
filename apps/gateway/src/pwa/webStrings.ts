@@ -20,7 +20,6 @@ export const webStrings = {
   notifications_unavailable: "Not available here",
   notifications_failed: (step: string, reason: string) =>
     `Notifications could not be turned on while ${step}: ${reason}`,
-  notifications_step_permission: "asking for permission",
   notifications_step_service_worker: "finding the service worker",
   notifications_step_subscribe: "subscribing",
   notifications_step_register: "registering with the server",

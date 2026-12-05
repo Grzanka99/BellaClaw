@@ -13,7 +13,6 @@ export function accountErrorText(error: TAccountError): string {
 }
 
 const PUSH_STEPS: Record<EPushStep, string> = {
-  [EPushStep.Permission]: webStrings.notifications_step_permission,
   [EPushStep.ServiceWorker]: webStrings.notifications_step_service_worker,
   [EPushStep.Subscribe]: webStrings.notifications_step_subscribe,
   [EPushStep.Register]: webStrings.notifications_step_register,
