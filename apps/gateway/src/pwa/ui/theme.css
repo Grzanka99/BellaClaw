@@ -208,6 +208,12 @@ ol {
     calc(16px + env(safe-area-inset-left));
 }
 
+/* a column shorter than its controls scrolls: they keep their size, the form's included */
+.sign-in-column > *,
+.sign-in-column > .contents > * {
+  flex-shrink: 0;
+}
+
 .home-list {
   padding-top: 8px;
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
