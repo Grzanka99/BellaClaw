@@ -58,7 +58,6 @@ declare const PRECACHE_JSON: string;
 declare const BUILD_VERSION: string;
 
 const PRECACHE: string[] = JSON.parse(PRECACHE_JSON);
-const PATHS = new Set(PRECACHE);
 
 const CACHE_PREFIX = "bellaclaw-";
 const CACHE = `${CACHE_PREFIX}${BUILD_VERSION}`;
@@ -72,7 +71,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll([...PATHS]))
+      .then((cache) => cache.addAll(PRECACHE))
       .catch(async (error) => {
         await caches.delete(CACHE);
         throw error;
