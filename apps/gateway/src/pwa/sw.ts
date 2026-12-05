@@ -90,11 +90,13 @@ async function fromCache(request: Request, path: string): Promise<Response> {
 // the app's other caches, once this build's page is loading and no newer worker is installing or
 // waiting with its own cache
 async function prune() {
+  const names = await caches.keys();
+
   if (self.registration.installing !== null || self.registration.waiting !== null) {
     return;
   }
 
-  for (const name of await caches.keys()) {
+  for (const name of names) {
     if (name.startsWith(CACHE_PREFIX) && name !== CACHE) {
       await caches.delete(name);
     }
