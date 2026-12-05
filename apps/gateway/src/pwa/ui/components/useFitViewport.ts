@@ -9,9 +9,7 @@ const SETTLE_MS = 300;
 // layout: the keyboard's height comes off the bottom, and the top bar stays under the status bar.
 // The screen's CSS takes --viewport-height and --viewport-top. Once the viewport settles, a focused
 // field its scrolling content hides is scrolled up into view; the chat's composer sits outside that
-// content and is never scrolled. The page itself never scrolls: iPhone scrolls it to reveal a
-// focused field, animated while the viewport already reports where it ends, so the screen would
-// jump ahead and slide back; that scroll is undone at once
+// content and is never scrolled
 export function useFitViewport(screen: RefObject<HTMLElement>) {
   useLayoutEffect(() => {
     const element = screen.current;
@@ -48,21 +46,14 @@ export function useFitViewport(screen: RefObject<HTMLElement>) {
       clearTimeout(timer);
       timer = setTimeout(reveal, SETTLE_MS);
     };
-    const unscroll = () => {
-      if (window.scrollY !== 0) {
-        window.scrollTo(0, 0);
-      }
-    };
     fit();
     viewport.addEventListener("resize", fit);
     viewport.addEventListener("scroll", fit);
-    window.addEventListener("scroll", unscroll);
 
     return () => {
       clearTimeout(timer);
       viewport.removeEventListener("resize", fit);
       viewport.removeEventListener("scroll", fit);
-      window.removeEventListener("scroll", unscroll);
     };
   }, []);
 }
