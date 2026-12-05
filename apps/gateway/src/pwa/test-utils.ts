@@ -29,13 +29,15 @@ export { ORIGIN, PASSWORD };
 // The browser's Push API in memory. permissionState: the site's permission, undefined for a browser
 // without push; promptAnswer: what the prompt turns a "default" into; subscription: the current
 // one, each new one with the next endpoint on host; refusal: the browser's error when its push
-// service refuses to subscribe; closed: the chat ids whose notifications were closed, "*" for all
+// service refuses to subscribe; isStalled: subscribing never answers, as when the push service is
+// down; closed: the chat ids whose notifications were closed, "*" for all
 export class FakePushSubscriptions implements TPushSubscriptions {
   permissionState: TOption<NotificationPermission> = "default";
   promptAnswer: NotificationPermission = "granted";
   subscription: TOption<TPushSubscription>;
   host = "fcm.googleapis.com";
   refusal: TOption<string>;
+  isStalled = false;
   closed: string[] = [];
   #count = 0;
 
@@ -58,6 +60,10 @@ export class FakePushSubscriptions implements TPushSubscriptions {
   async subscribe(vapidPublicKey: string): Promise<TSubscribeResult> {
     if (this.refusal !== undefined) {
       return { kind: "failed", error: { step: EPushStep.Subscribe, message: this.refusal } };
+    }
+
+    if (this.isStalled) {
+      return new Promise<TSubscribeResult>(() => {});
     }
 
     this.#count += 1;

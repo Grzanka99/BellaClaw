@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, jest, test } from "bun:test";
 import { deviceKeys } from "../../../test-utils";
 import { BELLACLAW_CHAT_ID } from "../../model/Chat";
 import { EPushState, EPushStep } from "../../model/Push";
@@ -136,6 +136,34 @@ describe("PushRepositoryTest", () => {
     expect(ask.uiState.value.isShown).toBe(true);
     expect(ask.uiState.value.error).toEqual(app.push.registrationError.value);
     expect(pwa.gateway.assistant.devices.size).toBe(0);
+  });
+
+  test("a subscribe the browser never answers fails after 15 s, and a tap tries again", async () => {
+    const pwa = createPwaTest();
+    pwa.gateway.assistant.state.vapidPublicKey = VAPID_KEY;
+    const app = await pwa.startSignedIn();
+
+    jest.useFakeTimers();
+    pwa.push.isStalled = true;
+    const turnOn = app.push.turnOn();
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+
+    jest.advanceTimersByTime(15_000);
+    await turnOn;
+    jest.useRealTimers();
+    expect(app.push.state.value).toBe(EPushState.Off);
+    expect(app.push.registrationError.value).toEqual({
+      step: EPushStep.Subscribe,
+      message: "the browser did not answer",
+    });
+
+    pwa.push.isStalled = false;
+    await app.push.turnOn();
+    expect(app.push.state.value).toBe(EPushState.On);
+    expect(pwa.gateway.assistant.devices.size).toBe(1);
   });
 
   test("a chat whose screen shows loses its notification", async () => {

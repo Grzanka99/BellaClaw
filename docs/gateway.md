@@ -421,8 +421,10 @@ worker shows every push, which Safari requires.
 - A turn-on that fails leaves notifications Off and shows why, under the Settings row and in the
   ask, which then stays. The text names the step that failed (asking for permission, finding the
   service worker, subscribing, registering with the server) and gives the browser's own error, or
-  the server's. Turn-on looks the service worker up without waiting for one to activate. A tap
-  tries again.
+  the server's. Turn-on looks the service worker up without waiting for one to activate, and a
+  subscribe the browser has not answered in 15 s fails as subscribing. A subscription that arrives
+  later is registered at the next session start, which registers whatever subscription it finds.
+  A tap tries again.
 - Settings has a Notifications row: On or Off, which a tap turns the other way (Off unsubscribes
   and unregisters the device); Blocked in the browser's site settings; or Not available here,
   without push in the browser, without a VAPID key, or after the gateway refused the endpoint.

@@ -1,13 +1,16 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { TSession } from "../../model/Account";
 import { EPushState, EPushStep, type TPushError, type TPushSubscription } from "../../model/Push";
+import { webStrings } from "../../webStrings";
 import { failureOf } from "../AccountRepository";
 import { SOkBody } from "../remote/ApiBodies";
 import type { ApiClient } from "../remote/ApiClient";
 import { derived, MutableState, type TState } from "../State";
-import { deviceBody, type TPushSubscriptions } from "./PushSubscriptions";
+import { deviceBody, type TPushSubscriptions, type TSubscribeResult } from "./PushSubscriptions";
 
 const BAD_REQUEST = 400;
+// how long a subscribe may take: a browser whose push service is down never answers
+const SUBSCRIBE_TIMEOUT_MS = 15_000;
 
 export type TPushRepositoryOptions = {
   api: ApiClient;
@@ -185,9 +188,20 @@ export class PushRepository {
     await this.#register(subscription);
   }
 
-  // the browser's subscription; undefined, with why, when it failed
+  // the browser's subscription; undefined, with why, when it failed or gave no answer in time. A
+  // subscription that arrives late is registered by the next session start, which finds it
   async #subscribe(vapidPublicKey: string): Promise<TOption<TPushSubscription>> {
-    const result = await this.#subscriptions.subscribe(vapidPublicKey);
+    let timer: TOption<ReturnType<typeof setTimeout>>;
+    const timeout = new Promise<TSubscribeResult>((resolve) => {
+      timer = setTimeout(() => {
+        resolve({
+          kind: "failed",
+          error: { step: EPushStep.Subscribe, message: webStrings.notifications_no_answer },
+        });
+      }, SUBSCRIBE_TIMEOUT_MS);
+    });
+    const result = await Promise.race([this.#subscriptions.subscribe(vapidPublicKey), timeout]);
+    clearTimeout(timer);
 
     if (result.kind === "failed") {
       this.registrationError.value = result.error;

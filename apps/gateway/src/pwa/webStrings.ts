@@ -27,6 +27,7 @@ export const webStrings = {
   notifications_no_worker: "none is registered",
   notifications_worker_inactive: "it is not active yet",
   notifications_no_keys: "the browser gave no keys",
+  notifications_no_answer: "the browser did not answer",
   notification_unreadable: "New message",
   action_not_now: "Not now",
   action_got_it: "Got it",
