@@ -9,9 +9,11 @@
   padding-top: 0;
 }
 
+/* fixed, so iPhone counts it as the box at the top edge and draws no scroll pocket under the status
+   bar, which would blur and dim the bar; it follows the screen's offset onto the visual viewport */
 .chat-header {
-  position: absolute;
-  top: 0;
+  position: fixed;
+  top: var(--viewport-top, 0px);
   left: 0;
   right: 0;
   z-index: 2;
