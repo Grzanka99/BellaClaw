@@ -41,7 +41,7 @@ export class FakePushSubscriptions implements TPushSubscriptions {
   closed: string[] = [];
   #count = 0;
 
-  permission() {
+  async permission() {
     return this.permissionState;
   }
 
