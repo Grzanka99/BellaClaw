@@ -15,6 +15,8 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 export const PWA_PAGE = "/index.html";
 // the service worker's fixed address, which a new build keeps
 export const SW_PATH = "/sw.js";
+// a path whose last segment has an extension
+const FILE_PATH = /\.[^/]*$/;
 
 // entry's bundle; every URL starts with publicPath
 async function bundle(entry: string, publicPath: string): Promise<TClientBuild> {
@@ -107,6 +109,12 @@ export async function createClientServer(build: () => Promise<TClientBuild>, pag
       }
 
       return new Response(file.body, { headers: { "Cache-Control": cacheControl } });
+    }
+
+    // a missing file, such as an old build's chunk, is missing: the page in its place breaks the page
+    // that asked for it. Deep links have no extension
+    if (path !== page && FILE_PATH.test(path)) {
+      return new Response(null, { status: 404 });
     }
 
     if (Bun.env.NODE_ENV === "development") {

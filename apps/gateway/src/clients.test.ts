@@ -39,6 +39,21 @@ test("the API is the API; every other path is the PWA", async () => {
   });
 });
 
+test("a missing file is 404; a deep link is the page", async () => {
+  const { app } = createTestApp(":memory:", undefined, 60_000, 60_000, { servePwa });
+  const page = await pwa.get(PWA_PAGE)?.body.text();
+
+  for (const path of ["/chunk-missing.js", "/chunk-missing.css", "/icons/missing.png"]) {
+    expect((await app.request(path)).status, path).toBe(404);
+  }
+
+  for (const path of ["/", "/app?token=t", "/?chat=c", "/settings"]) {
+    const response = await app.request(path);
+    expect(response.status, path).toBe(200);
+    expect(await response.text(), path).toBe(page ?? "");
+  }
+});
+
 test("every PWA answer carries its CSP, and no API answer does", async () => {
   const { app } = createTestApp(":memory:", undefined, 60_000, 60_000, { servePwa });
   const paths = [
