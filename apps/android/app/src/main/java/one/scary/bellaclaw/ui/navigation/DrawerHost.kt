@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,6 +73,7 @@ internal fun DrawerHost(
     val gestureInsets = WindowInsets.systemGestures
     val flingVelocity = with(density) { 125.dp.toPx() }
     var isDragIgnored by remember { mutableStateOf(false) }
+    val isDrawerShown by remember { derivedStateOf { isDrawerOpen || progress.value > 0f } }
     val settle: (Boolean, Float) -> Unit = { open, velocity ->
         isDrawerOpen = open
         scope.launch { progress.animateTo(if (open) 1f else 0f, spec, velocity / width) }
@@ -135,7 +137,7 @@ internal fun DrawerHost(
             ),
     ) {
         // Composed only while it shows, so the closed drawer takes no taps through the chat.
-        if (isDrawerOpen || progress.value > 0f) {
+        if (isDrawerShown) {
             HomeRoute(
                 frontChatId = frontChatId,
                 onOpenChat = openChat,
