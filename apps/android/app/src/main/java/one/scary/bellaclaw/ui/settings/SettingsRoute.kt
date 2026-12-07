@@ -30,5 +30,7 @@ fun SettingsRoute(
             context.startActivity(intent)
         },
         onSignOut = viewModel::signOut,
+        onUpdate = viewModel::update,
+        onRetryUpdate = viewModel::retryUpdate,
     )
 }

@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.data.AccountRepository
+import one.scary.bellaclaw.BuildConfig
 import one.scary.bellaclaw.data.SettingsRepository
+import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.ModelRole
 import one.scary.bellaclaw.ui.appContainer
@@ -19,6 +21,7 @@ import one.scary.bellaclaw.ui.appContainer
 class SettingsViewModel(
     settingsRepository: SettingsRepository,
     private val accountRepository: AccountRepository,
+    private val updateRepository: UpdateRepository,
 ) : ViewModel() {
     private val signOut = MutableStateFlow(SignOut())
 
@@ -26,7 +29,8 @@ class SettingsViewModel(
         settingsRepository.settings,
         accountRepository.session,
         signOut,
-    ) { settings, session, signOut ->
+        updateRepository.update,
+    ) { settings, session, signOut, update ->
         SettingsUiState(
             models = settings.models.map { ModelsSummary(it.providerId, it.roles[ModelRole.MAIN]?.let { main -> it.modelName(main.model) }.orEmpty()) },
             personalityInChats = settings.personality.map { it.useInChats },
@@ -36,8 +40,22 @@ class SettingsViewModel(
             serverUrl = session?.serverUrl.orEmpty(),
             isSigningOut = signOut.isRunning,
             signOutError = signOut.error,
+            versionName = BuildConfig.VERSION_NAME,
+            update = update,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    init {
+        updateRepository.check()
+    }
+
+    fun update() {
+        updateRepository.install()
+    }
+
+    fun retryUpdate() {
+        updateRepository.retry()
+    }
 
     /** A success or a `401` ends the session, which returns the app to sign-in; another failure keeps it and shows why. */
     fun signOut() {
@@ -56,7 +74,7 @@ class SettingsViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                SettingsViewModel(container.settingsRepository, container.accountRepository)
+                SettingsViewModel(container.settingsRepository, container.accountRepository, container.updateRepository)
             }
         }
     }

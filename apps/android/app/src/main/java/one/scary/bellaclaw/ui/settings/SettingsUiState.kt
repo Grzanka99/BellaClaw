@@ -1,6 +1,7 @@
 package one.scary.bellaclaw.ui.settings
 
 import one.scary.bellaclaw.model.AccountError
+import one.scary.bellaclaw.model.AppUpdate
 import one.scary.bellaclaw.model.Loadable
 import one.scary.bellaclaw.model.ThemeMode
 
@@ -16,4 +17,6 @@ data class SettingsUiState(
     val serverUrl: String = "",
     val isSigningOut: Boolean = false,
     val signOutError: AccountError? = null,
+    val versionName: String = "",
+    val update: AppUpdate = AppUpdate.Checking,
 )

@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.TestServer
+import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.data.errorAnswer
 import one.scary.bellaclaw.data.local.SessionStore
 import one.scary.bellaclaw.model.AccountError
@@ -26,7 +27,13 @@ class SettingsViewModelTest {
 
     /** On [store] for both the account and its settings. */
     private fun TestScope.viewModel(store: SessionStore, settings: SettingsRepository = gateway.settingsRepository(store, backgroundScope)) =
-        SettingsViewModel(settings, gateway.repository(store)).also { collectIn(it.uiState) }
+        SettingsViewModel(settings, gateway.repository(store), updateRepository()).also { collectIn(it.uiState) }
+
+    /** Up to date, its release on this test's server. */
+    private fun TestScope.updateRepository(): UpdateRepository {
+        gateway.route("GET", "/release/version.json", 200, """{"versionCode":1,"versionName":"0.1.1"}""")
+        return UpdateRepository(1, backgroundScope, { _, _ -> }, "${gateway.url}/release")
+    }
 
     @Test
     fun `summarises provider, main model, personality and theme once they load`() = runTest {

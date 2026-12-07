@@ -14,6 +14,8 @@ const ANDROID_ONLY_TESTS: Record<string, string> = {
   SessionStoreTest:
     "the token and server kept on disk; the PWA keeps no session, the cookie is HttpOnly",
   PushDecryptionTest: "the app decrypts RFC 8291 itself; in the PWA the browser does",
+  UpdateRepositoryTest:
+    "the app updates itself from a GitHub release; the browser loads a new PWA on reload",
 };
 
 function folders(root: string): string[] {

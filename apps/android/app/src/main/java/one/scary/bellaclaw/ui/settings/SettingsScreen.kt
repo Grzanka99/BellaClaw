@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.AppUpdate
 import one.scary.bellaclaw.model.Loadable
 import one.scary.bellaclaw.model.ThemeMode
 import one.scary.bellaclaw.ui.components.BackTopBar
@@ -36,6 +37,8 @@ fun SettingsScreen(
     onOpenTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit,
+    onUpdate: () -> Unit,
+    onRetryUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -91,6 +94,8 @@ fun SettingsScreen(
             )
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             AccountSection(state, onSignOut)
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            UpdateRow(state.versionName, state.update, onUpdate, onRetryUpdate)
         }
     }
 }
@@ -107,6 +112,8 @@ private fun SettingsScreenPreview() {
                 true,
                 username = "ada",
                 serverUrl = "https://bellaclaw.example.com",
+                versionName = "0.1.57",
+                update = AppUpdate.Available("0.1.60"),
             ),
             onBack = {},
             onOpenModels = {},
@@ -114,6 +121,8 @@ private fun SettingsScreenPreview() {
             onOpenTheme = {},
             onOpenNotifications = {},
             onSignOut = {},
+            onUpdate = {},
+            onRetryUpdate = {},
         )
     }
 }
