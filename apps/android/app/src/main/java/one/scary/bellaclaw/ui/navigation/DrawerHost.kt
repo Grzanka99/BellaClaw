@@ -49,7 +49,7 @@ import one.scary.bellaclaw.ui.home.HomeRoute
  * The main screen: the chat in front, the drawer underneath. Opening slides the chat off to the end while the
  * drawer grows to full size; closing runs it back. The chats have their own graph, BellaClaw at its start and
  * at most one plain chat above it, so Back from a plain chat lands on BellaClaw. [chatToOpen] is put in front
- * with the drawer closed, and is then reported opened. Both layers sit under the status bar, which stays put.
+ * with the drawer closed, and is then reported opened. Both layers draw behind the status bar.
  * A horizontal drag nothing inside took moves both layers with the finger, unless it starts in a system
  * gesture zone, which belongs to Back; on release the drawer settles by fling or by passing halfway.
  */
@@ -158,9 +158,7 @@ internal fun DrawerHost(
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             modifier = Modifier
-                .graphicsLayer { translationX = size.width * progress.value }
-                .background(MaterialTheme.colorScheme.surface)
-                .windowInsetsPadding(WindowInsets.statusBars),
+                .graphicsLayer { translationX = size.width * progress.value },
         ) {
             composable<ChatDestination> {
                 ChatRoute(
