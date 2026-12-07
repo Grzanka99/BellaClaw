@@ -82,7 +82,7 @@ class NewChatTest {
     }
 
     @Test
-    fun `the first send shows at once, creates the chat, then sends, and the screen and Home then have that chat`() = runTest {
+    fun `the first send shows at once, creates the chat, then sends, and the screen and the drawer then have that chat`() = runTest {
         gateway.addChat("plain:ada:a", "Greeting")
         val created = CompletableDeferred<Unit>()
         testServer.route("POST", "/api/conversations", 200, """{"conversationKey":"plain:ada:a"}""", until = created)

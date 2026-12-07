@@ -1371,8 +1371,7 @@ button.bubble {
   padding-bottom: 8px;
 }
 
-/* a snackbar sits above an open chat's composer, as Android puts a chat's snackbars; with no
-   composer it keeps its place above Home's button */
+/* a snackbar sits above an open chat's composer, as Android puts a chat's snackbars */
 .snackbar {
   bottom: anchor(--chat-composer top, calc(88px + env(safe-area-inset-bottom)));
 }

@@ -37,7 +37,7 @@ data class ChatUiState(
     val viewedImage: MessageImage? = null,
     /** The open model picker, or null when it is closed. Only plain chats have one. */
     val picker: ModelPickerState? = null,
-    /** True when no chat has this screen's id; the screen then returns to Home. */
+    /** True when no chat has this screen's id; BellaClaw's chat then takes its place. */
     val isMissing: Boolean = false,
     /** Whether the chat's conversation is known and, for a plain chat, its model; until then nothing can be sent. */
     val isReadyToSend: Boolean = false,

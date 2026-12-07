@@ -186,7 +186,6 @@ export class ChatRepository {
         if (conversation.lastMessage !== undefined) {
           row = toMessage(conversation.lastMessage, chatId);
         } else {
-          // a confidential reply is never a preview
           row = messagesOf({ ...current, replies: new Map() }, chatId).at(-1);
         }
 

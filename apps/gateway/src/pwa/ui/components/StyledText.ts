@@ -134,7 +134,7 @@ export function textOf(nodes: TStyledNode[]): string {
     .join("");
 }
 
-// A message's text as the chat list shows it: Android's styledText(…).text
+// A message's text as a notification shows it: Android's styledText(…).text
 export function plainText(text: string): string {
   return textOf(styledText(text));
 }

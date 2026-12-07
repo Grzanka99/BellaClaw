@@ -23,7 +23,7 @@ one lands in its twin in the same pull request.
    the diff holds the regenerated `strings.ts`, `ui/theme/tokens.css` or `manifest.webmanifest`.
 4. **API change.** `docs/gateway.md` first, then each client's API layer: `data/remote/*Bodies.kt`
    and `ApiClient.kt` ↔ `pwa/data/remote/*Bodies.ts` and `ApiClient.ts`.
-5. **Look at both at 412 px wide, light and dark**: Android on the AVD `T3_Pixel_9_API_36`, the PWA
+5. **Look at both at 412 px wide, light and dark**: Android on the AVD `T3_Pixel_10_API_37`, the PWA
    in headless Chromium at 412×915. Done when they differ only by a Differences row.
 6. **Behaviour for one twin only**: add its Differences row, with the reason. A new `ui/` folder or
    Android test class needs its twin, or `pwa/parity.test.ts` fails; a test class that stays
@@ -50,7 +50,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Dynamic color | None | Reads the Android wallpaper |
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
-| Removed chat rows and list rows fade out | Removed at once | Not built |
+| Removed list rows fade out | Removed at once | Not built |
 | A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
@@ -64,4 +64,3 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | None | The `!app` link page also offers "Open in app" and the code to paste; on iPhone only the code | The PWA is that page |
 | Deleting the last list closes the screen at once | Waits for the answer, then closes | A refused delete shows why |
 | A row just added takes actions under a placeholder id, which the server refuses | No tick, edit, delete or move until the server gave it an id | Changes name items by server id |
-| A confidential reply can be a chat's Home preview while the chat has no stored row | Never | Android bug: fix it there |

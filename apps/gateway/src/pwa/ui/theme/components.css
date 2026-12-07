@@ -567,7 +567,7 @@ svg.icon.small {
   gap: 8px;
 }
 
-/* ---------- Snackbar: above Home's button ---------- */
+/* ---------- Snackbar ---------- */
 .snackbar {
   position: absolute;
   left: calc(16px + env(safe-area-inset-left));

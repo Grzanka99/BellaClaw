@@ -28,7 +28,7 @@ const SETTLE_MS = 10_000;
 // kind is plain and title undefined while a plain chat waits for the list. rows: the conversation
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
-// screen. isMissing: no chat has this screen's id; the screen then returns to Home. lists: the
+// screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
 // account's lists for BellaClaw's pill, the one it shows first. research: BellaClaw's research
 // pill, under the lists' one; undefined when there is none to show. isResearchOpen: whether it is
 // unwrapped into its card. attachment: the picked image;

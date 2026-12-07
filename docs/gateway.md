@@ -395,7 +395,7 @@ The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
   A payload it cannot read shows "New message" under BellaClaw. Nothing of the payload is markup;
 - on a notification's click, opens its chat: in an open PWA window, which it focuses and tells
   the chat by `postMessage`, or in a new window at `/?chat=<id>`, a path of its own origin, which
-  the page replaces with `/` and opens the chat over Home;
+  the page replaces with `/` and puts the chat in front with the drawer closed;
 - on `pushsubscriptionchange`, registers the new subscription with `PUT /api/device` (subscribing
   again with the old one's key when the browser gave none). That is the worker's one `/api`
   request, its own, never a page's fetch it answers.
@@ -442,8 +442,9 @@ The account's models and personality live in memory only: read from `/api/model`
 
 ### Reading a Chat
 
-The PWA reads chats as the Android app does: Home lists them, a row opens its chat, and after
-sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
+The PWA reads chats as the Android app does: the drawer lists them, an item opens its chat, and
+after sign-in the BellaClaw chat is in front. Back closes the drawer, then goes from a plain chat to
+BellaClaw.
 
 - The live stream is read with `fetch` and a stream reader, not `EventSource`, so it carries the
   header. While the page is in the foreground it stays open, and on `check` or a reconnect the PWA
@@ -464,7 +465,7 @@ sign-in the BellaClaw chat opens on top of Home. Back returns to Home.
 ### Writing in a Chat
 
 The PWA writes as the Android app does: the composer, the `!` commands palette, `@` mentions of the
-account's contacts, one image per message, New chat on Home, and a plain chat's model picker.
+account's contacts, one image per message, New chat in the drawer, and a plain chat's model picker.
 
 - A picked image comes from a plain file input that accepts JPEG, PNG, WebP and GIF. The page
   refuses another type or one over 5 MB before any request, shows the picked image from a `blob:`
