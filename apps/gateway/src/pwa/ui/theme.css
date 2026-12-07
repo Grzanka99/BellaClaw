@@ -289,3 +289,13 @@ ol {
   background: var(--surface);
   transform: translateX(calc(100% * var(--drawer-progress)));
 }
+
+/* the front chat's keyed wrapper takes no box */
+.drawer-front {
+  display: contents;
+}
+
+/* at rest the chat has no transform, so its header's position: fixed stays fixed to the screen */
+.drawer-host:not(.open):not(.dragging) > .drawer-chat {
+  transform: none;
+}

@@ -260,12 +260,6 @@ export function DrawerHost({
       const dy = touch.clientY - drag.y;
 
       if (!drag.isTaken) {
-        // the page scrolls already
-        if (!event.cancelable) {
-          drag = undefined;
-          return;
-        }
-
         if (Math.abs(dx) <= Math.abs(dy)) {
           if (Math.abs(dy) > SLOP_PX) {
             drag = undefined;
@@ -287,7 +281,12 @@ export function DrawerHost({
         }
       }
 
-      event.preventDefault();
+      // a slow drag's moves under the slop went unclaimed, so the browser may no longer let it
+      // stop the later ones: the drag follows the finger all the same
+      if (event.cancelable) {
+        event.preventDefault();
+      }
+
       const elapsed = event.timeStamp - drag.lastTime;
 
       if (elapsed > 0) {
@@ -369,14 +368,18 @@ export function DrawerHost({
         />
       </div>
       <div class="drawer-chat" inert={isOpen}>
-        <ChatScreen
-          key={front.id}
-          state={front.state}
-          ask={notificationAsk}
-          onOpenMenu={openDrawer}
-          onChatMissing={() => openChat(BELLACLAW_CHAT_ID)}
-          onOpenList={onOpenList}
-        />
+        {/* the key is on an element, not on ChatScreen: hono can run an effect twice and lose
+            its cleanup, and a chat left subscribed then draws again into its old parent, which
+            would put a bare copy of it in front */}
+        <div key={front.id} class="drawer-front">
+          <ChatScreen
+            state={front.state}
+            ask={notificationAsk}
+            onOpenMenu={openDrawer}
+            onChatMissing={() => openChat(BELLACLAW_CHAT_ID)}
+            onOpenList={onOpenList}
+          />
+        </div>
       </div>
       {offer.showHomeScreenSheet && isOpen && isOnTop && (
         <AddToHomeScreenSheet
