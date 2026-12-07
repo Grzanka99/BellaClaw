@@ -23,7 +23,7 @@ android {
         applicationId = "one.scary.bellaclaw"
         minSdk = 35
         targetSdk = 36
-        versionCode = (findProperty("bellaclawVersionCode") as String?)?.toInt() ?: 1
+        versionCode = providers.gradleProperty("bellaclawVersionCode").orNull?.toInt() ?: 1
         versionName = "0.1.$versionCode"
     }
 

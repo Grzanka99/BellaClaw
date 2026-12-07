@@ -18,6 +18,9 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # NOTE: the signing secrets live in this environment, which only main may use, so a workflow on
+    # any other branch cannot read them
+    environment: android-release
     timeout-minutes: 30
     steps:
       - name: Checkout repository
@@ -30,10 +33,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
 
       - name: Install Android SDK pieces
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null'
 
       - name: Write google-services.json
         env:

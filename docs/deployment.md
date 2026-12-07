@@ -213,7 +213,7 @@ builds a signed release APK and replaces the two assets of one rolling GitHub Re
 version code is the workflow's run number. The app's Settings shows its version and offers the
 newer build from that release.
 
-The workflow reads three repository secrets:
+The workflow reads three secrets of the `android-release` environment, which only `main` may use:
 
 | Secret | Holds |
 | --- | --- |
