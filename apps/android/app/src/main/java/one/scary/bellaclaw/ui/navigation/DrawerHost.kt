@@ -62,7 +62,7 @@ internal fun DrawerHost(
 ) {
     val chatNavController = rememberNavController()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
-    val progress = remember { Animatable(if (isDrawerOpen) 1f else 0f) }
+    val progress = remember { Animatable(if (isDrawerOpen) 1f else 0f).apply { updateBounds(0f, 1f) } }
     val scope = rememberCoroutineScope()
     // Material's slow spatial spring: MaterialTheme.motionScheme is internal in this Material 3.
     val spec = spring<Float>(dampingRatio = 0.9f, stiffness = 300f)
