@@ -49,18 +49,20 @@ const en = {
 
 const pl: typeof en = {
   install_title: "Zainstaluj BellaClaw",
-  install_text: "Otwiera się we własnym oknie, startuje szybciej i może pokazywać powiadomienia.",
+  install_text:
+    "Otwiera się we własnym oknie, uruchamia się szybciej i może pokazywać powiadomienia.",
   install_action: "Zainstaluj",
   home_screen_title: "Dodaj do ekranu początkowego",
   home_screen_text:
     "Na iPhonie powiadomienia działają dopiero, gdy BellaClaw jest na ekranie początkowym.",
   home_screen_step_share_before: "Dotknij",
-  home_screen_step_share_after: "Udostępnij na pasku Safari",
+  home_screen_step_share_after: "Udostępnij na pasku narzędzi Safari",
   home_screen_step_add_before: "Wybierz",
   home_screen_step_add: "Do ekranu początkowego",
   home_screen_step_open: "Otwórz BellaClaw z ekranu początkowego",
   notification_ask_title: "Odbieraj odpowiedzi i przypomnienia",
-  notification_ask_text: "Powiadomienia przychodzą nawet wtedy, gdy BellaClaw jest zamknięty.",
+  notification_ask_text:
+    "Powiadomienia przychodzą nawet wtedy, gdy aplikacja BellaClaw jest zamknięta.",
   notification_ask_turn_on: "Włącz",
   notifications_on: "Włączone",
   notifications_off: "Wyłączone",
@@ -79,19 +81,19 @@ const pl: typeof en = {
   notification_unreadable: "Nowa wiadomość",
   action_not_now: "Nie teraz",
   action_got_it: "Rozumiem",
-  update_ready: "Nowa wersja jest gotowa.",
+  update_ready: "Dostępna jest nowa wersja.",
   action_reload: "Odśwież",
   app_link_title: "Aplikacja BellaClaw",
-  app_link_text: "Zaloguj się do aplikacji tym czatem. Link działa raz, przez 10 minut.",
+  app_link_text: "Zaloguj się w aplikacji za pomocą tego czatu. Link działa raz, przez 10 minut.",
   app_link_open: "Otwórz w aplikacji",
   app_link_code_text: "Albo skopiuj ten kod i wklej go na ekranie logowania aplikacji.",
   home_screen_link_title: "BellaClaw na ekranie początkowym",
   home_screen_link_text:
-    "Aby zalogować BellaClaw na ekranie początkowym tym czatem, skopiuj ten kod i wklej go na jego ekranie logowania. Kod działa raz, przez 10 minut.",
+    "Aby zalogować się tym czatem w BellaClaw na ekranie początkowym, skopiuj ten kod i wklej go na ekranie logowania aplikacji. Kod działa raz, przez 10 minut.",
   app_link_code: "Kod",
   app_link_copy: "Kopiuj kod",
   app_link_copied: "Skopiowano",
-  error_link_other_server: "Ten link jest dla innego serwera.",
+  error_link_other_server: "Ten link prowadzi do innego serwera.",
 };
 
 let selected = en;

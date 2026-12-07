@@ -269,10 +269,10 @@ const pl: typeof en = {
   },
   activity_show: `Pokaż kroki`,
   activity_hide: `Ukryj kroki`,
-  activity_thought: (p1: number) => `Myślał przez ${p1}s`,
+  activity_thought: (p1: number) => `Myślenie: ${p1}s`,
   activity_thinking: `Myśli…`,
   activity_duration: (p1: number) => `${p1.toFixed(1)}s`,
-  activity_failed: `Niepowodzenie`,
+  activity_failed: `Błąd`,
   research_starting: `Rozpoczynanie`,
   research_searching: `Wyszukiwanie`,
   research_searched: `Wyszukano`,
@@ -286,8 +286,8 @@ const pl: typeof en = {
   research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
   research_separator: ` · `,
   research_answer_posted: `Odpowiedź poniżej`,
-  research_elapsed: `upłynęło`,
-  research_cancel: `Anuluj badanie`,
+  research_elapsed: `czas`,
+  research_cancel: `Zatrzymaj badanie`,
   research_show: `Pokaż badanie`,
   research_hide: `Ukryj badanie`,
   research_dismiss: `Zamknij`,
@@ -308,18 +308,18 @@ const pl: typeof en = {
   },
   research_sources_read: (quantity: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
-      return `źródło przeczytane`;
+      return `źródło`;
     }
 
     if (PL_PLURAL_RULES.select(quantity) === "few") {
-      return `źródła przeczytane`;
+      return `źródła`;
     }
 
     if (PL_PLURAL_RULES.select(quantity) === "many") {
-      return `źródeł przeczytanych`;
+      return `źródeł`;
     }
 
-    return `źródła przeczytanego`;
+    return `źródła`;
   },
   research_steps: (quantity: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
@@ -356,7 +356,7 @@ const pl: typeof en = {
   day_today: `Dzisiaj`,
   day_yesterday: `Wczoraj`,
   picker_title: `Model dla tego czatu`,
-  picker_no_provider: `Brak połączonego dostawcy.`,
+  picker_no_provider: `Nie połączono żadnego dostawcy.`,
   label_provider: `Dostawca`,
   label_model: `Model`,
   label_effort: `Wysiłek`,
@@ -367,11 +367,11 @@ const pl: typeof en = {
   effort_minimal: `Minimalny`,
   effort_xhigh: `Bardzo wysoki`,
   effort_max: `Maksymalny`,
-  effort_default: `Domyślny modelu`,
+  effort_default: `Domyślny dla modelu`,
   label_service_tier: `Poziom usługi`,
   service_tier_default: `Domyślny`,
   service_tier_flex: `Flex`,
-  service_tier_priority: `Priorytet`,
+  service_tier_priority: `Priorytetowy`,
   settings_title: `Ustawienia`,
   settings_app: `Aplikacja`,
   settings_loading: `Wczytywanie…`,
@@ -392,9 +392,9 @@ const pl: typeof en = {
   personality_summary_separate: `Czaty mają własną osobowość`,
   personality_bellaclaw_label: `Osobowość BellaClaw`,
   personality_use_in_chats: `Używaj osobowości BellaClaw w czatach`,
-  personality_use_in_chats_on: `Szybkie czaty zaczynają od osobowości BellaClaw`,
+  personality_use_in_chats_on: `Szybkie czaty korzystają z osobowości BellaClaw`,
   personality_use_in_chats_off: `Wyłączone: czaty używają tylko tekstu poniżej`,
-  personality_chats_label: `Osobowość czatów`,
+  personality_chats_label: `Osobowość w czatach`,
   personality_chats_placeholder: `Puste = zwykły asystent, bez osobowości`,
   personality_chats_help_on: `Dodawana po osobowości BellaClaw. Opcjonalna.`,
   personality_chats_help_off: `Zastępuje osobowość BellaClaw w czatach. Opcjonalna.`,
@@ -414,7 +414,7 @@ const pl: typeof en = {
   sign_out: `Wyloguj się`,
   sign_out_summary: `Zakończ tę sesję na serwerze`,
   sign_in_title: `Zaloguj się`,
-  sign_in_intro: `Zaloguj się do swojego serwera BellaClaw.`,
+  sign_in_intro: `Zaloguj się na swoim serwerze BellaClaw.`,
   label_server_url: `Adres serwera`,
   hint_server_url: `https://bellaclaw.example.com`,
   label_username: `Nazwa użytkownika`,
@@ -422,16 +422,16 @@ const pl: typeof en = {
   label_activation_code: `Kod aktywacyjny`,
   action_sign_in: `Zaloguj się`,
   action_create_account: `Utwórz konto`,
-  action_go_to_create_account: `Jesteś tu pierwszy raz? Utwórz konto`,
+  action_go_to_create_account: `Nie masz konta? Utwórz je`,
   sign_in_with_chat: `Logujesz się z czatu?`,
-  sign_in_with_chat_help: `Wyślij !app na Signalu lub Discordzie, potem otwórz link albo wklej tu jego kod.`,
+  sign_in_with_chat_help: `Wyślij !app w Signalu lub na Discordzie, potem otwórz link albo wklej tu jego kod.`,
   label_login_code: `Kod logowania`,
   action_use_code: `Użyj kodu`,
   register_title: `Utwórz konto`,
-  register_intro: `Utwórz konto kodem aktywacyjnym swojego serwera.`,
+  register_intro: `Utwórz konto, używając kodu aktywacyjnego swojego serwera.`,
   link_title: `Logowanie z czatu`,
-  link_confirm: `Ten link jest dla serwera:`,
-  link_confirm_help: `Kontynuuj tylko, jeśli sam poprosiłeś o ten link w swoim czacie i ufasz temu serwerowi.`,
+  link_confirm: `Ten link prowadzi do serwera:`,
+  link_confirm_help: `Kontynuuj tylko, jeśli prośba o ten link wyszła od Ciebie, w Twoim czacie, i ufasz temu serwerowi.`,
   action_continue: `Kontynuuj`,
   action_cancel: `Anuluj`,
   action_close: `Zamknij`,
@@ -440,12 +440,12 @@ const pl: typeof en = {
   link_linked: (p1: string, p2: string) => `Czat ${p1} należy do konta ${p2}.`,
   link_unlinked: (p1: string) => `Czat ${p1} nie ma jeszcze konta. Utwórz konto albo zaloguj się do swojego: czat zostanie z nim połączony na stałe i będzie mógł logować się do tego konta oraz ustawić jego hasło.`,
   action_i_have_account: `Mam konto`,
-  link_connect: (p1: string, p2: string) => `Połączyć czat ${p1} z ${p2} na stałe? Czat będzie mógł logować się do tego konta i ustawić jego hasło.`,
+  link_connect: (p1: string, p2: string) => `Połączyć czat ${p1} z kontem ${p2} na stałe? Czat będzie mógł logować się do tego konta i ustawić jego hasło.`,
   action_connect: `Połącz`,
-  link_connected: (p1: string, p2: string) => `Czat ${p1} jest połączony z ${p2}.`,
-  link_already_connected: (p1: string, p2: string) => `Czat ${p1} jest już połączony z ${p2}.`,
-  link_other_account: (p1: string, p2: string) => `Czat ${p1} należy do innego konta, nie do ${p2}.`,
-  link_other_server: (p1: string, p2: string) => `Ten link jest dla innego serwera. Ta aplikacja jest zalogowana jako ${p1} na ${p2}.`,
+  link_connected: (p1: string, p2: string) => `Czat ${p1} jest połączony z kontem ${p2}.`,
+  link_already_connected: (p1: string, p2: string) => `Czat ${p1} jest już połączony z kontem ${p2}.`,
+  link_other_account: (p1: string, p2: string) => `Czat ${p1} należy do innego konta, nie do konta ${p2}.`,
+  link_other_server: (p1: string, p2: string) => `Ten link prowadzi do innego serwera. Ta aplikacja jest zalogowana jako ${p1} na ${p2}.`,
   error_server_status: (p1: number) => `Serwer odrzucił żądanie (${p1}).`,
   error_network: `Brak połączenia z serwerem. Sprawdź adres i połączenie.`,
   error_server_url_empty: `Wpisz adres serwera.`,
@@ -463,23 +463,23 @@ const pl: typeof en = {
   time_tomorrow: (p1: string) => `jutro ${p1}`,
   time_day: (p1: string, p2: string) => `${p1} ${p2}`,
   list_open: `Otwórz listę`,
-  list_until: (p1: string) => `Do ${p1}`,
+  list_until: (p1: string) => `Termin: ${p1}`,
   list_done_disappears: (p1: string) => `Gotowe · zniknie ${p1}`,
   list_count: (p1: number, p2: number) => `${p1}/${p2}`,
   list_more: (p1: number) => `+${p1}`,
   list_progress: (p1: number, p2: number) => `${p1} z ${p2}`,
-  list_progress_until: (p1: number, p2: number, p3: string) => `${p1} z ${p2} · do ${p3}`,
+  list_progress_until: (p1: number, p2: number, p3: string) => `${p1} z ${p2} · termin: ${p3}`,
   list_add: `Dodaj…`,
   list_chip: (p1: string, p2: number, p3: number) => `${p1} ${p2}/${p3}`,
   list_reorder: `Przeciągnij, aby zmienić kolejność`,
-  list_actions: `Działania listy`,
+  list_actions: `Opcje listy`,
   list_rename: `Zmień nazwę`,
   list_name: `Nazwa listy`,
   list_delete: `Usuń`,
   list_delete_title: (p1: string) => `Usunąć „${p1}”?`,
   list_delete_text: `Lista i jej pozycje zostaną usunięte na zawsze, także dla Belli.`,
   list_finished_title: (p1: string, p2: number) => `${p1} · ${p2}/${p2}`,
-  list_finished_text: (p1: string) => `Ukończono ${p1}`,
+  list_finished_text: (p1: string) => `Ukończono o ${p1}`,
 };
 
 let selectedLanguage: "en" | "pl" = "en";
