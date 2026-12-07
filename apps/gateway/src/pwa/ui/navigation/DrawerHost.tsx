@@ -21,6 +21,8 @@ const EDGE_PX = 24;
 const SLOP_PX = 10;
 // 125 dp/s, Android's fling for the drawer, in px/ms
 const FLING_PX_PER_MS = 0.125;
+// a last move older than this at release is no fling
+const STALE_MS = 50;
 
 type TFrontChat = { id: number; chatId: string; state: ChatState };
 
@@ -195,8 +197,15 @@ export function DrawerHost({
       velocity: number;
     }>;
 
-    const onStart = (event: TouchEvent) => {
+    // a drag abandoned midway lets the layers back to the open or closed state
+    const onCancel = () => {
       drag = undefined;
+      element.classList.remove("dragging");
+      element.style.removeProperty("--drawer-progress");
+    };
+
+    const onStart = (event: TouchEvent) => {
+      onCancel();
       const touch = event.touches[0];
 
       if (event.touches.length !== 1 || touch === undefined) {
@@ -207,12 +216,13 @@ export function DrawerHost({
         return;
       }
 
-      // a sheet, the image viewer and content that scrolls sideways keep their own gestures
+      // a sheet, the image viewer, pills that swipe away and content that scrolls sideways keep
+      // their own gestures
       for (let node = event.target; node instanceof Element && node !== element; ) {
         const overflow = getComputedStyle(node).overflowX;
 
         if (
-          node.matches(".sheet-scrim, .image-viewer") ||
+          node.matches(".sheet-scrim, .image-viewer, .list-pill.finished, .research-slot.done") ||
           ((overflow === "auto" || overflow === "scroll") && node.scrollWidth > node.clientWidth)
         ) {
           return;
@@ -295,17 +305,23 @@ export function DrawerHost({
       element.style.setProperty("--drawer-progress", String(drag.progress));
     };
 
-    const onEnd = () => {
+    const onEnd = (event: TouchEvent) => {
       if (drag?.isTaken !== true) {
         drag = undefined;
         return;
       }
 
       let open = drag.progress > 0.5;
+      let velocity = drag.velocity;
 
-      if (drag.velocity > FLING_PX_PER_MS) {
+      // a finger held still before letting go flings nothing
+      if (event.timeStamp - drag.lastTime > STALE_MS) {
+        velocity = 0;
+      }
+
+      if (velocity > FLING_PX_PER_MS) {
         open = true;
-      } else if (drag.velocity < -FLING_PX_PER_MS) {
+      } else if (velocity < -FLING_PX_PER_MS) {
         open = false;
       }
 
@@ -325,13 +341,13 @@ export function DrawerHost({
     element.addEventListener("touchstart", onStart, { passive: true });
     element.addEventListener("touchmove", onMove, { passive: false });
     element.addEventListener("touchend", onEnd);
-    element.addEventListener("touchcancel", onEnd);
+    element.addEventListener("touchcancel", onCancel);
 
     return () => {
       element.removeEventListener("touchstart", onStart);
       element.removeEventListener("touchmove", onMove);
       element.removeEventListener("touchend", onEnd);
-      element.removeEventListener("touchcancel", onEnd);
+      element.removeEventListener("touchcancel", onCancel);
     };
   }, []);
 
