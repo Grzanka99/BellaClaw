@@ -51,11 +51,8 @@ class HomeViewModelTest {
         val state = viewModel.uiState.first { it.chats.size == 2 }
 
         assertEquals(BELLACLAW_CHAT_ID, state.bellaClaw.id)
-        assertEquals("Reminder set for 18:00.", state.bellaClaw.preview)
         assertEquals(listOf("plain:ada:a", "plain:ada:b"), state.chats.map { it.id })
         assertEquals(listOf("Regex", null), state.chats.map { it.title })
-        assertEquals("^\\d{2}-\\d{3}$", state.chats[0].preview)
-        assertEquals("Hello", state.chats[1].preview)
     }
 
     @Test
@@ -91,8 +88,7 @@ class HomeViewModelTest {
         chat.onDraftChange("Hello")
         chat.send()
 
-        val listed = viewModel.uiState.first { state -> state.chats.any { it.id == created } }
-        assertEquals("Hello", listed.chats.single { it.id == created }.preview)
+        viewModel.uiState.first { state -> state.chats.any { it.id == created } }
     }
 
     @Test
@@ -102,13 +98,13 @@ class HomeViewModelTest {
         gateway.addRow(BELLA_KEY, "assistant", "Reminder set for 18:00.")
         val store = testServer.signedInStore()
         val viewModel = home(repository(store))
-        viewModel.uiState.first { it.chats.size == 1 && it.bellaClaw.preview != null }
+        viewModel.uiState.first { it.chats.size == 1 }
 
         testServer.repository(store).signOut()
 
-        viewModel.uiState.first { it.chats.isEmpty() && it.bellaClaw.preview == null }
+        viewModel.uiState.first { it.chats.isEmpty() }
 
         store.save(Session(testServer.url, "ada", "t1"))
-        viewModel.uiState.first { it.chats.size == 1 && it.bellaClaw.preview != null }
+        viewModel.uiState.first { it.chats.size == 1 }
     }
 }

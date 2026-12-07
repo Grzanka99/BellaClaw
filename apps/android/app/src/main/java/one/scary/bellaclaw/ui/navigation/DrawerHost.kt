@@ -18,27 +18,31 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
 import one.scary.bellaclaw.model.newChatId
 import one.scary.bellaclaw.ui.chat.ChatRoute
+import one.scary.bellaclaw.ui.chat.ChatViewModel
 import one.scary.bellaclaw.ui.home.HomeRoute
 
 /**
@@ -72,12 +76,16 @@ internal fun DrawerHost(
         isDrawerOpen = open
         scope.launch { progress.animateTo(if (open) 1f else 0f, spec, velocity / width) }
     }
+    // The id the front chat's screen resolved: a new chat's route keeps its temporary id after the chat is created.
     val front by chatNavController.currentBackStackEntryAsState()
-    val frontChatId = front?.toRoute<ChatDestination>()?.chatId
+    val frontChatId = front?.let { ViewModelProvider.create(it, ChatViewModel.Factory)[ChatViewModel::class].chatId.collectAsState().value }
     val openChat: (String) -> Unit = { chatId ->
+        val currentChatId = chatNavController.currentBackStackEntry?.let {
+            ViewModelProvider.create(it, ChatViewModel.Factory)[ChatViewModel::class].chatId.value
+        }
         if (chatId == BELLACLAW_CHAT_ID) {
             chatNavController.popBackStack(ChatDestination(BELLACLAW_CHAT_ID), inclusive = false)
-        } else if (chatId != frontChatId) {
+        } else if (chatId != currentChatId) {
             chatNavController.navigate(ChatDestination(chatId)) { popUpTo(ChatDestination(BELLACLAW_CHAT_ID)) }
         }
         settle(false, 0f)
@@ -86,6 +94,15 @@ internal fun DrawerHost(
         if (chatToOpen != null) {
             openChat(chatToOpen)
             onChatOpened()
+        }
+    }
+    // The offscreen composer lets go of focus, and the keyboard goes, as soon as the drawer starts opening.
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        snapshotFlow { progress.value > 0f }.collect { isOpening ->
+            if (isOpening) {
+                focusManager.clearFocus()
+            }
         }
     }
 

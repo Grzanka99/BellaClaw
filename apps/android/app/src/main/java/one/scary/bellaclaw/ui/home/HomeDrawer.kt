@@ -37,7 +37,6 @@ import one.scary.bellaclaw.model.ChatIcon
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
-import java.time.Instant
 
 /**
  * The full-screen drawer under the chat: BellaClaw, New chat, the plain chats newest first, and Settings at
@@ -163,14 +162,13 @@ private fun DrawerItem(
 @Preview(uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun HomeDrawerPreview() {
-    val now = Instant.now()
     BellaClawTheme {
         HomeDrawer(
             state = HomeUiState(
-                bellaClaw = BellaClawSummary("bellaclaw", "Reminder set for 18:00", now),
+                bellaClaw = BellaClawSummary("bellaclaw"),
                 chats = listOf(
-                    PlainChatSummary("a", "Kotlin flow vs channel", ChatIcon.CODE, "Use a SharedFlow when…", now, isUnread = true),
-                    PlainChatSummary("b", null, ChatIcon.ROCKET, "Launch checklist for Friday", now.minusSeconds(86_400)),
+                    PlainChatSummary("a", "Kotlin flow vs channel", ChatIcon.CODE, isUnread = true),
+                    PlainChatSummary("b", null, ChatIcon.ROCKET),
                 ),
             ),
             frontChatId = "bellaclaw",
