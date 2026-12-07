@@ -2,10 +2,13 @@
 import "./ZodConfig";
 import { render } from "hono/jsx/dom";
 import { createAppContainer } from "./AppContainer";
+import { language } from "./strings";
 import { App } from "./ui/App";
 
 // the service worker's one address; the page's Trusted Types policy makes no other script URL
 const SW_URL = "/sw.js";
+
+document.documentElement.lang = language;
 
 const container = createAppContainer();
 
