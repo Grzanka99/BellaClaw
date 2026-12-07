@@ -3,6 +3,8 @@
     <string name="bellaclaw_name">BellaClaw</string>
 
     <string name="action_back">Back</string>
+    <string name="action_open_menu">Open menu</string>
+    <string name="action_close_menu">Close menu</string>
     <string name="action_new_chat">New chat</string>
     <string name="action_send">Send</string>
     <string name="action_attach_image">Attach image</string>
@@ -13,7 +15,6 @@
     <string name="action_reset_default">Reset to default</string>
     <string name="action_retry">Retry</string>
 
-    <string name="home_title">Home</string>
     <string name="home_chats">Chats</string>
     <string name="new_chat_title">New chat</string>
 
