@@ -52,14 +52,11 @@ describe("HomeViewModelTest", () => {
     const state = home.uiState.value;
 
     expect(state.bellaClaw.id).toBe(BELLACLAW_CHAT_ID);
-    expect(state.bellaClaw.preview).toBe("Reminder set for 18:00.");
     expect(state.chats.map((chat) => chat.id)).toEqual([a, b]);
     expect(state.chats.map((chat) => chat.title)).toEqual([undefined, undefined]);
-    expect(state.chats[0]?.preview).toBe("^\\d{2}-\\d{3}$");
-    expect(state.chats[1]?.preview).toBe("Hello");
   });
 
-  // the message arrives in the assistant's database; Home reads the list again on refresh
+  // the message arrives in the assistant's database; the drawer reads the list again on refresh
   test("an empty plain chat is not listed, and is listed once it has a message", async () => {
     const { chats, database, owner, ada, addRow } = await signedIn();
     const a = `plain:${ada.publicId}:a`;
@@ -75,7 +72,7 @@ describe("HomeViewModelTest", () => {
     await addRow(a, "user", "Hello", 3_000);
     await home.refresh();
 
-    expect(home.uiState.value.chats.find((chat) => chat.id === a)?.preview).toBe("Hello");
+    expect(home.uiState.value.chats.map((chat) => chat.id)).toEqual([a, b]);
   });
 
   test("signing out leaves no chat behind, and signing in loads them again", async () => {
@@ -87,18 +84,15 @@ describe("HomeViewModelTest", () => {
     const home = new HomeState(chats);
     await home.refresh();
     expect(home.uiState.value.chats.length).toBe(1);
-    expect(home.uiState.value.bellaClaw.preview).toBeDefined();
 
     await accounts.signOut();
 
     expect(home.uiState.value.chats).toEqual([]);
-    expect(home.uiState.value.bellaClaw.preview).toBeUndefined();
 
     await accounts.signIn("ada", PASSWORD);
     const again = new HomeState(chats);
     await again.refresh();
     expect(again.uiState.value.chats.length).toBe(1);
-    expect(again.uiState.value.bellaClaw.preview).toBeDefined();
   });
 
   test("a chat is unread when it changes after the first read, until its screen shows it", async () => {

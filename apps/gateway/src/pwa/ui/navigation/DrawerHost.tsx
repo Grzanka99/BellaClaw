@@ -1,0 +1,375 @@
+/** @jsxImportSource hono/jsx/dom */
+import type { TOption } from "@bellaclaw/shared";
+import { useEffect, useRef, useState } from "hono/jsx/dom";
+import type { TAppContainer } from "../../AppContainer";
+import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
+import { ChatScreen } from "../chat/ChatScreen";
+import { ChatState } from "../chat/ChatState";
+import { useBackCloses } from "../components/useBackCloses";
+import { useStateValue } from "../components/useStateValue";
+import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
+import { HomeDrawer } from "../home/HomeDrawer";
+import type { HomeState } from "../home/HomeState";
+import { historyIndex, newEntryId } from "./Navigator";
+
+// The main screen's own Back steps, on its history index: "chat" while a plain chat is in front,
+// "open" while the drawer is open, in that order
+const DRAWER_KEY = "drawer";
+// drags from this close to a side belong to the browser's or the system's Back
+const EDGE_PX = 24;
+// how far a touch moves before it is a drag, and which way
+const SLOP_PX = 10;
+// 125 dp/s, Android's fling for the drawer, in px/ms
+const FLING_PX_PER_MS = 0.125;
+
+type TFrontChat = { id: number; chatId: string; state: ChatState };
+
+type TDrawerHostProps = {
+  container: TAppContainer;
+  home: HomeState;
+  // the main screen is the one showing
+  isOnTop: boolean;
+  // from a tapped notification: put in front with the drawer closed, then reported opened
+  chatToOpen: TOption<string>;
+  onOpenSettings: () => void;
+  onOpenList: (listId: string) => void;
+};
+
+function stepOf(state: unknown): unknown {
+  if (typeof state === "object" && state !== null && DRAWER_KEY in state) {
+    return state[DRAWER_KEY];
+  }
+
+  return undefined;
+}
+
+// The main screen: the chat in front, the drawer underneath. Opening slides the chat off to the
+// end while the drawer grows to full size; closing runs it back. BellaClaw is in front at start, and
+// a plain chat put in front is a Back step over it, as the open drawer is over the chat: Back
+// closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag nothing inside
+// takes moves both layers with the finger, unless it starts at a side's edge, which belongs to
+// Back; on release the drawer settles by fling or by passing halfway
+export function DrawerHost({
+  container,
+  home,
+  isOnTop,
+  chatToOpen,
+  onOpenSettings,
+  onOpenList,
+}: TDrawerHostProps) {
+  const { chats, lists, research, settings, install, notificationAsk } = container;
+  const host = useRef<HTMLDivElement>(null);
+  const chatEntry = (chatId: string): TFrontChat => ({
+    id: newEntryId(),
+    chatId,
+    state: new ChatState({ chats, lists, research, settings, chatId }),
+  });
+  const [front, setFront] = useState<TFrontChat>(() => chatEntry(BELLACLAW_CHAT_ID));
+  const [isOpen, setIsOpen] = useState(false);
+  // the id the front chat resolved: a new chat's id names the created chat once it is created
+  const frontChatId = useStateValue(front.state.chatId);
+  const offer = useStateValue(install.uiState);
+
+  // the offscreen composer lets go of focus, and the keyboard goes, as the drawer starts opening
+  const startOpening = () => {
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+
+    home.refresh();
+  };
+
+  const openDrawer = () => {
+    startOpening();
+    setIsOpen(true);
+
+    if (stepOf(history.state) !== "open") {
+      history.pushState({ ...history.state, [DRAWER_KEY]: "open" }, "");
+    }
+  };
+
+  const closeDrawer = () => {
+    setIsOpen(false);
+
+    if (stepOf(history.state) === "open") {
+      history.back();
+    }
+  };
+
+  // puts chatId in front and closes the drawer; the chat already in front stays
+  const openChat = (chatId: string) => {
+    const isDrawerStep = stepOf(history.state) === "open";
+    const isPlainInFront = front.chatId !== BELLACLAW_CHAT_ID;
+    setIsOpen(false);
+
+    if (chatId === BELLACLAW_CHAT_ID) {
+      let steps = 0;
+
+      if (isDrawerStep) {
+        steps += 1;
+      }
+
+      if (isPlainInFront) {
+        steps += 1;
+        setFront(chatEntry(BELLACLAW_CHAT_ID));
+      }
+
+      if (steps > 0) {
+        history.go(-steps);
+      }
+
+      return;
+    }
+
+    if (chatId !== frontChatId) {
+      setFront(chatEntry(chatId));
+    }
+
+    if (isPlainInFront) {
+      if (isDrawerStep) {
+        history.back();
+      }
+    } else if (isDrawerStep) {
+      history.replaceState({ ...history.state, [DRAWER_KEY]: "chat" }, "");
+    } else {
+      history.pushState({ ...history.state, [DRAWER_KEY]: "chat" }, "");
+    }
+  };
+
+  // Back and Forward on the main screen's index: its step says whether the drawer is open, and
+  // without one BellaClaw is in front
+  useEffect(() => {
+    const onPop = (event: PopStateEvent) => {
+      if (historyIndex(event.state) !== 0) {
+        return;
+      }
+
+      const step = stepOf(event.state);
+      setIsOpen(step === "open");
+
+      if (step === undefined) {
+        setFront((current) => {
+          if (current.chatId === BELLACLAW_CHAT_ID) {
+            return current;
+          }
+
+          return chatEntry(BELLACLAW_CHAT_ID);
+        });
+      }
+    };
+    window.addEventListener("popstate", onPop);
+
+    return () => {
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (chatToOpen !== undefined && isOnTop) {
+      openChat(chatToOpen);
+      container.app.onChatOpened();
+    }
+  }, [chatToOpen, isOnTop]);
+
+  useBackCloses(offer.showHomeScreenSheet && isOpen && isOnTop, () => install.dismissSheetForNow());
+
+  // the drag's listeners outlive a draw, so they reach the latest state through this
+  const [latest] = useState(() => ({ isOpen, openDrawer, closeDrawer, startOpening }));
+  Object.assign(latest, { isOpen, openDrawer, closeDrawer, startOpening });
+
+  useEffect(() => {
+    const element = host.current;
+
+    if (element === null) {
+      return;
+    }
+
+    let drag: TOption<{
+      x: number;
+      y: number;
+      from: number;
+      progress: number;
+      isTaken: boolean;
+      lastX: number;
+      lastTime: number;
+      velocity: number;
+    }>;
+
+    const onStart = (event: TouchEvent) => {
+      drag = undefined;
+      const touch = event.touches[0];
+
+      if (event.touches.length !== 1 || touch === undefined) {
+        return;
+      }
+
+      if (touch.clientX < EDGE_PX || touch.clientX > window.innerWidth - EDGE_PX) {
+        return;
+      }
+
+      // a sheet, the image viewer and content that scrolls sideways keep their own gestures
+      for (let node = event.target; node instanceof Element && node !== element; ) {
+        const overflow = getComputedStyle(node).overflowX;
+
+        if (
+          node.matches(".sheet-scrim, .image-viewer") ||
+          ((overflow === "auto" || overflow === "scroll") && node.scrollWidth > node.clientWidth)
+        ) {
+          return;
+        }
+
+        node = node.parentElement;
+      }
+
+      let from = 0;
+
+      if (latest.isOpen) {
+        from = 1;
+      }
+
+      drag = {
+        x: touch.clientX,
+        y: touch.clientY,
+        from,
+        progress: from,
+        isTaken: false,
+        lastX: touch.clientX,
+        lastTime: event.timeStamp,
+        velocity: 0,
+      };
+    };
+
+    const onMove = (event: TouchEvent) => {
+      const touch = event.touches[0];
+
+      if (drag === undefined || touch === undefined) {
+        return;
+      }
+
+      const dx = touch.clientX - drag.x;
+      const dy = touch.clientY - drag.y;
+
+      if (!drag.isTaken) {
+        // the page scrolls already
+        if (!event.cancelable) {
+          drag = undefined;
+          return;
+        }
+
+        if (Math.abs(dx) <= Math.abs(dy)) {
+          if (Math.abs(dy) > SLOP_PX) {
+            drag = undefined;
+          }
+
+          return;
+        }
+
+        // a sideways move is held back from the page's scroll until it is a drag
+        event.preventDefault();
+
+        if (Math.abs(dx) < SLOP_PX) {
+          return;
+        }
+
+        drag.isTaken = true;
+        drag.x = touch.clientX;
+        element.classList.add("dragging");
+
+        if (!latest.isOpen) {
+          latest.startOpening();
+        }
+
+        return;
+      }
+
+      event.preventDefault();
+      const elapsed = event.timeStamp - drag.lastTime;
+
+      if (elapsed > 0) {
+        drag.velocity = (touch.clientX - drag.lastX) / elapsed;
+      }
+
+      drag.lastX = touch.clientX;
+      drag.lastTime = event.timeStamp;
+      drag.progress = Math.min(1, Math.max(0, drag.from + dx / element.clientWidth));
+      element.style.setProperty("--drawer-progress", String(drag.progress));
+    };
+
+    const onEnd = () => {
+      if (drag?.isTaken !== true) {
+        drag = undefined;
+        return;
+      }
+
+      let open = drag.progress > 0.5;
+
+      if (drag.velocity > FLING_PX_PER_MS) {
+        open = true;
+      } else if (drag.velocity < -FLING_PX_PER_MS) {
+        open = false;
+      }
+
+      drag = undefined;
+      // the class first, so the layers run from where the finger left them to where they settle
+      element.classList.toggle("open", open);
+      element.classList.remove("dragging");
+      element.style.removeProperty("--drawer-progress");
+
+      if (open) {
+        latest.openDrawer();
+      } else {
+        latest.closeDrawer();
+      }
+    };
+
+    element.addEventListener("touchstart", onStart, { passive: true });
+    element.addEventListener("touchmove", onMove, { passive: false });
+    element.addEventListener("touchend", onEnd);
+    element.addEventListener("touchcancel", onEnd);
+
+    return () => {
+      element.removeEventListener("touchstart", onStart);
+      element.removeEventListener("touchmove", onMove);
+      element.removeEventListener("touchend", onEnd);
+      element.removeEventListener("touchcancel", onEnd);
+    };
+  }, []);
+
+  let classes = "drawer-host";
+
+  if (isOpen) {
+    classes += " open";
+  }
+
+  return (
+    <div ref={host} class={classes}>
+      <div class="drawer-layer" inert={!isOpen}>
+        <HomeDrawer
+          state={home}
+          install={install}
+          frontChatId={frontChatId}
+          onOpenChat={openChat}
+          onNewChat={() => openChat(newChatId())}
+          onOpenSettings={onOpenSettings}
+          onClose={closeDrawer}
+        />
+      </div>
+      <div class="drawer-chat" inert={isOpen}>
+        <ChatScreen
+          key={front.id}
+          state={front.state}
+          ask={notificationAsk}
+          onOpenMenu={openDrawer}
+          onChatMissing={() => openChat(BELLACLAW_CHAT_ID)}
+          onOpenList={onOpenList}
+        />
+      </div>
+      {offer.showHomeScreenSheet && isOpen && isOnTop && (
+        <AddToHomeScreenSheet
+          onNotNow={() => install.dismissSheetForNow()}
+          onGotIt={() => install.dismissSheetForGood()}
+        />
+      )}
+    </div>
+  );
+}

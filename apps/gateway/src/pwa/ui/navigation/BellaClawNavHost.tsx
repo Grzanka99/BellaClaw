@@ -5,10 +5,6 @@ import { SettingsState } from "../settings/SettingsState";
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
-import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
-import { ChatScreen } from "../chat/ChatScreen";
-import { ChatState } from "../chat/ChatState";
-import { HomeScreen } from "../home/HomeScreen";
 import { HomeState } from "../home/HomeState";
 import { ModelsScreen } from "../settings/models/ModelsScreen";
 import { ModelsState } from "../settings/models/ModelsState";
@@ -20,13 +16,13 @@ import { LinkScreen } from "../signin/LinkScreen";
 import { LinkState } from "../signin/LinkState";
 import { ListsScreen } from "../lists/ListsScreen";
 import { ListsState } from "../lists/ListsState";
+import { DrawerHost } from "./DrawerHost";
 import { NavHost } from "./NavHost";
-import { historyIndex, Navigator, newEntryId } from "./Navigator";
+import { Navigator, newEntryId } from "./Navigator";
 import { usePendingLink } from "./PendingLinkEffect";
 
 type TBellaClawEntry =
   | { id: number; name: "home"; state: HomeState }
-  | { id: number; name: "chat"; chatId: string; state: ChatState }
   | { id: number; name: "settings"; state: SettingsState }
   | { id: number; name: "theme"; state: ThemeSettingsState }
   | { id: number; name: "link"; state: LinkState }
@@ -34,9 +30,9 @@ type TBellaClawEntry =
   | { id: number; name: "personality"; state: PersonalityState }
   | { id: number; name: "lists"; state: ListsState };
 
-// The app's graph while signed in, starting at Home. Home sits under the BellaClaw chat, so Back
-// from it lands on Home. chatToOpen, from a tapped notification, replaces whatever is above Home
-// unless that chat is already on top, and is then reported opened
+// The app's graph while signed in. Its start is the main screen: the chat with the drawer
+// underneath. chatToOpen, from a tapped notification, pops whatever is above the main screen,
+// which puts that chat in front
 export function BellaClawNavHost({
   container,
   hasPendingLink,
@@ -46,7 +42,7 @@ export function BellaClawNavHost({
   hasPendingLink: boolean;
   chatToOpen: TOption<string>;
 }) {
-  const { accounts, settings, chats, lists, research, install, push, notificationAsk } = container;
+  const { accounts, settings, chats, lists, push } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -59,40 +55,12 @@ export function BellaClawNavHost({
       ),
   );
 
-  const chatEntry = (chatId: string): TBellaClawEntry => ({
-    id: newEntryId(),
-    name: "chat",
-    chatId,
-    state: new ChatState({ chats, lists, research, settings, chatId }),
-  });
-
-  // the graph starts with BellaClaw's chat open, once the history is back at Home's entry
   useEffect(() => {
-    if (historyIndex(history.state) === 0) {
-      navigator.pushNow(chatEntry(BELLACLAW_CHAT_ID));
-      return;
+    const above = navigator.stack.value[1];
+
+    if (chatToOpen !== undefined && above !== undefined) {
+      navigator.close(above);
     }
-
-    const onReturn = () => setTimeout(() => navigator.pushNow(chatEntry(BELLACLAW_CHAT_ID)));
-    window.addEventListener("popstate", onReturn, { once: true });
-
-    return () => {
-      window.removeEventListener("popstate", onReturn);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (chatToOpen === undefined) {
-      return;
-    }
-
-    const top = navigator.stack.value.at(-1);
-
-    if (top?.name !== "chat" || top.chatId !== chatToOpen) {
-      navigator.replaceAboveStart(chatEntry(chatToOpen));
-    }
-
-    container.app.onChatOpened();
   }, [chatToOpen]);
 
   usePendingLink(
@@ -111,12 +79,11 @@ export function BellaClawNavHost({
       render={(entry, isOnTop) => {
         if (entry.name === "home") {
           return (
-            <HomeScreen
-              state={entry.state}
-              install={install}
+            <DrawerHost
+              container={container}
+              home={entry.state}
               isOnTop={isOnTop}
-              onOpenChat={(chatId) => navigator.push(entry, chatEntry(chatId))}
-              onNewChat={() => navigator.push(entry, chatEntry(newChatId()))}
+              chatToOpen={chatToOpen}
               onOpenSettings={() =>
                 navigator.push(entry, {
                   id: newEntryId(),
@@ -124,17 +91,6 @@ export function BellaClawNavHost({
                   state: new SettingsState(settings, accounts, push),
                 })
               }
-            />
-          );
-        }
-
-        if (entry.name === "chat") {
-          return (
-            <ChatScreen
-              state={entry.state}
-              ask={notificationAsk}
-              onBack={() => navigator.back(entry)}
-              onChatMissing={() => navigator.close(entry)}
               onOpenList={(listId) =>
                 navigator.push(entry, {
                   id: newEntryId(),

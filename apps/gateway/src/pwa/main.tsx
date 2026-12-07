@@ -25,7 +25,7 @@ if (location.pathname === "/" && chatToOpen !== null) {
   container.app.onOpenChat(chatToOpen);
 }
 
-// Chrome's install prompt waits for Home's card
+// Chrome's install prompt waits for the drawer's card
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   container.install.onInstallPrompt(event);

@@ -51,7 +51,9 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
 | Removed chat rows and list rows fade out | Removed at once | Not built |
-| A horizontal swipe opens and closes the drawer | Only the menu and close buttons | Not built |
+| A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |
+| Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
+| BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
 | Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |

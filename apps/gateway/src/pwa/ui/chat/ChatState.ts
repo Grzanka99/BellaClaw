@@ -211,6 +211,8 @@ export class ChatState {
   });
 
   readonly uiState: TState<TChatUiState>;
+  // the chat on screen: a new chat's id until the chat is created, then its real id
+  readonly chatId: TState<string>;
 
   constructor(options: {
     chats: ChatRepository;
@@ -230,6 +232,13 @@ export class ChatState {
     this.#steps = chats.liveSteps(chatId);
     const lookup = chats.chat(chatId);
     this.#lookup = lookup;
+    this.chatId = derived([lookup], () => {
+      if (lookup.value.kind === "found") {
+        return lookup.value.chat.id;
+      }
+
+      return chatId;
+    });
     const canSend = chats.canSend(chatId);
 
     if (chatId !== BELLACLAW_CHAT_ID) {
