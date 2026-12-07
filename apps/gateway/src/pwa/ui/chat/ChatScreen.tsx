@@ -22,7 +22,8 @@ type TChatScreenProps = {
   state: ChatState;
   // the ask to turn notifications on, under the bar
   ask: NotificationAskState;
-  onBack: () => void;
+  // opens the drawer
+  onOpenMenu: () => void;
   // no chat has this screen's id, e.g. a chat deleted meanwhile
   onChatMissing: () => void;
   // opens a list's screen
@@ -36,7 +37,13 @@ type TChatScreenProps = {
 // stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
 // notifications on shows under the bar, and on iPhone outside the Home Screen its Turn on opens
 // the Add to Home Screen steps
-export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TChatScreenProps) {
+export function ChatScreen({
+  state,
+  ask,
+  onOpenMenu,
+  onChatMissing,
+  onOpenList,
+}: TChatScreenProps) {
   const ui = useStateValue(state.uiState);
   const askUi = useStateValue(ask.uiState);
   const screen = useRef<HTMLDivElement>(null);
@@ -115,7 +122,7 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
     bars = (
       <div ref={header} class="chat-header">
         <div class="chat-header-glass">
-          <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onBack={onBack} />
+          <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onOpenMenu={onOpenMenu} />
         </div>
         {askCard}
         <ListPill
@@ -138,7 +145,7 @@ export function ChatScreen({ state, ask, onBack, onChatMissing, onOpenList }: TC
       <div ref={header} class="chat-header plain">
         <PlainChatTopBar
           title={ui.title ?? strings.new_chat_title}
-          onBack={onBack}
+          onOpenMenu={onOpenMenu}
           onOpenModelPicker={() => state.openModelPicker()}
         />
         {askCard}

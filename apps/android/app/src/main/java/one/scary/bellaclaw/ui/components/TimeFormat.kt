@@ -18,21 +18,6 @@ import java.util.Date
 @Composable
 fun formatTime(instant: Instant): String = DateFormat.getTimeFormat(LocalContext.current).format(Date.from(instant))
 
-/** Chat-list timestamp: the time today, the weekday this week, the date before that. */
-@Composable
-fun formatListTime(instant: Instant): String {
-    val zone = ZoneId.systemDefault()
-    val date = instant.atZone(zone).toLocalDate()
-    val today = LocalDate.now(zone)
-    if (date == today) {
-        return formatTime(instant)
-    }
-    if (date.isAfter(today.minusDays(7))) {
-        return date.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)
-    }
-    return date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT))
-}
-
 /** A coming moment: "today 20:00", "tomorrow 9:00", the weekday within a week ("Sat 20:00"), else the date and time. */
 @Composable
 fun formatEndTime(instant: Instant): String {

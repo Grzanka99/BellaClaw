@@ -89,7 +89,8 @@ class ChatViewModel(
 
     /** The composer's text, kept in [savedStateHandle] across process death. */
     private val draft = savedStateHandle.getMutableStateFlow(DRAFT_KEY, "")
-    private val chatId = savedStateHandle.getStateFlow(CHAT_ID_KEY, chatId)
+    /** The chat on screen: a new chat's temporary id until the chat is created, then its real id. */
+    val chatId = savedStateHandle.getStateFlow(CHAT_ID_KEY, chatId)
     private val local = MutableStateFlow(LocalState())
 
     /** The check of the latest pick, cancelled when another pick replaces it or the image is removed. */

@@ -1111,30 +1111,6 @@ describe("ChatViewModelTest", () => {
     expect(reread?.kind === "command" && reread.outcome).toBe("login started");
   });
 
-  test("a confidential command reply is never the chat's preview on Home", async () => {
-    const { bella, chats, push, sent, screen } = await signedIn();
-    const chat = screen(BELLACLAW_CHAT_ID);
-    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
-
-    chat.onDraftChange("!ai-auth login openai");
-    chat.send();
-    const id = (await sent(1)).clientMessageId;
-    push({
-      type: "reply",
-      conversationKey: bella,
-      text: "Open this link to sign in",
-      command: { runId: "r3", name: "ai-auth", state: "done", outcome: "login started" },
-      clientMessageId: id,
-    });
-    await until(chat.uiState, (ui) => {
-      const card = cards(ui)[0];
-
-      return card?.kind === "command" && card.lines.length > 0;
-    });
-
-    expect(chats.latestMessages.value.get(BELLACLAW_CHAT_ID)?.text).toBe("!ai-auth login openai");
-  });
-
   test("the list loads and Send becomes available after its first read failed while the stream stays open", async () => {
     const { pwa, bella, addRow } = await signedIn({ foreground: false });
     await addRow(bella, "assistant", "Hi");
@@ -1646,7 +1622,7 @@ describe("NewChatTest", () => {
     expect(creates).toBe(1);
   });
 
-  test("the first send shows at once, creates the chat, then sends, and the screen and Home then have that chat", async () => {
+  test("the first send shows at once, creates the chat, then sends, and the screen and the drawer then have that chat", async () => {
     const test = await signedIn();
     const key = `plain:${test.accountId}:a`;
     let release = () => {};

@@ -4,17 +4,17 @@ import { BellaClawAvatar } from "../components/BellaClawAvatar";
 import { IconButton } from "../components/Buttons";
 import { TopBar } from "../components/TopBar";
 
-// BellaClaw's bar: back, avatar, name and the stream dot. Transparent: it sits on the frosted header
+// BellaClaw's bar: the menu button, avatar, name and the stream dot. Transparent: it sits on the frosted header
 export function BellaClawTopBar({
   isStreamOpen,
-  onBack,
+  onOpenMenu,
 }: {
   isStreamOpen: boolean;
-  onBack: () => void;
+  onOpenMenu: () => void;
 }) {
   return (
     <header class="top-bar with-navigation bellaclaw-top-bar">
-      <IconButton icon="arrow_back" label={strings.action_back} onClick={onBack} />
+      <IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />
       <BellaClawAvatar />
       <h1 class="top-bar-title">{strings.bellaclaw_name}</h1>
       {isStreamOpen && <span class="dot online" aria-hidden="true" />}
@@ -22,20 +22,20 @@ export function BellaClawTopBar({
   );
 }
 
-// A plain chat's bar: back, title and the model action
+// A plain chat's bar: the menu button, title and the model action
 export function PlainChatTopBar({
   title,
-  onBack,
+  onOpenMenu,
   onOpenModelPicker,
 }: {
   title: string;
-  onBack: () => void;
+  onOpenMenu: () => void;
   onOpenModelPicker: () => void;
 }) {
   return (
     <TopBar
       title={title}
-      navigation={<IconButton icon="arrow_back" label={strings.action_back} onClick={onBack} />}
+      navigation={<IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />}
       actions={
         <IconButton
           icon="psychology"

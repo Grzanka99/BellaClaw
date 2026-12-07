@@ -19,24 +19,6 @@ function daysFrom(today: Date, day: Date): number {
   return Math.round((day.getTime() - today.getTime()) / DAY_MS);
 }
 
-// Chat-list timestamp: the time today, the weekday this week, the date before that. time: epoch ms
-export function formatListTime(time: number, now = new Date()): string {
-  const date = new Date(time);
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-
-  if (day.getTime() === today.getTime()) {
-    return formatTime(time);
-  }
-
-  // after the day a week ago, counted in calendar days so a clock change does not shift it
-  if (Math.round((today.getTime() - day.getTime()) / DAY_MS) < 7) {
-    return date.toLocaleDateString(undefined, { weekday: "short" });
-  }
-
-  return date.toLocaleDateString(undefined, { dateStyle: "short" });
-}
-
 // A coming moment: "today 20:00", "tomorrow 9:00", the weekday within a week ("Sat 20:00"), else the
 // date and time. time: epoch ms
 export function formatEndTime(time: number, now = Date.now()): string {

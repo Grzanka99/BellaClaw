@@ -35,7 +35,7 @@ import java.time.ZoneId
 @Composable
 fun ChatScreen(
     state: ChatUiState,
-    onBack: () -> Unit,
+    onOpenMenu: () -> Unit,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
     onRemoveAttachment: () -> Unit,
@@ -71,7 +71,7 @@ fun ChatScreen(
             if (isBellaClaw) {
                 Column {
                     Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
-                        BellaClawTopBar(isStreamOpen = state.isStreamOpen, onBack = onBack)
+                        BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
                     }
                     ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
                     ResearchPill(
@@ -88,7 +88,7 @@ fun ChatScreen(
             } else {
                 PlainChatTopBar(
                     title = state.title ?: stringResource(R.string.new_chat_title),
-                    onBack = onBack,
+                    onOpenMenu = onOpenMenu,
                     onOpenModelPicker = onOpenModelPicker,
                 )
             }
@@ -172,7 +172,7 @@ private fun BellaClawChatPreview() {
                     TodoList("l2", "Packing", null, now, listOf(TodoItem("4", "Charger", false))),
                 ),
             ),
-            onBack = {},
+            onOpenMenu = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},
@@ -214,7 +214,7 @@ private fun PlainChatPreview() {
                 ),
                 isReadyToSend = true,
             ),
-            onBack = {},
+            onOpenMenu = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},

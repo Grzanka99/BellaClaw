@@ -45,10 +45,9 @@ export class Navigator<T extends TNavEntry> {
   readonly #onPop: (entry: T) => void;
   // Back on Android asks a close watcher before the history. Chrome's Back skips the history
   // entries a page added without a tap since its last history step, so a screen the app opens by
-  // itself, such as BellaClaw's chat at start, a login link or a tapped notification's chat, would
-  // leave the app. While one is above the start, this watcher takes Back and steps the history back,
-  // which nothing skips. Chrome lets a page make one without a tap; over an entry Chrome would not
-  // skip it acts as plain Back
+  // itself, such as a login link, would leave the app. While one is above the start, this watcher
+  // takes Back and steps the history back, which nothing skips. Chrome lets a page make one without
+  // a tap; over an entry Chrome would not skip it acts as plain Back
   #backWatcher: TOption<{ destroy: () => void }>;
 
   // start: the graph's first screen. onPop: runs for each screen the history popped. A graph starts
@@ -111,22 +110,6 @@ export class Navigator<T extends TNavEntry> {
     if (index > 0) {
       history.go(index - stack.length);
     }
-  }
-
-  // pops every screen above the first one, then pushes entry; not gated
-  replaceAboveStart(entry: T) {
-    const stack = this.stack.value;
-
-    if (stack.length === 1) {
-      this.pushNow(entry);
-      return;
-    }
-
-    // after this navigator's own popstate listener, which pops the stack
-    window.addEventListener("popstate", () => setTimeout(() => this.pushNow(entry)), {
-      once: true,
-    });
-    history.go(1 - stack.length);
   }
 
   endTransition() {

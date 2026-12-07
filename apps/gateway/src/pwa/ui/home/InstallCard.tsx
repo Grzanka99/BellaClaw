@@ -6,7 +6,7 @@ import { Icon } from "../components/Icon";
 
 type TInstallCardProps = { onInstall: () => void; onDismiss: () => void };
 
-// Android Chrome's install offer at the top of Home
+// Android Chrome's install offer at the top of the drawer
 export function InstallCard({ onInstall, onDismiss }: TInstallCardProps) {
   return (
     <section class="install-card">

@@ -170,27 +170,6 @@ svg.icon.small {
   }
 }
 
-.extended-fab {
-  position: absolute;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(16px + env(safe-area-inset-bottom));
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  height: 56px;
-  padding: 0 20px 0 16px;
-  border: 0;
-  border-radius: 16px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-size: 14px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
-  box-shadow:
-    0 3px 6px rgba(0, 0, 0, 0.18),
-    0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
 /* ---------- Outlined text field: the label floats onto the outline once focused or filled ---------- */
 /* the room the floating label takes above the outline, as Compose keeps it */
 .text-field {
@@ -372,36 +351,100 @@ svg.icon.small {
   background: var(--primary);
 }
 
-/* ---------- Home's chat rows ---------- */
-.chat-row {
+/* ---------- The drawer: a column of 56 px pills, Settings pinned under a divider ---------- */
+.home-drawer {
   display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 10px 16px;
-  border: 0;
-  background: none;
-  color: var(--on-surface);
-  text-align: left;
-  --muted: var(--on-surface-variant);
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
-.chat-row:active {
+.drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 4px 0 28px;
+}
+
+.drawer-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 24px);
+  height: 56px;
+  margin: 0 12px;
+  padding: 0 24px 0 16px;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  text-align: left;
+}
+
+.drawer-item:active {
   background: color-mix(in srgb, var(--on-surface) 10%, transparent);
 }
 
-/* BellaClaw's pill: its own colours, the time in its middle */
-.chat-row.bellaclaw {
-  width: calc(100% - 32px);
-  margin: 4px 16px 8px;
-  padding: 16px;
-  border-radius: 9999px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  --muted: color-mix(in srgb, var(--on-primary-container) 80%, transparent);
+.drawer-item.selected {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
 }
 
-.chat-row.bellaclaw:active {
-  filter: brightness(0.95);
+/* a chat's item keeps the chat's own colours, selected or not */
+.drawer-item.chat {
+  color: var(--on-surface);
+  font-weight: 400;
+}
+
+.drawer-item.chat .icon {
+  color: var(--on-surface-variant);
+}
+
+.drawer-item-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawer-section {
+  padding: 18px 28px 8px;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.drawer-foot {
+  flex: none;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--outline-variant);
 }
 
 .bellaclaw-avatar {
@@ -420,75 +463,10 @@ svg.icon.small {
   font-size: 28px;
 }
 
-.chat-tile {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-}
-
-.chat-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  margin-left: 16px;
-}
-
-.chat-row-title,
-.chat-row-preview {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.chat-row-title {
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 500;
-  letter-spacing: 0.15px;
-}
-
-.chat-row.bellaclaw .chat-row-title {
-  font-weight: 700;
-}
-
-.chat-row-preview {
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-/* a plain row's time lines up with its title */
-.chat-row-time {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  align-self: flex-start;
-  margin-left: 12px;
-  padding-top: 4px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 16px;
-  font-weight: 500;
-  letter-spacing: 0.5px;
-}
-
-.chat-row.bellaclaw .chat-row-time {
-  align-self: center;
-  padding-top: 0;
-}
-
 .dot {
+  flex: none;
   width: 8px;
   height: 8px;
-  margin-top: 8px;
   border-radius: 50%;
   background: var(--primary);
 }
@@ -589,7 +567,7 @@ svg.icon.small {
   gap: 8px;
 }
 
-/* ---------- Snackbar: above Home's button ---------- */
+/* ---------- Snackbar ---------- */
 .snackbar {
   position: absolute;
   left: calc(16px + env(safe-area-inset-left));

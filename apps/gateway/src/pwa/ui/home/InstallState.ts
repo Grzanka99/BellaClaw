@@ -6,8 +6,8 @@ import { derived, MutableState, type TState } from "../../data/State";
 // on iPhone outside the Home Screen, and the sheet was not dismissed
 export type TInstallUiState = { showCard: boolean; showHomeScreenSheet: boolean };
 
-// What the web app offers in place of an app store: Chrome's install prompt, held back for Home's
-// card, and the Add to Home Screen steps for Safari on iPhone, which has no prompt.
+// What the web app offers in place of an app store: Chrome's install prompt, held back for the
+// drawer's card, and the Add to Home Screen steps for Safari on iPhone, which has no prompt.
 export class InstallState {
   readonly #store: InstallStore;
   readonly #prompt = new MutableState<TOption<BeforeInstallPromptEvent>>(undefined);

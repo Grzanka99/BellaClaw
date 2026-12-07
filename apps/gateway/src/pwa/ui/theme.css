@@ -224,7 +224,78 @@ ol {
   flex-shrink: 0;
 }
 
-.home-list {
-  padding-top: 8px;
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+/* The main screen: the chat over the full-screen drawer. Opening slides the chat off to the end
+   while the drawer grows from 96% to full size; nothing dims. Material's slow spatial spring
+   (damping 0.9, stiffness 300), sampled into linear() over its 484 ms settle. A drag sets
+   --drawer-progress itself, with no transition */
+.drawer-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--surface-container-low);
+  touch-action: pan-y pinch-zoom;
+  --drawer-progress: 0;
+}
+
+.drawer-host.open {
+  --drawer-progress: 1;
+}
+
+.drawer-layer,
+.drawer-chat {
+  position: absolute;
+  inset: 0;
+  transition: transform 484ms
+    linear(
+      0,
+      0.05,
+      0.161,
+      0.296,
+      0.431,
+      0.554,
+      0.659,
+      0.746,
+      0.815,
+      0.869,
+      0.909,
+      0.939,
+      0.96,
+      0.975,
+      0.985,
+      0.992,
+      0.996,
+      0.999,
+      1,
+      1.001,
+      1.001,
+      1.002,
+      1.001,
+      1.001,
+      1
+    );
+}
+
+.drawer-host.dragging > .drawer-layer,
+.drawer-host.dragging > .drawer-chat {
+  transition: none;
+}
+
+.drawer-layer {
+  background: var(--surface-container-low);
+  transform: scale(calc(0.96 + 0.04 * var(--drawer-progress)));
+}
+
+.drawer-chat {
+  background: var(--surface);
+  transform: translateX(calc(100% * var(--drawer-progress)));
+}
+
+/* the front chat's keyed wrapper takes no box */
+.drawer-front {
+  display: contents;
+}
+
+/* at rest the chat has no transform, so its header's position: fixed stays fixed to the screen */
+.drawer-host:not(.open):not(.dragging) > .drawer-chat {
+  transform: none;
 }

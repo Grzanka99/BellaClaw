@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -19,18 +20,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
-import one.scary.bellaclaw.ui.components.BackButton
 import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 
-/** BellaClaw's bar: back, avatar, name and the stream dot. No model control, no menu. Transparent: it sits on the blurred header. */
+/** BellaClaw's bar: the menu button, avatar, name and the stream dot. No model control, no menu. Transparent: it sits on the blurred header. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BellaClawTopBar(isStreamOpen: Boolean, onBack: () -> Unit) {
+fun BellaClawTopBar(isStreamOpen: Boolean, onOpenMenu: () -> Unit) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        navigationIcon = { BackButton(onBack) },
+        navigationIcon = { MenuButton(onOpenMenu) },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 BellaClawAvatar(size = 40.dp)
@@ -45,12 +45,12 @@ fun BellaClawTopBar(isStreamOpen: Boolean, onBack: () -> Unit) {
     )
 }
 
-/** A plain chat's bar: back, title and the model control. */
+/** A plain chat's bar: the menu button, title and the model control. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PlainChatTopBar(title: String, onBack: () -> Unit, onOpenModelPicker: () -> Unit) {
+fun PlainChatTopBar(title: String, onOpenMenu: () -> Unit, onOpenModelPicker: () -> Unit) {
     TopAppBar(
-        navigationIcon = { BackButton(onBack) },
+        navigationIcon = { MenuButton(onOpenMenu) },
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         actions = {
             IconButton(onClick = onOpenModelPicker) {
@@ -58,4 +58,12 @@ fun PlainChatTopBar(title: String, onBack: () -> Unit, onOpenModelPicker: () -> 
             }
         },
     )
+}
+
+/** Opens the drawer. */
+@Composable
+private fun MenuButton(onOpenMenu: () -> Unit) {
+    IconButton(onClick = onOpenMenu) {
+        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.action_open_menu))
+    }
 }
