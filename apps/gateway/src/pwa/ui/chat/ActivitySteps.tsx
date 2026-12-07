@@ -30,32 +30,34 @@ type TActivityCardProps = {
   onTap: () => void;
 };
 
-// A reply's activity in one card. While isLive it shows the typing dots and its rows as they come;
-// done, it folds into the step count and seconds, and a tap unfolds the rows again
+// A reply's activity in one card, folded until tapped. While isLive its header shows the typing dots
+// and its rows come as they happen; done, the header shows the step count and seconds
 export function ActivityCard({ rows, seconds, isLive, onTap }: TActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
-  let summary: Child = <TypingIndicator />;
+  let label = strings.activity_show;
+
+  if (expanded) {
+    label = strings.activity_hide;
+  }
+
+  let status: Child = <TypingIndicator />;
 
   if (!isLive) {
     const steps = rows.filter((row) => row.kind === "step").length;
-    let label = strings.activity_show;
-
-    if (expanded) {
-      label = strings.activity_hide;
-    }
-
-    summary = (
-      <span class="activity-summary">
-        <span>{strings.activity_summary(steps, steps, seconds)}</span>
-        <FoldChevron expanded={expanded} label={label} />
-      </span>
-    );
+    status = <span>{strings.activity_summary(steps, steps, seconds)}</span>;
   }
+
+  const summary = (
+    <span class="activity-summary">
+      {status}
+      <FoldChevron expanded={expanded} label={label} />
+    </span>
+  );
 
   return (
     <FoldingCard
-      open={rows.length > 0 && (isLive || expanded)}
-      clickable={!isLive}
+      open={rows.length > 0 && expanded}
+      clickable={true}
       onClick={() => {
         onTap();
         setExpanded(!expanded);
