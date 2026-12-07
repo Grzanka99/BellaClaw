@@ -51,6 +51,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
 | Removed chat rows and list rows fade out | Removed at once | Not built |
+| A horizontal swipe opens and closes the drawer | Only the menu and close buttons | Not built |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
 | Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |
