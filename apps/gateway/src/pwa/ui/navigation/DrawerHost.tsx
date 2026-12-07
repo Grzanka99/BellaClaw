@@ -274,9 +274,6 @@ export function DrawerHost({
           return;
         }
 
-        // a sideways move is held back from the page's scroll until it is a drag
-        event.preventDefault();
-
         if (Math.abs(dx) < SLOP_PX) {
           return;
         }
@@ -288,8 +285,6 @@ export function DrawerHost({
         if (!latest.isOpen) {
           latest.startOpening();
         }
-
-        return;
       }
 
       event.preventDefault();
@@ -301,7 +296,10 @@ export function DrawerHost({
 
       drag.lastX = touch.clientX;
       drag.lastTime = event.timeStamp;
-      drag.progress = Math.min(1, Math.max(0, drag.from + dx / element.clientWidth));
+      drag.progress = Math.min(
+        1,
+        Math.max(0, drag.from + (touch.clientX - drag.x) / element.clientWidth),
+      );
       element.style.setProperty("--drawer-progress", String(drag.progress));
     };
 
