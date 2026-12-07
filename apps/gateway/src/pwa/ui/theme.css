@@ -233,7 +233,7 @@ ol {
   inset: 0;
   overflow: hidden;
   background: var(--surface-container-low);
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   --drawer-progress: 0;
 }
 
