@@ -50,8 +50,8 @@ private val IconCircle = 36.dp
 private val RowGap = 12.dp
 
 /**
- * A reply's activity in one card. While [isLive] it shows the typing dots and its [rows] as they come; done, it
- * folds into the step count and [seconds], and a tap unfolds the rows again. [onResize] follows a tapped open or
+ * A reply's activity in one card, folded until tapped. While [isLive] its header shows the typing dots and its
+ * [rows] come as they happen; done, the header shows the step count and [seconds]. [onResize] follows a tapped open or
  * close, as in [FoldingCard].
  */
 @Composable
@@ -64,9 +64,9 @@ fun ActivityCard(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     FoldingCard(
-        open = rows.isNotEmpty() && (isLive || expanded),
+        open = rows.isNotEmpty() && expanded,
         rowCount = rows.size,
-        clickable = !isLive,
+        clickable = true,
         onClick = { expanded = !expanded },
         onResize = onResize,
         modifier = modifier,
@@ -84,7 +84,10 @@ fun ActivityCard(
                 )
                 AnimatedContent(targetState = isLive, contentAlignment = Alignment.CenterStart, label = "header") { live ->
                     if (live) {
-                        TypingIndicator()
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TypingIndicator()
+                            FoldChevron(expanded, stringResource(if (expanded) R.string.activity_hide else R.string.activity_show))
+                        }
                     } else {
                         Summary(rows.count { it is ActivityRow.Step }, seconds, expanded)
                     }
