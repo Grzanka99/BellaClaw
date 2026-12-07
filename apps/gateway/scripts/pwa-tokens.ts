@@ -1,5 +1,5 @@
 // Writes the PWA's strings, colour tokens and web manifest from the Android app, which stays the
-// one place to edit wording and colours: `pwa/strings.ts` from `strings.xml`, `pwa/ui/theme/tokens.css`
+// one place to edit wording and colours: `pwa/strings.ts` from `strings.xml` and `values-pl/strings.xml`, `pwa/ui/theme/tokens.css`
 // from `Color.kt`, and `pwa/manifest.webmanifest` with the app's name and background colour.
 // Run with `bun run pwa:tokens`; a gateway test fails while a written file is stale.
 import { join } from "node:path";
@@ -9,6 +9,7 @@ const ANDROID_ROOT = join(import.meta.dir, "..", "..", "android", "app", "src", 
 const PWA_ROOT = join(import.meta.dir, "..", "src", "pwa");
 
 export const STRINGS_XML = join(ANDROID_ROOT, "res", "values", "strings.xml");
+export const STRINGS_PL_XML = join(ANDROID_ROOT, "res", "values-pl", "strings.xml");
 export const COLOR_KT = join(
   ANDROID_ROOT,
   "java",
@@ -119,7 +120,8 @@ function renderString(name: string, raw: string): string {
   return `  ${name}: (${parameters.join(", ")}) => \`${body}\`,`;
 }
 
-function renderPlural(name: string, items: Map<string, string>): string {
+// pluralRules: the name of the language's Intl.PluralRules constant
+function renderPlural(name: string, items: Map<string, string>, pluralRules: string): string {
   const forms = [...items].map(([quantity, raw]) => ({
     quantity,
     ...template(unescapeAndroid(raw)),
@@ -131,10 +133,10 @@ function renderPlural(name: string, items: Map<string, string>): string {
 
     return longest;
   }, []);
-  const lines = [`  ${name}: (${["quantity: number", ...parameters].join(", ")}) => {`];
+  const lines = [`  ${name}: (${["quantity: number", ...parameters].join(", ")}): string => {`];
 
   for (const form of forms.filter((form) => form.quantity !== "other")) {
-    lines.push(`    if (PLURAL_RULES.select(quantity) === "${form.quantity}") {`);
+    lines.push(`    if (${pluralRules}.select(quantity) === "${form.quantity}") {`);
     lines.push(`      return \`${form.body}\`;`);
     lines.push("    }");
     lines.push("");
@@ -146,8 +148,8 @@ function renderPlural(name: string, items: Map<string, string>): string {
   return lines.join("\n");
 }
 
-// every string and plural of strings.xml, in its order
-export function renderStrings(xml: string): string {
+// every string and plural of one strings.xml, in its order, as the entries of an object literal
+function renderEntries(xml: string, pluralRules: string): string[] {
   const entries: string[] = [];
   const element =
     /<string name="([a-z0-9_]+)">([\s\S]*?)<\/string>|<plurals name="([a-z0-9_]+)">([\s\S]*?)<\/plurals>/g;
@@ -164,19 +166,41 @@ export function renderStrings(xml: string): string {
         items.set(item[1] ?? "", item[2] ?? "");
       }
 
-      entries.push(renderPlural(pluralName, items));
+      entries.push(renderPlural(pluralName, items, pluralRules));
     }
   }
 
+  return entries;
+}
+
+// English and Polish; `pl` is typed as `en`, so a string missing from either fails the typecheck.
+// `strings` is the browser's language, English unless it is Polish.
+export function renderStrings(englishXml: string, polishXml: string): string {
   return [
     `// ${HEADER}`,
-    "// Source: apps/android/app/src/main/res/values/strings.xml",
+    "// Source: apps/android/app/src/main/res/values/strings.xml and values-pl/strings.xml",
     "",
-    'const PLURAL_RULES = new Intl.PluralRules("en");',
+    'const EN_PLURAL_RULES = new Intl.PluralRules("en");',
+    'const PL_PLURAL_RULES = new Intl.PluralRules("pl");',
     "",
-    "export const strings = {",
-    ...entries,
+    "const en = {",
+    ...renderEntries(englishXml, "EN_PLURAL_RULES"),
     "};",
+    "",
+    "const pl: typeof en = {",
+    ...renderEntries(polishXml, "PL_PLURAL_RULES"),
+    "};",
+    "",
+    'let selectedLanguage: "en" | "pl" = "en";',
+    "let selected = en;",
+    "",
+    'if (globalThis.navigator?.language?.startsWith("pl")) {',
+    '  selectedLanguage = "pl";',
+    "  selected = pl;",
+    "}",
+    "",
+    "export const language = selectedLanguage;",
+    "export const strings = selected;",
     "",
   ].join("\n");
 }
@@ -274,10 +298,11 @@ export function renderManifest(xml: string, kotlin: string): string {
 // the three files, from the Android sources on disk
 export async function renderAll(): Promise<{ path: string; text: string }[]> {
   const xml = await Bun.file(STRINGS_XML).text();
+  const polishXml = await Bun.file(STRINGS_PL_XML).text();
   const kotlin = await Bun.file(COLOR_KT).text();
 
   return [
-    { path: STRINGS_TS, text: renderStrings(xml) },
+    { path: STRINGS_TS, text: renderStrings(xml, polishXml) },
     { path: TOKENS_CSS, text: renderTokens(kotlin) },
     { path: MANIFEST, text: renderManifest(xml, kotlin) },
   ];

@@ -1,0 +1,227 @@
+<resources>
+    <string name="app_name">BellaClaw</string>
+    <string name="bellaclaw_name">BellaClaw</string>
+
+    <string name="action_back">Wstecz</string>
+    <string name="action_open_menu">Otwórz menu</string>
+    <string name="action_close_menu">Zamknij menu</string>
+    <string name="action_new_chat">Nowy czat</string>
+    <string name="action_send">Wyślij</string>
+    <string name="action_attach_image">Dołącz obraz</string>
+    <string name="action_remove_image">Usuń obraz</string>
+    <string name="action_choose_model">Model dla tego czatu</string>
+    <string name="action_done">Gotowe</string>
+    <string name="action_save">Zapisz</string>
+    <string name="action_reset_default">Przywróć domyślne</string>
+    <string name="action_retry">Spróbuj ponownie</string>
+
+    <string name="home_chats">Czaty</string>
+    <string name="new_chat_title">Nowy czat</string>
+
+    <string name="composer_hint_bellaclaw">Napisz do BellaClaw</string>
+    <string name="composer_hint_chat">Zapytaj o cokolwiek</string>
+    <string name="attached_image">Dołączony obraz</string>
+    <string name="error_image_too_large">Obraz może mieć najwyżej 5 MB.</string>
+    <string name="error_image_type">Można wysyłać tylko obrazy JPEG, PNG, WebP i GIF.</string>
+    <string name="action_dictate">Dyktuj</string>
+    <string name="action_finish_dictation">Zakończ dyktowanie</string>
+    <string name="dictation_listening">Słucham…</string>
+    <string name="dictation_language_current">Bieżący język</string>
+    <string name="error_dictation_language">Dyktowanie nie jest dostępne w tym języku.</string>
+    <string name="error_dictation">Dyktowanie przerwane. Spróbuj ponownie.</string>
+    <string name="typing">Pisze</string>
+    <plurals name="activity_summary">
+        <item quantity="one">%1$d krok · %2$ds</item>
+        <item quantity="few">%1$d kroki · %2$ds</item>
+        <item quantity="many">%1$d kroków · %2$ds</item>
+        <item quantity="other">%1$d kroku · %2$ds</item>
+    </plurals>
+    <string name="activity_show">Pokaż kroki</string>
+    <string name="activity_hide">Ukryj kroki</string>
+    <string name="activity_thought">Myślał przez %1$ds</string>
+    <string name="activity_thinking">Myśli…</string>
+    <string name="activity_duration">%1$.1fs</string>
+    <string name="activity_failed">Niepowodzenie</string>
+    <string name="research_starting">Rozpoczynanie</string>
+    <string name="research_searching">Wyszukiwanie</string>
+    <string name="research_searched">Wyszukano</string>
+    <string name="research_reading">Czytanie</string>
+    <string name="research_read">Przeczytano</string>
+    <string name="research_writing">Pisanie</string>
+    <string name="research_the_answer">odpowiedzi</string>
+    <string name="research_stopping">Zatrzymywanie…</string>
+    <string name="research_quoted">„%1$s”</string>
+    <string name="research_time">%1$d:%2$02d</string>
+    <string name="research_meta">%1$s · %2$d</string>
+    <string name="research_separator"> · </string>
+    <string name="research_answer_posted">Odpowiedź poniżej</string>
+    <string name="research_elapsed">upłynęło</string>
+    <string name="research_cancel">Anuluj badanie</string>
+    <string name="research_show">Pokaż badanie</string>
+    <string name="research_hide">Ukryj badanie</string>
+    <string name="research_dismiss">Zamknij</string>
+    <plurals name="research_sources">
+        <item quantity="one">%1$d źródło</item>
+        <item quantity="few">%1$d źródła</item>
+        <item quantity="many">%1$d źródeł</item>
+        <item quantity="other">%1$d źródła</item>
+    </plurals>
+    <plurals name="research_sources_read">
+        <item quantity="one">źródło przeczytane</item>
+        <item quantity="few">źródła przeczytane</item>
+        <item quantity="many">źródeł przeczytanych</item>
+        <item quantity="other">źródła przeczytanego</item>
+    </plurals>
+    <plurals name="research_steps">
+        <item quantity="one">krok</item>
+        <item quantity="few">kroki</item>
+        <item quantity="many">kroków</item>
+        <item quantity="other">kroku</item>
+    </plurals>
+    <plurals name="research_earlier">
+        <item quantity="one">%1$d wcześniejszy krok</item>
+        <item quantity="few">%1$d wcześniejsze kroki</item>
+        <item quantity="many">%1$d wcześniejszych kroków</item>
+        <item quantity="other">%1$d wcześniejszego kroku</item>
+    </plurals>
+    <string name="command_show">Pokaż wynik</string>
+    <string name="command_hide">Ukryj wynik</string>
+    <string name="day_today">Dzisiaj</string>
+    <string name="day_yesterday">Wczoraj</string>
+
+    <string name="picker_title">Model dla tego czatu</string>
+    <string name="picker_no_provider">Brak połączonego dostawcy.</string>
+    <string name="label_provider">Dostawca</string>
+    <string name="label_model">Model</string>
+    <string name="label_effort">Wysiłek</string>
+    <string name="effort_low">Niski</string>
+    <string name="effort_medium">Średni</string>
+    <string name="effort_high">Wysoki</string>
+    <string name="effort_off">Wyłączony</string>
+    <string name="effort_minimal">Minimalny</string>
+    <string name="effort_xhigh">Bardzo wysoki</string>
+    <string name="effort_max">Maksymalny</string>
+    <string name="effort_default">Domyślny modelu</string>
+    <string name="label_service_tier">Poziom usługi</string>
+    <string name="service_tier_default">Domyślny</string>
+    <string name="service_tier_flex">Flex</string>
+    <string name="service_tier_priority">Priorytet</string>
+
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_app">Aplikacja</string>
+    <string name="settings_loading">Wczytywanie…</string>
+    <string name="settings_load_failed">Nie udało się wczytać ustawień</string>
+    <string name="models_title">Modele</string>
+    <string name="models_summary">%1$s · %2$s</string>
+    <string name="models_roles">Role</string>
+    <string name="models_verifying">Sprawdzanie zmiany u dostawcy. To może potrwać kilka minut.</string>
+    <string name="model_and_effort">%1$s · %2$s</string>
+    <string name="model_effort_and_tier">%1$s · %2$s · %3$s</string>
+    <string name="role_utility">Pomocniczy</string>
+    <string name="role_main">Główny</string>
+    <string name="role_specialist">Specjalista</string>
+    <string name="role_specialist_accurate">Specjalista dokładny</string>
+    <string name="role_scheduled_task">Zaplanowane zadanie</string>
+
+    <string name="personality_title">Osobowość</string>
+    <string name="personality_summary_shared">Osobowość BellaClaw działa też w czatach</string>
+    <string name="personality_summary_separate">Czaty mają własną osobowość</string>
+    <string name="personality_bellaclaw_label">Osobowość BellaClaw</string>
+    <string name="personality_use_in_chats">Używaj osobowości BellaClaw w czatach</string>
+    <string name="personality_use_in_chats_on">Szybkie czaty zaczynają od osobowości BellaClaw</string>
+    <string name="personality_use_in_chats_off">Wyłączone: czaty używają tylko tekstu poniżej</string>
+    <string name="personality_chats_label">Osobowość czatów</string>
+    <string name="personality_chats_placeholder">Puste = zwykły asystent, bez osobowości</string>
+    <string name="personality_chats_help_on">Dodawana po osobowości BellaClaw. Opcjonalna.</string>
+    <string name="personality_chats_help_off">Zastępuje osobowość BellaClaw w czatach. Opcjonalna.</string>
+
+    <string name="theme_title">Motyw</string>
+    <string name="theme_mode">Tryb</string>
+    <string name="theme_system">Systemowy</string>
+    <string name="theme_light">Jasny</string>
+    <string name="theme_dark">Ciemny</string>
+    <string name="theme_summary_dynamic">%1$s · Dynamiczne kolory</string>
+    <string name="theme_dynamic_color">Dynamiczne kolory</string>
+    <string name="theme_dynamic_color_summary">Kolory z tapety</string>
+
+    <string name="notifications_title">Powiadomienia</string>
+    <string name="notifications_summary">Otwórz ustawienia powiadomień Androida</string>
+    <string name="channel_bellaclaw">BellaClaw</string>
+    <string name="channel_chats">Czaty</string>
+
+    <string name="account_title">Konto</string>
+    <string name="sign_out">Wyloguj się</string>
+    <string name="sign_out_summary">Zakończ tę sesję na serwerze</string>
+
+    <string name="sign_in_title">Zaloguj się</string>
+    <string name="sign_in_intro">Zaloguj się do swojego serwera BellaClaw.</string>
+    <string name="label_server_url">Adres serwera</string>
+    <string name="hint_server_url">https://bellaclaw.example.com</string>
+    <string name="label_username">Nazwa użytkownika</string>
+    <string name="label_password">Hasło</string>
+    <string name="label_activation_code">Kod aktywacyjny</string>
+    <string name="action_sign_in">Zaloguj się</string>
+    <string name="action_create_account">Utwórz konto</string>
+    <string name="action_go_to_create_account">Jesteś tu pierwszy raz? Utwórz konto</string>
+    <string name="sign_in_with_chat">Logujesz się z czatu?</string>
+    <string name="sign_in_with_chat_help">Wyślij !app na Signalu lub Discordzie, potem otwórz link albo wklej tu jego kod.</string>
+    <string name="label_login_code">Kod logowania</string>
+    <string name="action_use_code">Użyj kodu</string>
+    <string name="register_title">Utwórz konto</string>
+    <string name="register_intro">Utwórz konto kodem aktywacyjnym swojego serwera.</string>
+
+    <string name="link_title">Logowanie z czatu</string>
+    <string name="link_confirm">Ten link jest dla serwera:</string>
+    <string name="link_confirm_help">Kontynuuj tylko, jeśli sam poprosiłeś o ten link w swoim czacie i ufasz temu serwerowi.</string>
+    <string name="action_continue">Kontynuuj</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_close">Zamknij</string>
+    <string name="link_unusable">Tego linku nie można użyć.</string>
+    <string name="link_invalid">Ten link wygasł albo został już użyty. Wyślij !app w swoim czacie, aby dostać nowy.</string>
+    <string name="link_linked">Czat %1$s należy do konta %2$s.</string>
+    <string name="link_unlinked">Czat %1$s nie ma jeszcze konta. Utwórz konto albo zaloguj się do swojego: czat zostanie z nim połączony na stałe i będzie mógł logować się do tego konta oraz ustawić jego hasło.</string>
+    <string name="action_i_have_account">Mam konto</string>
+    <string name="link_connect">Połączyć czat %1$s z %2$s na stałe? Czat będzie mógł logować się do tego konta i ustawić jego hasło.</string>
+    <string name="action_connect">Połącz</string>
+    <string name="link_connected">Czat %1$s jest połączony z %2$s.</string>
+    <string name="link_already_connected">Czat %1$s jest już połączony z %2$s.</string>
+    <string name="link_other_account">Czat %1$s należy do innego konta, nie do %2$s.</string>
+    <string name="link_other_server">Ten link jest dla innego serwera. Ta aplikacja jest zalogowana jako %1$s na %2$s.</string>
+
+    <string name="error_server_status">Serwer odrzucił żądanie (%1$d).</string>
+    <string name="error_network">Brak połączenia z serwerem. Sprawdź adres i połączenie.</string>
+    <string name="error_server_url_empty">Wpisz adres serwera.</string>
+    <string name="error_server_url_invalid">Wpisz pełny adres, zaczynający się od https://</string>
+    <string name="error_server_url_cleartext">Adres musi zaczynać się od https://</string>
+    <string name="error_link_not_login">To nie jest kod logowania BellaClaw.</string>
+    <string name="error_link_incomplete">Kod logowania jest niepełny. Skopiuj go w całości.</string>
+    <string name="error_link_cleartext">Link wskazuje serwer bez https://, którego ta aplikacja nie akceptuje.</string>
+    <string name="error_link_server_invalid">Link wskazuje nieprawidłowy adres serwera.</string>
+    <string name="unread">Nieprzeczytane</string>
+    <string name="message_sending">Wysyłanie…</string>
+    <string name="message_not_sent">Nie wysłano. Dotknij, aby spróbować ponownie.</string>
+    <string name="image">Obraz</string>
+
+    <string name="time_today">dziś %1$s</string>
+    <string name="time_tomorrow">jutro %1$s</string>
+    <string name="time_day">%1$s %2$s</string>
+
+    <string name="list_open">Otwórz listę</string>
+    <string name="list_until">Do %1$s</string>
+    <string name="list_done_disappears">Gotowe · zniknie %1$s</string>
+    <string name="list_count">%1$d/%2$d</string>
+    <string name="list_more">+%1$d</string>
+    <string name="list_progress">%1$d z %2$d</string>
+    <string name="list_progress_until">%1$d z %2$d · do %3$s</string>
+    <string name="list_add">Dodaj…</string>
+    <string name="list_chip">%1$s %2$d/%3$d</string>
+    <string name="list_reorder">Przeciągnij, aby zmienić kolejność</string>
+    <string name="list_actions">Działania listy</string>
+    <string name="list_rename">Zmień nazwę</string>
+    <string name="list_name">Nazwa listy</string>
+    <string name="list_delete">Usuń</string>
+    <string name="list_delete_title">Usunąć „%1$s”?</string>
+    <string name="list_delete_text">Lista i jej pozycje zostaną usunięte na zawsze, także dla Belli.</string>
+    <string name="list_finished_title">%1$s · %2$d/%2$d</string>
+    <string name="list_finished_text">Ukończono %1$s</string>
+</resources>
