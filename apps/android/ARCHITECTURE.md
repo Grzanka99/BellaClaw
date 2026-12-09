@@ -9,8 +9,8 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 
 | Package (`one.scary.bellaclaw.…`) | Holds |
 | --- | --- |
-| `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, `Research`, `ResearchRun`, `ResearchStep`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
-| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (BellaClaw's chat's latest research run, its cancel, and the Done pill dismissed on this phone). `ServerUrls.kt`: the server address rule and the login link parser. |
+| `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `AppUpdate`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, `Research`, `ResearchRun`, `ResearchStep`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
+| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (BellaClaw's chat's latest research run, its cancel, and the Done pill dismissed on this phone). `ServerUrls.kt`: the server address rule and the login link parser. |
 | `data.remote` | `ApiClient`, the one HTTP client of the gateway's app API (OkHttp, kotlinx.serialization JSON), its request and answer bodies (one file per area: `ApiBodies.kt`, `ChatBodies.kt` for conversations and the stream, `DeviceBodies.kt`, `SettingsBodies.kt`, `ListBodies.kt`, `ResearchBodies.kt`), and `ApiResult`. |
 | `data.push` | `PushRepository` (device registration, decrypted pushes as a flow), `PushNotifications` (a notification per push, behind the `Notifier` seam), the device keys (`loadDeviceKeys`, `DeviceKeys`), RFC 8291 decryption (`decryptPush`), `PushTokens` (FCM's token, `FirebasePushTokens`). |
 | `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and the research run whose Done pill was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes (`ContentPickedImages`, on the `ContentResolver`). |
@@ -19,7 +19,7 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 | `ui.theme` | Colour schemes, extra colour tokens, typography, `BellaClawTheme`. |
 | `ui.navigation` | Typed destinations and the two `NavHost`s. |
 | `ui` (root) | `MainActivity`, `AppViewModel` (theme, signed in or not, a waiting login link, the chat a tapped notification opens), `AskNotificationPermission`, `appContainer()` for factories. |
-| root | `BellaClawApplication` and `AppContainer` (wiring only), `PushService` (FCM's entry point), `AndroidNotifier` (the notifications and their channels in Android). |
+| root | `BellaClawApplication` and `AppContainer` (wiring only), `PushService` (FCM's entry point), `AndroidNotifier` (the notifications and their channels in Android), `UpdateReceiver` (the installer's outcome, and `installApk`). |
 
 No domain/use-case layer: add one only for logic that two ViewModels share.
 
@@ -382,6 +382,21 @@ clears the mark and reads again. A Done pill dismissed is remembered in `ChatSto
   the fades linear as the design's CSS has them. An open card folds before it turns Done. It comes and goes folding up
   (height, fade, rise, scale). Done: a tap scrolls to the answer, × or a swipe dismisses. Which run's card is open is
   `ChatViewModel`'s screen state.
+
+## In-app update
+
+CI publishes each build of `main` to one rolling GitHub Release (`docs/deployment.md`); the build's
+version code is the workflow's run number, `versionName` is `0.1.<versionCode>`.
+
+- `UpdateRepository` reads the release's `version.json` each time Settings opens (`SettingsViewModel`
+  calls `check`): a `versionCode` above `BuildConfig.VERSION_CODE` is an update (`AppUpdate`). It has
+  its own OkHttp client, which follows redirects and never carries the session token.
+- Update streams `bellaclaw.apk` into a `PackageInstaller` session for the app's own package
+  (`installApk`, root), with no user action required, and commits it to `UpdateReceiver` (not
+  exported). It starts Android's confirmation when the installer asks for one, and reports any other
+  failure; a success replaces the app. Android checks the signature; the app adds no check.
+- Settings' last row shows the version and one state: checking, up to date, Update to N,
+  downloading, failed (a tap retries the install once a newer release was seen, else the check).
 
 ## Wiring
 

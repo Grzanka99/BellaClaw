@@ -61,6 +61,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Plain chat's notification has the chat's title and fetches the full text | Titled "Chats", the payload's text | The worker shows from the payload alone |
 | Asks the notification permission once, at start; Settings row opens Android's notification settings | Ask card under a chat's bar after a reply arrived; Settings row turns notifications on and off; on iPhone outside the Home Screen both open the Add to Home Screen steps | The browser prompts only on a tap |
 | None | Install card, Add to Home Screen sheet, new-version snackbar | Browser-only needs |
+| Version and update row in Settings | None | The browser loads the new version itself |
 | None | The `!app` link page also offers "Open in app" and the code to paste; on iPhone only the code | The PWA is that page |
 | Deleting the last list closes the screen at once | Waits for the answer, then closes | A refused delete shows why |
 | A row just added takes actions under a placeholder id, which the server refuses | No tick, edit, delete or move until the server gave it an id | Changes name items by server id |

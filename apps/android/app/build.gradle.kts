@@ -23,12 +23,30 @@ android {
         applicationId = "one.scary.bellaclaw"
         minSdk = 35
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("bellaclawVersionCode").orNull?.toInt() ?: 1
+        versionName = "0.1.$versionCode"
+    }
+
+    // CI signs the release with these; without them the release build stays unsigned.
+    val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val keystorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    if (keystorePath != null && keystorePassword != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystorePath)
+                storeType = "PKCS12"
+                storePassword = keystorePassword
+                keyAlias = "bellaclaw"
+                keyPassword = keystorePassword
+            }
+        }
     }
 
     buildTypes {
         release {
+            if (keystorePath != null && keystorePassword != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))

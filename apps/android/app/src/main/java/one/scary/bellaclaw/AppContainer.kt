@@ -12,6 +12,7 @@ import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
 import one.scary.bellaclaw.data.ResearchRepository
 import one.scary.bellaclaw.data.SettingsRepository
+import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.data.local.ChatStore
 import one.scary.bellaclaw.data.local.ContentPickedImages
 import one.scary.bellaclaw.data.local.ImageCache
@@ -57,6 +58,7 @@ class AppContainer(context: Context) {
         onResearchChanged = researchRepository::refresh,
         onBellaChanged = researchRepository::refreshMissingAnswer,
     )
+    val updateRepository = UpdateRepository(BuildConfig.VERSION_CODE, applicationScope, { apk, size -> installApk(context, apk, size) })
     val accountRepository = AccountRepository(apiClient, sessionStore, allowCleartext = BuildConfig.DEBUG, deviceLock)
     val pushRepository = PushRepository(
         apiClient,

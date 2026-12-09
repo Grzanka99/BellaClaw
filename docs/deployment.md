@@ -204,3 +204,22 @@ Tailnet policy, or authenticated reverse proxy. See [Behavior Logs](behavior-log
 The gateway is meant for the internet behind a TLS reverse proxy. The assistant's internal
 listener on `3081` stays on the Compose network and is not published. See
 [Gateway](gateway.md#reverse-proxy).
+
+## Android App Releases
+
+Every push to `main` that changes `apps/android` runs `.github/workflows/android-release.yml`. It
+builds a signed release APK and replaces the two assets of one rolling GitHub Release, tagged
+`android-latest`: `bellaclaw.apk` and `version.json` (version code, version name, built commit). The
+version code is the workflow's run number. The app's Settings shows its version and offers the
+newer build from that release.
+
+The workflow reads three secrets of the `android-release` environment, which only `main` may use:
+
+| Secret | Holds |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | The release keystore (PKCS12, key alias `bellaclaw`), base64-encoded |
+| `ANDROID_KEYSTORE_PASSWORD` | The keystore's password, also the key's |
+| `GOOGLE_SERVICES_JSON` | Firebase's `google-services.json`, for push |
+
+The first build that can update itself is installed by hand: download `bellaclaw.apk` from the
+release page and open it on the phone.

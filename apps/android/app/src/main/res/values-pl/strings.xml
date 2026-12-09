@@ -146,6 +146,12 @@
 
     <string name="notifications_title">Powiadomienia</string>
     <string name="notifications_summary">Otwórz ustawienia powiadomień Androida</string>
+    <string name="app_version">Wersja %1$s</string>
+    <string name="update_checking">Sprawdzanie aktualizacji…</string>
+    <string name="update_up_to_date">Aktualna</string>
+    <string name="update_to">Zaktualizuj do %1$s</string>
+    <string name="update_downloading">Pobieranie aktualizacji…</string>
+    <string name="update_failed">Aktualizacja nie powiodła się. Dotknij, aby spróbować ponownie.</string>
     <string name="channel_bellaclaw">BellaClaw</string>
     <string name="channel_chats">Czaty</string>
 
