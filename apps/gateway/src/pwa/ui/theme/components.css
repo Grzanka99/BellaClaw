@@ -544,7 +544,7 @@ svg.icon.small {
 }
 
 /* behind the floating buttons the list fades into the drawer's background, solid over the last
-   16 %. No blur: the Android app's progressive blur is Android only */
+   16 % */
 .drawer-fade {
   position: absolute;
   left: 0;
