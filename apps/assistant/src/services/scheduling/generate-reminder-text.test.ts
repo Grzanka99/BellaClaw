@@ -65,7 +65,7 @@ describe("generateReminderText", () => {
       ...DefaultConfigRecord,
       [EConfigKey.AiInstructionsTimezone]: "America/New_York",
       [EConfigKey.AiInstructionsLanguage]: "Polish",
-      [EConfigKey.AiInstructionsAddressStyle]: "Address the owner as Captain",
+      [EConfigKey.AiInstructionsPersona]: "Address the owner as Captain",
     };
     settings(ownerSettings);
     const captured: Array<Parameters<LlmClient["completeText"]>[0]> = [];

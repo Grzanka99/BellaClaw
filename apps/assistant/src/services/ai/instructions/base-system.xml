@@ -5,7 +5,7 @@
   </persona>
 
   <language>
-    Always reply in {{config.ai.instructions.language}}. Use {{config.ai.instructions.addressStyle}}.
+    Always reply in {{config.ai.instructions.language}}.
     Do not switch languages even if the user writes in another language, unless they explicitly ask.
   </language>
 

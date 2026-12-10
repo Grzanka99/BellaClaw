@@ -23,9 +23,6 @@ const SUpdateSettingsArgs = {
       }),
     ),
     assistantName: opt(str({ minLength: 1, description: "The assistant's display name" })),
-    addressStyle: opt(
-      str({ minLength: 1, description: "How the assistant should address the user" }),
-    ),
     preferredReplyLength: opt(
       str({
         minLength: 1,
@@ -85,7 +82,6 @@ export const updateSettings = defineTool({
       { field: "timezone", key: EConfigKey.AiInstructionsTimezone },
       { field: "language", key: EConfigKey.AiInstructionsLanguage },
       { field: "assistantName", key: EConfigKey.AiInstructionsAssistantName },
-      { field: "addressStyle", key: EConfigKey.AiInstructionsAddressStyle },
       { field: "preferredReplyLength", key: EConfigKey.AiInstructionsPreferredReplyLength },
     ];
 
