@@ -11,6 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type {
+  EAgentIcon,
   EAutomationStatus,
   EConnectorKind,
   EConnectorStatus,
@@ -99,8 +100,9 @@ export const memoriesTable = sqliteTable(
 // the conversations with their owner; revision: raised on every change of the transcript;
 // rewriteRevision: the revision of the latest change that was not an append (a delete, or rows
 // moved in by a merge); kind: an account's Bella conversation or an unlinked chat (bella), or a
-// plain chat, listed from its creation; title: a plain chat's title, none until one is written;
-// createdAt: when a plain chat was created, none for the others
+// plain chat or an agent's chat, listed from its creation; title: a plain chat's title, none until
+// one is written, or an agent's name; createdAt: when a plain chat or an agent was created, none
+// for the others; instructions, icon, provider, model, effort: an agent's, set for an agent only
 export const conversationsTable = sqliteTable("conversations", {
   conversationKey: text("conversationKey").primaryKey(),
   ownerKey: text("ownerKey").notNull(),
@@ -109,6 +111,11 @@ export const conversationsTable = sqliteTable("conversations", {
   kind: text("kind").$type<EConversationKind>().notNull().default(sql`'bella'`),
   title: text("title"),
   createdAt: integer("createdAt", { mode: "timestamp_ms" }),
+  instructions: text("instructions"),
+  icon: text("icon").$type<EAgentIcon>(),
+  provider: text("provider"),
+  model: text("model"),
+  effort: text("effort"),
 });
 
 // the images the app uploaded, whose bytes the App channel keeps on its data volume under the id;

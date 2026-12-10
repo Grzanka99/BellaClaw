@@ -460,7 +460,7 @@ export type TGatewayStreamEvent = z.infer<typeof SGatewayStreamEvent>;
 export const SAppPush = z
   .object({
     conversationKey: z.string(),
-    kind: z.enum(["bella", "plain"]),
+    kind: z.enum(["bella", "plain", "agent"]),
     messageId: z.number().int(),
     revision: z.number().int(),
     text: z.string(),

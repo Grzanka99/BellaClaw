@@ -1,5 +1,6 @@
 import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
 import {
+  EAgentIcon,
   EAutomationStatus,
   EConnectorKind,
   EConnectorStatus,
@@ -85,6 +86,11 @@ const SModelChoice = z
   .strict();
 
 export type TModelChoice = z.infer<typeof SModelChoice>;
+
+// an agent's model; effort: none for the model's default
+const SAgentModel = SModelChoice.partial({ effort: true });
+
+export type TAgentModel = z.infer<typeof SAgentModel>;
 
 const SInboundContent = {
   content: z.string(),
@@ -541,7 +547,7 @@ const SConversationCreated = z
   })
   .strict();
 
-// a plain chat of the owner, with its transcript, summary and registry entry
+// a plain chat or an agent of the owner, with its transcript, summary and registry entry
 const SConversationDeleteRequested = z
   .object({ conversationKey: z.string(), ownerKey: z.string() })
   .strict();
@@ -549,6 +555,33 @@ const SConversationDeleteRequested = z
 const SConversationDeleted = z
   .object({ conversationKey: z.string(), ownerKey: z.string() })
   .strict();
+
+// a dedicated agent of the owner, an account's owner key; Conversation builds its key and answers
+// conversation.created. name and instructions: not blank; model: when none is given, the owner's
+// Main model and effort now
+const SAgentCreateRequested = z
+  .object({
+    ownerKey: z.string(),
+    name: z.string().trim().min(1),
+    icon: z.enum(EAgentIcon),
+    instructions: z.string().trim().min(1),
+    model: SAgentModel.optional(),
+  })
+  .strict();
+
+// the given settings of an agent of the owner; those left out stay
+const SAgentUpdateRequested = z
+  .object({
+    conversationKey: z.string(),
+    ownerKey: z.string(),
+    name: z.string().trim().min(1).optional(),
+    icon: z.enum(EAgentIcon).optional(),
+    instructions: z.string().trim().min(1).optional(),
+    model: SAgentModel.optional(),
+  })
+  .strict();
+
+const SAgentUpdated = z.object({ conversationKey: z.string(), ownerKey: z.string() }).strict();
 
 // the device of an app session of the account, by the id the edge made for the session; the token
 // or endpoint and the keys replace any it had. Its kind is which it carries: fcmToken, the Android
@@ -857,6 +890,9 @@ export type TEventPayloads = {
   [EEventType.ConversationCreated]: z.infer<typeof SConversationCreated>;
   [EEventType.ConversationDeleteRequested]: z.infer<typeof SConversationDeleteRequested>;
   [EEventType.ConversationDeleted]: z.infer<typeof SConversationDeleted>;
+  [EEventType.AgentCreateRequested]: z.infer<typeof SAgentCreateRequested>;
+  [EEventType.AgentUpdateRequested]: z.infer<typeof SAgentUpdateRequested>;
+  [EEventType.AgentUpdated]: z.infer<typeof SAgentUpdated>;
   [EEventType.ListsUpdateRequested]: z.infer<typeof SListsUpdateRequested>;
   [EEventType.ListsChanged]: z.infer<typeof SListsChanged>;
   [EEventType.ListFinished]: z.infer<typeof SListFinished>;
@@ -968,6 +1004,9 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ConversationCreated]: SConversationCreated,
   [EEventType.ConversationDeleteRequested]: SConversationDeleteRequested,
   [EEventType.ConversationDeleted]: SConversationDeleted,
+  [EEventType.AgentCreateRequested]: SAgentCreateRequested,
+  [EEventType.AgentUpdateRequested]: SAgentUpdateRequested,
+  [EEventType.AgentUpdated]: SAgentUpdated,
   [EEventType.ListsUpdateRequested]: SListsUpdateRequested,
   [EEventType.ListsChanged]: SListsChanged,
   [EEventType.ListFinished]: SListFinished,
@@ -1077,6 +1116,9 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ConversationCreated]: EEventKind.Event,
   [EEventType.ConversationDeleteRequested]: EEventKind.Command,
   [EEventType.ConversationDeleted]: EEventKind.Event,
+  [EEventType.AgentCreateRequested]: EEventKind.Command,
+  [EEventType.AgentUpdateRequested]: EEventKind.Command,
+  [EEventType.AgentUpdated]: EEventKind.Event,
   [EEventType.ListsUpdateRequested]: EEventKind.Command,
   [EEventType.ListsChanged]: EEventKind.Event,
   [EEventType.ListFinished]: EEventKind.Event,

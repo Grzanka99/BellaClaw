@@ -113,7 +113,7 @@ const ALLOWED: Record<string, string> = {
     "checkAiModelChoice: the model catalog, a plain chat's model for its turn",
   "message-handler -> conversation": "the same component: Conversation's handler and its store",
   "message-handler -> identity":
-    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, isPlainConversation and accountIdOf, pure functions",
+    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, agentConversationKey, isPlainConversation and accountIdOf, pure functions",
   "message-handler -> messaging":
     "fetchAttachment and deleteAttachment: driver calls, no stored state",
   "messaging -> identity":

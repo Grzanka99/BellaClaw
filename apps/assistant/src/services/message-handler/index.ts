@@ -14,7 +14,7 @@ import { TurnSteering } from "../ai/agent-harness/steering";
 import type { TMainAgentRunResult } from "../ai/agent-harness/types";
 import { LlmClient, type TLlmModelConfig } from "../ai/llm";
 import { checkAiModelChoice, EAiModelChoiceProblem } from "../ai/providers/registry";
-import { ERole } from "../ai/types";
+import { EModelPurpose, ERole, SAiProvider } from "../ai/types";
 import { logHandlerStarted, startHandlerSpan, startMemorySaveSpan } from "../app-logger/operations";
 import { startSpan } from "../app-logger/span";
 import { AppStream } from "../app-stream";
@@ -28,7 +28,12 @@ import {
   type TEventContext,
   type TEventRequester,
 } from "../events";
-import { ERejectionCode, type TEvent, type TMessageOrigin } from "../events/catalog";
+import {
+  ERejectionCode,
+  type TAgentModel,
+  type TEvent,
+  type TMessageOrigin,
+} from "../events/catalog";
 import { IdentityService } from "../identity";
 import { EIdentityLinkOwner } from "../identity/schema";
 import { MessagingAdapter } from "../messaging";
@@ -227,6 +232,74 @@ export class MessageHandler {
             undefined,
             undefined,
           );
+        });
+      },
+    });
+    // NOTE: agents run on a consumer of their own, so a chat turn may wait on a create without
+    // waiting on its own consumer. Without a model, the owner's Main model and effort now
+    bus.subscribe({
+      consumer: "conversation-agent",
+      type: EEventType.AgentCreateRequested,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [],
+      handler: async (event, ctx) => {
+        const { ownerKey, name, icon, instructions } = event.payload;
+        const conversationKey = IdentityService.instance.agentConversationKey(ownerKey);
+        let model: TOption<TAgentModel> = event.payload.model;
+
+        if (model === undefined) {
+          const settings = await SettingsService.instance.getAll(ownerKey);
+          const main = await this.llm.resolveModel(settings, EModelPurpose.Main);
+          const provider = SAiProvider.safeParse(main.model.provider);
+
+          if (!provider.success) {
+            throw new Error(`Unknown AI provider: ${main.model.provider}`);
+          }
+
+          model = { provider: provider.data, model: main.model.id, effort: main.effort };
+        }
+
+        const createdAt = Date.now();
+        const agent = { name, icon, instructions, model };
+
+        await ctx.complete(async (tx, emit) => {
+          await this.conversations.createAgent(tx, conversationKey, ownerKey, agent, createdAt);
+          emit(
+            EEventType.ConversationCreated,
+            { conversationKey, ownerKey, kind: EConversationKind.Agent, createdAt },
+            undefined,
+            undefined,
+          );
+        });
+      },
+    });
+    bus.subscribe({
+      consumer: "conversation-agent",
+      type: EEventType.AgentUpdateRequested,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [],
+      handler: async (event, ctx) => {
+        const { conversationKey, ownerKey, name, icon, instructions, model } = event.payload;
+
+        await ctx.complete(async (tx, emit) => {
+          const changes = { name, icon, instructions, model };
+
+          if (!(await this.conversations.updateAgent(tx, conversationKey, ownerKey, changes))) {
+            emit(
+              EEventType.CommandRejected,
+              {
+                commandType: event.type,
+                code: ERejectionCode.Invalid,
+                message: "No such agent",
+                errorCode: CONVERSATION_NOT_FOUND,
+              },
+              undefined,
+              undefined,
+            );
+            return;
+          }
+
+          emit(EEventType.AgentUpdated, { conversationKey, ownerKey }, undefined, undefined);
         });
       },
     });
