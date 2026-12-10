@@ -20,7 +20,7 @@ class HomeViewModel(private val chatRepository: ChatRepository) : ViewModel() {
         chatRepository.unread,
     ) { chats, latest, unread ->
         HomeUiState(
-            bellaClaw = BellaClawSummary(BellaClawChat.id, BellaClawChat.id in unread),
+            bellaClaw = BellaClawSummary(BellaClawChat.id, BellaClawChat.id in unread, latest[BellaClawChat.id]?.text),
             // The repository's order: the latest active first. A chat with no message yet is left out.
             chats = chats
                 .filterIsInstance<PlainChat>()

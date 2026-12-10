@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { createAssistantDatabase, registerApp } from "../../../test-utils";
 import { BELLACLAW_CHAT_ID } from "../../model/Chat";
 import { createPwaTest, PASSWORD } from "../../test-utils";
-import { HomeState } from "./HomeState";
+import { cardShrink, HomeState } from "./HomeState";
 
 const cleanups: (() => Promise<void>)[] = [];
 
@@ -54,6 +54,24 @@ describe("HomeViewModelTest", () => {
     expect(state.bellaClaw.id).toBe(BELLACLAW_CHAT_ID);
     expect(state.chats.map((chat) => chat.id)).toEqual([a, b]);
     expect(state.chats.map((chat) => chat.title)).toEqual([undefined, undefined]);
+  });
+
+  test("BellaClaw's card shows its newest message", async () => {
+    const { chats, bella, addRow } = await signedIn();
+    await addRow(bella, "user", "Remind me at six", 2_000);
+    await addRow(bella, "assistant", "Reminder set for 18:00.", 3_000);
+    const home = new HomeState(chats);
+
+    await home.refresh();
+
+    expect(home.uiState.value.bellaClaw.lastMessage).toBe("Reminder set for 18:00.");
+  });
+
+  test("the cards shrink over the range only when the list can scroll all of it", () => {
+    expect(cardShrink(0, 500, 120)).toBe(0);
+    expect(cardShrink(60, 500, 120)).toBe(0.5);
+    expect(cardShrink(300, 500, 120)).toBe(1);
+    expect(cardShrink(60, 100, 120)).toBe(0);
   });
 
   // the message arrives in the assistant's database; the drawer reads the list again on refresh
