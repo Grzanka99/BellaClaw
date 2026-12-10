@@ -397,8 +397,11 @@ export class CronScheduler {
       // NOTE: the sender's name stays what it was when the job was made; an overwrite keeps it
       let createdByName = args.createdByName ?? null;
 
+      let targetConversationKey = args.targetConversationKey ?? null;
+
       if (existing) {
         createdByName = existing.createdByName;
+        targetConversationKey = existing.targetConversationKey;
       }
 
       const rowValues = {
@@ -419,6 +422,7 @@ export class CronScheduler {
         finishedReason: null,
         timezone: effectiveTimezone ?? null,
         automationIds: storedAutomationIds ?? null,
+        targetConversationKey,
       };
 
       // NOTE: on the caller's transaction, so a failure after the claim rolls the claim back
@@ -904,6 +908,7 @@ export class CronScheduler {
         nextRunAt: job.nextRunAt.getTime(),
         timezone: job.timezone ?? this.timezone,
         createdByName: job.createdByName ?? undefined,
+        targetConversationKey: job.targetConversationKey ?? undefined,
       },
     };
   }

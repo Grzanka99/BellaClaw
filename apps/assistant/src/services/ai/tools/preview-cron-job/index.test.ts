@@ -52,6 +52,7 @@ function job(overrides: Partial<TCronJob>): TCronJob {
     scope,
     createdBy: scope,
     createdByName: null,
+    targetConversationKey: null,
     type: ECronJobType.Recurring,
     pattern: "0 9 * * *",
     status: ECronJobStatus.Active,

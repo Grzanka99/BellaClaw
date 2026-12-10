@@ -52,7 +52,7 @@ const ALLOWED: Record<string, string> = {
   "ai -> connectors/mcp/sampling": "pure request and result mappers",
   "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
   "ai -> identity":
-    "IdentityService.resolve and conversationKeyOf, a cached read model; accountIdOf, a pure function",
+    "IdentityService.resolve and conversationKeyOf, a cached read model; accountIdOf and isAgentConversation, pure functions",
   "ai -> lists": "ListsService.list read",
   "ai -> research": "ResearchService.running, a read for Main's prompt",
   "ai -> contacts":
@@ -135,6 +135,8 @@ const ALLOWED: Record<string, string> = {
   "scheduling -> ai/llm": "driver",
   "scheduling -> automation": "getByIds read; failure limit constant",
   "scheduling -> automation/runner": "run-mode and outcome enums, timeout constant",
+  "scheduling -> conversation":
+    "ConversationStore.findAgent read: a job set in an agent's chat delivers there as that agent",
   "scheduling -> identity": "IdentityService.resolve and waitWhileLinking, a cached read model",
   "settings -> ai/model-preferences": "pure helpers",
   "settings -> ai/instructions/inject-config": "injectConfig, the prompt builder's pure resolver",
