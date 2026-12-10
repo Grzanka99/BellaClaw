@@ -351,13 +351,15 @@ svg.icon.small {
   background: var(--primary);
 }
 
-/* ---------- The drawer: a column of 56 px pills, Settings pinned under a divider ---------- */
+/* ---------- The drawer: BellaClaw's card pinned over the top of a list of 56 px pills, Settings
+   and New chat floating over its bottom. --k runs from 0 (full card) to 1 (one-line card) over the
+   list's first 120 px of scroll ---------- */
 .home-drawer {
+  --k: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 .drawer-head {
@@ -379,11 +381,26 @@ svg.icon.small {
   text-overflow: ellipsis;
 }
 
-.drawer-list {
+/* the list runs on under the home indicator */
+.drawer-body {
+  position: relative;
   flex: 1;
   min-height: 0;
+}
+
+/* room at the top for the full card and 12 px under it, at the bottom for the floating buttons.
+   Nothing shows above the card's bottom; below it the list fades in over 40 px * --k */
+.drawer-list {
+  --visible-top: calc(88px - 28px * var(--k));
+  height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding: 88px 0 calc(88px + env(safe-area-inset-bottom));
+  mask-image: linear-gradient(
+    to bottom,
+    transparent var(--visible-top),
+    black calc(var(--visible-top) + max(1px, 40px * var(--k)))
+  );
 }
 
 .drawer-item {
@@ -397,10 +414,10 @@ svg.icon.small {
   border: 0;
   border-radius: 9999px;
   background: none;
-  color: var(--on-surface-variant);
+  color: var(--on-surface);
   font-size: 14px;
   line-height: 20px;
-  font-weight: 500;
+  font-weight: 400;
   letter-spacing: 0.1px;
   text-align: left;
 }
@@ -409,18 +426,12 @@ svg.icon.small {
   background: color-mix(in srgb, var(--on-surface) 10%, transparent);
 }
 
+/* a chat's item keeps the chat's own colours, selected or not */
 .drawer-item.selected {
   background: var(--secondary-container);
-  color: var(--on-secondary-container);
 }
 
-/* a chat's item keeps the chat's own colours, selected or not */
-.drawer-item.chat {
-  color: var(--on-surface);
-  font-weight: 400;
-}
-
-.drawer-item.chat .icon {
+.drawer-item .icon {
   color: var(--on-surface-variant);
 }
 
@@ -441,10 +452,161 @@ svg.icon.small {
   letter-spacing: 0.1px;
 }
 
-.drawer-foot {
-  flex: none;
-  padding: 8px 0 4px;
-  border-top: 1px solid var(--outline-variant);
+/* the bot cards: 2 px apart, 4 px inner corners, the group's outer corners 24 px to 18 px; a
+   selected card keeps its place in the group's shape */
+.drawer-bots {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bot-card {
+  --outer: calc(24px - 6px * var(--k));
+  display: flex;
+  align-items: center;
+  gap: calc(16px - 4px * var(--k));
+  width: 100%;
+  height: calc(76px - 28px * var(--k));
+  padding: 0 20px 0 16px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  text-align: left;
+  overflow: hidden;
+}
+
+.bot-card.first {
+  border-top-left-radius: var(--outer);
+  border-top-right-radius: var(--outer);
+}
+
+.bot-card.last {
+  border-bottom-left-radius: var(--outer);
+  border-bottom-right-radius: var(--outer);
+}
+
+.bot-card.selected {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.bot-card:active {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 10%, transparent),
+    color-mix(in srgb, currentColor 10%, transparent)
+  );
+}
+
+.bot-card .bellaclaw-avatar {
+  width: calc(40px - 16px * var(--k));
+  height: calc(40px - 16px * var(--k));
+}
+
+.bot-card .bellaclaw-avatar .icon {
+  font-size: calc(20px - 6px * var(--k));
+}
+
+.bot-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.bot-card-name,
+.bot-card-message {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bot-card-name {
+  font-size: calc(18px - 3px * var(--k));
+  line-height: 24px;
+}
+
+.bot-card-message {
+  max-height: calc(20px * (1 - var(--k)));
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
+  opacity: max(0, 1 - 2 * var(--k));
+}
+
+.bot-card.selected .bot-card-message {
+  color: var(--on-secondary-container);
+}
+
+/* behind the floating buttons the list fades into the drawer's background, solid over the last
+   16 %. No blur: the Android app's progressive blur is Android only */
+.drawer-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(136px + env(safe-area-inset-bottom));
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--surface-container-low) 0%, transparent) 0%,
+    color-mix(in srgb, var(--surface-container-low) 8%, transparent) 12%,
+    color-mix(in srgb, var(--surface-container-low) 24%, transparent) 24%,
+    color-mix(in srgb, var(--surface-container-low) 45%, transparent) 36%,
+    color-mix(in srgb, var(--surface-container-low) 68%, transparent) 48%,
+    color-mix(in srgb, var(--surface-container-low) 86%, transparent) 60%,
+    color-mix(in srgb, var(--surface-container-low) 96%, transparent) 72%,
+    var(--surface-container-low) 84%
+  );
+}
+
+/* Settings, round, at the start; New chat, the extended floating button, at the end. One shadow */
+.drawer-settings,
+.drawer-new-chat {
+  position: absolute;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  border: 0;
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.18),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.drawer-settings {
+  left: 16px;
+  width: 56px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+}
+
+.drawer-new-chat {
+  right: 16px;
+  gap: 12px;
+  padding: 0 20px 0 16px;
+  border-radius: 16px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.drawer-settings:active,
+.drawer-new-chat:active {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 10%, transparent),
+    color-mix(in srgb, currentColor 10%, transparent)
+  );
 }
 
 .bellaclaw-avatar {

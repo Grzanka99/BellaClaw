@@ -51,6 +51,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
 | Removed list rows fade out | Removed at once | Not built |
+| The drawer list's fading edges blur progressively | Gradient only | The user's decision |
 | A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
