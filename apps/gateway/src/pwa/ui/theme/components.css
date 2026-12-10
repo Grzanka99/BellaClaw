@@ -565,7 +565,8 @@ svg.icon.small {
   );
 }
 
-/* Settings, round, at the start; New chat, the extended floating button, at the end. One shadow */
+/* Settings, round, at the start; New chat, the extended floating button, at the end. One shadow:
+   Material's level 3, the Android app's floating-button elevation */
 .drawer-settings,
 .drawer-new-chat {
   position: absolute;
@@ -576,8 +577,8 @@ svg.icon.small {
   height: 56px;
   border: 0;
   box-shadow:
-    0 3px 6px rgba(0, 0, 0, 0.18),
-    0 1px 3px rgba(0, 0, 0, 0.12);
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    0 4px 8px 3px rgba(0, 0, 0, 0.15);
 }
 
 .drawer-settings {
