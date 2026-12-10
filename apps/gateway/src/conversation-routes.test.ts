@@ -371,7 +371,12 @@ test("the app creates an agent, lists it with its settings, changes and deletes 
       await database.removeConversation(conversationKey);
       return { data: { conversationKey } };
     };
-    const kuk = { name: " Kuk ", icon: "bakery_dining", instructions: "No gluten." };
+    const kuk = {
+      name: " Kuk ",
+      icon: "bakery_dining",
+      instructions: "No gluten.",
+      description: " Cooking without gluten. ",
+    };
 
     const created = await sendApp("POST", "/api/agents", kuk, alice.token);
     expect([created.status, await created.json()]).toEqual([
@@ -390,16 +395,27 @@ test("the app creates an agent, lists it with its settings, changes and deletes 
       agent: {
         icon: "bakery_dining",
         instructions: "No gluten.",
+        description: "Cooking without gluten.",
         model: { provider: "openrouter", model: "openai/gpt-5", effort: "low" },
       },
     });
 
     const agentPath = `/api/agents/${encodeURIComponent(agent)}`;
-    const changed = await sendApp("PUT", agentPath, { instructions: "Vegan." }, alice.token);
+    const changed = await sendApp(
+      "PUT",
+      agentPath,
+      { instructions: "Vegan.", description: "Vegan cooking." },
+      alice.token,
+    );
     expect([changed.status, await changed.json()]).toEqual([200, { conversationKey: agent }]);
     expect(bodies).toEqual([
-      { name: "Kuk", icon: "bakery_dining", instructions: "No gluten." },
-      { instructions: "Vegan." },
+      {
+        name: "Kuk",
+        icon: "bakery_dining",
+        instructions: "No gluten.",
+        description: "Cooking without gluten.",
+      },
+      { instructions: "Vegan.", description: "Vegan cooking." },
     ]);
 
     // refused at the edge
@@ -407,8 +423,13 @@ test("the app creates an agent, lists it with its settings, changes and deletes 
       ["POST", "/api/agents", { ...kuk, name: " " }],
       ["POST", "/api/agents", { ...kuk, instructions: "" }],
       ["POST", "/api/agents", { name: "Kuk", icon: "bakery_dining" }],
+      ["POST", "/api/agents", { ...kuk, description: " " }],
+      ["POST", "/api/agents", { ...kuk, description: "Cooking.\nBaking." }],
+      ["POST", "/api/agents", { name: "Kuk", icon: "bakery_dining", instructions: "No gluten." }],
       ["PUT", agentPath, {}],
       ["PUT", agentPath, { name: "" }],
+      ["PUT", agentPath, { description: "" }],
+      ["PUT", agentPath, { description: "Cooking.\nBaking." }],
       ["PUT", agentPath, { mood: "dark" }],
     ] as const) {
       expect((await sendApp(method, path, body, alice.token)).status).toBe(400);

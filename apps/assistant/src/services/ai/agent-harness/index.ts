@@ -38,6 +38,7 @@ import { createMcpSamplingRequest, createMcpSamplingResult } from "../../connect
 import type { TMcpElicit, TMcpSampleParams, TMcpSampleResult } from "../../connectors/mcp/types";
 import { ConnectorRunRegistry, type TConnectorRunStatus } from "../../connectors/runs";
 import { ContactsService } from "../../contacts";
+import { ConversationStore } from "../../conversation";
 import { compactConversation } from "../../conversation/compaction";
 import {
   attachmentBlock,
@@ -874,6 +875,26 @@ export class AgentHarness {
         const listed = contacts.map(({ id, name, aliases }) => ({ id, name, aliases }));
         parts.push(
           `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one. @Name in a message is the exact name of a contact.\n${JSON.stringify(listed)}\n</contacts>`,
+        );
+      }
+    }
+
+    // the owner's other agents; in an agent's chat, Bella too
+    if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
+      const bots = (await ConversationStore.instance.listAgents(args.ownerKey))
+        .filter(({ conversationKey }) => conversationKey !== args.conversationKey)
+        .map(({ name, description }) => ({ name, description }));
+
+      if (args.agent !== undefined) {
+        bots.unshift({
+          name: args.settings[EConfigKey.AiInstructionsAssistantName],
+          description: "The main assistant",
+        });
+      }
+
+      if (bots.length > 0) {
+        parts.push(
+          `<bots>\nThe owner's other assistants, each with its own chat in the app, and what each is for.\n${JSON.stringify(bots)}\n</bots>`,
         );
       }
     }

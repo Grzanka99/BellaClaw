@@ -3,7 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AppLogger, LogReader, type TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
-import { contactsTable, EConnectorKind } from "@bellaclaw/database";
+import {
+  contactsTable,
+  conversationsTable,
+  EAgentIcon,
+  EConnectorKind,
+  EConversationKind,
+} from "@bellaclaw/database";
 import { logger, type TOption } from "@bellaclaw/shared";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import {
@@ -23,6 +29,7 @@ import type {
   CreateMessageResultWithTools,
   ElicitRequest,
 } from "@modelcontextprotocol/sdk/types.js";
+import { eq } from "drizzle-orm";
 import { ConnectorRunRegistry } from "../../connectors/runs";
 import { attachmentBlock, type TConversation } from "../../conversation/types";
 import { DatabaseConnector } from "../../database";
@@ -462,7 +469,73 @@ describe("AgentHarness", () => {
     expect(kuk).toContain(
       "<agent>\nIn this chat your name is Kuk. Follow the owner's standing instructions for you:\n<instructions>\nNo gluten.\n</instructions>\n</agent>",
     );
-    expect(kuk.replace(/\n\n<agent>[\s\S]*?<\/agent>/, "")).toBe(bella);
+    expect(
+      kuk.replace(/\n\n<agent>[\s\S]*?<\/agent>/, "").replace(/\n\n<bots>[\s\S]*?<\/bots>/, ""),
+    ).toBe(bella);
+  });
+
+  test("Main's prompt lists the owner's other bots, and Bella in a bot's chat", async () => {
+    const harness = AgentHarness.instance as unknown as {
+      createSystemPrompt(args: TAgentRunArgs): Promise<string>;
+    };
+    const prompt = (conversationKey: string, ownerKey: string, agent: TAgentRunArgs["agent"]) =>
+      harness.createSystemPrompt({
+        name: EAgentName.Main,
+        prompt: "Hello",
+        conversationKey,
+        ownerKey,
+        settings: DefaultConfigRecord,
+        currentTimeContext: undefined,
+        platform: undefined,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        parentToolCallId: undefined,
+        signal: undefined,
+        agent,
+      });
+    const bot = (
+      conversationKey: string,
+      title: string,
+      description: string,
+      createdAt: number,
+    ) => ({
+      conversationKey,
+      ownerKey: "account:bots",
+      kind: EConversationKind.Agent,
+      title,
+      description,
+      instructions: "Help.",
+      icon: EAgentIcon.BakeryDining,
+      provider: "openrouter",
+      model: "openai/gpt-5.4-mini",
+      effort: "low",
+      createdAt: new Date(createdAt),
+    });
+    const database = DatabaseConnector.instance.database;
+    await database
+      .insert(conversationsTable)
+      .values([
+        bot("agent:bots:kuk", "Kuk", "Cooking without gluten.", 1_000),
+        bot("agent:bots:coach", "Coach", "Running plans.", 2_000),
+      ]);
+    const intro =
+      "<bots>\nThe owner's other assistants, each with its own chat in the app, and what each is for.\n";
+
+    try {
+      expect(await prompt("bella:bots", "account:bots", undefined)).toContain(
+        `${intro}[{"name":"Kuk","description":"Cooking without gluten."},{"name":"Coach","description":"Running plans."}]\n</bots>`,
+      );
+      expect(
+        await prompt("agent:bots:kuk", "account:bots", { name: "Kuk", instructions: "Help." }),
+      ).toContain(
+        `${intro}[{"name":"Bellatrix","description":"The main assistant"},{"name":"Coach","description":"Running plans."}]\n</bots>`,
+      );
+      expect(await prompt("bella:other", "account:other", undefined)).not.toContain("<bots>");
+    } finally {
+      await database
+        .delete(conversationsTable)
+        .where(eq(conversationsTable.ownerKey, "account:bots"));
+    }
   });
 
   test.each([

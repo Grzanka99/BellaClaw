@@ -13,10 +13,12 @@ export const IMAGE_MARKER = "[Image]";
 
 export type TOwnedConversation = { revision: number; rewriteRevision: number };
 
-// an agent's settings; model: the model its turns run on, the shape of a plain chat's model choice
+// an agent's settings; description: one line of what it is for; model: the model its turns run on,
+// the shape of a plain chat's model choice
 export type TListedAgent = {
   icon: EAgentIcon;
   instructions: string;
+  description: string;
   model: { provider: string; model: string; effort: string };
 };
 
@@ -210,6 +212,7 @@ export async function listConversations(
     if (
       row.icon !== null &&
       row.instructions !== null &&
+      row.description !== null &&
       row.provider !== null &&
       row.model !== null &&
       row.effort !== null
@@ -217,6 +220,7 @@ export async function listConversations(
       agent = {
         icon: row.icon,
         instructions: row.instructions,
+        description: row.description,
         model: { provider: row.provider, model: row.model, effort: row.effort },
       };
     }

@@ -26,7 +26,13 @@ import { internalRequest, resetServices } from "./test-utils";
 
 const NOT_FOUND = { error: "Not found" };
 const GPT = { provider: "openrouter", model: "openai/gpt-5", effort: "low" };
-const KUK = { name: "Kuk", icon: "bakery_dining", instructions: "No gluten.", model: GPT };
+const KUK = {
+  name: "Kuk",
+  icon: "bakery_dining",
+  instructions: "No gluten.",
+  description: "Cooking without gluten.",
+  model: GPT,
+};
 
 type TRunArgs = Parameters<AgentHarness["runMain"]>[0];
 
@@ -105,6 +111,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
   const agent = await createAgent(accountId, {
     ...KUK,
     name: "  Kuk  ",
+    description: "  Cooking without gluten.  ",
     model: { ...GPT, effort: "high" },
   });
 
@@ -123,6 +130,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
       agent: {
         icon: EAgentIcon.BakeryDining,
         instructions: "No gluten.",
+        description: "Cooking without gluten.",
         model: { ...GPT, effort: "high" },
       },
     },
@@ -132,6 +140,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
     await request("PUT", gatewayAccountAgentPath(accountId, agent), {
       name: "Chef",
       icon: "science",
+      description: "Every meal.",
       model: GPT,
     }),
   ).toEqual([200, { conversationKey: agent }]);
@@ -139,7 +148,12 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
     conversationKey: agent,
     kind: EConversationKind.Agent,
     title: "Chef",
-    agent: { icon: EAgentIcon.Science, instructions: "No gluten.", model: GPT },
+    agent: {
+      icon: EAgentIcon.Science,
+      instructions: "No gluten.",
+      description: "Every meal.",
+      model: GPT,
+    },
   });
   // an open app reads the list again
   expect(streamed).toContainEqual({
@@ -187,6 +201,9 @@ test("an invalid agent is refused with 400 and changes nothing", async () => {
   for (const body of [
     { ...KUK, name: "  " },
     { ...KUK, instructions: "" },
+    { ...KUK, description: " " },
+    { ...KUK, description: "Cooking.\nBaking." },
+    { name: "Kuk", icon: "bakery_dining", instructions: "No gluten." },
     { ...KUK, icon: "skillet" },
     { ...KUK, model: { ...GPT, model: "no-such-model" } },
     { ...KUK, model: { ...GPT, effort: "max" } },
@@ -194,11 +211,17 @@ test("an invalid agent is refused with 400 and changes nothing", async () => {
     answers.push((await request("POST", gatewayAccountAgentsPath(accountId), body))[0]);
   }
 
-  for (const body of [{}, { name: "" }, { icon: "skillet" }]) {
+  for (const body of [
+    {},
+    { name: "" },
+    { icon: "skillet" },
+    { description: "" },
+    { description: "Cooking.\r\nBaking." },
+  ]) {
     answers.push((await request("PUT", gatewayAccountAgentPath(accountId, agent), body))[0]);
   }
 
-  expect(answers).toEqual(Array(8).fill(400));
+  expect(answers).toEqual(Array(13).fill(400));
   expect(
     await request("PUT", gatewayAccountAgentPath(accountId, agent), {
       model: { ...GPT, model: "no-such-model" },
@@ -209,7 +232,12 @@ test("an invalid agent is refused with 400 and changes nothing", async () => {
       conversationKey: agent,
       kind: EConversationKind.Agent,
       title: "Kuk",
-      agent: { icon: EAgentIcon.BakeryDining, instructions: "No gluten.", model: GPT },
+      agent: {
+        icon: EAgentIcon.BakeryDining,
+        instructions: "No gluten.",
+        description: "Cooking without gluten.",
+        model: GPT,
+      },
     },
   ]);
 });

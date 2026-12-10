@@ -178,7 +178,13 @@ export class ConversationStore {
     db: TDatabaseHandle,
     conversationKey: string,
     ownerKey: string,
-    agent: { name: string; icon: EAgentIcon; instructions: string; model: TModelChoice },
+    agent: {
+      name: string;
+      icon: EAgentIcon;
+      instructions: string;
+      description: string;
+      model: TModelChoice;
+    },
     createdAt: number,
   ): Promise<void> {
     await db.insert(conversationsTable).values({
@@ -187,6 +193,7 @@ export class ConversationStore {
       kind: EConversationKind.Agent,
       title: agent.name,
       instructions: agent.instructions,
+      description: agent.description,
       icon: agent.icon,
       provider: agent.model.provider,
       model: agent.model.model,
@@ -205,6 +212,7 @@ export class ConversationStore {
       name: TOption<string>;
       icon: TOption<EAgentIcon>;
       instructions: TOption<string>;
+      description: TOption<string>;
       model: TOption<TModelChoice>;
     },
   ): Promise<boolean> {
@@ -214,6 +222,7 @@ export class ConversationStore {
         title: changes.name,
         icon: changes.icon,
         instructions: changes.instructions,
+        description: changes.description,
         provider: changes.model?.provider,
         model: changes.model?.model,
         effort: changes.model?.effort,
@@ -260,6 +269,37 @@ export class ConversationStore {
       }
 
       return { name: row.title, instructions: row.instructions, model: model.data };
+    });
+  }
+
+  // The owner's agents by creation, each with its name and description
+  public listAgents(
+    ownerKey: string,
+  ): Promise<{ conversationKey: string; name: string; description: string }[]> {
+    return this.database.run(async (db) => {
+      const rows = await db
+        .select({
+          conversationKey: conversationsTable.conversationKey,
+          name: conversationsTable.title,
+          description: conversationsTable.description,
+        })
+        .from(conversationsTable)
+        .where(
+          and(
+            eq(conversationsTable.ownerKey, ownerKey),
+            eq(conversationsTable.kind, EConversationKind.Agent),
+          ),
+        )
+        .orderBy(asc(conversationsTable.createdAt));
+      const agents: { conversationKey: string; name: string; description: string }[] = [];
+
+      for (const { conversationKey, name, description } of rows) {
+        if (name !== null && description !== null) {
+          agents.push({ conversationKey, name, description });
+        }
+      }
+
+      return agents;
     });
   }
 
