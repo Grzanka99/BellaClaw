@@ -366,11 +366,12 @@ sets `error` (the lists screen shows it under the progress until the next change
 
 ## Research
 
-`ResearchRepository` holds BellaClaw's chat's latest research run (`GET /api/research`) in memory for the session,
-dropped when it changes. The stream's `check` and `research` events have it read the run again (`ChatRepository`
+`ResearchRepository` holds BellaClaw's chat's latest research run (`GET /api/conversations/{key}/research`, by
+`ChatRepository.bellaKey`) in memory for the session, dropped when it changes, and reads it once the list names the
+key. The stream's `check` and BellaClaw's `research` events have it read the run again (`ChatRepository`
 takes its `refresh` as `onResearchChanged`), and so does a `changed` of BellaClaw's conversation while the held run
 completed without its answer, whose row is written after the run ends (`onBellaChanged`). Reads and the cancel go one request at a time, in the application scope.
-Cancel (`POST /api/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
+Cancel (`POST /api/conversations/{key}/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
 clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id), on this phone only.
 
 - **What shows** (`researchPill`, BellaClaw's chat only): a running run, its phase from its latest started step
@@ -414,7 +415,7 @@ JVM unit tests in `app/src/test` for every ViewModel: construct it with real rep
 its state (`collectIn`), send events, assert the exposed state. Chat tests run the real
 `ChatRepository` against `FakeGateway` (`TestServer.gateway()`): in-memory conversations behind the
 conversation and media routes, and a stream that opens with `check` and carries what the test pushes;
-the photo picker's files come from `TestServer.pickedImages` (`FakePickedImages`). `FakeGateway` also answers the list routes with its `lists` JSON and records each change (`listChanges`), and `/api/mentions` with its `mentions` JSON, and `/api/research` with its `research` JSON; `TestServer.listsRepository` shows the lists at a time the test sets. A test
+the photo picker's files come from `TestServer.pickedImages` (`FakePickedImages`). `FakeGateway` also answers the list routes with its `lists` JSON and records each change (`listChanges`), and `/api/mentions` with its `mentions` JSON, and BellaClaw's research route with its `research` JSON; `TestServer.listsRepository` shows the lists at a time the test sets. A test
 waits for a request off the test thread (`withContext(Dispatchers.IO)`), so the repository's work in
 the test scope keeps running. Account tests use `TestServer`: a
 `MockWebServer` on 127.0.0.1 (not `localhost`, which OkHttp tries as `::1` first) plus the real `SessionStore`, `ApiClient` and `AccountRepository` on a session

@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.Json
@@ -144,9 +145,9 @@ class TestServer : ExternalResource() {
         now: Flow<Instant> = MutableStateFlow(LISTS_NOW),
     ) = ListsRepository(ApiClient(store), store.session, ChatStore(File(folder, "lists-chats.json")), scope, Clock.fixed(LISTS_NOW, ZoneOffset.UTC), now)
 
-    /** The real research repository on [store]'s session. */
-    fun researchRepository(store: SessionStore, scope: CoroutineScope) =
-        ResearchRepository(ApiClient(store), store.session, ChatStore(File(folder, "research-chats.json")), scope)
+    /** The real research repository on [store]'s session, reading the Bella conversation [bellaKey]. */
+    fun researchRepository(store: SessionStore, scope: CoroutineScope, bellaKey: Flow<String?> = flowOf(FakeGateway.BELLA_KEY)) =
+        ResearchRepository(ApiClient(store), store.session, bellaKey, ChatStore(File(folder, "research-chats.json")), scope)
 
     fun answer(code: Int, body: String) {
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -280,7 +281,7 @@ fun listAnswer(id: String, name: String, items: List<Pair<String, Pair<String, B
 fun listsAnswer(vararg lists: String) = """{"lists":[${lists.joinToString(",")}]}"""
 
 /**
- * A `GET /api/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its
+ * A `GET /api/conversations/{key}/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its
  * [steps] from [researchStep].
  */
 fun researchAnswer(

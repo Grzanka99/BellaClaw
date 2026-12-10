@@ -41,13 +41,15 @@ class ChatResearchTest {
 
     private suspend fun TestScope.repositories(): Pair<ChatRepository, ResearchRepository> {
         val store = testServer.signedInStore()
-        val research = testServer.researchRepository(store, backgroundScope)
-        return testServer.chatRepository(
+        lateinit var research: ResearchRepository
+        val chats = testServer.chatRepository(
             store,
             backgroundScope,
-            onResearchChanged = research::refresh,
-            onBellaChanged = research::refreshMissingAnswer,
-        ) to research
+            onResearchChanged = { research.refresh() },
+            onBellaChanged = { research.refreshMissingAnswer() },
+        )
+        research = testServer.researchRepository(store, backgroundScope, chats.bellaKey)
+        return chats to research
     }
 
     private fun TestScope.viewModel(chatId: String, chats: ChatRepository, research: ResearchRepository): ChatViewModel {
@@ -73,7 +75,7 @@ class ChatResearchTest {
         assertTrue(viewModel.uiState.first { it.research != null }.research is ResearchPillState.Done)
 
         gateway.research = researchAnswer("r1")
-        gateway.push("research", """{"type":"research"}""")
+        gateway.push("research", RESEARCH_EVENT)
 
         val pill = viewModel.uiState.first { it.research?.runId == "r1" }.research
         assertEquals(ResearchPhase.Starting, (pill as ResearchPillState.Running).phase)
@@ -85,21 +87,38 @@ class ChatResearchTest {
         val (chats, research) = repositories()
         val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
         viewModel.uiState.first { it.isReadyToSend && it.research is ResearchPillState.Running }
-        withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/research") }
+        withContext(Dispatchers.IO) { testServer.takeRequest("GET", RESEARCH_PATH) }
 
         // The run completes, and its answer's row lands while that read is still on its way.
         val endedAt = FakeGateway.CREATED_AT + 60_000
         val completion = CompletableDeferred<Unit>()
-        testServer.route("GET", "/api/research", 200, researchAnswer(state = "completed", endedAt = endedAt), until = completion)
-        gateway.push("research", """{"type":"research"}""")
-        withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/research") }
+        testServer.route("GET", RESEARCH_PATH, 200, researchAnswer(state = "completed", endedAt = endedAt), until = completion)
+        gateway.push("research", RESEARCH_EVENT)
+        withContext(Dispatchers.IO) { testServer.takeRequest("GET", RESEARCH_PATH) }
         gateway.push("changed", """{"conversationKey":"${FakeGateway.BELLA_KEY}"}""")
         withContext(Dispatchers.IO) { testServer.takeRequest("GET", "/api/conversations") }
-        testServer.route("GET", "/api/research", 200, researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7"))
+        testServer.route("GET", RESEARCH_PATH, 200, researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7"))
         completion.complete(Unit)
 
         val done = viewModel.uiState.first { (it.research as? ResearchPillState.Done)?.answerMessageId != null }.research
         assertEquals("7", (done as ResearchPillState.Done).answerMessageId)
+    }
+
+    @Test
+    fun aResearchEventOfAnotherConversationHasBellaClawsRunNotReadAgain() = runTest {
+        gateway.research = researchAnswer("r1")
+        val (chats, research) = repositories()
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
+        viewModel.uiState.first { it.research?.runId == "r1" }
+
+        gateway.research = researchAnswer("r2")
+        gateway.push("research", """{"type":"research","conversationKey":"agent:ada:kuk"}""")
+        // a row after it, so the stream reached the research event by the time it shows
+        gateway.addRow(FakeGateway.BELLA_KEY, "assistant", "Still on it")
+        gateway.push("changed", """{"conversationKey":"${FakeGateway.BELLA_KEY}"}""")
+        viewModel.uiState.first { it.rows.any { row -> row is ChatRow.Item } }
+
+        assertEquals("r1", viewModel.uiState.value.research?.runId)
     }
 
     @Test
@@ -126,7 +145,12 @@ class ChatResearchTest {
         viewModel.uiState.first { it.isResearchOpen }
 
         gateway.research = researchAnswer("r2")
-        gateway.push("research", """{"type":"research"}""")
+        gateway.push("research", RESEARCH_EVENT)
         assertFalse(viewModel.uiState.first { it.research?.runId == "r2" }.isResearchOpen)
+    }
+
+    private companion object {
+        const val RESEARCH_PATH = "/api/conversations/${FakeGateway.BELLA_KEY}/research"
+        const val RESEARCH_EVENT = """{"type":"research","conversationKey":"${FakeGateway.BELLA_KEY}"}"""
     }
 }

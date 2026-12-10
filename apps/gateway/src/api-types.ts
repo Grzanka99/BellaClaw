@@ -146,9 +146,10 @@ export type TMentionsResponse = TGatewayMentions;
 // failed, stepId its tool call id, tool the tool's name, startedAt epoch ms, durationMs once it
 // ended, result once it ended, a short line of what it found; lists: the account's lists changed,
 // read them again; contacts: the account's contacts changed, read GET /api/mentions again;
-// research: a research run of the account's Bella conversation changed, read GET /api/research
-// again; ping: sent every 25 s, which an app answers, as it answers a check, with
-// POST /api/stream/ack. A client that missed a delete finds the chat gone from the list
+// research: a research run of the conversation changed, read
+// GET /api/conversations/:conversationKey/research again; ping: sent every 25 s, which an app
+// answers, as it answers a check, with POST /api/stream/ack. A client that missed a delete finds
+// the chat gone from the list
 export type TAppStreamEvent =
   | { type: "check" }
   | { type: "ping" }
@@ -176,7 +177,7 @@ export type TAppStreamEvent =
     }
   | { type: "lists" }
   | { type: "contacts" }
-  | { type: "research" };
+  | { type: "research"; conversationKey: string };
 
 // createdAt: epoch ms
 export type TFactNode = { id: number; text: string; createdAt: number };
@@ -199,9 +200,10 @@ export type { TGatewayListsUpdate, TListOperation, TListSnapshot } from "@bellac
 // answers 404 and changes nothing; an invalid one 400
 export type TListsResponse = { lists: TListSnapshot[] };
 
-// GET /api/research answer, and POST /api/research/cancel answer after the cancel: the latest
-// research run of the account's Bella conversation, by its start, or null when it has none. A
-// cancel with no running run answers 409 with code research-not-running
+// GET /api/conversations/:conversationKey/research answer, and
+// POST /api/conversations/:conversationKey/research/cancel answer after the cancel: the latest
+// research run of the conversation, by its start, or null when it has none. A cancel with no
+// running run answers 409 with code research-not-running
 export type TResearchResponse = { run: TResearchRunView | null };
 
 // startedAt, endedAt: epoch ms, endedAt null while running; answerMessageId: the id of the history

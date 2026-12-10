@@ -95,7 +95,7 @@ class FakeGateway : Dispatcher() {
     @Volatile
     var lists: String = """{"lists":[]}"""
 
-    /** The answer of `GET /api/research`, as JSON. */
+    /** The answer of `GET /api/conversations/{BELLA_KEY}/research`, as JSON. */
     @Volatile
     var research: String = """{"run":null}"""
 
@@ -191,7 +191,7 @@ class FakeGateway : Dispatcher() {
             }
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
-            request.url.encodedPath == "/api/research" -> json(research)
+            request.url.encodedPath == "/api/conversations/$BELLA_KEY/research" -> json(research)
             request.url.encodedPath == "/api/commands" -> json(commands)
             request.url.encodedPath == "/api/mentions" -> json(mentions)
             request.url.encodedPath == "/api/lists/changes" -> {

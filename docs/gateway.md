@@ -250,6 +250,12 @@ Conversations:
   from the app answers with a plain stored reply. An
   image that was not uploaded by this account to this conversation, or is named with another type,
   answers 400 and nothing is sent.
+- `GET /api/conversations/:conversationKey/research`: `{ run }`, the latest research run of the
+  conversation, by its start, or `null` before any.
+- `POST /api/conversations/:conversationKey/research/cancel`: the assistant cancels the
+  conversation's running research run on its lane and posts a notice in the chat; answers
+  `{ run }` read after it, as the read answers. With no run running it answers
+  `409 { error, code: "research-not-running" }`.
 - `GET /api/models`: every provider a plain chat's or an agent's `model` may name, in the assistant's order, as
   `{ providers: [{ id, usable, reason?, models: [{ id, name, supportedEfforts }] }] }`. A provider
   that cannot be used now is listed with its models, `usable: false` and `reason`, the error a send
@@ -287,8 +293,9 @@ Live stream, while the app is in the foreground:
   reaches only a stream open when it is ready; the user asks again for one that was missed.
   `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
   fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
-  again. A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA
-  alike, answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
+  again; `research`: `conversationKey` of a conversation whose research run changed. A `ping`
+  event every 25 seconds keeps an idle stream open; the app, Android and the PWA alike, answers
+  it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
   new password, expiry) the stream closes at its next event or ping. An account holds four
   streams at most: a fifth ends its oldest.
@@ -309,9 +316,10 @@ Live stream, while the app is in the foreground:
   assistant restarts, every account reads closed until the next report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that
-does not exist, for reading, sending, deleting, uploading, downloading and changing an agent. The gateway checks ownership in the
-assistant's conversation registry (`findOwnedConversation` in `@bellaclaw/database`); the
-assistant checks it again on a send, a delete and an agent's change.
+does not exist, for reading, sending, deleting, uploading, downloading, changing an agent and
+reading or cancelling research. The gateway checks ownership in the assistant's conversation
+registry (`findOwnedConversation` in `@bellaclaw/database`); the assistant checks it again on a
+send, a delete, an agent's change and a research cancel.
 
 A plain chat is a side conversation of the app: web tools and connector tools (the connectors that set
 `plainChats: true`; `vault` and `logs` stay closed), no memory, reminders, schedules, calendars, automations or settings, and `!` messages
@@ -537,10 +545,11 @@ The research pill in the BellaClaw chat sits under the list pill, as in the Andr
 while a research runs, a tap unwraps it into a card with its steps and Cancel research, and once
 the run completes a Done pill whose tap scrolls to the answer and that × or a swipe dismisses.
 
-- The run is read from `GET /api/research` when a session starts, on `check` and on `research`
+- The run is read from `GET /api/conversations/:conversationKey/research` with the Bella
+  conversation's key when a session starts, on `check` and on a `research` of that conversation
   from the stream. A run that completed without its answer row is read again when the Bella
-  conversation changes. Cancel posts `POST /api/research/cancel` and shows Stopping… until the run
-  ends; a refused cancel reads the run again.
+  conversation changes. Cancel posts `POST /api/conversations/:conversationKey/research/cancel`
+  and shows Stopping… until the run ends; a refused cancel reads the run again.
 - The id of the run whose Done pill was dismissed last is kept in `localStorage`, so that pill
   stays away after a reload; a newer run shows. Sign-out clears it with the rest.
 
