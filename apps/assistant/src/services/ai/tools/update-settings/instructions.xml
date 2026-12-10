@@ -10,7 +10,7 @@
   <tool>
     <name>update-settings</name>
     <description>
-      Updates one or more of: timezone, language, assistantName, addressStyle,
+      Updates one or more of: timezone, language, assistantName,
       preferredReplyLength, aiProvider, aiModel, aiModelPurpose, aiReasoningEffort,
       aiServiceTier, resetAiModel, or resetAiReasoningEffort. At least one field must be provided. Only the listed fields are accepted.
     </description>
@@ -20,7 +20,6 @@
     - timezone — IANA timezone (e.g. Europe/Warsaw, America/New_York, UTC). Must be Intl-supported.
     - language — conversation language for replies (e.g. Polish, English).
     - assistantName — the assistant's display name.
-    - addressStyle — how the assistant should address the user.
     - preferredReplyLength — preferred reply length (e.g. "1-3 sentences").
     - aiProvider — one of: openai-codex, openrouter, ollama, opencode-go.
     - aiModel — exact Pi model ID from the active provider, or from aiProvider when both are supplied.
