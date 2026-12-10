@@ -217,13 +217,47 @@ export const SGatewayConversationCreated = z.object({
 
 export type TGatewayConversationCreated = z.infer<typeof SGatewayConversationCreated>;
 
-// DELETE /internal/accounts/:accountId/conversations/:conversationKey response: the plain chat is
-// gone with its transcript
+// DELETE /internal/accounts/:accountId/conversations/:conversationKey response: the plain chat or
+// the agent is gone with its transcript
 export const SGatewayConversationDeleted = z.object({ conversationKey: z.string() });
 
 export type TGatewayConversationDeleted = z.infer<typeof SGatewayConversationDeleted>;
 
-// the rejection code of a delete of a conversation that is no plain chat of the account
+// the model an agent's turns run on; effort: none for the model's default, as Main resolves it
+const SGatewayAgentModel = SGatewayModelChoice.partial({ effort: true });
+
+export type TGatewayAgentModel = z.infer<typeof SGatewayAgentModel>;
+
+// POST /internal/accounts/:accountId/agents body: a new agent. name, instructions: trimmed, not
+// blank; icon: one of EAgentIcon (in @bellaclaw/database), which the assistant checks; model:
+// checked as a plain chat's, none for the account's Main model and effort now. The answer is
+// SGatewayConversationCreated
+export const SGatewayAgentCreate = z
+  .object({
+    name: z.string().trim().min(1, "The name is blank"),
+    icon: z.string(),
+    instructions: z.string().trim().min(1, "The instructions are blank"),
+    model: SGatewayAgentModel.optional(),
+  })
+  .strict();
+
+export type TGatewayAgentCreate = z.infer<typeof SGatewayAgentCreate>;
+
+// PUT /internal/accounts/:accountId/agents/:conversationKey body: the settings to change, at least
+// one, each as on create
+export const SGatewayAgentUpdate = SGatewayAgentCreate.partial()
+  .strict()
+  .refine((update) => Object.keys(update).length > 0, "Nothing to change");
+
+export type TGatewayAgentUpdate = z.infer<typeof SGatewayAgentUpdate>;
+
+// PUT /internal/accounts/:accountId/agents/:conversationKey response: the agent is changed
+export const SGatewayAgentUpdated = z.object({ conversationKey: z.string() });
+
+export type TGatewayAgentUpdated = z.infer<typeof SGatewayAgentUpdated>;
+
+// the rejection code of a delete of a conversation that is no plain chat or agent of the account,
+// and of a change of one that is no agent of it
 export const CONVERSATION_NOT_FOUND = "conversation-not-found";
 
 // the rejection code of an unregister of a device the account does not hold
@@ -409,9 +443,9 @@ export type TGatewayActivationCheck = z.infer<typeof SGatewayActivationCheck>;
 // GET /internal/stream: one line of JSON per event, for every account, live from the assistant;
 // an empty line keeps an idle connection open. accountId: the account the event belongs to.
 // changed: the conversation's transcript changed, with its revisions; typing: a turn of the
-// conversation started (true) or ended (false); deleted: the plain chat is gone; reply: a
-// confidential reply to a message sent from the app, never stored, for app streams only, with the
-// command run and the request's clientMessageId when it answers a command; step: a
+// conversation started (true) or ended (false); deleted: the plain chat or the agent is gone;
+// reply: a confidential reply to a message sent from the app, never stored, for app streams only,
+// with the command run and the request's clientMessageId when it answers a command; step: a
 // tool call of the reply turn started, completed or failed, stepId its tool call id, tool the
 // tool's name, startedAt epoch ms, durationMs once it ended, result once it ended, a short line of
 // what it found; lists: the account's lists changed, with no conversation; contacts: the account's
@@ -454,13 +488,15 @@ export type TGatewayStreamEvent = z.infer<typeof SGatewayStreamEvent>;
 
 // The plaintext of a push, before it is encrypted for one device (RFC 8291): a new row of a
 // conversation, for a notification shown without a fetch. kind: the conversation's, as the
-// conversation list names it (EConversationKind); revision: the conversation's revision with the
-// row; text: the row's text, or its start when truncated, and the app fetches the row by
+// conversation list names it (EConversationKind); title: the conversation's title, an agent's name
+// or a plain chat's title, absent while there is none; revision: the conversation's revision with
+// the row; text: the row's text, or its start when truncated, and the app fetches the row by
 // messageId. Its JSON stays within APP_PUSH_MAX_BYTES, so the encrypted message fits FCM's data
 export const SAppPush = z
   .object({
     conversationKey: z.string(),
     kind: z.enum(["bella", "plain", "agent"]),
+    title: z.string().optional(),
     messageId: z.number().int(),
     revision: z.number().int(),
     text: z.string(),
@@ -534,6 +570,14 @@ export function gatewayAccountConversationMessagesPath(
   conversationKey: string,
 ): string {
   return `${gatewayAccountConversationPath(accountId, conversationKey)}/messages`;
+}
+
+export function gatewayAccountAgentsPath(accountId: string): string {
+  return `${gatewayAccountPath(accountId)}/agents`;
+}
+
+export function gatewayAccountAgentPath(accountId: string, conversationKey: string): string {
+  return `${gatewayAccountAgentsPath(accountId)}/${encodeURIComponent(conversationKey)}`;
 }
 
 export function gatewayAccountDevicesPath(accountId: string): string {

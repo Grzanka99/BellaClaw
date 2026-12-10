@@ -348,6 +348,99 @@ test("the app creates a plain chat, lists it, sends with a model, reads the repl
   }
 });
 
+test("the app creates an agent, lists it with its settings, changes and deletes it; an invalid body is refused at the edge, and another account's agent does not exist for it", async () => {
+  const database = await createAssistantDatabase();
+
+  try {
+    const { sendApp, assistant, store } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const bob = await registerApp(sendApp, store, "bob");
+    const agent = `agent:${alice.publicId}:kuk`;
+    const bodies: unknown[] = [];
+    // the assistant's side: Conversation lists the agent
+    assistant.internalApi.createAgent = async (accountId, body) => {
+      bodies.push(body);
+      await database.createAgent(agent, `account:${accountId}`, body.name);
+      return { data: { conversationKey: agent, createdAt: 500 } };
+    };
+    assistant.internalApi.updateAgent = async (_accountId, conversationKey, update) => {
+      bodies.push(update);
+      return { data: { conversationKey } };
+    };
+    assistant.internalApi.deleteConversation = async (_accountId, conversationKey) => {
+      await database.removeConversation(conversationKey);
+      return { data: { conversationKey } };
+    };
+    const kuk = { name: " Kuk ", icon: "bakery_dining", instructions: "No gluten." };
+
+    const created = await sendApp("POST", "/api/agents", kuk, alice.token);
+    expect([created.status, await created.json()]).toEqual([
+      200,
+      { conversationKey: agent, createdAt: 500 },
+    ]);
+    const list = async (token: string) =>
+      (await (await sendApp("GET", "/api/conversations", undefined, token)).json()).conversations;
+    expect((await list(alice.token))[1]).toEqual({
+      conversationKey: agent,
+      kind: "agent",
+      revision: 0,
+      rewriteRevision: 0,
+      title: "Kuk",
+      createdAt: 500,
+      agent: {
+        icon: "bakery_dining",
+        instructions: "No gluten.",
+        model: { provider: "openrouter", model: "openai/gpt-5" },
+      },
+    });
+
+    const agentPath = `/api/agents/${encodeURIComponent(agent)}`;
+    const changed = await sendApp("PUT", agentPath, { instructions: "Vegan." }, alice.token);
+    expect([changed.status, await changed.json()]).toEqual([200, { conversationKey: agent }]);
+    expect(bodies).toEqual([
+      { name: "Kuk", icon: "bakery_dining", instructions: "No gluten." },
+      { instructions: "Vegan." },
+    ]);
+
+    // refused at the edge
+    for (const [method, path, body] of [
+      ["POST", "/api/agents", { ...kuk, name: " " }],
+      ["POST", "/api/agents", { ...kuk, instructions: "" }],
+      ["POST", "/api/agents", { name: "Kuk", icon: "bakery_dining" }],
+      ["PUT", agentPath, {}],
+      ["PUT", agentPath, { name: "" }],
+      ["PUT", agentPath, { mood: "dark" }],
+    ] as const) {
+      expect((await sendApp(method, path, body, alice.token)).status).toBe(400);
+    }
+
+    // another account: changing and deleting answer like an agent that does not exist
+    expect((await sendApp("PUT", agentPath, { name: "X" }, bob.token)).status).toBe(404);
+    expect(
+      (
+        await sendApp(
+          "DELETE",
+          `/api/conversations/${encodeURIComponent(agent)}`,
+          undefined,
+          bob.token,
+        )
+      ).status,
+    ).toBe(404);
+    expect(bodies).toHaveLength(2);
+
+    const removed = await sendApp(
+      "DELETE",
+      `/api/conversations/${encodeURIComponent(agent)}`,
+      undefined,
+      alice.token,
+    );
+    expect([removed.status, await removed.json()]).toEqual([200, { conversationKey: agent }]);
+    expect((await list(alice.token)).map((row: { kind: string }) => row.kind)).toEqual(["bella"]);
+  } finally {
+    await database.remove();
+  }
+});
+
 test("the app uploads an image through the edge, sends it, downloads it again with a fresh session, and another account reaches none of it", async () => {
   const database = await createAssistantDatabase();
 

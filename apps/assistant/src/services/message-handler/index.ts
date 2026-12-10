@@ -299,6 +299,8 @@ export class MessageHandler {
             return;
           }
 
+          // the list carries the agent's settings, so an open app reads it again
+          await this.changed(tx, emit, conversationKey, ownerKey, false, undefined, undefined);
           emit(EEventType.AgentUpdated, { conversationKey, ownerKey }, undefined, undefined);
         });
       },

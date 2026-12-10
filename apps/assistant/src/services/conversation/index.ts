@@ -282,14 +282,17 @@ export class ConversationStore {
     });
   }
 
-  // The channel, text and finished-list card of one row of the chat, with the chat's kind;
-  // undefined when the chat has no such row
+  // The channel, text and finished-list card of one row of the chat, with the chat's kind and
+  // title; undefined when the chat has no such row
   public findMessage(
     chatId: string,
     messageId: number,
   ): Promise<
     TOption<
-      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & { kind: EConversationKind }
+      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & {
+        kind: EConversationKind;
+        title: TOption<string>;
+      }
     >
   > {
     return this.database.run(async (db) => {
@@ -307,7 +310,17 @@ export class ConversationStore {
         return undefined;
       }
 
-      return { ...message, kind: await findConversationKind(db, chatId) };
+      const conversation = await db
+        .select({ title: conversationsTable.title })
+        .from(conversationsTable)
+        .where(eq(conversationsTable.conversationKey, chatId))
+        .get();
+
+      return {
+        ...message,
+        kind: await findConversationKind(db, chatId),
+        title: conversation?.title ?? undefined,
+      };
     });
   }
 

@@ -25,11 +25,12 @@ const logger = createLogger("APP");
 export function appPush(
   conversationKey: string,
   kind: EConversationKind,
+  title: TOption<string>,
   messageId: number,
   revision: number,
   text: string,
 ): TAppPush {
-  const push = { conversationKey, kind, messageId, revision, text, truncated: false };
+  const push = { conversationKey, kind, title, messageId, revision, text, truncated: false };
 
   if (Buffer.byteLength(JSON.stringify(push)) <= APP_PUSH_MAX_BYTES) {
     return push;
@@ -129,7 +130,7 @@ export function setupPush(
         return [];
       });
       const plaintext = JSON.stringify(
-        appPush(conversationKey, message.kind, messageId, revision, message.message),
+        appPush(conversationKey, message.kind, message.title, messageId, revision, message.message),
       );
       const gone: string[] = [];
       let failure: TOption<string>;

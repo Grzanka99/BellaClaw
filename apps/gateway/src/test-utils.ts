@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   conversationsTable,
+  EAgentIcon,
   EConversationKind,
   listItemsTable,
   listsTable,
@@ -241,6 +242,16 @@ export function createFakeAssistant() {
       calls.push({ method: "createConversation", accountId });
 
       return { data: { conversationKey: `plain:${accountId}:${calls.length}`, createdAt: 1_000 } };
+    },
+    createAgent: async (accountId) => {
+      calls.push({ method: "createAgent", accountId });
+
+      return { data: { conversationKey: `agent:${accountId}:${calls.length}`, createdAt: 1_000 } };
+    },
+    updateAgent: async (accountId, conversationKey) => {
+      calls.push({ method: "updateAgent", accountId });
+
+      return { data: { conversationKey } };
     },
     deleteConversation: async (accountId, conversationKey) => {
       calls.push({ method: "deleteConversation", accountId });
@@ -597,6 +608,20 @@ export async function createAssistantDatabase() {
     });
   }
 
+  function createAgent(conversationKey: string, ownerKey: string, name: string) {
+    return db.insert(conversationsTable).values({
+      conversationKey,
+      ownerKey,
+      kind: EConversationKind.Agent,
+      title: name,
+      instructions: "No gluten.",
+      icon: EAgentIcon.BakeryDining,
+      provider: "openrouter",
+      model: "openai/gpt-5",
+      createdAt: new Date(500),
+    });
+  }
+
   async function removeConversation(conversationKey: string) {
     await db.delete(memoriesTable).where(eq(memoriesTable.chatId, conversationKey));
     await db
@@ -647,6 +672,7 @@ export async function createAssistantDatabase() {
     insertRow,
     setRevision,
     createPlain,
+    createAgent,
     removeConversation,
     deleteRow: (id: number) => db.delete(memoriesTable).where(eq(memoriesTable.id, id)),
     remove: () => rm(dir, { recursive: true, force: true }),
