@@ -17,7 +17,7 @@ export type TOwnedConversation = { revision: number; rewriteRevision: number };
 export type TListedAgent = {
   icon: EAgentIcon;
   instructions: string;
-  model: { provider: string; model: string; effort: TOption<string> };
+  model: { provider: string; model: string; effort: string };
 };
 
 // a conversation as the app's home lists it. title: a plain chat's, once written, or an agent's
@@ -211,12 +211,13 @@ export async function listConversations(
       row.icon !== null &&
       row.instructions !== null &&
       row.provider !== null &&
-      row.model !== null
+      row.model !== null &&
+      row.effort !== null
     ) {
       agent = {
         icon: row.icon,
         instructions: row.instructions,
-        model: { provider: row.provider, model: row.model, effort: row.effort ?? undefined },
+        model: { provider: row.provider, model: row.model, effort: row.effort },
       };
     }
 

@@ -105,7 +105,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
   const agent = await createAgent(accountId, {
     ...KUK,
     name: "  Kuk  ",
-    model: { provider: "openrouter", model: "openai/gpt-5" },
+    model: { ...GPT, effort: "high" },
   });
 
   expect(agent.startsWith(`agent:${accountId}:`)).toBe(true);
@@ -123,7 +123,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
       agent: {
         icon: EAgentIcon.BakeryDining,
         instructions: "No gluten.",
-        model: { provider: "openrouter", model: "openai/gpt-5", effort: undefined },
+        model: { ...GPT, effort: "high" },
       },
     },
   ]);

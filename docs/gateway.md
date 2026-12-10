@@ -178,27 +178,28 @@ Conversations:
   `rewriteRevision`; `lastMessage`, the newest row the app shows (as in history), once there is
   one; a plain chat also has `createdAt` (epoch ms) and, once written, `title`. An agent has
   `createdAt`, its name as `title`, and `agent: { icon, instructions, model }`, `model` being
-  `{ provider, model, effort }`, `effort` absent for the model's default as Main resolves it. The
-  list is how the app reads an agent's settings. An account with no message yet has
-  revision 0. After a completed turn of an untitled plain chat, the account's Utility model writes
-  its title (one line, at most 60 characters) from that turn's message and reply. The title raises
-  the chat's revision, so the stream sends `changed` and the app reads the list again. A failed
-  title call leaves the chat untitled, without a notice, until its next completed turn.
+  `{ provider, model, effort }`. The list is how the app reads an agent's settings. An account
+  with no message yet has revision 0. After a completed turn of an untitled plain chat, the
+  account's Utility model writes its title (one line, at most 60 characters) from that turn's
+  message and reply. The title raises the chat's revision, so the stream sends `changed` and the
+  app reads the list again. A failed title call leaves the chat untitled, without a notice, until
+  its next completed turn.
 - `POST /api/conversations`: creates a plain chat and answers `{ conversationKey, createdAt }`.
   The chat is listed at once, empty, at revision 0. The assistant builds the key.
 - `POST /api/agents` with `name`, `icon`, `instructions` and optionally `model`
-  (`{ provider, model, effort }`, `effort` optional): creates an agent and answers
+  (`{ provider, model, effort }`): creates an agent and answers
   `{ conversationKey, createdAt }`, its chat's key. The agent is listed at once, empty, at
-  revision 0. Without `model` it runs on the account's Main model and effort at its creation.
+  revision 0. Without `model` it stores the account's Main model at its creation, with Main's
+  effort for it, else Medium when the model lists it, else the model's first effort.
   `name` and `instructions` are trimmed and must not be blank; `icon` is one of `bakery_dining`,
   `sell`, `fitness_center`, `savings`, `school`, `pets`, `music_note`, `lightbulb`, `code`,
   `flight`, `science`, `local_florist`; `model` is checked as a plain chat's send checks it.
   Anything else answers 400 and creates nothing.
 - `PUT /api/agents/:conversationKey` with any of `name`, `icon`, `instructions` and `model`, at
   least one: changes them, checked as on create, and answers `{ conversationKey }`. A `model`
-  replaces the stored one whole: one without `effort` runs on the model's default. A body with no
-  field answers 400. The change raises the agent's revision, so the stream sends `changed` and
-  the app reads the list again. Any conversation that is no agent of the account answers 404.
+  replaces the stored one whole, its effort with it. A body with no field answers 400. The
+  change raises the agent's revision, so the stream sends `changed` and the app reads the list
+  again. Any conversation that is no agent of the account answers 404.
 - `DELETE /api/conversations/:conversationKey`: deletes a plain chat or an agent with its history
   and summary, and answers `{ conversationKey }`. The Bella conversation cannot be deleted and answers 404 at
   once, like a conversation of another account. The delete waits behind a turn the chat is

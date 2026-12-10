@@ -223,21 +223,16 @@ export const SGatewayConversationDeleted = z.object({ conversationKey: z.string(
 
 export type TGatewayConversationDeleted = z.infer<typeof SGatewayConversationDeleted>;
 
-// the model an agent's turns run on; effort: none for the model's default, as Main resolves it
-const SGatewayAgentModel = SGatewayModelChoice.partial({ effort: true });
-
-export type TGatewayAgentModel = z.infer<typeof SGatewayAgentModel>;
-
 // POST /internal/accounts/:accountId/agents body: a new agent. name, instructions: trimmed, not
 // blank; icon: one of EAgentIcon (in @bellaclaw/database), which the assistant checks; model:
-// checked as a plain chat's, none for the account's Main model and effort now. The answer is
-// SGatewayConversationCreated
+// checked as a plain chat's; none for the account's Main model, with Main's effort for it, else
+// Medium when the model lists it, else its first. The answer is SGatewayConversationCreated
 export const SGatewayAgentCreate = z
   .object({
     name: z.string().trim().min(1, "The name is blank"),
     icon: z.string(),
     instructions: z.string().trim().min(1, "The instructions are blank"),
-    model: SGatewayAgentModel.optional(),
+    model: SGatewayModelChoice.optional(),
   })
   .strict();
 

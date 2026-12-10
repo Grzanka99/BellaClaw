@@ -7,7 +7,7 @@ import {
   listConversations,
   memoriesTable,
 } from "@bellaclaw/database";
-import { CONVERSATION_NOT_FOUND } from "@bellaclaw/shared";
+import { CONVERSATION_NOT_FOUND, type TOption } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { EAiProvider } from "../ai/types";
 import { DatabaseConnector } from "../database";
@@ -29,14 +29,18 @@ const SONNET = {
 
 resetServices([EventBus, MessageHandler, IdentityService, SettingsService]);
 
-// Conversation's commands on a fresh bus; the owner's Main model is gpt-5 at the model's default
-// effort
+// Main's effort for the owner's Main model; none for the model's default
+let mainEffort: TOption<string>;
+
+// Conversation's commands on a fresh bus; the owner's Main model is gpt-5, a reasoning model, at
+// mainEffort
 async function start() {
   Object.assign(SettingsService, { _instance: { getAll: mock(async () => DefaultConfigRecord) } });
   Object.assign(MessageHandler.instance, {
     llm: {
       resolveModel: mock(async () => ({
-        model: { provider: "openrouter", id: "openai/gpt-5" },
+        model: { provider: "openrouter", id: "openai/gpt-5", reasoning: true },
+        effort: mainEffort,
       })),
     },
   });
@@ -72,14 +76,21 @@ async function listed(accountId: string) {
   );
 }
 
-test("a created agent is listed with its name, icon, instructions and the owner's Main model and effort", async () => {
+test("an agent created without a model stores the owner's Main model, with Main's effort, else Medium", async () => {
   await start();
   const accountId = `acct-${crypto.randomUUID()}`;
   const keys = account(accountId);
+  mainEffort = undefined;
   const kuk = await createAgent(keys.ownerKey, {
     name: "Kuk",
     icon: EAgentIcon.BakeryDining,
     instructions: "No gluten.",
+  });
+  mainEffort = "high";
+  const chef = await createAgent(keys.ownerKey, {
+    name: "Chef",
+    icon: EAgentIcon.Science,
+    instructions: "Cook.",
   });
 
   expect(kuk.startsWith(`agent:${accountId}:`)).toBe(true);
@@ -91,13 +102,23 @@ test("a created agent is listed with its name, icon, instructions and the owner'
       agent: undefined,
     },
     {
+      conversationKey: chef,
+      kind: EConversationKind.Agent,
+      title: "Chef",
+      agent: {
+        icon: EAgentIcon.Science,
+        instructions: "Cook.",
+        model: { provider: "openrouter", model: "openai/gpt-5", effort: "high" },
+      },
+    },
+    {
       conversationKey: kuk,
       kind: EConversationKind.Agent,
       title: "Kuk",
       agent: {
         icon: EAgentIcon.BakeryDining,
         instructions: "No gluten.",
-        model: { provider: "openrouter", model: "openai/gpt-5", effort: undefined },
+        model: { provider: "openrouter", model: "openai/gpt-5", effort: "medium" },
       },
     },
   ]);

@@ -2,8 +2,8 @@ import { EEventType } from "@bellaclaw/database";
 import {
   SGatewayModelUpdate,
   SGatewayPersonalityUpdate,
-  type TGatewayAgentModel,
   type TGatewayModelCatalog,
+  type TGatewayModelChoice,
   type TGatewayModelState,
   type TGatewayPersonality,
   type TOption,
@@ -28,6 +28,7 @@ import {
   validateAiSettingsArgs,
 } from "../ai/tools/update-settings/ai-settings";
 import { EAiProvider, EModelPurpose, SAiProvider } from "../ai/types";
+import type { TModelChoice } from "../events/catalog";
 import type { TAccountKeys } from "../identity";
 import { SettingsService, type TConfigUpdate } from "../settings";
 import { EConfigKey, type TConfigRecord } from "../settings/schema";
@@ -193,10 +194,8 @@ async function findProviderProblem(provider: EAiProvider): Promise<TOption<strin
 
 // A plain chat's or an agent's model as the app chose it, checked against what the server offers: a
 // provider of its own that is usable now (its API key is set, its OAuth login is connected), a
-// model that provider lists, an effort the model supports when one is given
-export async function checkModelChoice<T extends TGatewayAgentModel>(
-  choice: T,
-): Promise<T & { provider: EAiProvider }> {
+// model that provider lists, an effort the model supports
+export async function checkModelChoice(choice: TGatewayModelChoice): Promise<TModelChoice> {
   const provider = SAiProvider.safeParse(choice.provider);
 
   if (!provider.success) {
@@ -219,7 +218,7 @@ export async function checkModelChoice<T extends TGatewayAgentModel>(
     throw new Error(`Effort ${choice.effort} is unsupported by ${choice.model}`);
   }
 
-  return { ...choice, provider: provider.data };
+  return { provider: provider.data, model: choice.model, effort: choice.effort };
 }
 
 export async function handlePersonality(

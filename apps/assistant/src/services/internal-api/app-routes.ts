@@ -35,7 +35,7 @@ import { AppChannel, imageTypeOf } from "../app";
 import { ContactsService } from "../contacts";
 import { DatabaseConnector } from "../database";
 import { CommandRejectedError, EventBus } from "../events";
-import type { TAgentModel, TModelChoice } from "../events/catalog";
+import type { TModelChoice } from "../events/catalog";
 import type { TAccountKeys } from "../identity";
 import { EMessagePlatform, SUPPORTED_IMAGE_TYPES } from "../messaging/types";
 import { EResearchErrorCode } from "../research/types";
@@ -342,7 +342,7 @@ export async function handleConversationCreate(account: TAccountKeys): Promise<R
 }
 
 // a new agent of the account, on the owner's lane; without a model, Conversation stores the
-// owner's Main model and effort
+// owner's Main model with Main's effort for it, else Medium when the model lists it, else its first
 export async function handleAgentCreate(
   request: Request,
   account: TAccountKeys,
@@ -359,7 +359,7 @@ export async function handleAgentCreate(
     throw new Error(describeIssues(icon.error));
   }
 
-  let model: TOption<TAgentModel>;
+  let model: TOption<TModelChoice>;
 
   if (agent.data.model !== undefined) {
     model = await checkModelChoice(agent.data.model);
@@ -410,7 +410,7 @@ export async function handleAgentUpdate(
     throw new Error(describeIssues(icon.error));
   }
 
-  let model: TOption<TAgentModel>;
+  let model: TOption<TModelChoice>;
 
   if (update.data.model !== undefined) {
     model = await checkModelChoice(update.data.model);

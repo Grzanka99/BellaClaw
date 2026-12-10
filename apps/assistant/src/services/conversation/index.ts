@@ -37,10 +37,10 @@ import { emptyUsage } from "../ai/llm";
 import { ERole } from "../ai/types";
 import { DatabaseConnector, type TDatabaseHandle } from "../database";
 import {
-  SAgentModel,
-  type TAgentModel,
+  SModelChoice,
   type TDisplay,
   type TFusedSummary,
+  type TModelChoice,
 } from "../events/catalog";
 import { EMessagePlatform, SAttachmentRef, type TAttachmentRef } from "../messaging/types";
 import { SConversationMessage, type TConversation, type TSteeredRow } from "./types";
@@ -178,7 +178,7 @@ export class ConversationStore {
     db: TDatabaseHandle,
     conversationKey: string,
     ownerKey: string,
-    agent: { name: string; icon: EAgentIcon; instructions: string; model: TAgentModel },
+    agent: { name: string; icon: EAgentIcon; instructions: string; model: TModelChoice },
     createdAt: number,
   ): Promise<void> {
     await db.insert(conversationsTable).values({
@@ -205,15 +205,9 @@ export class ConversationStore {
       name: TOption<string>;
       icon: TOption<EAgentIcon>;
       instructions: TOption<string>;
-      model: TOption<TAgentModel>;
+      model: TOption<TModelChoice>;
     },
   ): Promise<boolean> {
-    let effort: TOption<TAgentModel["effort"] | null>;
-
-    if (changes.model !== undefined) {
-      effort = changes.model.effort ?? null;
-    }
-
     const updated = await db
       .update(conversationsTable)
       .set({
@@ -222,7 +216,7 @@ export class ConversationStore {
         instructions: changes.instructions,
         provider: changes.model?.provider,
         model: changes.model?.model,
-        effort,
+        effort: changes.model?.effort,
       })
       .where(
         and(
@@ -238,7 +232,7 @@ export class ConversationStore {
   // An agent's name, instructions and model; undefined once it is deleted
   public findAgent(
     conversationKey: string,
-  ): Promise<TOption<{ name: string; instructions: string; model: TAgentModel }>> {
+  ): Promise<TOption<{ name: string; instructions: string; model: TModelChoice }>> {
     return this.database.run(async (db) => {
       const row = await db
         .select()
@@ -255,10 +249,10 @@ export class ConversationStore {
         return undefined;
       }
 
-      const model = SAgentModel.safeParse({
+      const model = SModelChoice.safeParse({
         provider: row.provider,
         model: row.model,
-        effort: row.effort ?? undefined,
+        effort: row.effort,
       });
 
       if (row.title === null || row.instructions === null || !model.success) {

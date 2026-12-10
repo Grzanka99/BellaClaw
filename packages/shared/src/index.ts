@@ -95,7 +95,6 @@ export {
   type TGatewayActivationCheck,
   type TGatewayActivationCheckRequest,
   type TGatewayAgentCreate,
-  type TGatewayAgentModel,
   type TGatewayAgentUpdate,
   type TGatewayAgentUpdated,
   type TGatewayAppMessage,

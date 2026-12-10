@@ -8,7 +8,7 @@ import {
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { CONVERSATION_NOT_FOUND, createLogger } from "@bellaclaw/shared";
-import type { Message } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels, type Message } from "@earendil-works/pi-ai";
 import { AgentHarness } from "../ai/agent-harness";
 import { TurnSteering } from "../ai/agent-harness/steering";
 import type { TAgentBlock, TMainAgentRunResult } from "../ai/agent-harness/types";
@@ -30,9 +30,9 @@ import {
 } from "../events";
 import {
   ERejectionCode,
-  type TAgentModel,
   type TEvent,
   type TMessageOrigin,
+  type TModelChoice,
 } from "../events/catalog";
 import { IdentityService } from "../identity";
 import { EIdentityLinkOwner } from "../identity/schema";
@@ -236,7 +236,8 @@ export class MessageHandler {
       },
     });
     // NOTE: agents run on a consumer of their own, so a chat turn may wait on a create without
-    // waiting on its own consumer. Without a model, the owner's Main model and effort now
+    // waiting on its own consumer. Without a model, the owner's Main model, with Main's effort for
+    // it, else Medium when the model lists it, else its first, as the app picks a plain chat's
     bus.subscribe({
       consumer: "conversation-agent",
       type: EEventType.AgentCreateRequested,
@@ -245,7 +246,7 @@ export class MessageHandler {
       handler: async (event, ctx) => {
         const { ownerKey, name, icon, instructions } = event.payload;
         const conversationKey = IdentityService.instance.agentConversationKey(ownerKey);
-        let model: TOption<TAgentModel> = event.payload.model;
+        let model: TOption<TModelChoice> = event.payload.model;
 
         if (model === undefined) {
           const settings = await SettingsService.instance.getAll(ownerKey);
@@ -256,7 +257,14 @@ export class MessageHandler {
             throw new Error(`Unknown AI provider: ${main.model.provider}`);
           }
 
-          model = { provider: provider.data, model: main.model.id, effort: main.effort };
+          const levels = getSupportedThinkingLevels(main.model);
+          let effort = main.effort ?? levels[0] ?? "off";
+
+          if (main.effort === undefined && levels.includes("medium")) {
+            effort = "medium";
+          }
+
+          model = { provider: provider.data, model: main.model.id, effort };
         }
 
         const createdAt = Date.now();
@@ -606,7 +614,7 @@ export class MessageHandler {
       model: chosenModel,
       ...requested
     } = event.payload;
-    let model: TOption<TAgentModel> = chosenModel;
+    let model: TOption<TModelChoice> = chosenModel;
     let origin: TMessageOrigin = requested;
     const trace = event.trace;
     const handleMessageStart = performance.now();

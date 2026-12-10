@@ -390,7 +390,7 @@ test("the app creates an agent, lists it with its settings, changes and deletes 
       agent: {
         icon: "bakery_dining",
         instructions: "No gluten.",
-        model: { provider: "openrouter", model: "openai/gpt-5" },
+        model: { provider: "openrouter", model: "openai/gpt-5", effort: "low" },
       },
     });
 

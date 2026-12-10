@@ -618,6 +618,7 @@ export async function createAssistantDatabase() {
       icon: EAgentIcon.BakeryDining,
       provider: "openrouter",
       model: "openai/gpt-5",
+      effort: "low",
       createdAt: new Date(500),
     });
   }

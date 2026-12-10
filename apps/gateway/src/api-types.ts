@@ -25,12 +25,11 @@ export type { THistoryImage, THistoryMessage, THistoryStep } from "@bellaclaw/da
 // GET and PUT /api/personality answer, and PUT /api/personality body (the fields to change, at
 // least one): Bella's persona and the persona of the plain chats
 // POST /api/agents body: name and instructions not blank, icon one of EAgentIcon, model optional
-// (none for the account's Main model), its effort optional (none for the model's default); the
-// answer is TConversationCreatedResponse. PUT /api/agents/:conversationKey body (the fields to
-// change, at least one) and answer
+// (none for the account's Main model, with Main's effort for it, else Medium when the model lists
+// it, else its first); the answer is TConversationCreatedResponse. PUT /api/agents/:conversationKey
+// body (the fields to change, at least one) and answer
 export type {
   TGatewayAgentCreate,
-  TGatewayAgentModel,
   TGatewayAgentUpdate,
   TGatewayAgentUpdated,
   TGatewayAppMessage,
@@ -105,7 +104,7 @@ export type TConversationRevision = { revision: number; rewriteRevision: number 
 // account's Bella conversation; plain: a plain chat; agent: an agent's chat. title: a plain chat's,
 // absent until one is written, or an agent's name; createdAt: when a plain chat or an agent was
 // created, epoch ms; lastMessage: the newest row the app shows, absent while there is none; agent:
-// an agent's icon, instructions and model, its effort absent for the model's default
+// an agent's icon, instructions and model
 export type TConversationsResponse = { conversations: TListedConversation[] };
 
 // POST /api/conversations answer: a new plain chat, listed and empty, at revision 0

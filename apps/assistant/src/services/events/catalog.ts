@@ -80,17 +80,13 @@ const SMessageOrigin = {
 
 export type TMessageOrigin = z.infer<z.ZodObject<typeof SMessageOrigin>>;
 
-// what the app chose for this turn of a plain chat; it applies to this turn only
-const SModelChoice = z
+// a provider, one of its models and an effort the model supports: a plain chat's message carries
+// it for that turn only, an agent stores it
+export const SModelChoice = z
   .object({ provider: z.enum(EAiProvider), model: z.string().min(1), effort: SThinkingLevel })
   .strict();
 
 export type TModelChoice = z.infer<typeof SModelChoice>;
-
-// an agent's model; effort: none for the model's default
-export const SAgentModel = SModelChoice.partial({ effort: true });
-
-export type TAgentModel = z.infer<typeof SAgentModel>;
 
 const SInboundContent = {
   content: z.string(),
@@ -558,14 +554,14 @@ const SConversationDeleted = z
 
 // a dedicated agent of the owner, an account's owner key; Conversation builds its key and answers
 // conversation.created. name and instructions: not blank; model: when none is given, the owner's
-// Main model and effort now
+// Main model, with Main's effort for it, else Medium when the model lists it, else its first
 const SAgentCreateRequested = z
   .object({
     ownerKey: z.string(),
     name: z.string().trim().min(1),
     icon: z.enum(EAgentIcon),
     instructions: z.string().trim().min(1),
-    model: SAgentModel.optional(),
+    model: SModelChoice.optional(),
   })
   .strict();
 
@@ -577,7 +573,7 @@ const SAgentUpdateRequested = z
     name: z.string().trim().min(1).optional(),
     icon: z.enum(EAgentIcon).optional(),
     instructions: z.string().trim().min(1).optional(),
-    model: SAgentModel.optional(),
+    model: SModelChoice.optional(),
   })
   .strict();
 
