@@ -418,6 +418,11 @@ export class IdentityService {
     return key.startsWith(PLAIN_CONVERSATION_PREFIX);
   }
 
+  // whether the key is an agent's, listed or deleted
+  public isAgentConversation(key: string): boolean {
+    return key.startsWith(AGENT_CONVERSATION_PREFIX);
+  }
+
   // the chat key of an address
   public addressKey(address: TChatAddress): string {
     return createCanonicalChatKey(address.channel, address.address);

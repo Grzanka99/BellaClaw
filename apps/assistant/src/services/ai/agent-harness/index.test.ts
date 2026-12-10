@@ -435,6 +435,36 @@ describe("AgentHarness", () => {
     expect(plain).toBe(bella);
   });
 
+  test("an agent's prompt is Bella's with the agent's name and instructions added", async () => {
+    const harness = AgentHarness.instance as unknown as {
+      createSystemPrompt(args: TAgentRunArgs): Promise<string>;
+    };
+    const prompt = (agent: TAgentRunArgs["agent"]) =>
+      harness.createSystemPrompt({
+        name: EAgentName.Main,
+        prompt: "Hello",
+        conversationKey: "agent:acct:1",
+        ownerKey: "account:acct",
+        settings: DefaultConfigRecord,
+        currentTimeContext: undefined,
+        platform: undefined,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        parentToolCallId: undefined,
+        signal: undefined,
+        agent,
+      });
+
+    const bella = await prompt(undefined);
+    const kuk = await prompt({ name: "Kuk", instructions: "No gluten." });
+
+    expect(bella).not.toContain("<agent>");
+    expect(kuk).toContain(
+      "<agent>\nIn this chat your name is Kuk. Follow the owner's standing instructions for you:\n<instructions>\nNo gluten.\n</instructions>\n</agent>",
+    );
+    expect(kuk.replace(/\n\n<agent>[\s\S]*?<\/agent>/, "")).toBe(bella);
+  });
+
   test.each([
     "empty",
     "malformed",
@@ -1126,6 +1156,7 @@ describe("AgentHarness", () => {
       TEST_TRACE,
       testEventRequester,
       false,
+      undefined,
       undefined,
     );
 

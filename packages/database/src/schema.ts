@@ -102,7 +102,8 @@ export const memoriesTable = sqliteTable(
 // moved in by a merge); kind: an account's Bella conversation or an unlinked chat (bella), or a
 // plain chat or an agent's chat, listed from its creation; title: a plain chat's title, none until
 // one is written, or an agent's name; createdAt: when a plain chat or an agent was created, none
-// for the others; instructions, icon, provider, model, effort: an agent's, set for an agent only
+// for the others; instructions, icon, provider, model: an agent's, set for an agent only; effort: an
+// agent's, none for the model's default
 export const conversationsTable = sqliteTable("conversations", {
   conversationKey: text("conversationKey").primaryKey(),
   ownerKey: text("ownerKey").notNull(),

@@ -36,7 +36,12 @@ import { z } from "zod";
 import { emptyUsage } from "../ai/llm";
 import { ERole } from "../ai/types";
 import { DatabaseConnector, type TDatabaseHandle } from "../database";
-import type { TAgentModel, TDisplay, TFusedSummary } from "../events/catalog";
+import {
+  SAgentModel,
+  type TAgentModel,
+  type TDisplay,
+  type TFusedSummary,
+} from "../events/catalog";
 import { EMessagePlatform, SAttachmentRef, type TAttachmentRef } from "../messaging/types";
 import { SConversationMessage, type TConversation, type TSteeredRow } from "./types";
 
@@ -228,6 +233,40 @@ export class ConversationStore {
       )
       .returning({ conversationKey: conversationsTable.conversationKey });
     return updated.length === 1;
+  }
+
+  // An agent's name, instructions and model; undefined once it is deleted
+  public findAgent(
+    conversationKey: string,
+  ): Promise<TOption<{ name: string; instructions: string; model: TAgentModel }>> {
+    return this.database.run(async (db) => {
+      const row = await db
+        .select()
+        .from(conversationsTable)
+        .where(
+          and(
+            eq(conversationsTable.conversationKey, conversationKey),
+            eq(conversationsTable.kind, EConversationKind.Agent),
+          ),
+        )
+        .get();
+
+      if (row === undefined) {
+        return undefined;
+      }
+
+      const model = SAgentModel.safeParse({
+        provider: row.provider,
+        model: row.model,
+        effort: row.effort ?? undefined,
+      });
+
+      if (row.title === null || row.instructions === null || !model.success) {
+        return undefined;
+      }
+
+      return { name: row.title, instructions: row.instructions, model: model.data };
+    });
   }
 
   // whether the registry lists the conversation; a plain chat or an agent is listed from its

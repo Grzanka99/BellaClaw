@@ -88,7 +88,7 @@ const SModelChoice = z
 export type TModelChoice = z.infer<typeof SModelChoice>;
 
 // an agent's model; effort: none for the model's default
-const SAgentModel = SModelChoice.partial({ effort: true });
+export const SAgentModel = SModelChoice.partial({ effort: true });
 
 export type TAgentModel = z.infer<typeof SAgentModel>;
 

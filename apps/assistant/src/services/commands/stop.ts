@@ -1,7 +1,6 @@
 import { EEventType } from "@bellaclaw/database";
 import { COMMAND_CATALOG } from "@bellaclaw/shared";
 import { CommandRejectedError } from "../events";
-import { IdentityService } from "../identity";
 import { MessageHandler } from "../message-handler";
 import { EResearchErrorCode } from "../research/types";
 import type { TCommand } from "./types";
@@ -11,9 +10,7 @@ import type { TCommand } from "./types";
 // running, it cancels the chat's research run
 export const stopCommand: TCommand = {
   entry: COMMAND_CATALOG.stop,
-  handler: async (ownerKey, _args, ctx) => {
-    const conversationKey = await IdentityService.instance.conversationKeyOf(ownerKey);
-
+  handler: async (ownerKey, _args, ctx, _address, _runId, conversationKey) => {
     if (MessageHandler.instance.stop(conversationKey)) {
       return { text: "Stopped.", state: "done", outcome: "stopped" };
     }

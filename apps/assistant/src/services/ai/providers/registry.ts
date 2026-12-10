@@ -189,12 +189,13 @@ export enum EAiModelChoiceProblem {
 }
 
 // a model choice as given, without fallbacks: the provider's catalog lists the model, after one
-// forced refresh when it is missing, and the model supports the effort. Answers the problem, else
-// the model config the choice runs on, as Main resolves it for that preference
+// forced refresh when it is missing, and the model supports the effort when one is given; with
+// none, the config is the one Main resolves for the model. Answers the problem, else the model
+// config the choice runs on, as Main resolves it for that preference
 export async function checkAiModelChoice(
   provider: EAiProvider,
   modelId: string,
-  effort: ModelThinkingLevel,
+  effort: TOption<ModelThinkingLevel>,
 ): Promise<EAiModelChoiceProblem | ReturnType<typeof getAiModelConfig>> {
   await refreshAiModels(provider, aiModels.getModel(provider, modelId) === undefined);
   const model = aiModels.getModel(provider, modelId);
@@ -203,7 +204,7 @@ export async function checkAiModelChoice(
     return EAiModelChoiceProblem.ModelUnavailable;
   }
 
-  if (!getSupportedThinkingLevels(model).includes(effort)) {
+  if (effort !== undefined && !getSupportedThinkingLevels(model).includes(effort)) {
     return EAiModelChoiceProblem.EffortUnsupported;
   }
 
