@@ -9,10 +9,12 @@ import {
   EAgentIcon,
   EConnectorKind,
   EConversationKind,
+  memoriesTable,
 } from "@bellaclaw/database";
 import { logger, type TOption } from "@bellaclaw/shared";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import {
+  contentText,
   fauxAssistantMessage,
   fauxProvider,
   fauxToolCall,
@@ -37,6 +39,7 @@ import type { TEventRequester } from "../../events";
 import { testEventRequester } from "../../events/test-utils";
 import { EMessagePlatform } from "../../messaging/types";
 import { ResearchService } from "../../research";
+import { SettingsService } from "../../settings";
 import { DefaultConfigRecord, EConfigKey } from "../../settings/schema";
 import { EAgentName } from "../agents";
 import { LlmClient } from "../llm";
@@ -535,6 +538,122 @@ describe("AgentHarness", () => {
       await database
         .delete(conversationsTable)
         .where(eq(conversationsTable.ownerKey, "account:bots"));
+    }
+  });
+
+  test("an ask from Bella's chat runs the bot on its history, block and model and leaves its chat as it was", async () => {
+    const database = DatabaseConnector.instance.database;
+    await insertAskBots();
+    const memories = async () =>
+      database.select().from(memoriesTable).where(eq(memoriesTable.chatId, "agent:ask:kuk"));
+    const revision = async () =>
+      (
+        await database
+          .select({ revision: conversationsTable.revision })
+          .from(conversationsTable)
+          .where(eq(conversationsTable.conversationKey, "agent:ask:kuk"))
+      )[0]?.revision;
+    const before = { rows: await memories(), revision: await revision() };
+    const getAll = spyOn(SettingsService.instance, "getAll").mockResolvedValue(ASK_SETTINGS);
+    let asked: TOption<{ prompt: string; tools: string[]; messages: string; model: string }>;
+    faux.setResponses([
+      fauxAssistantMessage(
+        fauxToolCall("ask-assistant", { assistant: "kuk", question: "What can't I eat?" }),
+      ),
+      (context, _options, _state, model) => {
+        asked = {
+          prompt: getCurrentSystemPrompt(context.messages) ?? "",
+          tools: getCurrentTools(context.messages).map(({ name }) => name),
+          messages: JSON.stringify(context.messages),
+          model: model.id,
+        };
+        return fauxAssistantMessage("Gluten.");
+      },
+      (context) => fauxAssistantMessage(contentText(context.messages.at(-1)?.content ?? [])),
+    ]);
+
+    try {
+      const result = await AgentHarness.instance.runMain({
+        ...askArgs("bella:ask"),
+        agent: undefined,
+      });
+
+      expect(result.text).toBe("Gluten.");
+      expect(asked?.prompt).toContain("In this chat your name is Kuk.");
+      expect(asked?.prompt).toContain("No gluten.");
+      expect(asked?.prompt).not.toContain("<bots>");
+      expect(asked?.tools).not.toContain("ask-assistant");
+      expect(asked?.messages).toContain("I had pasta on Monday.");
+      expect(asked?.messages).toContain("Bellatrix, another of the owner's assistants");
+      expect(asked?.model).toBe("google/gemini-3-flash-preview");
+      expect(await memories()).toEqual(before.rows);
+      expect(await revision()).toBe(before.revision);
+    } finally {
+      getAll.mockRestore();
+      await deleteAskBots();
+    }
+  });
+
+  test("an ask from a bot's chat runs Bella on her history, without a block", async () => {
+    await insertAskBots();
+    const getAll = spyOn(SettingsService.instance, "getAll").mockResolvedValue(ASK_SETTINGS);
+    let asked: TOption<{ prompt: string; messages: string }>;
+    faux.setResponses([
+      fauxAssistantMessage(
+        fauxToolCall("ask-assistant", { assistant: "Bellatrix", question: "When is my trip?" }),
+      ),
+      (context) => {
+        asked = {
+          prompt: getCurrentSystemPrompt(context.messages) ?? "",
+          messages: JSON.stringify(context.messages),
+        };
+        return fauxAssistantMessage("On Friday.");
+      },
+      (context) => fauxAssistantMessage(contentText(context.messages.at(-1)?.content ?? [])),
+    ]);
+
+    try {
+      const result = await AgentHarness.instance.runMain(askArgs("agent:ask:kuk"));
+
+      expect(result.text).toBe("On Friday.");
+      expect(asked?.prompt).not.toContain("<agent>");
+      expect(asked?.prompt).not.toContain("<bots>");
+      expect(asked?.messages).toContain("My trip is on Friday.");
+      expect(asked?.messages).toContain("Kuk, another of the owner's assistants");
+    } finally {
+      getAll.mockRestore();
+      await deleteAskBots();
+    }
+  });
+
+  test("an ask of an unknown name fails naming who exists, and with no bots there is no ask tool", async () => {
+    await insertAskBots();
+    let error = "";
+    let lonelyTools: string[] = [];
+    faux.setResponses([
+      fauxAssistantMessage(fauxToolCall("ask-assistant", { assistant: "Coach", question: "Hi?" })),
+      (context) => {
+        error = contentText(context.messages.at(-1)?.content ?? []);
+        return fauxAssistantMessage("Nobody is called Coach.");
+      },
+      (context) => {
+        lonelyTools = getCurrentTools(context.messages).map(({ name }) => name);
+        return fauxAssistantMessage("Hello.");
+      },
+    ]);
+
+    try {
+      await AgentHarness.instance.runMain({ ...askArgs("bella:ask"), agent: undefined });
+      await AgentHarness.instance.runMain({
+        ...askArgs("bella:lonely"),
+        ownerKey: "account:lonely",
+        agent: undefined,
+      });
+
+      expect(error).toContain("No assistant is named Coach. The assistants: Kuk");
+      expect(lonelyTools).not.toContain("ask-assistant");
+    } finally {
+      await deleteAskBots();
     }
   });
 
@@ -2657,3 +2776,59 @@ describe("isSerializedToolCall", () => {
     expect(isSerializedToolCall('{"tools":["search-memory","web-search"]}', tools)).toBe(false);
   });
 });
+
+const ASK_SETTINGS = { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter };
+
+function askArgs(conversationKey: string) {
+  return {
+    prompt: "Hello",
+    conversationKey,
+    ownerKey: "account:ask",
+    settings: ASK_SETTINGS,
+    currentTimeContext: undefined,
+    platform: EMessagePlatform.App,
+    trace: TEST_TRACE,
+    events: testEventRequester,
+    signal: undefined,
+    agent: { name: "Kuk", instructions: "No gluten." },
+  };
+}
+
+// Kuk, a bot of account:ask with one exchange in its chat, and one in the account's Bella chat
+async function insertAskBots() {
+  const database = DatabaseConnector.instance.database;
+  await database.insert(conversationsTable).values({
+    conversationKey: "agent:ask:kuk",
+    ownerKey: "account:ask",
+    kind: EConversationKind.Agent,
+    title: "Kuk",
+    description: "Cooking without gluten.",
+    instructions: "No gluten.",
+    icon: EAgentIcon.BakeryDining,
+    provider: EAiProvider.Openrouter,
+    model: "google/gemini-3-flash-preview",
+    effort: "low",
+    createdAt: new Date(1_000),
+  });
+  const row = (chatId: string, text: string) => ({
+    chatId,
+    channel: EMessagePlatform.App,
+    author: "user" as const,
+    message: text,
+    modelMessage: JSON.stringify({ role: "user", content: text, timestamp: 1 }),
+    createdAt: new Date(1_000),
+  });
+  await database
+    .insert(memoriesTable)
+    .values([
+      row("agent:ask:kuk", "I had pasta on Monday."),
+      row("bella:ask", "My trip is on Friday."),
+    ]);
+}
+
+async function deleteAskBots() {
+  const database = DatabaseConnector.instance.database;
+  await database.delete(conversationsTable).where(eq(conversationsTable.ownerKey, "account:ask"));
+  await database.delete(memoriesTable).where(eq(memoriesTable.chatId, "agent:ask:kuk"));
+  await database.delete(memoriesTable).where(eq(memoriesTable.chatId, "bella:ask"));
+}

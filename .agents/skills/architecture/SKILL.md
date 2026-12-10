@@ -153,7 +153,9 @@ A call across services is allowed only when it changes no state:
 - Bytes an event must not carry: the internal API hands an app upload to `AppChannel.store` and
   reads it back with `open`; `findAttachments` checks a send's named images.
 - Reads, including reads that prepare a command (`AutomationService.resolveNames`,
-  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries), dry runs, status slash commands, and pure functions such as
+  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries),
+  `ConversationStore.load` (an asked assistant's history, which the ask tool reads and never
+  writes), dry runs, status slash commands, and pure functions such as
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free
