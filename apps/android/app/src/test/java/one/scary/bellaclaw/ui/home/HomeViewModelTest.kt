@@ -56,6 +56,23 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `BellaClaw's card shows its newest message`() = runTest {
+        gateway.addRow(BELLA_KEY, "user", "Remind me at six")
+        gateway.addRow(BELLA_KEY, "assistant", "Reminder set for 18:00.")
+        val viewModel = home(repository())
+
+        viewModel.uiState.first { it.bellaClaw.lastMessage == "Reminder set for 18:00." }
+    }
+
+    @Test
+    fun `the cards shrink over the range only when the list can scroll all of it`() {
+        assertEquals(0f, cardShrink(scroll = 0f, maxScroll = 500f, range = 120f))
+        assertEquals(0.5f, cardShrink(scroll = 60f, maxScroll = 500f, range = 120f))
+        assertEquals(1f, cardShrink(scroll = 300f, maxScroll = 500f, range = 120f))
+        assertEquals(0f, cardShrink(scroll = 60f, maxScroll = 100f, range = 120f))
+    }
+
+    @Test
     fun `a chat is unread until its screen shows the newest row`() = runTest {
         gateway.addRow(BELLA_KEY, "assistant", "Reminder set for 18:00.")
         val repository = repository()

@@ -5,10 +5,13 @@ import { BELLACLAW_CHAT_ID, type EChatIcon } from "../../model/Chat";
 
 // One row of the chat list. A plain chat with no messages is not listed. isUnread: the newest row
 // is newer than what was seen with the chat open
-export type TBellaClawSummary = { id: string; isUnread: boolean };
+type TChatSummary = { id: string; isUnread: boolean };
+
+// lastMessage is the text of the chat's newest row, undefined while it has none
+export type TBellaClawSummary = TChatSummary & { lastMessage: TOption<string> };
 
 // title is undefined for a new chat
-export type TPlainChatSummary = TBellaClawSummary & { title: TOption<string>; icon: EChatIcon };
+export type TPlainChatSummary = TChatSummary & { title: TOption<string>; icon: EChatIcon };
 
 export type THomeUiState = { bellaClaw: TBellaClawSummary; chats: TPlainChatSummary[] };
 
@@ -37,7 +40,11 @@ export class HomeState {
       }
 
       return {
-        bellaClaw: { id: BELLACLAW_CHAT_ID, isUnread: unread.has(BELLACLAW_CHAT_ID) },
+        bellaClaw: {
+          id: BELLACLAW_CHAT_ID,
+          isUnread: unread.has(BELLACLAW_CHAT_ID),
+          lastMessage: latest.get(BELLACLAW_CHAT_ID)?.text,
+        },
         chats: plain,
       };
     });
@@ -47,4 +54,15 @@ export class HomeState {
   refresh() {
     return this.#chats.refreshList();
   }
+}
+
+// How far the pinned cards have shrunk, from 0 (full) to 1 (one line), with the list scrolled
+// scroll out of its maxScroll, over the first range. A list that cannot scroll the whole range
+// leaves the cards full: they would stop half-way at its end
+export function cardShrink(scroll: number, maxScroll: number, range: number): number {
+  if (maxScroll < range) {
+    return 0;
+  }
+
+  return Math.min(Math.max(scroll / range, 0), 1);
 }
