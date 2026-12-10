@@ -189,8 +189,10 @@ Conversations:
 - `POST /api/agents` with `name`, `icon`, `instructions`, `description` and optionally `model`
   (`{ provider, model, effort }`): creates an agent and answers
   `{ conversationKey, createdAt }`, its chat's key. The agent is listed at once, empty, at
-  revision 0. Without `model` it stores the account's Main model at its creation, with Main's
-  effort for it, else Medium when the model lists it, else the model's first effort.
+  revision 1, and the stream sends `changed`, so an open app reads the list again; an agent the
+  assistant creates in a chat arrives the same way. Without `model` it stores the account's Main
+  model at its creation, with Main's effort for it, else Medium when the model lists it, else the
+  model's first effort.
   `name` and `instructions` are trimmed and must not be blank; `description`, one line of what
   the agent is for, is trimmed and must not be blank or hold a line break; `icon` is one of
   `bakery_dining`, `sell`, `fitness_center`, `savings`, `school`, `pets`, `music_note`,

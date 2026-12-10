@@ -135,6 +135,14 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
       },
     },
   ]);
+  // an open app reads the list again
+  expect(streamed).toContainEqual({
+    type: "changed",
+    accountId,
+    conversationKey: agent,
+    revision: 1,
+    rewriteRevision: 0,
+  });
 
   expect(
     await request("PUT", gatewayAccountAgentPath(accountId, agent), {
@@ -160,7 +168,7 @@ test("the app creates an agent, finds it listed with its settings, changes it, c
     type: "changed",
     accountId,
     conversationKey: agent,
-    revision: 1,
+    revision: 2,
     rewriteRevision: 0,
   });
 

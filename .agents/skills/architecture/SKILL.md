@@ -108,9 +108,11 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
-  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane
+  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane;
+  a turn's create-assistant and update-assistant waiting on the agents' own consumer,
+  `conversation-agent`
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
 - `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`

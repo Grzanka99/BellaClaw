@@ -48,6 +48,8 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "update-contact",
     "start-research",
     "cancel-research",
+    "create-assistant",
+    "update-assistant",
     "delegate-calendar",
     "delegate-memory",
     "delegate-settings",

@@ -272,6 +272,8 @@ export class MessageHandler {
 
         await ctx.complete(async (tx, emit) => {
           await this.conversations.createAgent(tx, conversationKey, ownerKey, agent, createdAt);
+          // an open app reads the list again
+          await this.changed(tx, emit, conversationKey, ownerKey, false, undefined, undefined);
           emit(
             EEventType.ConversationCreated,
             { conversationKey, ownerKey, kind: EConversationKind.Agent, createdAt },
