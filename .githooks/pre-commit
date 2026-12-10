@@ -1,0 +1,12 @@
+#!/bin/sh
+# NOTE: drizzle-kit generate diffs against the newest snapshot only, and the migrator reads only
+# _journal.json and the .sql files, so every older snapshot is dead weight in the repository
+meta=packages/database/migrations/meta
+newest=$(ls "$meta"/*_snapshot.json | tail -n 1)
+
+for snapshot in "$meta"/*_snapshot.json; do
+  if [ "$snapshot" != "$newest" ]; then
+    git rm -q -f --ignore-unmatch -- "$snapshot"
+    rm -f "$snapshot"
+  fi
+done

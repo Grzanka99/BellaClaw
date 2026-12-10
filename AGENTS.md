@@ -96,6 +96,13 @@ All database work goes through `DatabaseConnector.instance.run((db) => ...)`, on
 - Keep model, embedding, network and subprocess calls outside the callback.
 - `DatabaseConnector.instance.database` is for tests and standalone scripts only.
 
+## Migration Snapshots
+
+`packages/database/migrations/meta` keeps one snapshot: the newest. The pre-commit hook (`.githooks/pre-commit`, enabled by `bun install`) deletes the older ones, so the commit after a `drizzle-kit generate` also removes the previous snapshot. Leave that deletion in the commit.
+
+- `_journal.json` and every `.sql` file stay.
+- Before `drizzle-kit drop` on a committed migration, restore the previous snapshot from git history: drop removes the newest one, and with none left the next generate recreates every table.
+
 ## Zod Usage
 
 Always use `safeParse` and branch on `.success` — never use `.parse` (throws on failure).

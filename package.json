@@ -15,6 +15,7 @@
     "embeddings:rebuild": "bun run --cwd apps/assistant embeddings:rebuild",
     "logs:turn": "bun run --cwd packages/behavior-logs logs:turn",
     "logs:ui": "bun run --cwd apps/log-viewer start",
+    "prepare": "git config core.hooksPath .githooks || true",
     "pwa:tokens": "bun run --cwd apps/gateway pwa:tokens",
     "server:down": "podman compose --profile signal --profile update down",
     "server:init": "podman compose --profile signal build && bun run server:rebuild-embeddings && podman compose --profile signal up -d",
