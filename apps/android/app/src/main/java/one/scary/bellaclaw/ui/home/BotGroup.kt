@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -63,9 +64,6 @@ private val CARD_HEIGHT = 76.dp
 private val CARD_SHRINK = 28.dp
 private val CARD_GAP = 2.dp
 val GROUP_BOTTOM = 12.dp
-
-/** The New bot button's ring, 4 dp at the top, thins by 30 dp per unit of shrink: it is gone at 4/30. */
-private const val RING_GONE = 4f / 30f
 
 /** The group's height with [count] cards at [shrink], its 12 dp under it included. */
 fun botGroupHeight(count: Int, shrink: Float): Dp = (CARD_HEIGHT - CARD_SHRINK * shrink) * count + CARD_GAP * (count - 1) + GROUP_BOTTOM
@@ -137,8 +135,8 @@ private class Drop(val color: Color, val x: Dp, val y: Dp, val scale: Float)
 
 /**
  * The plus: 36 dp, centred 26 dp in from the group's end and 4 dp above its bottom, cut out of the drawer's background
- * by a ring. It moves and scales with the [drop] and fades out once the liquid holds an identical drop; taps reach it
- * only while it shows.
+ * by a ring, 4 dp thinning by 30 dp per unit of shrink, whose last 2 dp fade out. It moves and scales with the [drop]
+ * and fades out once the liquid holds an identical drop; taps reach it only while it shows.
  */
 @Composable
 private fun NewBotButton(shrink: Float, drop: Drop, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -168,9 +166,15 @@ private fun NewBotButton(shrink: Float, drop: Drop, onClick: () -> Unit, modifie
                 },
             )
             .drawBehind {
-                val ring = (4f - 30f * shrink).coerceAtLeast(0f).dp.toPx()
+                // A band outside the plus, as the design's box-shadow; its last 2 dp fade out, so it never thins to a hairline.
+                val ringDp = (4f - 30f * shrink).coerceAtLeast(0f)
+                val ring = ringDp.dp.toPx()
                 if (ring > 0f) {
-                    drawCircle(colors.surfaceContainerLow, radius = 18.dp.toPx() + ring)
+                    drawCircle(
+                        colors.surfaceContainerLow.copy(alpha = (ringDp / 2f).coerceAtMost(1f)),
+                        radius = 18.dp.toPx() + ring / 2f,
+                        style = Stroke(ring),
+                    )
                 }
                 drawCircle(drop.color, radius = 18.dp.toPx())
             },
@@ -190,9 +194,8 @@ private fun NewBotButton(shrink: Float, drop: Drop, onClick: () -> Unit, modifie
 /**
  * The liquid under the cards: a copy of the last card's bottom 40 dp, in [cardColor] and inset 1 dp, and the [drop],
  * blurred (sigma 6 dp) and cut at an alpha of 10/24, so the two merge on a neck with crisp edges. The blur grows an
- * edge by about 1 dp, which the inset takes back. It appears, over 0.01 of shrink, once the plus has lost its ring,
- * which would otherwise draw a hairline over the neck; by then the neck has formed, so a slower fade would show it
- * see-through. Its layer reaches 24 dp past the end and 56 dp below, so the blur is not clipped.
+ * edge by about 1 dp, which the inset takes back. It fades in over shrink 0 to 0.05, so the neck grows from the first
+ * pixels of scroll. Its layer reaches 24 dp past the end and 56 dp below, so the blur is not clipped.
  */
 @Composable
 private fun Liquid(shrink: Float, drop: Drop, cardColor: Color, modifier: Modifier = Modifier) {
@@ -212,7 +215,7 @@ private fun Liquid(shrink: Float, drop: Drop, cardColor: Color, modifier: Modifi
         )
         RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(threshold), blur).asComposeRenderEffect()
     }
-    val alpha = ((shrink - RING_GONE) * 100f).coerceIn(0f, 1f)
+    val alpha = (shrink * 20f).coerceAtMost(1f)
     if (alpha == 0f) {
         return
     }
@@ -237,6 +240,9 @@ private fun Liquid(shrink: Float, drop: Drop, cardColor: Color, modifier: Modifi
                 val height = size.height - extraBottom.toPx()
                 val inset = 1.dp.toPx()
                 val corner = CornerRadius((24f - 6f * shrink).dp.toPx() - inset)
+                // The blur wears a round corner down more than a straight edge: the drop's corner is tighter while
+                // the neck is out, or the card's edge shows a notch above it.
+                val dropCorner = CornerRadius((18f - shrink).dp.toPx())
                 val card = Path().apply {
                     addRoundRect(
                         RoundRect(
@@ -246,7 +252,7 @@ private fun Liquid(shrink: Float, drop: Drop, cardColor: Color, modifier: Modifi
                             bottom = height - inset,
                             topLeftCornerRadius = CornerRadius.Zero,
                             topRightCornerRadius = CornerRadius.Zero,
-                            bottomRightCornerRadius = corner,
+                            bottomRightCornerRadius = dropCorner,
                             bottomLeftCornerRadius = corner,
                         ),
                     )

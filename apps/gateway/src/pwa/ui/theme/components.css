@@ -486,9 +486,10 @@ svg.icon.small {
 
 /* The liquid under the cards: a copy of the last card's bottom 40 px, inset 1 px, which the blur
    grows back, and the drop, blurred and cut at an alpha of 10/24, so the two merge on a neck with
-   crisp edges. It reaches 24 px past the group's end and 32 px below it, so the drop has room. It
-   appears, over 0.01 of --k, once the plus has lost its ring, which would otherwise draw a hairline
-   over the neck */
+   crisp edges. The blur wears a round corner down more than a straight edge, so the copy's corner
+   at the drop is tighter while the neck is out and would otherwise notch the card's edge. It
+   reaches 24 px past the group's end and 32 px below it, so the drop has room. It fades in over
+   --k 0 to 0.05, so the neck grows from the first pixels of scroll */
 .bot-liquid {
   position: absolute;
   top: 0;
@@ -497,7 +498,7 @@ svg.icon.small {
   bottom: -32px;
   filter: url(#bot-liquid);
   pointer-events: none;
-  opacity: clamp(0, calc((var(--k) - 4 / 30) * 100), 1);
+  opacity: min(1, calc(var(--k) * 20));
 }
 
 .bot-liquid-card {
@@ -506,7 +507,7 @@ svg.icon.small {
   right: 25px;
   bottom: 33px;
   height: 39px;
-  border-radius: 0 0 calc(23px - 6px * var(--k)) calc(23px - 6px * var(--k));
+  border-radius: 0 0 calc(18px - 1px * var(--k)) calc(23px - 6px * var(--k));
   background: var(--last-card);
 }
 
@@ -531,8 +532,9 @@ svg.icon.small {
 }
 
 /* the New bot plus: centred 10 px in from the group's end and 4 px above its bottom, cut out of
-   the drawer's background by a ring, 4 px thinning by 30 px per unit of --k. It fades out once the
-   liquid holds an identical drop, and takes no tap once gone */
+   the drawer's background by a ring, 4 px thinning by 30 px per unit of --k, whose last 2 px fade
+   out so it never thins to a hairline. It fades out once the liquid holds an identical drop, and
+   takes no tap once gone */
 .new-bot {
   z-index: 2;
   right: -8px;
@@ -543,7 +545,12 @@ svg.icon.small {
   padding: 0;
   border: 0;
   color: var(--on-secondary-container);
-  box-shadow: 0 0 0 max(0px, calc(4px - 30px * var(--k))) var(--surface-container-low);
+  box-shadow: 0 0 0 max(0px, calc(4px - 30px * var(--k)))
+    color-mix(
+      in srgb,
+      var(--surface-container-low) clamp(0%, calc((4 - 30 * var(--k)) * 50%), 100%),
+      transparent
+    );
   opacity: clamp(0, calc((0.38 - var(--k)) * 30), 1);
 }
 
