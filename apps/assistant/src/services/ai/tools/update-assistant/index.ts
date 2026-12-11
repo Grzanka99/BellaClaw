@@ -31,7 +31,19 @@ export const updateAssistant = defineTool({
   execute: async (context, args) => {
     const ownerKey = requireChatId(context.ownerKey);
     const bots = await ConversationStore.instance.listAgents(ownerKey);
-    const bot = bots.find(({ name }) => name.toLowerCase() === args.name.toLowerCase());
+    const named = bots.filter(({ name }) => name.toLowerCase() === args.name.toLowerCase());
+    let bot = named.find(({ conversationKey }) => conversationKey === context.conversationKey);
+
+    if (bot === undefined && named.length > 1) {
+      throw new ToolError(
+        "assistant-name-shared",
+        `${named.length} assistants are named ${args.name}. Ask the user to rename one in its settings.`,
+      );
+    }
+
+    if (bot === undefined) {
+      bot = named[0];
+    }
 
     if (bot === undefined) {
       let existing = "There are none";
