@@ -714,17 +714,20 @@ svg.icon.small {
   border-radius: 50%;
 }
 
-.bot-avatar.primary {
+.bot-avatar.primary,
+.bot-icon.primary {
   background: var(--primary);
   color: var(--on-primary);
 }
 
-.bot-avatar.secondary {
+.bot-avatar.secondary,
+.bot-icon.secondary {
   background: var(--secondary);
   color: var(--on-secondary);
 }
 
-.bot-avatar.tertiary {
+.bot-avatar.tertiary,
+.bot-icon.tertiary {
   background: var(--tertiary);
   color: var(--on-tertiary);
 }

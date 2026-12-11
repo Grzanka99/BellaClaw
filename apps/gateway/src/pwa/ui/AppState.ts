@@ -50,7 +50,8 @@ export class AppState {
     });
   }
 
-  // A notification of chatId was tapped; it opens once signed in
+  // A notification of chatId was tapped, or the chat was created or is to show after a delete; it
+  // opens once signed in
   onOpenChat(chatId: string) {
     if (this.#accounts.isSessionKnown.value && this.#accounts.session.value === undefined) {
       return;

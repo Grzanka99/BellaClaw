@@ -1,6 +1,8 @@
 /** @jsxImportSource hono/jsx/dom */
+
+import type { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { BellaClawAvatar } from "../components/BellaClawAvatar";
+import { BellaClawAvatar, BotAvatar, botColors } from "../components/BellaClawAvatar";
 import { IconButton } from "../components/Buttons";
 import { TopBar } from "../components/TopBar";
 
@@ -18,6 +20,34 @@ export function BellaClawTopBar({
       <BellaClawAvatar />
       <h1 class="top-bar-title">{strings.bellaclaw_name}</h1>
       {isStreamOpen && <span class="dot online" aria-hidden="true" />}
+    </header>
+  );
+}
+
+// A bot's bar, as BellaClaw's with the bot's avatar (its icon, in the colour of its position) and
+// name, and the stream dot before the settings button
+export function BotTopBar({
+  name,
+  icon,
+  position,
+  isStreamOpen,
+  onOpenMenu,
+  onOpenSettings,
+}: {
+  name: string;
+  icon: EBotIcon;
+  position: number;
+  isStreamOpen: boolean;
+  onOpenMenu: () => void;
+  onOpenSettings: () => void;
+}) {
+  return (
+    <header class="top-bar with-navigation bot-top-bar">
+      <IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />
+      <BotAvatar icon={icon} color={botColors(position)} />
+      <h1 class="top-bar-title">{name}</h1>
+      {isStreamOpen && <span class="dot online" aria-hidden="true" />}
+      <IconButton icon="settings" label={strings.action_bot_settings} onClick={onOpenSettings} />
     </header>
   );
 }

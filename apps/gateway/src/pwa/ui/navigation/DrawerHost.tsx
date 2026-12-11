@@ -35,6 +35,8 @@ type TDrawerHostProps = {
   chatToOpen: TOption<string>;
   onOpenSettings: () => void;
   onOpenList: (listId: string) => void;
+  onNewBot: () => void;
+  onOpenBotSettings: (chatId: string) => void;
 };
 
 function stepOf(state: unknown): unknown {
@@ -58,6 +60,8 @@ export function DrawerHost({
   chatToOpen,
   onOpenSettings,
   onOpenList,
+  onNewBot,
+  onOpenBotSettings,
 }: TDrawerHostProps) {
   const { chats, lists, research, settings, install, notificationAsk } = container;
   const host = useRef<HTMLDivElement>(null);
@@ -363,7 +367,7 @@ export function DrawerHost({
           frontChatId={frontChatId}
           onOpenChat={openChat}
           onNewChat={() => openChat(newChatId())}
-          onNewBot={() => {}}
+          onNewBot={onNewBot}
           onOpenSettings={onOpenSettings}
           onClose={closeDrawer}
         />
@@ -377,8 +381,9 @@ export function DrawerHost({
             state={front.state}
             ask={notificationAsk}
             onOpenMenu={openDrawer}
-            onChatMissing={() => openChat(BELLACLAW_CHAT_ID)}
+            onChatMissing={() => container.app.onOpenChat(BELLACLAW_CHAT_ID)}
             onOpenList={onOpenList}
+            onOpenBotSettings={onOpenBotSettings}
           />
         </div>
       </div>

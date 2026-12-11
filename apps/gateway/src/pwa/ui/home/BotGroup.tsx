@@ -1,12 +1,9 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
 import { strings } from "../../strings";
-import { BotAvatar, Dot, type TAvatarColor } from "../components/BellaClawAvatar";
+import { BotAvatar, botColors, Dot, type TAvatarColor } from "../components/BellaClawAvatar";
 import { Icon } from "../components/Icon";
 import type { THomeUiState } from "./HomeState";
-
-// the bots cycle tertiary, secondary, primary by creation order; BellaClaw stays primary
-const AVATAR_COLORS: TAvatarColor[] = ["tertiary", "secondary", "primary"];
 
 // the --k at which the New bot plus has faded out: past it, taps go to the card under it
 export const PLUS_GONE = 0.38;
@@ -64,7 +61,7 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
           key={bot.id}
           name={bot.name}
           icon={bot.icon}
-          color={AVATAR_COLORS[index % AVATAR_COLORS.length] ?? "primary"}
+          color={botColors(index)}
           lastMessage={bot.lastMessage}
           isUnread={bot.isUnread}
           isSelected={frontChatId === bot.id}

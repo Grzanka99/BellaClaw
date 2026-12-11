@@ -4,7 +4,7 @@ import type { ListsRepository } from "../../data/ListsRepository";
 import type { ResearchRepository } from "../../data/ResearchRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, isNewChatId } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, type EBotIcon, isNewChatId } from "../../model/Chat";
 import type { TCommandEntry } from "../../model/Commands";
 import type { TMention } from "../../model/Mentions";
 import {
@@ -25,7 +25,9 @@ import { researchPill, type TResearchPillState } from "./ResearchPillState";
 
 const SETTLE_MS = 10_000;
 
-// kind is plain and title undefined while a plain chat waits for the list. rows: the conversation
+// kind is plain and title undefined while a plain chat waits for the list; a bot's title is its
+// name. botIcon: a bot's icon, undefined in any other chat. botPosition: a bot's place among the
+// bots, oldest first, which picks its avatar's colour. rows: the conversation
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
@@ -35,11 +37,13 @@ const SETTLE_MS = 10_000;
 // attachmentRefusal: why the last picked image was not attached, until another is picked, it is
 // removed or a send goes. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
-// nothing can be sent. commands and mentions: the command catalog and the contacts to mention, in
-// BellaClaw's chat only, empty until read
+// nothing can be sent. commands: the command catalog, in BellaClaw's and a bot's chat; mentions: the
+// contacts to mention, in BellaClaw's chat only; both empty until read
 export type TChatUiState = {
-  kind: "bellaclaw" | "plain";
+  kind: "bellaclaw" | "plain" | "bot";
   title: TOption<string>;
+  botIcon: TOption<EBotIcon>;
+  botPosition: number;
   rows: TChatRow[];
   isStreamOpen: boolean;
   draft: string;
@@ -267,6 +271,7 @@ export class ChatState {
     this.uiState = derived(
       [
         lookup,
+        chats.bots,
         chatRowsState,
         chats.isStreamOpen,
         lists.lists,
@@ -282,14 +287,24 @@ export class ChatState {
         const local = this.#local.value;
         let kind: TChatUiState["kind"] = "plain";
         let title: TOption<string>;
+        let botIcon: TOption<EBotIcon>;
+        let botPosition = 0;
 
         if (chat.kind === "found") {
-          if (chat.chat.kind === "bellaclaw") {
+          const found = chat.chat;
+
+          if (found.kind === "bellaclaw") {
             kind = "bellaclaw";
-          } else if (chat.chat.kind === "plain") {
-            title = chat.chat.title;
+          } else if (found.kind === "plain") {
+            title = found.title;
           } else {
-            title = chat.chat.name;
+            kind = "bot";
+            title = found.name;
+            botIcon = found.icon;
+            botPosition = Math.max(
+              0,
+              chats.bots.value.findIndex((bot) => bot.id === found.id),
+            );
           }
         }
 
@@ -326,8 +341,11 @@ export class ChatState {
         let mentions: TMention[] = [];
         let pill: TOption<TResearchPillState>;
 
-        if (kind === "bellaclaw") {
+        if (kind !== "plain") {
           commands = chats.commands.value;
+        }
+
+        if (kind === "bellaclaw") {
           mentions = chats.mentions.value;
           pill = researchPill(research.research.value);
         }
@@ -335,6 +353,8 @@ export class ChatState {
         return {
           kind,
           title,
+          botIcon,
+          botPosition,
           rows,
           isStreamOpen: chats.isStreamOpen.value,
           draft: local.draft,

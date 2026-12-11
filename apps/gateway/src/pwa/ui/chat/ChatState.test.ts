@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appMediaTable,
+  conversationsTable,
+  EAgentIcon,
   EResearchState,
   listItemsTable,
   listsTable,
@@ -18,7 +20,7 @@ import type { TInternalApiResult } from "../../../internal-api";
 import { createAssistantDatabase, registerApp, waitUntil } from "../../../test-utils";
 import type { TChatLookup } from "../../data/ChatRepository";
 import type { TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, EBotIcon, newChatId } from "../../model/Chat";
 import {
   EAuthor,
   ECommandState,
@@ -871,13 +873,22 @@ describe("ChatViewModelTest", () => {
     );
   });
 
-  test("a bot's chat shows under its name and its sends name no model", async () => {
+  test("a bot's chat shows under its name and icon and its sends name no model", async () => {
     const { chats, database, owner, accountId, sent, screen } = await signedIn();
+    const promo = `agent:${accountId}:promo`;
     const key = `agent:${accountId}:cook`;
+    await database.createAgent(promo, owner, "Promotion detector");
     await database.createAgent(key, owner, "Cook");
+    await database.db
+      .update(conversationsTable)
+      .set({ icon: EAgentIcon.Sell, createdAt: new Date(400) })
+      .where(eq(conversationsTable.conversationKey, promo));
     await chats.refreshList();
     const chat = screen(key);
-    await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
+    const state = await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
+    expect(state.kind).toBe("bot");
+    expect(state.botIcon).toBe(EBotIcon.BakeryDining);
+    expect(state.botPosition).toBe(1);
 
     chat.onDraftChange("Soup tonight?");
     chat.send();
