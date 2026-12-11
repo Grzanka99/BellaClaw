@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   appDevicesTable,
   conversationsTable,
+  EAgentIcon,
   EConversationKind,
   EEventType,
   eventDeliveriesTable,
@@ -33,6 +34,7 @@ import { encryptWebPush } from "./web-push";
 
 const BELLA = "bella:acct-1";
 const PLAIN = "plain:acct-1:push-test";
+const AGENT = "agent:acct-1:push-test";
 const OWNER = "account:acct-1";
 const PROJECT = "test-project";
 const ACCESS_TOKEN = "fake-access-token";
@@ -144,7 +146,7 @@ describe("Web Push encryption", () => {
 
 describe("appPush", () => {
   test("a text that fits is whole; a long one is cut between characters to fit", () => {
-    expect(appPush(BELLA, EConversationKind.Bella, 7, 3, 'Short "reply"\n')).toEqual({
+    expect(appPush(BELLA, EConversationKind.Bella, undefined, 7, 3, 'Short "reply"\n')).toEqual({
       conversationKey: BELLA,
       kind: "bella",
       messageId: 7,
@@ -154,7 +156,7 @@ describe("appPush", () => {
     });
 
     const long = `${"a".repeat(2_650)}${"😀".repeat(100)}`;
-    const cut = appPush(BELLA, EConversationKind.Bella, 7, 3, long);
+    const cut = appPush(BELLA, EConversationKind.Bella, undefined, 7, 3, long);
     const size = Buffer.byteLength(JSON.stringify(cut));
 
     expect(cut.truncated).toBe(true);
@@ -460,10 +462,10 @@ describe("AppChannel push", () => {
     await DatabaseConnector.instance.database.delete(appDevicesTable);
     await DatabaseConnector.instance.database
       .delete(memoriesTable)
-      .where(inArray(memoriesTable.chatId, [BELLA, PLAIN]));
+      .where(inArray(memoriesTable.chatId, [BELLA, PLAIN, AGENT]));
     await DatabaseConnector.instance.database
       .delete(conversationsTable)
-      .where(eq(conversationsTable.conversationKey, PLAIN));
+      .where(inArray(conversationsTable.conversationKey, [PLAIN, AGENT]));
     await linkTestAddress("+100", "acct-1");
     pushed = [];
     answers = new Map();
@@ -586,6 +588,51 @@ describe("AppChannel push", () => {
     expect((await pushesOf(phone)).map((push) => [push.conversationKey, push.kind])).toEqual([
       [PLAIN, "plain"],
     ]);
+  });
+
+  test("a reply in an agent's chat rings with the agent kind and the agent's name", async () => {
+    await start("Unused");
+    const phone = await createDevice();
+    await register("phone-1", "fcm-token-1", phone);
+    await DatabaseConnector.instance.database.insert(conversationsTable).values({
+      conversationKey: AGENT,
+      ownerKey: OWNER,
+      kind: EConversationKind.Agent,
+      title: "Kuk",
+      instructions: "Cook.",
+      icon: EAgentIcon.BakeryDining,
+      provider: "openrouter",
+      model: "openai/gpt-5",
+      createdAt: new Date(1_000),
+    });
+    const row = await DatabaseConnector.instance.database
+      .insert(memoriesTable)
+      .values({
+        chatId: AGENT,
+        channel: EMessagePlatform.App,
+        author: "assistant",
+        message: "Agent reply",
+        createdAt: new Date(2_000),
+      })
+      .returning()
+      .get();
+
+    await publish(
+      EEventType.ConversationChanged,
+      {
+        conversationKey: AGENT,
+        ownerKey: OWNER,
+        revision: 1,
+        rewriteRevision: 0,
+        messageId: row.id,
+      },
+      "agent-reply",
+    );
+    await EventBus.instance.idle();
+
+    expect(
+      (await pushesOf(phone)).map((push) => [push.conversationKey, push.kind, push.title]),
+    ).toEqual([[AGENT, "agent", "Kuk"]]);
   });
 
   test("nothing rings while the stream is open, for a reply to a Signal message, or for a confidential reply", async () => {

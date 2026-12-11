@@ -1,5 +1,6 @@
 import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
 import {
+  EAgentIcon,
   EAutomationStatus,
   EConnectorKind,
   EConnectorStatus,
@@ -79,8 +80,9 @@ const SMessageOrigin = {
 
 export type TMessageOrigin = z.infer<z.ZodObject<typeof SMessageOrigin>>;
 
-// what the app chose for this turn of a plain chat; it applies to this turn only
-const SModelChoice = z
+// a provider, one of its models and an effort the model supports: a plain chat's message carries
+// it for that turn only, an agent stores it
+export const SModelChoice = z
   .object({ provider: z.enum(EAiProvider), model: z.string().min(1), effort: SThinkingLevel })
   .strict();
 
@@ -541,7 +543,7 @@ const SConversationCreated = z
   })
   .strict();
 
-// a plain chat of the owner, with its transcript, summary and registry entry
+// a plain chat or an agent of the owner, with its transcript, summary and registry entry
 const SConversationDeleteRequested = z
   .object({ conversationKey: z.string(), ownerKey: z.string() })
   .strict();
@@ -549,6 +551,33 @@ const SConversationDeleteRequested = z
 const SConversationDeleted = z
   .object({ conversationKey: z.string(), ownerKey: z.string() })
   .strict();
+
+// a dedicated agent of the owner, an account's owner key; Conversation builds its key and answers
+// conversation.created. name and instructions: not blank; model: when none is given, the owner's
+// Main model, with Main's effort for it, else Medium when the model lists it, else its first
+const SAgentCreateRequested = z
+  .object({
+    ownerKey: z.string(),
+    name: z.string().trim().min(1),
+    icon: z.enum(EAgentIcon),
+    instructions: z.string().trim().min(1),
+    model: SModelChoice.optional(),
+  })
+  .strict();
+
+// the given settings of an agent of the owner; those left out stay
+const SAgentUpdateRequested = z
+  .object({
+    conversationKey: z.string(),
+    ownerKey: z.string(),
+    name: z.string().trim().min(1).optional(),
+    icon: z.enum(EAgentIcon).optional(),
+    instructions: z.string().trim().min(1).optional(),
+    model: SModelChoice.optional(),
+  })
+  .strict();
+
+const SAgentUpdated = z.object({ conversationKey: z.string(), ownerKey: z.string() }).strict();
 
 // the device of an app session of the account, by the id the edge made for the session; the token
 // or endpoint and the keys replace any it had. Its kind is which it carries: fcmToken, the Android
@@ -857,6 +886,9 @@ export type TEventPayloads = {
   [EEventType.ConversationCreated]: z.infer<typeof SConversationCreated>;
   [EEventType.ConversationDeleteRequested]: z.infer<typeof SConversationDeleteRequested>;
   [EEventType.ConversationDeleted]: z.infer<typeof SConversationDeleted>;
+  [EEventType.AgentCreateRequested]: z.infer<typeof SAgentCreateRequested>;
+  [EEventType.AgentUpdateRequested]: z.infer<typeof SAgentUpdateRequested>;
+  [EEventType.AgentUpdated]: z.infer<typeof SAgentUpdated>;
   [EEventType.ListsUpdateRequested]: z.infer<typeof SListsUpdateRequested>;
   [EEventType.ListsChanged]: z.infer<typeof SListsChanged>;
   [EEventType.ListFinished]: z.infer<typeof SListFinished>;
@@ -968,6 +1000,9 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ConversationCreated]: SConversationCreated,
   [EEventType.ConversationDeleteRequested]: SConversationDeleteRequested,
   [EEventType.ConversationDeleted]: SConversationDeleted,
+  [EEventType.AgentCreateRequested]: SAgentCreateRequested,
+  [EEventType.AgentUpdateRequested]: SAgentUpdateRequested,
+  [EEventType.AgentUpdated]: SAgentUpdated,
   [EEventType.ListsUpdateRequested]: SListsUpdateRequested,
   [EEventType.ListsChanged]: SListsChanged,
   [EEventType.ListFinished]: SListFinished,
@@ -1077,6 +1112,9 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ConversationCreated]: EEventKind.Event,
   [EEventType.ConversationDeleteRequested]: EEventKind.Command,
   [EEventType.ConversationDeleted]: EEventKind.Event,
+  [EEventType.AgentCreateRequested]: EEventKind.Command,
+  [EEventType.AgentUpdateRequested]: EEventKind.Command,
+  [EEventType.AgentUpdated]: EEventKind.Event,
   [EEventType.ListsUpdateRequested]: EEventKind.Command,
   [EEventType.ListsChanged]: EEventKind.Event,
   [EEventType.ListFinished]: EEventKind.Event,

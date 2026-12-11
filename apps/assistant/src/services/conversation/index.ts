@@ -1,6 +1,7 @@
 import {
   conversationSummariesTable,
   conversationsTable,
+  type EAgentIcon,
   EConversationKind,
   findConversationKind,
   memoriesTable,
@@ -35,7 +36,12 @@ import { z } from "zod";
 import { emptyUsage } from "../ai/llm";
 import { ERole } from "../ai/types";
 import { DatabaseConnector, type TDatabaseHandle } from "../database";
-import type { TDisplay, TFusedSummary } from "../events/catalog";
+import {
+  SModelChoice,
+  type TDisplay,
+  type TFusedSummary,
+  type TModelChoice,
+} from "../events/catalog";
 import { EMessagePlatform, SAttachmentRef, type TAttachmentRef } from "../messaging/types";
 import { SConversationMessage, type TConversation, type TSteeredRow } from "./types";
 
@@ -167,8 +173,98 @@ export class ConversationStore {
     return { conversationKey, createdAt };
   }
 
-  // whether the registry lists the conversation; a plain chat is listed from its creation to its
-  // deletion
+  // Lists a new agent of the owner. createdAt: epoch ms
+  public async createAgent(
+    db: TDatabaseHandle,
+    conversationKey: string,
+    ownerKey: string,
+    agent: { name: string; icon: EAgentIcon; instructions: string; model: TModelChoice },
+    createdAt: number,
+  ): Promise<void> {
+    await db.insert(conversationsTable).values({
+      conversationKey,
+      ownerKey,
+      kind: EConversationKind.Agent,
+      title: agent.name,
+      instructions: agent.instructions,
+      icon: agent.icon,
+      provider: agent.model.provider,
+      model: agent.model.model,
+      effort: agent.model.effort,
+      createdAt: new Date(createdAt),
+    });
+  }
+
+  // Changes the given settings of an agent of the owner. Returns false, changing nothing, for a
+  // conversation that is no agent of this owner
+  public async updateAgent(
+    db: TDatabaseHandle,
+    conversationKey: string,
+    ownerKey: string,
+    changes: {
+      name: TOption<string>;
+      icon: TOption<EAgentIcon>;
+      instructions: TOption<string>;
+      model: TOption<TModelChoice>;
+    },
+  ): Promise<boolean> {
+    const updated = await db
+      .update(conversationsTable)
+      .set({
+        title: changes.name,
+        icon: changes.icon,
+        instructions: changes.instructions,
+        provider: changes.model?.provider,
+        model: changes.model?.model,
+        effort: changes.model?.effort,
+      })
+      .where(
+        and(
+          eq(conversationsTable.conversationKey, conversationKey),
+          eq(conversationsTable.ownerKey, ownerKey),
+          eq(conversationsTable.kind, EConversationKind.Agent),
+        ),
+      )
+      .returning({ conversationKey: conversationsTable.conversationKey });
+    return updated.length === 1;
+  }
+
+  // An agent's name, instructions and model; undefined once it is deleted
+  public findAgent(
+    conversationKey: string,
+  ): Promise<TOption<{ name: string; instructions: string; model: TModelChoice }>> {
+    return this.database.run(async (db) => {
+      const row = await db
+        .select()
+        .from(conversationsTable)
+        .where(
+          and(
+            eq(conversationsTable.conversationKey, conversationKey),
+            eq(conversationsTable.kind, EConversationKind.Agent),
+          ),
+        )
+        .get();
+
+      if (row === undefined) {
+        return undefined;
+      }
+
+      const model = SModelChoice.safeParse({
+        provider: row.provider,
+        model: row.model,
+        effort: row.effort,
+      });
+
+      if (row.title === null || row.instructions === null || !model.success) {
+        return undefined;
+      }
+
+      return { name: row.title, instructions: row.instructions, model: model.data };
+    });
+  }
+
+  // whether the registry lists the conversation; a plain chat or an agent is listed from its
+  // creation to its deletion
   public listed(conversationKey: string): Promise<boolean> {
     return this.database.run(async (db) => {
       const row = await db
@@ -180,14 +276,17 @@ export class ConversationStore {
     });
   }
 
-  // The channel, text and finished-list card of one row of the chat, with the chat's kind;
-  // undefined when the chat has no such row
+  // The channel, text and finished-list card of one row of the chat, with the chat's kind and
+  // title; undefined when the chat has no such row
   public findMessage(
     chatId: string,
     messageId: number,
   ): Promise<
     TOption<
-      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & { kind: EConversationKind }
+      Pick<TSelectMemory, "channel" | "message" | "listFinished"> & {
+        kind: EConversationKind;
+        title: TOption<string>;
+      }
     >
   > {
     return this.database.run(async (db) => {
@@ -205,7 +304,17 @@ export class ConversationStore {
         return undefined;
       }
 
-      return { ...message, kind: await findConversationKind(db, chatId) };
+      const conversation = await db
+        .select({ title: conversationsTable.title })
+        .from(conversationsTable)
+        .where(eq(conversationsTable.conversationKey, chatId))
+        .get();
+
+      return {
+        ...message,
+        kind: await findConversationKind(db, chatId),
+        title: conversation?.title ?? undefined,
+      };
     });
   }
 
@@ -268,8 +377,8 @@ export class ConversationStore {
     return updated.rowsAffected === 1;
   }
 
-  // Deletes a plain chat of the owner: its transcript rows, its summary and its registry entry.
-  // Returns false, deleting nothing, for a conversation that is no plain chat of this owner
+  // Deletes a plain chat or an agent of the owner: its transcript rows, its summary and its registry
+  // entry. Returns false, deleting nothing, for a conversation that is neither of this owner
   public async deletePlain(
     db: TDatabaseHandle,
     conversationKey: string,
@@ -281,7 +390,7 @@ export class ConversationStore {
         and(
           eq(conversationsTable.conversationKey, conversationKey),
           eq(conversationsTable.ownerKey, ownerKey),
-          eq(conversationsTable.kind, EConversationKind.Plain),
+          inArray(conversationsTable.kind, [EConversationKind.Plain, EConversationKind.Agent]),
         ),
       )
       .returning({ conversationKey: conversationsTable.conversationKey });

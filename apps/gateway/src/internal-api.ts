@@ -5,6 +5,8 @@ import {
   GATEWAY_PRESENCE_PATH,
   GATEWAY_STREAM_PATH,
   GATEWAY_VAPID_PUBLIC_KEY_PATH,
+  gatewayAccountAgentPath,
+  gatewayAccountAgentsPath,
   gatewayAccountConversationMediaFilePath,
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
@@ -23,6 +25,7 @@ import {
   gatewayChatLinkPath,
   SGatewayAccount,
   SGatewayActivationCheck,
+  SGatewayAgentUpdated,
   SGatewayAppMessageAccepted,
   SGatewayChatLink,
   SGatewayConversationCreated,
@@ -44,6 +47,9 @@ import {
   type TGatewayAccount,
   type TGatewayActivationCheck,
   type TGatewayActivationCheckRequest,
+  type TGatewayAgentCreate,
+  type TGatewayAgentUpdate,
+  type TGatewayAgentUpdated,
   type TGatewayAppMessage,
   type TGatewayAppMessageAccepted,
   type TGatewayChatLink,
@@ -133,7 +139,19 @@ export type TInternalApi = {
     conversationKey: string,
     mediaId: string,
   ): Promise<TInternalApiResult<Response>>;
-  // a plain chat of the account with its history; 404 for any other conversation
+  // a new agent of the account; 400 for an invalid icon or model
+  createAgent(
+    accountId: string,
+    agent: TGatewayAgentCreate,
+  ): Promise<TInternalApiResult<TGatewayConversationCreated>>;
+  // the given settings of an agent of the account; 404 for any other conversation, 400 for an
+  // invalid icon or model
+  updateAgent(
+    accountId: string,
+    conversationKey: string,
+    update: TGatewayAgentUpdate,
+  ): Promise<TInternalApiResult<TGatewayAgentUpdated>>;
+  // a plain chat or an agent of the account with its history; 404 for any other conversation
   deleteConversation(
     accountId: string,
     conversationKey: string,
@@ -183,6 +201,8 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
       | TGatewayLinkRequest
       | TGatewayActivationCheckRequest
       | TGatewayAppMessage
+      | TGatewayAgentCreate
+      | TGatewayAgentUpdate
       | TGatewayPresence
       | TGatewayDeviceRegistration
       | TGatewayListsUpdate
@@ -333,6 +353,15 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
         gatewayAccountConversationsPath(accountId),
         SGatewayConversationCreated,
         undefined,
+      ),
+    createAgent: (accountId, agent) =>
+      call("POST", gatewayAccountAgentsPath(accountId), SGatewayConversationCreated, agent),
+    updateAgent: (accountId, conversationKey, update) =>
+      call(
+        "PUT",
+        gatewayAccountAgentPath(accountId, conversationKey),
+        SGatewayAgentUpdated,
+        update,
       ),
     deleteConversation: (accountId, conversationKey) =>
       call(

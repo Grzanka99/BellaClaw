@@ -35,11 +35,15 @@ export type TAgentRunArgs = {
   withoutConnectors?: boolean;
   /** The model the root agent runs on instead of the one its settings resolve to. */
   model?: TLlmModelConfig;
+  /** The dedicated agent whose chat this turn runs in: its name and the owner's instructions. */
+  agent?: TAgentBlock;
   /** The reply turn's tool calls as they start and end; delegated runs report none. */
   onStep?: (step: TAgentStep) => void;
   /** The user messages sent while the reply turn runs; delegated runs get none. */
   steering?: TurnSteering;
 };
+
+export type TAgentBlock = { name: string; instructions: string };
 
 // a tool call of the reply turn. stepId: the tool call id; tool: the tool's name; label: the
 // tool's; detail: the argument a person recognises, such as a search's query, empty when none;
