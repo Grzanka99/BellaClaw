@@ -50,7 +50,7 @@ const ALLOWED: Record<string, string> = {
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
   "ai -> connectors/mcp/sampling": "pure request and result mappers",
-  "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
+  "ai -> memory": "Memory.searchFacts and listLiveFacts reads; request timeout and error constants",
   "ai -> identity":
     "IdentityService.resolve and conversationKeyOf, a cached read model; accountIdOf and isAgentConversation, pure functions",
   "ai -> lists": "ListsService.list read",

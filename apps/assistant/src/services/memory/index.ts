@@ -236,6 +236,23 @@ export class Memory {
     });
   }
 
+  // oldest first, so a new fact changes only the end of the list
+  public async listLiveFacts(chatId: string): Promise<Pick<TFact, "text" | "createdAt">[]> {
+    return this.database.run((db) =>
+      db
+        .select({ text: factsTable.text, createdAt: factsTable.createdAt })
+        .from(factsTable)
+        .where(
+          and(
+            eq(factsTable.chatId, chatId),
+            isNull(factsTable.supersededBy),
+            isNull(factsTable.forgottenAt),
+          ),
+        )
+        .orderBy(asc(factsTable.createdAt), asc(factsTable.id)),
+    );
+  }
+
   public async findLiveFactCandidates(
     chatId: string,
     embedding: number[],
