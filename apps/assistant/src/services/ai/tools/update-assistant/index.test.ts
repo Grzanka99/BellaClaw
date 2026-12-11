@@ -107,3 +107,37 @@ test("an unknown name is a tool error naming the assistants that exist", async (
     isError: true,
   });
 });
+
+test("in its own chat an assistant changes itself, not an older one of the same name", async () => {
+  const keys = await start();
+  const own = await create(keys.ownerKey, "kuk", "You bake bread.");
+
+  await execute(
+    { conversationKey: own, ownerKey: keys.ownerKey },
+    { name: "kuk", instructions: "You bake sourdough bread." },
+  );
+
+  const instructions = await instructionsOf(keys);
+  expect(instructions).toContain("You bake sourdough bread.");
+  expect(instructions).toContain("You help the user cook gluten-free meals.");
+});
+
+test("from Bella's chat a name two assistants share is refused and nothing changes", async () => {
+  const keys = await start();
+  await create(keys.ownerKey, "kuk", "You bake bread.");
+  const before = await instructionsOf(keys);
+
+  const result = await execute(keys, { name: "Kuk", instructions: "Be brief." });
+
+  expect(result).toEqual({
+    content: [
+      {
+        type: "text",
+        text: "2 assistants are named Kuk. Ask the user to rename one in its settings.",
+      },
+    ],
+    details: { errorCode: "assistant-name-shared" },
+    isError: true,
+  });
+  expect(await instructionsOf(keys)).toEqual(before);
+});
