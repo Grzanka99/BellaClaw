@@ -260,7 +260,6 @@ export function createPwaTest(reader?: TChatReader) {
     const foreground = new MutableState(false);
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
-    const research = new ResearchRepository(api, sessionStore, new ChatStore(storage));
     const chats = new ChatRepository({
       api,
       sessionStore,
@@ -271,6 +270,12 @@ export function createPwaTest(reader?: TChatReader) {
       onBellaChanged: () => research.refreshMissingAnswer(),
       retryMs: options.retryMs ?? 1,
     });
+    const research = new ResearchRepository(
+      api,
+      sessionStore,
+      new ChatStore(storage),
+      chats.bellaKey,
+    );
     const pushRepository = new PushRepository({
       api,
       session: sessionStore.session,

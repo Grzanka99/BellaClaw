@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8c6578ab-8a9e-4aa9-8312-27b6a7a10d11",
-  "prevId": "73305d9a-318c-4d97-a00a-c3e11129c49b",
+  "id": "54ac5a07-9890-4100-a276-e3896969c234",
+  "prevId": "8c6578ab-8a9e-4aa9-8312-27b6a7a10d11",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -862,6 +862,13 @@
         },
         "automationIds": {
           "name": "automationIds",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "targetConversationKey": {
+          "name": "targetConversationKey",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

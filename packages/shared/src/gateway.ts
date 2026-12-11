@@ -264,8 +264,8 @@ export const CONVERSATION_NOT_FOUND = "conversation-not-found";
 // the rejection code of an unregister of a device the account does not hold
 export const DEVICE_NOT_FOUND = "device-not-found";
 
-// POST /internal/accounts/:accountId/research/cancel response: the run it cancelled. 409 with
-// code research-not-running when none is running
+// POST /internal/accounts/:accountId/conversations/:conversationKey/research/cancel response: the
+// run it cancelled. 409 with code research-not-running when none is running
 export const SGatewayResearchCancelled = z.object({ runId: z.string() });
 
 export type TGatewayResearchCancelled = z.infer<typeof SGatewayResearchCancelled>;
@@ -450,8 +450,8 @@ export type TGatewayActivationCheck = z.infer<typeof SGatewayActivationCheck>;
 // tool call of the reply turn started, completed or failed, stepId its tool call id, tool the
 // tool's name, startedAt epoch ms, durationMs once it ended, result once it ended, a short line of
 // what it found; lists: the account's lists changed, with no conversation; contacts: the account's
-// contacts changed, with no conversation; research: a research run of the account's Bella
-// conversation changed. Nothing replays
+// contacts changed, with no conversation; research: a research run of the conversation changed.
+// Nothing replays
 const SGatewayStreamEventAccount = z.object({ accountId: z.string() });
 const SGatewayStreamEventBase = SGatewayStreamEventAccount.extend({ conversationKey: z.string() });
 
@@ -482,7 +482,7 @@ export const SGatewayStreamEvent = z.discriminatedUnion("type", [
   }).strict(),
   SGatewayStreamEventAccount.extend({ type: z.literal("lists") }).strict(),
   SGatewayStreamEventAccount.extend({ type: z.literal("contacts") }).strict(),
-  SGatewayStreamEventAccount.extend({ type: z.literal("research") }).strict(),
+  SGatewayStreamEventBase.extend({ type: z.literal("research") }).strict(),
 ]);
 
 export type TGatewayStreamEvent = z.infer<typeof SGatewayStreamEvent>;
@@ -593,10 +593,13 @@ export function gatewayAccountListsPath(accountId: string): string {
   return `${gatewayAccountPath(accountId)}/lists`;
 }
 
-// POST /internal/accounts/:accountId/research/cancel: cancels the running research run of the
-// account's Bella conversation
-export function gatewayAccountResearchCancelPath(accountId: string): string {
-  return `${gatewayAccountPath(accountId)}/research/cancel`;
+// POST /internal/accounts/:accountId/conversations/:conversationKey/research/cancel: cancels the
+// conversation's running research run
+export function gatewayAccountConversationResearchCancelPath(
+  accountId: string,
+  conversationKey: string,
+): string {
+  return `${gatewayAccountConversationPath(accountId, conversationKey)}/research/cancel`;
 }
 
 export function gatewayAccountMentionsPath(accountId: string): string {

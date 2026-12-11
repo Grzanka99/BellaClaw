@@ -562,15 +562,18 @@ export async function handleMentions(account: TAccountKeys): Promise<Response> {
   return Response.json(body);
 }
 
-// cancels the running research run of the account's Bella conversation, on that chat's lane, with a
+// cancels the running research run of the account's conversation, on that chat's lane, with a
 // notice in the chat: the app's pill says nothing there. 409 when none is running
-export async function handleResearchCancel(account: TAccountKeys): Promise<Response> {
+export async function handleResearchCancel(
+  account: TAccountKeys,
+  conversationKey: string,
+): Promise<Response> {
   try {
     const body: TGatewayResearchCancelled = await requestOutcome(
-      systemTrace(account.conversationKey),
-      account.conversationKey,
+      systemTrace(conversationKey),
+      conversationKey,
       EEventType.ResearchCancelRequested,
-      { ownerKey: account.ownerKey, conversationKey: account.conversationKey, notice: true },
+      { ownerKey: account.ownerKey, conversationKey, notice: true },
       EEventType.ResearchChanged,
       ({ runId }) => ({ runId }),
       COMMAND_TIMEOUT_MS,

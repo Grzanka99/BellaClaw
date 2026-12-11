@@ -6,7 +6,10 @@ import one.scary.bellaclaw.model.ResearchStepState
 
 // Answer bodies of the gateway's research routes.
 
-/** GET /api/research, and POST /api/research/cancel after the cancel: the latest run of BellaClaw's chat, or null. */
+/**
+ * GET /api/conversations/{key}/research, and POST /api/conversations/{key}/research/cancel after the cancel: the latest
+ * run of the conversation, or null.
+ */
 @Serializable
 data class ResearchBody(val run: ResearchRunBody? = null)
 

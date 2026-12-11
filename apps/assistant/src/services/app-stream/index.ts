@@ -74,14 +74,15 @@ export class AppStream {
       },
     });
 
-    // a research run of the account's Bella conversation changed: open clients read it again
+    // a research run of the conversation changed: open clients read it again
     bus.subscribe({
       consumer: "app-stream",
       type: EEventType.ResearchChanged,
       mode: ESubscriptionMode.Live,
       backoffMs: [],
       handler: async (event) => {
-        this.send(event.payload.ownerKey, (accountId) => ({ type: "research", accountId }));
+        const { conversationKey, ownerKey } = event.payload;
+        this.send(ownerKey, (accountId) => ({ type: "research", accountId, conversationKey }));
       },
     });
 

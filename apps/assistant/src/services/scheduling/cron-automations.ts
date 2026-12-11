@@ -7,8 +7,10 @@ import {
   type TAutomation,
 } from "../automation";
 import { EAutomationRunOutcome, type TAutomationRunOptions } from "../automation/runner";
+import { ConversationStore } from "../conversation";
 import type { TEventRequester } from "../events";
 import type { TAutomationRunReport, TCronFiredPayload } from "../events/catalog";
+import { IdentityService, type TResolvedChat } from "../identity";
 import type { EMessagePlatform } from "../messaging/types";
 import {
   generateScheduledTaskText,
@@ -31,6 +33,21 @@ export type TCronAutomationsResult = {
 };
 
 const logger = createLogger("CRON_AUTOMATIONS");
+
+/** The chat a job delivers to: its target while that agent is listed, else its owner's chat. */
+export async function resolveDeliveryChat(
+  owner: TResolvedChat,
+  targetConversationKey: TOption<string>,
+): Promise<TResolvedChat> {
+  if (
+    targetConversationKey === undefined ||
+    (await ConversationStore.instance.findAgent(targetConversationKey)) === undefined
+  ) {
+    return owner;
+  }
+
+  return (await IdentityService.instance.resolve(targetConversationKey)) ?? owner;
+}
 
 /**
  * Runs a job's automations sequentially in list order, then builds the job's

@@ -13,8 +13,9 @@ afterEach(async () => {
   }
 });
 
-// The PWA signed in as ada, with the assistant's database; run writes a research run of ada's
-// Bella conversation about EU AI Act fines, started at createdAt (1 000 by default)
+// The PWA signed in as ada, with the assistant's database and the conversation list read; run
+// writes a research run of ada's Bella conversation about EU AI Act fines, started at createdAt
+// (1 000 by default)
 async function signedIn() {
   const database = await createAssistantDatabase();
   cleanups.push(database.remove);
@@ -22,7 +23,10 @@ async function signedIn() {
   const ada = await registerApp(pwa.gateway.sendApp, pwa.gateway.store, "ada");
   const app = pwa.start();
   await app.accounts.signIn("ada", PASSWORD);
+  app.chats.refreshList();
   const accountId = ada.publicId ?? "";
+  const bella = `bella:${accountId}`;
+  await waitFor(app.chats.bellaKey, (key) => key === bella);
 
   function run(
     id: string,
@@ -40,7 +44,7 @@ async function signedIn() {
       .values({
         id,
         ownerKey: `account:${accountId}`,
-        conversationKey: `bella:${accountId}`,
+        conversationKey: bella,
         topic: "EU AI Act fines",
         task: "Find the fines issued so far.",
         state,
@@ -54,7 +58,7 @@ async function signedIn() {
       });
   }
 
-  return { pwa, app, accountId, run };
+  return { pwa, app, bella, run };
 }
 
 describe("ResearchRepositoryTest", () => {
@@ -98,7 +102,7 @@ describe("ResearchRepositoryTest", () => {
 
     const reloaded = pwa.start();
     await reloaded.accounts.restore();
-    reloaded.research.refresh();
+    reloaded.chats.refreshList();
     expect(
       (await waitFor(reloaded.research.research, (it) => it.run !== undefined)).isDismissed,
     ).toBe(true);
@@ -111,18 +115,19 @@ describe("ResearchRepositoryTest", () => {
   });
 
   test("cancelling lasts until the run ends", async () => {
-    const { pwa, app, accountId, run } = await signedIn();
+    const { pwa, app, bella, run } = await signedIn();
+    const cancelPath = `/api/conversations/${bella}/research/cancel`;
     await run("r1", EResearchState.Running);
-    pwa.gateway.assistant.researching.set(accountId, "r1");
+    pwa.gateway.assistant.researching.set(bella, "r1");
     app.research.refresh();
     await waitFor(app.research.research, (it) => it.run !== undefined);
 
     app.research.cancel();
     await waitFor(app.research.research, (it) => it.isCancelling);
     await waitFor(app.research.research, () =>
-      pwa.requests.some((request) => request.path === "/api/research/cancel"),
+      pwa.requests.some((request) => request.path === cancelPath),
     );
-    expect(lastRequest(pwa.requests, "/api/research/cancel")?.body).toEqual({});
+    expect(lastRequest(pwa.requests, cancelPath)?.body).toEqual({});
     expect(app.research.research.value.isCancelling).toBe(true);
 
     await run("r1", EResearchState.Cancelled, { endedAt: 11_000 });

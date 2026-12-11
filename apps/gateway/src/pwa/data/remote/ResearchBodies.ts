@@ -24,8 +24,8 @@ export const SResearchRunBody = z.object({
   steps: z.array(SResearchStepBody).default([]),
 });
 
-// GET /api/research, and POST /api/research/cancel after the cancel: the latest run of BellaClaw's
-// chat, or null
+// GET /api/conversations/{key}/research, and POST /api/conversations/{key}/research/cancel after
+// the cancel: the latest run of the conversation, or null
 export const SResearchBody = z.object({ run: SResearchRunBody.nullish() });
 
 export type TResearchBody = z.infer<typeof SResearchBody>;
