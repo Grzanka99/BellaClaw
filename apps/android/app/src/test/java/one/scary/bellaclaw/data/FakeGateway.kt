@@ -109,6 +109,9 @@ class FakeGateway : Dispatcher() {
     @Volatile
     var research: String = """{"run":null}"""
 
+    /** `GET /api/conversations/{key}/research` of the other conversations, as JSON; no run where none is set. */
+    val botResearch = ConcurrentHashMap<String, String>()
+
     /** The answer of `GET /api/commands`, as JSON. */
     private val commands = """{"commands":[""" +
         """{"name":"connector","group":"Connectors","description":"Manage connectors","usage":"!connector list | !connector approve|reject CONNECTOR"},""" +
@@ -218,6 +221,7 @@ class FakeGateway : Dispatcher() {
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
             request.url.encodedPath == "/api/conversations/$BELLA_KEY/research" -> json(research)
+            segments.size == 4 && segments[1] == "conversations" && segments[3] == "research" -> json(botResearch[segments[2]] ?: """{"run":null}""")
             request.url.encodedPath == "/api/commands" -> json(commands)
             request.url.encodedPath == "/api/mentions" -> json(mentions)
             request.url.encodedPath == "/api/lists/changes" -> {

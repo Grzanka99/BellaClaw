@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -44,6 +45,7 @@ import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
 import one.scary.bellaclaw.model.PickedImage
 import one.scary.bellaclaw.model.PlainChat
+import one.scary.bellaclaw.model.Research
 import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.model.isNewChatId
 import one.scary.bellaclaw.ui.appContainer
@@ -144,6 +146,17 @@ class ChatViewModel(
         }
     }
 
+    /** The conversation key of the chat on screen, once the list names it. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val conversationKey = this.chatId.flatMapLatest { chatRepository.conversationKey(it) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The research of the chat on screen; none while its key is not known. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val research = conversationKey.flatMapLatest { key ->
+        if (key == null) flowOf(Research()) else researchRepository.research(key)
+    }
+
     /**
      * The turn of [chatId]: from typing on, or a step, to its reply, which typing off comes before. An ended
      * turn waits [settle] at most for another newest reply in [messages].
@@ -173,13 +186,13 @@ class ChatViewModel(
         settingsRepository.settings,
         combine(
             chatRepository.dictationLanguage,
-            combine(listsRepository.lists, researchRepository.research, ::Pair),
+            combine(listsRepository.lists, research, ::Pair),
             combine(chatRepository.commands, chatRepository.mentions, ::Pair),
             ::Triple,
         ),
     ) { chat, draft, local, settings, (dictationLanguage, pills, catalogs) ->
         val (lists, research) = pills
-        val pill = if (chat.kind == ChatKind.BELLACLAW) researchPill(research) else null
+        val pill = if (chat.kind == ChatKind.PLAIN) null else researchPill(research)
         val (commands, mentions) = catalogs
         val picker = if (local.isPickerOpen) {
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
@@ -279,12 +292,12 @@ class ChatViewModel(
 
     /** Asks the server to stop the running research. */
     fun cancelResearch() {
-        researchRepository.cancel()
+        conversationKey.value?.let(researchRepository::cancel)
     }
 
     /** Hides the research run [runId]'s Done pill on this phone. */
     fun dismissResearch(runId: String) {
-        researchRepository.dismiss(runId)
+        conversationKey.value?.let { researchRepository.dismiss(it, runId) }
     }
 
     /** Sends the failed message [messageId] again. */

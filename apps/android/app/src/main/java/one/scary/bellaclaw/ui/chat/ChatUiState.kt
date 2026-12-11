@@ -50,7 +50,7 @@ data class ChatUiState(
     val dictationLanguage: String? = null,
     /** The account's lists for BellaClaw's pill, the one it shows first. */
     val lists: List<TodoList> = emptyList(),
-    /** BellaClaw's research pill, under the lists' one; null when there is none to show. */
+    /** The research pill of BellaClaw's or a bot's chat, under the lists' one; null when there is none to show. */
     val research: ResearchPillState? = null,
     /** Whether the research pill is unwrapped into its card. */
     val isResearchOpen: Boolean = false,

@@ -18,8 +18,8 @@ import one.scary.bellaclaw.model.ModelChoice
  * What the phone keeps per conversation key: the model picked for a plain chat, and the newest row id
  * seen with its screen open; the model a plain chat was last set to or sent with ([lastModel]); and the
  * language last picked for dictation, as a BCP 47 tag ([dictationLanguage]); and the finished lists swiped
- * away, by list id, each with the list's last change then, epoch ms ([dismissedLists]); and the research run whose
- * Done pill was dismissed last ([dismissedResearch]).
+ * away, by list id, each with the list's last change then, epoch ms ([dismissedLists]); and per conversation key, the
+ * research run whose Done pill was dismissed last ([dismissedResearchRuns]).
  */
 data class LocalChats(
     val models: Map<String, ModelChoice> = emptyMap(),
@@ -27,7 +27,7 @@ data class LocalChats(
     val lastModel: ModelChoice? = null,
     val dictationLanguage: String? = null,
     val dismissedLists: Map<String, Long> = emptyMap(),
-    val dismissedResearch: String? = null,
+    val dismissedResearchRuns: Map<String, String> = emptyMap(),
 )
 
 /** [LocalChats] as JSON in [file], written through a temporary file. A missing or unreadable file holds nothing. */
@@ -54,9 +54,9 @@ class ChatStore(
         change { it.copy(dismissedLists = it.dismissedLists + (listId to updatedAt)) }
     }
 
-    /** Hides the Done pill of the research run [runId]. */
-    suspend fun dismissResearch(runId: String) {
-        change { it.copy(dismissedResearch = runId) }
+    /** Hides the Done pill of the research run [runId] in the chat [conversationKey]. */
+    suspend fun dismissResearch(conversationKey: String, runId: String) {
+        change { it.copy(dismissedResearchRuns = it.dismissedResearchRuns + (conversationKey to runId)) }
     }
 
     /** Raises the chat's last seen row to [rowId]; a lower id changes nothing. */
@@ -71,7 +71,13 @@ class ChatStore(
     }
 
     suspend fun forget(conversationKey: String) {
-        change { it.copy(models = it.models - conversationKey, lastSeen = it.lastSeen - conversationKey) }
+        change {
+            it.copy(
+                models = it.models - conversationKey,
+                lastSeen = it.lastSeen - conversationKey,
+                dismissedResearchRuns = it.dismissedResearchRuns - conversationKey,
+            )
+        }
     }
 
     private suspend fun change(transform: (LocalChats) -> LocalChats) {
@@ -86,7 +92,7 @@ class ChatStore(
                 lastModel = next.lastModel?.stored(),
                 dictationLanguage = next.dictationLanguage,
                 dismissedLists = next.dismissedLists,
-                dismissedResearch = next.dismissedResearch,
+                dismissedResearchRuns = next.dismissedResearchRuns,
             )
             withContext(ioDispatcher) {
                 file.writeAtomically(lenientJson.encodeToString(StoredChats.serializer(), stored).encodeToByteArray())
@@ -113,7 +119,7 @@ class ChatStore(
             stored.lastModel?.choice(),
             stored.dictationLanguage,
             stored.dismissedLists,
-            stored.dismissedResearch,
+            stored.dismissedResearchRuns,
         )
     }
 
@@ -131,6 +137,6 @@ class ChatStore(
         val lastModel: StoredModel? = null,
         val dictationLanguage: String? = null,
         val dismissedLists: Map<String, Long> = emptyMap(),
-        val dismissedResearch: String? = null,
+        val dismissedResearchRuns: Map<String, String> = emptyMap(),
     )
 }

@@ -10,10 +10,10 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 | Package (`one.scary.bellaclaw.…`) | Holds |
 | --- | --- |
 | `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `AppUpdate`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, `Research`, `ResearchRun`, `ResearchStep`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
-| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (BellaClaw's chat's latest research run, its cancel, and the Done pill dismissed on this phone). `ServerUrls.kt`: the server address rule and the login link parser. |
+| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (the latest research run of BellaClaw's chat and of each bot's, its cancel, and the Done pill dismissed on this phone). `ServerUrls.kt`: the server address rule and the login link parser. |
 | `data.remote` | `ApiClient`, the one HTTP client of the gateway's app API (OkHttp, kotlinx.serialization JSON), its request and answer bodies (one file per area: `ApiBodies.kt`, `ChatBodies.kt` for conversations and the stream, `DeviceBodies.kt`, `SettingsBodies.kt`, `ListBodies.kt`, `ResearchBodies.kt`), and `ApiResult`. |
 | `data.push` | `PushRepository` (device registration, decrypted pushes as a flow), `PushNotifications` (a notification per push, behind the `Notifier` seam), the device keys (`loadDeviceKeys`, `DeviceKeys`), RFC 8291 decryption (`decryptPush`), `PushTokens` (FCM's token, `FirebasePushTokens`). |
-| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and the research run whose Done pill was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes (`ContentPickedImages`, on the `ContentResolver`). |
+| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and per conversation, the research run whose Done pill was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes (`ContentPickedImages`, on the `ContentResolver`). |
 | `ui.<feature>` | `signin`, `home`, `chat`, `lists`, `settings`, `settings.models`, `settings.personality`, `settings.theme`. `chat` also holds `Dictation`, speech to text on the phone's `SpeechRecognizer`, which `ChatRoute` creates along with the microphone permission request. |
 | `ui.components` | Composables and label mappings used by more than one feature. |
 | `ui.theme` | Colour schemes, extra colour tokens, typography, `BellaClawTheme`. |
@@ -144,8 +144,8 @@ else from Firebase; the manifest turns off Firebase's default data collection an
   is deleted; the next sign-in gets a new one.
 - Receiving: `PushService` (not exported) takes the data field `ciphertext` and hands it to
   `PushRepository.receive`, which decrypts it (`decryptPush`: RFC 8291, `aes128gcm`, one record) into
-  `AppPush` (`conversationKey`, `kind`, `messageId`, `text`; `kind` as the
-  list names it) and queues it on `pushes` (one collector; kept until collected). A message that arrives
+  `AppPush` (`conversationKey`, `kind`, `title`, `messageId`, `text`; `kind` and `title` as the
+  list names them) and queues it on `pushes` (one collector; kept until collected). A message that arrives
   signed out, or does not decrypt or parse, is dropped, and one still waiting when its session is no
   longer the session is dropped when its turn comes. A push counts as handled once its collector
   returns; `PushService` waits for that (`awaitHandled`) for up to 9 s, inside the time FCM gives a
@@ -154,17 +154,17 @@ else from Firebase; the manifest turns off Firebase's default data collection an
   starts it), collects `pushes` in the application scope. Each push shows at once as its
   conversation's notification (`Notifier.show`, the one per conversation key replaced) with what
   `ChatRepository.notificationOf` knows: the chat it opens, from the push's `kind` (the BellaClaw chat
-  for `bella`, else the plain chat whose id is the conversation key), a plain chat's title, null while
-  the list has not named it, and the push's text. `ChatRepository.catchUp` then reads the list and
+  for `bella`, else the bot's or plain chat whose id is the conversation key), a bot's or plain chat's title
+  as the list names it, else the push's, and the push's text. `ChatRepository.catchUp` then reads the list and
   syncs that conversation's history, for up to 8 s so a stalled read never holds the next push back
   (a cut catch-up is left unfinished), and the notification is shown again, without alerting, if the
   title or the text changed: the title once known, the text of row `messageId` once history has it. A conversation whose chat is
   open on screen while in the foreground gets none, and loses its notification when its chat opens;
   any change of session clears all of them, and a show for a session that is no longer the session is
   skipped. `AndroidNotifier` posts them, tagged with the conversation key, on two channels the person
-  switches in Android's settings: `bellaclaw` (the BellaClaw chat) and `chats` (plain chats), chosen by
-  the push's `kind`. The title is the BellaClaw chat's name, or the plain chat's title, "New chat"
-  while it has none or is not known; the text shows expanded. Tapping one opens its chat. Without the `POST_NOTIFICATIONS`
+  switches in Android's settings: `bellaclaw` (the BellaClaw chat and the bots' chats, where an assistant
+  answers) and `chats` (plain chats), chosen by the push's `kind`. The title is the BellaClaw chat's name, or the
+  bot's name or plain chat's title, "New chat" while it has none; the text shows expanded. Tapping one opens its chat. Without the `POST_NOTIFICATIONS`
   permission nothing is shown. Settings →
   Notifications opens Android's notification settings for the app.
 - The permission is asked once the signed-in graph shows (`AskNotificationPermission`, once per
@@ -366,18 +366,19 @@ sets `error` (the lists screen shows it under the progress until the next change
 
 ## Research
 
-`ResearchRepository` holds BellaClaw's chat's latest research run (`GET /api/conversations/{key}/research`, by
-`ChatRepository.bellaKey`) in memory for the session, dropped when it changes, and reads it once the list names the
-key. The stream's `check` and BellaClaw's `research` events have it read the run again (`ChatRepository`
-takes its `refresh` as `onResearchChanged`), and so does a `changed` of BellaClaw's conversation while the held run
-completed without its answer, whose row is written after the run ends (`onBellaChanged`). Reads and the cancel go one request at a time, in the application scope.
+`ResearchRepository` holds the latest research run of each chat with research, BellaClaw's and each bot's
+(`GET /api/conversations/{key}/research`, by `ChatRepository.researchKeys`), by conversation key, in memory for the
+session, dropped when it changes, and reads a chat's run once the list names its key. The stream's `check` (for every
+such chat) and a chat's `research` event have it read that chat's run again (`ChatRepository` takes its `refresh` as
+`onResearchChanged`), and so does a `changed` of the chat's conversation while its held run completed without its
+answer, whose row is written after the run ends (`onResearchChatChanged`). Reads and the cancel go one request at a time, in the application scope.
 Cancel (`POST /api/conversations/{key}/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
-clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id), on this phone only.
+clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id per conversation), on this phone only.
 
-- **What shows** (`researchPill`, BellaClaw's chat only): a running run, its phase from its latest started step
+- **What shows** (`researchPill`, BellaClaw's and the bots' chats, each its own run): a running run, its phase from its latest started step
   (Starting with no step, Searching or Reading by tool, Writing while no tool runs, Stopping
   while cancelling); a completed run not dismissed, as Done. A run ended any other way shows nothing.
-- **The pill** (`ResearchPill`), under the list pill: a 40 dp strip that a tap unwraps into a card floating over
+- **The pill** (`ResearchPill`), under the list pill (a bot's chat: under its bar): a 40 dp strip that a tap unwraps into a card floating over
   the conversation (the bar keeps the strip's height). One element morphs between strip, card and Done pill: one
   `Transition` of its form drives every size, colour and fade, all moves 450 ms on `CubicBezierEasing(0.2, 0, 0, 1)`,
   the fades linear as the design's CSS has them. An open card folds before it turns Done. It comes and goes folding up

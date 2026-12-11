@@ -70,6 +70,9 @@ internal data class ChatState(
     /** The listed conversation [key], or null while the list has none. */
     fun conversation(key: String): ConversationBody? = conversations.firstOrNull { it.conversationKey == key }
 
+    /** Whether the listed conversation [key] is BellaClaw's or a bot's: the chats with research. */
+    fun hasResearch(key: String): Boolean = conversation(key)?.kind.let { it == BELLA || it == AGENT }
+
     fun withoutConversation(key: String) = copy(
         conversations = conversations.filter { it.conversationKey != key },
         histories = histories - key,

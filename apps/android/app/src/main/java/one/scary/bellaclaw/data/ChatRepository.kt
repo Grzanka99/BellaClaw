@@ -57,7 +57,8 @@ import one.scary.bellaclaw.model.isNewChatId
  * work runs in it, so leaving a screen does not stop a send. A dropped stream and a failed read are
  * tried again after [retryMillis], doubling to 30 s. A send's image is read with [pickedImages];
  * history's images are kept in [imageCache] for the signed-in account only. The stream's `check` and `lists`
- * events call [onListsChanged]; its `check` and BellaClaw's `research` events call [onResearchChanged]; a `changed` of BellaClaw's conversation calls [onBellaChanged].
+ * events call [onListsChanged]; its `check` and the `research` events of BellaClaw's and the bots' chats call
+ * [onResearchChanged] with the chat's key; a `changed` of one of them calls [onResearchChatChanged].
  */
 class ChatRepository(
     private val api: ApiClient,
@@ -71,12 +72,12 @@ class ChatRepository(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val retryMillis: Long = FIRST_RETRY_MILLIS,
     onListsChanged: () -> Unit,
-    onResearchChanged: () -> Unit,
-    onBellaChanged: () -> Unit,
+    onResearchChanged: (conversationKey: String) -> Unit,
+    onResearchChatChanged: (conversationKey: String) -> Unit,
 ) {
     private val state = MutableStateFlow(ChatState())
     private val sync = ChatSync(api, state, scope, retryMillis, MAX_RETRY_MILLIS)
-    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onBellaChanged)
+    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onResearchChatChanged)
     private val images = ChatImages(api, session, pickedImages, imageCache)
     private val sends = ChatSends(api, state, scope, sync, images, chatStore, clock) { key ->
         modelOf(key, chatStore.chats.value, settings.value)
@@ -138,8 +139,13 @@ class ChatRepository(
     /** The contacts to mention as last read on a stream's connect or a `contacts` event; empty until read. */
     val mentions: Flow<List<Mention>> = state.map { it.mentions }.distinctUntilChanged()
 
-    /** The Bella conversation's key, once the list names it. */
-    val bellaKey: Flow<String?> = state.map { it.keyOf(BELLACLAW_CHAT_ID) }.distinctUntilChanged()
+    /** The keys of the chats with research, BellaClaw's and each bot's, as the list names them. */
+    val researchKeys: Flow<Set<String>> = state.map { current ->
+        current.conversations.map { it.conversationKey }.filterTo(HashSet(), current::hasResearch)
+    }.distinctUntilChanged()
+
+    /** The conversation key of [chatId], once the list names it. */
+    fun conversationKey(chatId: String): Flow<String?> = state.map { it.keyOf(chatId) }.distinctUntilChanged()
 
     /** Whether the live stream to the server is open. */
     val isStreamOpen: Flow<Boolean> = state.map { it.isStreamOpen }.distinctUntilChanged()
@@ -231,18 +237,18 @@ class ChatRepository(
     }
 
     /**
-     * What [push]'s notification shows: its chat from the push's kind, a plain chat's title once the list
-     * names it, and its row's text from history once fetched, else the push's.
+     * What [push]'s notification shows: its chat from the push's kind, a bot's or plain chat's title as the list
+     * names it, else the push's, and its row's text from history once fetched, else the push's.
      */
     fun notificationOf(push: AppPush): ChatNotification {
         val current = state.value
         val key = push.conversationKey
         val text = current.histories[key]?.rows?.firstOrNull { it.id == push.messageId }?.text ?: push.text
         if (push.kind == ChatState.BELLA) {
-            return ChatNotification(key, BELLACLAW_CHAT_ID, null, text)
+            return ChatNotification(key, BELLACLAW_CHAT_ID, null, text, isAssistant = true)
         }
-        val title = current.conversation(key)?.title
-        return ChatNotification(key, key, title, text)
+        val title = current.conversation(key)?.title ?: push.title
+        return ChatNotification(key, key, title, text, isAssistant = push.kind == ChatState.AGENT)
     }
 
     suspend fun setModel(chatId: String, model: ModelChoice) {

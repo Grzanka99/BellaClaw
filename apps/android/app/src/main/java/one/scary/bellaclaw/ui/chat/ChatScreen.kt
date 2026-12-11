@@ -70,23 +70,25 @@ fun ChatScreen(
         modifier = modifier,
         topBar = {
             val botIcon = state.botIcon
-            if (botIcon != null) {
-                Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
-                    BotTopBar(
-                        name = state.title.orEmpty(),
-                        icon = botIcon,
-                        position = state.botPosition,
-                        isStreamOpen = state.isStreamOpen,
-                        onOpenMenu = onOpenMenu,
-                        onOpenSettings = onOpenBotSettings,
-                    )
-                }
-            } else if (isBellaClaw) {
+            if (botIcon != null || isBellaClaw) {
                 Column {
                     Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
-                        BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
+                        if (botIcon != null) {
+                            BotTopBar(
+                                name = state.title.orEmpty(),
+                                icon = botIcon,
+                                position = state.botPosition,
+                                isStreamOpen = state.isStreamOpen,
+                                onOpenMenu = onOpenMenu,
+                                onOpenSettings = onOpenBotSettings,
+                            )
+                        } else {
+                            BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
+                        }
                     }
-                    ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
+                    if (isBellaClaw) {
+                        ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
+                    }
                     ResearchPill(
                         pill = state.research,
                         isOpen = state.isResearchOpen,
