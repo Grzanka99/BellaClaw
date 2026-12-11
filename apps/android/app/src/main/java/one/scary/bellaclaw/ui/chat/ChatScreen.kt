@@ -36,6 +36,7 @@ import java.time.ZoneId
 fun ChatScreen(
     state: ChatUiState,
     onOpenMenu: () -> Unit,
+    onOpenBotSettings: () -> Unit,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
     onRemoveAttachment: () -> Unit,
@@ -59,7 +60,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val isBellaClaw = state.kind == ChatKind.BELLACLAW
-    // The conversation scrolls under the bars: BellaClaw's bar is frosted glass, its list pill and the composer float.
+    // The conversation scrolls under the bars: BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill and the composer float.
     val hazeState = rememberHazeState()
     // The message the Done research pill was tapped to show, until the list scrolled to it.
     var jumpTo by remember { mutableStateOf<String?>(null) }
@@ -68,7 +69,19 @@ fun ChatScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            if (isBellaClaw) {
+            val botIcon = state.botIcon
+            if (botIcon != null) {
+                Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
+                    BotTopBar(
+                        name = state.title.orEmpty(),
+                        icon = botIcon,
+                        position = state.botPosition,
+                        isStreamOpen = state.isStreamOpen,
+                        onOpenMenu = onOpenMenu,
+                        onOpenSettings = onOpenBotSettings,
+                    )
+                }
+            } else if (isBellaClaw) {
                 Column {
                     Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
                         BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
@@ -98,10 +111,10 @@ fun ChatScreen(
                 draft = state.draft,
                 commands = state.commands,
                 mentions = state.mentions,
-                placeholder = if (isBellaClaw) {
-                    stringResource(R.string.composer_hint_bellaclaw)
-                } else {
-                    stringResource(R.string.composer_hint_chat)
+                placeholder = when (state.kind) {
+                    ChatKind.BELLACLAW -> stringResource(R.string.composer_hint_bellaclaw)
+                    ChatKind.BOT -> stringResource(R.string.composer_hint_bot, state.title.orEmpty())
+                    ChatKind.PLAIN -> stringResource(R.string.composer_hint_chat)
                 },
                 attachmentUri = state.attachmentUri,
                 attachmentRefusal = state.attachmentRefusal,
@@ -173,6 +186,7 @@ private fun BellaClawChatPreview() {
                 ),
             ),
             onOpenMenu = {},
+            onOpenBotSettings = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},
@@ -215,6 +229,7 @@ private fun PlainChatPreview() {
                 isReadyToSend = true,
             ),
             onOpenMenu = {},
+            onOpenBotSettings = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},

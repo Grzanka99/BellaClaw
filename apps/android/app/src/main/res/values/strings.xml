@@ -21,6 +21,8 @@
 
     <string name="composer_hint_bellaclaw">Message BellaClaw</string>
     <string name="composer_hint_chat">Ask anything</string>
+    <string name="composer_hint_bot">Message %1$s</string>
+    <string name="action_bot_settings">Bot settings</string>
     <string name="attached_image">Attached image</string>
     <string name="error_image_too_large">Images can be up to 5 MB.</string>
     <string name="error_image_type">Only JPEG, PNG, WebP and GIF images can be sent.</string>
@@ -219,6 +221,15 @@
     <string name="list_delete">Delete</string>
     <string name="list_delete_title">Delete “%1$s”?</string>
     <string name="list_delete_text">The list and its items are deleted for good, for Bella too.</string>
+    <string name="action_create">Create</string>
+    <string name="label_name">Name</string>
+    <string name="label_icon">Icon</string>
+    <string name="bot_instructions_label">System instruction</string>
+    <string name="bot_instructions_placeholder">What it does, e.g. “Plan my workouts and track my runs.”</string>
+    <string name="bot_description_label">Description</string>
+    <string name="bot_description_help">One line the other assistants see about this bot</string>
+    <string name="bot_delete">Delete bot</string>
+    <string name="bot_delete_text">Its chat and history are deleted for good. Its reminders keep running and arrive in BellaClaw\'s chat.</string>
     <string name="list_finished_title">%1$s · %2$d/%2$d</string>
     <string name="list_finished_text">Finished %1$s</string>
 </resources>

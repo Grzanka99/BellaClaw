@@ -21,6 +21,8 @@
 
     <string name="composer_hint_bellaclaw">Napisz do BellaClaw</string>
     <string name="composer_hint_chat">Zapytaj o cokolwiek</string>
+    <string name="composer_hint_bot">Napisz do %1$s</string>
+    <string name="action_bot_settings">Ustawienia bota</string>
     <string name="attached_image">Dołączony obraz</string>
     <string name="error_image_too_large">Obraz może mieć najwyżej 5 MB.</string>
     <string name="error_image_type">Można wysyłać tylko obrazy JPEG, PNG, WebP i GIF.</string>
@@ -229,6 +231,15 @@
     <string name="list_delete">Usuń</string>
     <string name="list_delete_title">Usunąć „%1$s”?</string>
     <string name="list_delete_text">Lista i jej pozycje zostaną usunięte na zawsze, także dla Belli.</string>
+    <string name="action_create">Utwórz</string>
+    <string name="label_name">Nazwa</string>
+    <string name="label_icon">Ikona</string>
+    <string name="bot_instructions_label">Instrukcja systemowa</string>
+    <string name="bot_instructions_placeholder">Co robi, np. „Planuj moje treningi i śledź biegi.”</string>
+    <string name="bot_description_label">Opis</string>
+    <string name="bot_description_help">Jedna linijka, którą widzą o tym bocie inni asystenci</string>
+    <string name="bot_delete">Usuń bota</string>
+    <string name="bot_delete_text">Jego czat i historia zostaną usunięte na zawsze. Przypomnienia działają dalej i trafiają do czatu BellaClaw.</string>
     <string name="list_finished_title">%1$s · %2$d/%2$d</string>
     <string name="list_finished_text">Ukończono o %1$s</string>
 </resources>

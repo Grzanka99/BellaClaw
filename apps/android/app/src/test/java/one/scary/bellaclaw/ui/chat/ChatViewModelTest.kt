@@ -27,6 +27,7 @@ import one.scary.bellaclaw.data.modelAnswer
 import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatKind
 import one.scary.bellaclaw.model.CommandRow
 import one.scary.bellaclaw.model.CommandState
@@ -402,10 +403,14 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a bot's chat shows under its name and its sends name no model`() = runTest {
-        gateway.addBot("agent:ada:cook", "Cook", createdAt = 1)
+    fun `a bot's chat shows under its name and icon and its sends name no model`() = runTest {
+        gateway.addBot("agent:ada:promo", "Promotion detector", createdAt = 1, icon = "sell")
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 2)
         val viewModel = viewModel("agent:ada:cook", repository())
-        viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
+        val state = viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
+        assertEquals(ChatKind.BOT, state.kind)
+        assertEquals(BotIcon.BAKERY_DINING, state.botIcon)
+        assertEquals(1, state.botPosition)
 
         viewModel.onDraftChange("Soup tonight?")
         viewModel.send()

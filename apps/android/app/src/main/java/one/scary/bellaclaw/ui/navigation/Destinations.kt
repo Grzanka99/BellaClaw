@@ -12,6 +12,10 @@ data class ChatDestination(val chatId: String)
 @Serializable
 data class ListsDestination(val listId: String)
 
+/** A bot's settings, of the bot [chatId]; with none, the New bot screen. */
+@Serializable
+data class BotSettingsDestination(val chatId: String? = null)
+
 @Serializable
 data object SettingsDestination
 

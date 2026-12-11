@@ -108,17 +108,17 @@ class ChatViewModel(
         // One subscription: each opens the chat and reads its history.
         val messages = chatRepository.messages(id).shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
         combine(
-            chatRepository.chat(id),
+            combine(chatRepository.chat(id), chatRepository.bots, ::Pair),
             messages,
             turns(id, messages),
             chatRepository.isStreamOpen,
             chatRepository.canSend(id),
-        ) { chat, messages, turns, streamOpen, isReadyToSend ->
+        ) { (chat, bots), messages, turns, streamOpen, isReadyToSend ->
             val (kind, title) = when (chat) {
                 null -> return@combine ChatUiState(isMissing = true)
                 is BellaClawChat -> ChatKind.BELLACLAW to null
                 is PlainChat -> ChatKind.PLAIN to chat.title
-                is Bot -> ChatKind.PLAIN to chat.name
+                is Bot -> ChatKind.BOT to chat.name
             }
             // A new chat was created: the screen follows it to its id.
             if (chat.id != id) {
@@ -135,6 +135,8 @@ class ChatViewModel(
             ChatUiState(
                 kind = kind,
                 title = title,
+                botIcon = if (chat is Bot) chat.icon else null,
+                botPosition = bots.indexOfFirst { it.id == chat.id }.coerceAtLeast(0),
                 rows = live + rows,
                 isStreamOpen = streamOpen,
                 isReadyToSend = isReadyToSend,
@@ -205,7 +207,7 @@ class ChatViewModel(
             lists = lists.orEmpty(),
             research = pill,
             isResearchOpen = pill != null && pill.runId == local.openResearch,
-            commands = if (chat.kind == ChatKind.BELLACLAW) commands else emptyList(),
+            commands = if (chat.kind == ChatKind.PLAIN) emptyList() else commands,
             mentions = if (chat.kind == ChatKind.BELLACLAW) mentions else emptyList(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChatUiState())

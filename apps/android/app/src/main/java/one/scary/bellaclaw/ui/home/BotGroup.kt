@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.ui.components.BotAvatar
+import one.scary.bellaclaw.ui.components.botColors
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
 
@@ -94,12 +95,6 @@ fun BotGroup(
         y = (56f * shrink - 80f * shrink * shrink).dp,
         scale = 1f - 0.6f * shrink,
     )
-    // The bots cycle tertiary, secondary, primary by creation order; BellaClaw stays primary.
-    val avatarColors = listOf(
-        colors.tertiary to colors.onTertiary,
-        colors.secondary to colors.onSecondary,
-        colors.primary to colors.onPrimary,
-    )
     Box(modifier = modifier.fillMaxWidth()) {
         Liquid(shrink = shrink, drop = drop, cardColor = lastColor, modifier = Modifier.matchParentSize())
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
@@ -117,7 +112,7 @@ fun BotGroup(
                 onClick = { onOpenChat(state.bellaClaw.id) },
             )
             state.bots.forEachIndexed { index, bot ->
-                val (avatarColor, avatarContentColor) = avatarColors[index % avatarColors.size]
+                val (avatarColor, avatarContentColor) = botColors(index)
                 BotCard(
                     name = bot.name,
                     icon = bot.icon.imageVector,

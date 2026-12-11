@@ -14,6 +14,7 @@ fun isNewChatId(chatId: String): Boolean = chatId.startsWith(NEW_CHAT_PREFIX)
 enum class ChatKind {
     BELLACLAW,
     PLAIN,
+    BOT,
 }
 
 /** Icon of a plain chat. The UI maps each value to a Material icon. */
