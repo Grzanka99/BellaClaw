@@ -3,7 +3,7 @@ import { EAuthor, ESendState, type TCommandRun } from "../model/Message";
 import {
   chatIdOf,
   conversationOf,
-  hasResearch,
+  isAssistantChat,
   type TChatState,
   toRun,
   withEntry,
@@ -128,7 +128,7 @@ export class ChatStream {
       const current = this.#state.value;
 
       for (const conversation of current.conversations) {
-        if (hasResearch(current, conversation.conversationKey)) {
+        if (isAssistantChat(current, conversation.conversationKey)) {
           this.#onResearchChanged(conversation.conversationKey);
         }
       }
@@ -137,7 +137,7 @@ export class ChatStream {
     } else if (type === "lists") {
       this.#onListsChanged();
     } else if (type === "research") {
-      if (key !== undefined && hasResearch(this.#state.value, key)) {
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
         this.#onResearchChanged(key);
       }
     } else if (type === "contacts") {
@@ -145,7 +145,7 @@ export class ChatStream {
     } else if (type === "changed") {
       void this.#sync.refreshList();
 
-      if (key !== undefined && hasResearch(this.#state.value, key)) {
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
         this.#onResearchChatChanged(key);
       }
     } else if (type === "typing" && key !== undefined) {

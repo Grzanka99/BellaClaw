@@ -141,7 +141,7 @@ class ChatRepository(
 
     /** The keys of the chats with research, BellaClaw's and each bot's, as the list names them. */
     val researchKeys: Flow<Set<String>> = state.map { current ->
-        current.conversations.map { it.conversationKey }.filterTo(HashSet(), current::hasResearch)
+        current.conversations.map { it.conversationKey }.filterTo(HashSet(), current::isAssistantChat)
     }.distinctUntilChanged()
 
     /** The conversation key of [chatId], once the list names it. */

@@ -98,17 +98,17 @@ internal class ChatStream(
                 scope.launch { sync.refreshMentions() }
                 onListsChanged()
                 val current = state.value
-                current.conversations.map { it.conversationKey }.filter(current::hasResearch).forEach(onResearchChanged)
+                current.conversations.map { it.conversationKey }.filter(current::isAssistantChat).forEach(onResearchChanged)
             }
             "ping" -> scope.launch { ack() }
             "lists" -> onListsChanged()
-            "research" -> if (key != null && state.value.hasResearch(key)) {
+            "research" -> if (key != null && state.value.isAssistantChat(key)) {
                 onResearchChanged(key)
             }
             "contacts" -> scope.launch { sync.refreshMentions() }
             "changed" -> {
                 scope.launch { sync.refreshList() }
-                if (key != null && state.value.hasResearch(key)) {
+                if (key != null && state.value.isAssistantChat(key)) {
                     onResearchChatChanged(key)
                 }
             }

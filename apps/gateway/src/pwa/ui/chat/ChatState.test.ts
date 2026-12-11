@@ -983,6 +983,24 @@ describe("ChatViewModelTest", () => {
     expect(chat.uiState.value.rows.filter((row) => row.kind === "item").length).toBe(0);
   });
 
+  test("a pending command in a bot's chat is a command card", async () => {
+    const { chats, database, owner, accountId, screen } = await signedIn();
+    const key = `agent:${accountId}:cook`;
+    await database.createAgent(key, owner, "Cook");
+    await chats.refreshList();
+    const chat = screen(key);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!update");
+    chat.send();
+
+    const sending = await until(chat.uiState, (ui) => cards(ui).length > 0);
+    expect(messages(sending)).toEqual([]);
+    const pending = cards(sending)[0];
+    expect(pending?.kind === "command" && pending.header).toBe("!update");
+    expect(pending?.kind === "command" && pending.state).toBe(ECommandState.Running);
+  });
+
   test("a command send that starts a model turn becomes a bubble once history has it", async () => {
     const { bella, addRow, changed, sent, screen } = await signedIn();
     const chat = screen(BELLACLAW_CHAT_ID);

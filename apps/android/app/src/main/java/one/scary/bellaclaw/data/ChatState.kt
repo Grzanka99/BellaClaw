@@ -70,8 +70,8 @@ internal data class ChatState(
     /** The listed conversation [key], or null while the list has none. */
     fun conversation(key: String): ConversationBody? = conversations.firstOrNull { it.conversationKey == key }
 
-    /** Whether the listed conversation [key] is BellaClaw's or a bot's: the chats with research. */
-    fun hasResearch(key: String): Boolean = conversation(key)?.kind.let { it == BELLA || it == AGENT }
+    /** Whether the listed conversation [key] is BellaClaw's or a bot's: the chats with research and commands. */
+    fun isAssistantChat(key: String): Boolean = conversation(key)?.kind.let { it == BELLA || it == AGENT }
 
     fun withoutConversation(key: String) = copy(
         conversations = conversations.filter { it.conversationKey != key },
@@ -84,8 +84,8 @@ internal data class ChatState(
 
     /**
      * History, replies and accepted sends by time, then the sends the server has not accepted. A reply to a
-     * command stands in for the run's stored reply row, which holds only its outcome. In BellaClaw's chat a
-     * send of a catalog command is a pending run of it.
+     * command stands in for the run's stored reply row, which holds only its outcome. In BellaClaw's chat and a
+     * bot's a send of a catalog command is a pending run of it.
      */
     fun messagesOf(chatId: String): List<Message> {
         val key = keyOf(chatId) ?: return emptyList()
@@ -95,7 +95,7 @@ internal data class ChatState(
             val runId = row.command?.runId
             row.author == Author.USER || runId == null || runId !in repliedRuns
         }
-        val catalog = if (chatId == BELLACLAW_CHAT_ID) commands else emptyList()
+        val catalog = if (isAssistantChat(key)) commands else emptyList()
         val (accepted, sending) = pending[key].orEmpty().map { it.toMessage(chatId, catalog) }.partition { it.sendState == SendState.STORED }
         val stored = rows + chatReplies + accepted
         return stored.sortedBy { it.sentAt } + sending

@@ -505,6 +505,22 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a pending command in a bot's chat is a command card`() = runTest {
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 1)
+        val viewModel = viewModel("agent:ada:cook", repository())
+        viewModel.uiState.first { it.isReadyToSend && it.commands.isNotEmpty() }
+
+        viewModel.onDraftChange("!update")
+        viewModel.send()
+
+        val sending = viewModel.uiState.first { it.cards().isNotEmpty() }
+        assertTrue(sending.messages().isEmpty())
+        val pending = sending.cards().single()
+        assertEquals("!update", pending.header)
+        assertEquals(CommandState.RUNNING, pending.state)
+    }
+
+    @Test
     fun `a command send that starts a model turn becomes a bubble once history has it`() = runTest {
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend && it.commands.isNotEmpty() }

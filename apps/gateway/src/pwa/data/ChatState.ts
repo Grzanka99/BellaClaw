@@ -89,8 +89,8 @@ export function conversationOf(state: TChatState, key: string): TOption<TConvers
   return state.conversations.find((conversation) => conversation.conversationKey === key);
 }
 
-// whether the listed conversation key is BellaClaw's or a bot's: the chats with research
-export function hasResearch(state: TChatState, key: string): boolean {
+// whether the listed conversation key is BellaClaw's or a bot's: the chats with research and commands
+export function isAssistantChat(state: TChatState, key: string): boolean {
   const kind = conversationOf(state, key)?.kind;
 
   return kind === BELLA || kind === AGENT;
@@ -171,7 +171,7 @@ export function withoutConversation(state: TChatState, key: string): TChatState 
 
 // History, replies and accepted sends by time, then the sends the server has not accepted. A reply
 // to a command stands in for the run's stored reply row, which holds only its outcome. In
-// BellaClaw's chat a send of a catalog command is a pending run of it
+// BellaClaw's chat and a bot's a send of a catalog command is a pending run of it
 export function messagesOf(state: TChatState, chatId: string): TMessage[] {
   const key = keyOf(state, chatId);
 
@@ -199,7 +199,7 @@ export function messagesOf(state: TChatState, chatId: string): TMessage[] {
 
   let catalog: TCommandEntry[] = [];
 
-  if (chatId === BELLACLAW_CHAT_ID) {
+  if (isAssistantChat(state, key)) {
     catalog = state.commands;
   }
 

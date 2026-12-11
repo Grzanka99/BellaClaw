@@ -21,8 +21,8 @@ import {
   chatIdOf,
   conversationOf,
   emptyChatState,
-  hasResearch,
   iconOf,
+  isAssistantChat,
   keyOf,
   messagesOf,
   PLAIN,
@@ -266,7 +266,7 @@ export class ChatRepository {
       const keys = new Set<string>();
 
       for (const conversation of current.conversations) {
-        if (hasResearch(current, conversation.conversationKey)) {
+        if (isAssistantChat(current, conversation.conversationKey)) {
           keys.add(conversation.conversationKey);
         }
       }
