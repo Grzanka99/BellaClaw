@@ -1,7 +1,12 @@
 package one.scary.bellaclaw.ui.chat
 
+import androidx.compose.animation.core.EaseIn
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Scaffold
@@ -11,11 +16,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.blur.materials.HazeMaterials
 import dev.chrisbanes.haze.hazeSource
@@ -31,6 +41,9 @@ import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import java.time.Instant
 import java.time.ZoneId
+
+/** BellaClaw's bar's glass fades out over 32 dp past its edge. */
+private val BAR_TAIL = 32.dp
 
 @Composable
 fun ChatScreen(
@@ -70,7 +83,28 @@ fun ChatScreen(
         topBar = {
             if (isBellaClaw) {
                 Column {
-                    Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
+                    // The bar's frosted glass runs on BAR_TAIL past its edge and eases out there, blur and tint together,
+                    // so the bar has no edge. The tail takes no room: the conversation's top inset stays the bar's.
+                    var barHeight by remember { mutableIntStateOf(0) }
+                    val tailPx = with(LocalDensity.current) { BAR_TAIL.toPx() }
+                    Box(modifier = Modifier.onSizeChanged { barHeight = it.height }) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .layout { measurable, constraints ->
+                                    val height = constraints.maxHeight + BAR_TAIL.roundToPx()
+                                    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+                                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
+                                }
+                                .hazeBlur(
+                                    HazeInput.Sources(hazeState),
+                                    HazeMaterials.thin().then {
+                                        progressive(
+                                            HazeProgressive.verticalGradient(EaseOut, barHeight.toFloat(), 1f, barHeight + tailPx, 0f),
+                                        )
+                                    },
+                                ),
+                        )
                         BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
                     }
                     ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
@@ -118,19 +152,37 @@ fun ChatScreen(
             )
         },
     ) { padding ->
-        MessageList(
-            rows = state.rows,
-            onRetry = onRetry,
-            onToggleCard = onToggleCard,
-            onLoadOlder = onLoadOlder,
-            imageLoader = imageLoader,
-            onOpenImage = onOpenImage,
-            mentions = state.mentions,
-            jumpTo = jumpTo,
-            onJumped = { jumpTo = null },
-            modifier = Modifier.hazeSource(hazeState),
-            insets = padding,
-        )
+        Box(modifier = Modifier.fillMaxSize()) {
+            MessageList(
+                rows = state.rows,
+                onRetry = onRetry,
+                onToggleCard = onToggleCard,
+                onLoadOlder = onLoadOlder,
+                imageLoader = imageLoader,
+                onOpenImage = onOpenImage,
+                mentions = state.mentions,
+                jumpTo = jumpTo,
+                onJumped = { jumpTo = null },
+                modifier = Modifier.hazeSource(hazeState),
+                insets = padding,
+            )
+            // From the composer's top down to the screen's edge the conversation eases into the bar's frosted glass,
+            // blur and tint together; above the composer it stays sharp.
+            val fadeHeight = padding.calculateBottomPadding()
+            val fadePx = with(LocalDensity.current) { fadeHeight.toPx() }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(fadeHeight)
+                    .hazeBlur(
+                        HazeInput.Sources(hazeState),
+                        HazeMaterials.thin().then {
+                            progressive(HazeProgressive.verticalGradient(EaseIn, 0f, 0f, fadePx, 1f))
+                        },
+                    ),
+            )
+        }
     }
     state.picker?.let { picker ->
         ModelPickerSheet(state = picker, events = pickerEvents)
