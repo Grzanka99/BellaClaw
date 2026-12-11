@@ -1,9 +1,13 @@
-import type { TOption } from "@bellaclaw/shared";
+import "../../ZodConfig";
+import { z } from "zod";
 
-const DISMISSED_RESEARCH_KEY = "dismissedResearch";
+const DISMISSED_RESEARCH_RUNS_KEY = "dismissedResearchRuns";
 
-// What the web app keeps of the Android app's ChatStore: the id of the research run whose Done pill
-// was dismissed last, in localStorage. Nothing else of the research or the chats.
+const SDismissedResearchRuns = z.record(z.string(), z.string());
+
+// What the web app keeps of the Android app's ChatStore: per conversation key, the id of the
+// research run whose Done pill was dismissed last, in localStorage. Nothing else of the research or
+// the chats.
 export class ChatStore {
   readonly #storage: Storage;
 
@@ -11,11 +15,21 @@ export class ChatStore {
     this.#storage = storage;
   }
 
-  get dismissedResearch(): TOption<string> {
-    return this.#storage.getItem(DISMISSED_RESEARCH_KEY) ?? undefined;
+  get dismissedResearchRuns(): ReadonlyMap<string, string> {
+    const runs = SDismissedResearchRuns.safeParse(
+      JSON.parse(this.#storage.getItem(DISMISSED_RESEARCH_RUNS_KEY) ?? "{}"),
+    );
+
+    if (!runs.success) {
+      return new Map();
+    }
+
+    return new Map(Object.entries(runs.data));
   }
 
-  dismissResearch(runId: string) {
-    this.#storage.setItem(DISMISSED_RESEARCH_KEY, runId);
+  // hides the Done pill of the research run runId in the chat conversationKey
+  dismissResearch(conversationKey: string, runId: string) {
+    const runs = new Map(this.dismissedResearchRuns).set(conversationKey, runId);
+    this.#storage.setItem(DISMISSED_RESEARCH_RUNS_KEY, JSON.stringify(Object.fromEntries(runs)));
   }
 }

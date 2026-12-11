@@ -1516,13 +1516,13 @@ describe("ChatListsTest", () => {
 });
 
 describe("ChatResearchTest", () => {
-  // a research run id of ada's Bella conversation about EU AI Act fines, as the assistant stores
-  // it; startedAt and endedAt: epoch ms
+  // a research run id about EU AI Act fines of ada's conversation key, her Bella conversation by
+  // default, as the assistant stores it; startedAt and endedAt: epoch ms
   async function writeRun(
     chat: Awaited<ReturnType<typeof signedIn>>,
     id: string,
     state: EResearchState,
-    times: { startedAt?: number; endedAt?: number } = {},
+    times: { startedAt?: number; endedAt?: number; key?: string } = {},
   ) {
     let endedAt: TOption<Date>;
 
@@ -1535,7 +1535,7 @@ describe("ChatResearchTest", () => {
       .values({
         id,
         ownerKey: chat.owner,
-        conversationKey: chat.bella,
+        conversationKey: times.key ?? chat.bella,
         topic: "EU AI Act fines",
         task: "Find the fines issued so far.",
         state,
@@ -1613,6 +1613,92 @@ describe("ChatResearchTest", () => {
 
     expect(plain.uiState.value.kind).toBe("plain");
     expect(plain.uiState.value.research).toBeUndefined();
+  });
+
+  // ada's bot Cook, listed
+  async function cook(chat: Awaited<ReturnType<typeof signedIn>>) {
+    const key = `agent:${chat.accountId}:cook`;
+    await chat.database.createAgent(key, chat.owner, "Cook");
+    await chat.chats.refreshList();
+
+    return key;
+  }
+
+  test("a bot's chat shows its own run and BellaClaw's chat not", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "b1", EResearchState.Running, { key });
+    const bella = chat.screen(BELLACLAW_CHAT_ID);
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research?.runId === "b1");
+
+    await writeRun(chat, "b2", EResearchState.Running, { startedAt: 2_000, key });
+    chat.push({ type: "research", conversationKey: key });
+
+    await until(bot.uiState, (ui) => ui.research?.runId === "b2");
+    expect(bella.uiState.value.research).toBeUndefined();
+  });
+
+  test("the cancel in a bot's chat stops its run", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    const cancelPath = `/api/conversations/${key}/research/cancel`;
+    await writeRun(chat, "b1", EResearchState.Running, { key });
+    chat.pwa.gateway.assistant.researching.set(key, "b1");
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research !== undefined);
+
+    bot.cancelResearch();
+
+    const pill = (
+      await until(
+        bot.uiState,
+        (ui) => ui.research?.kind === "running" && ui.research.phase.kind === "stopping",
+      )
+    ).research;
+    expect(pill?.runId).toBe("b1");
+    await waitUntil(() => chat.pwa.requests.some((request) => request.path === cancelPath));
+  });
+
+  test("the answer posted in a bot's chat is read on its change", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "b1", EResearchState.Completed, { endedAt: 61_000, key });
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research?.kind === "done");
+
+    const answer = await chat.addRow(key, "assistant", "The fines so far");
+    await chat.database.db
+      .update(memoriesTable)
+      .set({ researchRunId: "b1" })
+      .where(eq(memoriesTable.id, answer));
+    await chat.changed(false, key);
+
+    const done = (
+      await until(
+        bot.uiState,
+        (ui) => ui.research?.kind === "done" && ui.research.answerMessageId !== undefined,
+      )
+    ).research;
+    expect(done?.kind === "done" && done.answerMessageId).toBe(String(answer));
+  });
+
+  test("a Done dismissed in a bot's chat stays dismissed when BellaClaw's is dismissed", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "r1", EResearchState.Completed, { endedAt: 61_000 });
+    await writeRun(chat, "b1", EResearchState.Completed, { endedAt: 61_000, key });
+    const bella = chat.screen(BELLACLAW_CHAT_ID);
+    const bot = chat.screen(key);
+    await until(bella.uiState, (ui) => ui.research !== undefined);
+    await until(bot.uiState, (ui) => ui.research !== undefined);
+
+    bot.dismissResearch("b1");
+    await until(bot.uiState, (ui) => ui.research === undefined);
+    bella.dismissResearch("r1");
+    await until(bella.uiState, (ui) => ui.research === undefined);
+
+    expect(chat.research.research(chat.chats.conversationKey(key)).value.isDismissed).toBe(true);
   });
 
   test("the card opens for its run only", async () => {

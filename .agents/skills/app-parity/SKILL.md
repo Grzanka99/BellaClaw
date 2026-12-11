@@ -43,7 +43,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Server address field on sign-in; a login code names its server | None; a code naming another server is refused | The server is the page's origin |
 | Bearer token in `SessionStore`, no idle expiry | HttpOnly cookie, ends 90 days after the last request | Script never holds the session |
 | On disk: drafts, image cache, model per chat, last model, last seen row, swiped finished lists, personality draft | Memory only; gone on reload. Nothing is unread right after a load; swiped lists come back | Nothing about chats is stored in the browser |
-| Theme and the research run whose Done pill was dismissed kept across sign-out | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id); sign-out or a session the server ends clears it, theme back to System | Sign-out clears site data |
+| Theme and the research runs whose Done pills were dismissed kept across sign-out; a deleted conversation's run dropped | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id, per chat); sign-out or a session the server ends clears it, theme back to System; a deleted conversation's run stays until then | Sign-out clears site data |
 | A session that ends shows sign-in | The page reloads, unless a login link waits: then it stays on the link's signed-out step | Leaves nothing of the session in memory |
 | Session read from disk at start | The network error as a snackbar while the server is unreachable and the session unknown | Only the server knows the session |
 | Dictation, mic button | None | The browser's speech API sends audio to Google or Apple |
@@ -59,7 +59,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |
 | Drops the push for the chat on screen | Shows every push; the page closes its open chat's notifications | A browser may revoke a subscription whose push shows nothing |
-| Plain chat's notification has the chat's title and fetches the full text | Titled "Chats", the payload's text | The worker shows from the payload alone |
+| Plain chat's notification has the chat's title and fetches the full text; a bot's has its name from the list, else the push's | Plain chat's titled "Chats", a bot's with the push's title; the payload's text | The worker shows from the payload alone |
 | Asks the notification permission once, at start; Settings row opens Android's notification settings | Ask card under a chat's bar after a reply arrived; Settings row turns notifications on and off; on iPhone outside the Home Screen both open the Add to Home Screen steps | The browser prompts only on a tap |
 | None | Install card, Add to Home Screen sheet, new-version snackbar | Browser-only needs |
 | Version and update row in Settings | None | The browser loads the new version itself |

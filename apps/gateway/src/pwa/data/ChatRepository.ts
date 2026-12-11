@@ -21,6 +21,7 @@ import {
   chatIdOf,
   conversationOf,
   emptyChatState,
+  hasResearch,
   iconOf,
   keyOf,
   messagesOf,
@@ -69,10 +70,11 @@ export type TChatRepositoryOptions = {
   foreground: TState<boolean>;
   // the stream's check and lists events: the lists are read again
   onListsChanged: () => void;
-  // the stream's check and research events: the research run is read again
-  onResearchChanged: () => void;
-  // a change of BellaClaw's conversation
-  onBellaChanged: () => void;
+  // the stream's check and the research events of BellaClaw's and the bots' chats: that chat's
+  // research run is read again
+  onResearchChanged: (conversationKey: string) => void;
+  // a change of BellaClaw's or a bot's conversation
+  onResearchChatChanged: (conversationKey: string) => void;
   // a dropped stream and a failed read are tried again after it, doubling to 30 s
   retryMs?: number;
 };
@@ -125,8 +127,8 @@ export class ChatRepository {
   // whether a chat's newest row turned into a reply after the first list this page read
   readonly hasNewReply: TState<boolean>;
 
-  // the Bella conversation's key, once the list names it
-  readonly bellaKey: TState<TOption<string>>;
+  // the keys of the chats with research, BellaClaw's and each bot's, as the list names them
+  readonly researchKeys: TState<ReadonlySet<string>>;
 
   constructor(options: TChatRepositoryOptions) {
     const retryMs = options.retryMs ?? FIRST_RETRY_MS;
@@ -144,7 +146,7 @@ export class ChatRepository {
       maxRetryMs: MAX_RETRY_MS,
       onListsChanged: options.onListsChanged,
       onResearchChanged: options.onResearchChanged,
-      onBellaChanged: options.onBellaChanged,
+      onResearchChatChanged: options.onResearchChatChanged,
     });
     this.#images = new ChatImages(options.api, options.sessionStore);
     this.#sends = new ChatSends({
@@ -259,7 +261,23 @@ export class ChatRepository {
     this.isStreamOpen = derived([this.#state], () => this.#state.value.isStreamOpen);
     this.commands = derived([this.#state], () => this.#state.value.commands);
     this.mentions = derived([this.#state], () => this.#state.value.mentions);
-    this.bellaKey = derived([this.#state], () => keyOf(this.#state.value, BELLACLAW_CHAT_ID));
+    this.researchKeys = derived([conversations], () => {
+      const current = this.#state.value;
+      const keys = new Set<string>();
+
+      for (const conversation of current.conversations) {
+        if (hasResearch(current, conversation.conversationKey)) {
+          keys.add(conversation.conversationKey);
+        }
+      }
+
+      return keys;
+    });
+  }
+
+  // the conversation key of chatId, once the list names it
+  conversationKey(chatId: string): TState<TOption<string>> {
+    return derived([this.#state], () => keyOf(this.#state.value, chatId));
   }
 
   // reads the list again; a failure keeps the one held and tries again while the stream runs

@@ -89,6 +89,13 @@ export function conversationOf(state: TChatState, key: string): TOption<TConvers
   return state.conversations.find((conversation) => conversation.conversationKey === key);
 }
 
+// whether the listed conversation key is BellaClaw's or a bot's: the chats with research
+export function hasResearch(state: TChatState, key: string): boolean {
+  const kind = conversationOf(state, key)?.kind;
+
+  return kind === BELLA || kind === AGENT;
+}
+
 // The conversation key of the app's chatId, or undefined while the list has none. A new chat's
 // sends are held under its own id until it is created
 export function keyOf(state: TChatState, chatId: string): TOption<string> {

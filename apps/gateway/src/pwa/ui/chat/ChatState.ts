@@ -31,9 +31,9 @@ const SETTLE_MS = 10_000;
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
-// account's lists for BellaClaw's pill, the one it shows first. research: BellaClaw's research
-// pill, under the lists' one; undefined when there is none to show. isResearchOpen: whether it is
-// unwrapped into its card. attachment: the picked image;
+// account's lists for BellaClaw's pill, the one it shows first. research: the research pill of
+// BellaClaw's or a bot's chat, under BellaClaw's lists pill; undefined when there is none to show.
+// isResearchOpen: whether it is unwrapped into its card. attachment: the picked image;
 // attachmentRefusal: why the last picked image was not attached, until another is picked, it is
 // removed or a send goes. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
@@ -192,6 +192,8 @@ export class ChatState {
   readonly #chats: ChatRepository;
   readonly #lists: ListsRepository;
   readonly #research: ResearchRepository;
+  // the conversation key of the chat on screen, once the list names it
+  readonly #conversationKey: TState<TOption<string>>;
   readonly #settings: SettingsRepository;
   readonly #chatId: string;
   readonly #lookup: ReturnType<ChatRepository["chat"]>;
@@ -244,6 +246,8 @@ export class ChatState {
       return chatId;
     });
     const canSend = chats.canSend(chatId);
+    this.#conversationKey = chats.conversationKey(chatId);
+    const chatResearch = research.research(this.#conversationKey);
 
     if (chatId !== BELLACLAW_CHAT_ID) {
       settings.reloadChatModels(false);
@@ -275,7 +279,7 @@ export class ChatState {
         chatRowsState,
         chats.isStreamOpen,
         lists.lists,
-        research.research,
+        chatResearch,
         this.#local,
         canSend,
         settings.settings,
@@ -343,11 +347,11 @@ export class ChatState {
 
         if (kind !== "plain") {
           commands = chats.commands.value;
+          pill = researchPill(chatResearch.value);
         }
 
         if (kind === "bellaclaw") {
           mentions = chats.mentions.value;
-          pill = researchPill(research.research.value);
         }
 
         return {
@@ -551,12 +555,20 @@ export class ChatState {
 
   // asks the server to stop the running research
   cancelResearch() {
-    this.#research.cancel();
+    const key = this.#conversationKey.value;
+
+    if (key !== undefined) {
+      this.#research.cancel(key);
+    }
   }
 
   // hides the research run runId's Done pill on this page
   dismissResearch(runId: string) {
-    this.#research.dismiss(runId);
+    const key = this.#conversationKey.value;
+
+    if (key !== undefined) {
+      this.#research.dismiss(key, runId);
+    }
   }
 
   // folds or unfolds the command card key, for as long as this screen lives
