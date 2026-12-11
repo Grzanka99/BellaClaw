@@ -32,7 +32,23 @@ enum class ChatIcon {
     CALCULATE,
 }
 
-/** A conversation: the one BellaClaw chat, or a plain chat. */
+/** A bot's icon, one of twelve; the server stores each by its name in lower case. */
+enum class BotIcon {
+    BAKERY_DINING,
+    SELL,
+    FITNESS_CENTER,
+    SAVINGS,
+    SCHOOL,
+    PETS,
+    MUSIC_NOTE,
+    LIGHTBULB,
+    CODE,
+    FLIGHT,
+    SCIENCE,
+    LOCAL_FLORIST,
+}
+
+/** A conversation: the one BellaClaw chat, a plain chat or a bot's chat. */
 sealed interface Chat {
     val id: String
 }
@@ -52,3 +68,23 @@ data class PlainChat(
     val icon: ChatIcon,
     val model: ModelChoice?,
 ) : Chat
+
+/**
+ * A bot: a chat of its own with its [name], [icon], one-line [description], [instructions] and [model].
+ * Its id is its conversation key.
+ */
+data class Bot(
+    override val id: String,
+    val name: String,
+    val icon: BotIcon,
+    val description: String,
+    val instructions: String,
+    val model: ModelChoice,
+) : Chat
+
+/** The outcome of creating a bot: its chat's id, or why the server refused it. */
+sealed interface CreateBotResult {
+    data class Created(val chatId: String) : CreateBotResult
+
+    data class Failed(val error: AccountError) : CreateBotResult
+}

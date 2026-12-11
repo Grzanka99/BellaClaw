@@ -13,7 +13,6 @@ import one.scary.bellaclaw.data.local.ChatStore
 import one.scary.bellaclaw.data.remote.ApiClient
 import one.scary.bellaclaw.data.remote.ApiResult
 import one.scary.bellaclaw.data.remote.EmptyBody
-import one.scary.bellaclaw.data.remote.ModelBody
 import one.scary.bellaclaw.data.remote.SendBody
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
 import one.scary.bellaclaw.model.ModelChoice
@@ -41,14 +40,14 @@ internal class ChatSends(
 
     /**
      * Shows [text] and [image] at once as pending and sends them with a fresh client message id, the image
-     * uploaded first; a plain chat's send
+     * uploaded first; a plain chat's send, unlike BellaClaw's or a bot's,
      * names its model, which stays the chat's pick and becomes the model used last. Accepted, it shows as sent until history's row with that id replaces it. False,
      * and nothing sent, while the chat's conversation is not known, or a plain chat has no model.
      */
     fun send(chatId: String, text: String, image: PickedImage?): Boolean {
         val generation = state.value.generation
         val key = state.value.keyOf(chatId) ?: return false
-        val model = if (chatId == BELLACLAW_CHAT_ID) {
+        val model = if (chatId == BELLACLAW_CHAT_ID || state.value.conversation(key)?.kind == ChatState.AGENT) {
             null
         } else {
             modelOf(key) ?: return false
@@ -107,7 +106,7 @@ internal class ChatSends(
         if (state.value.generation != generation) {
             return@withLock
         }
-        val model = message.model?.let { ModelBody(it.providerId, it.model, it.effort.wireName()) }
+        val model = message.model?.toBody()
         val body = SendBody(message.clientMessageId, message.text, model, uploaded?.let { listOf(it) })
         when (val result = api.postSignedIn<SendBody, EmptyBody>(messagesPath(key), body)) {
             is ApiResult.Success -> changePending(key, message.clientMessageId) { it.copy(state = SendState.STORED) }

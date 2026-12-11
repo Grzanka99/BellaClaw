@@ -32,6 +32,7 @@ import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
 import one.scary.bellaclaw.model.BellaClawChat
+import one.scary.bellaclaw.model.Bot
 import one.scary.bellaclaw.model.ChatKind
 import one.scary.bellaclaw.model.ChatProvider
 import one.scary.bellaclaw.model.Effort
@@ -117,6 +118,7 @@ class ChatViewModel(
                 null -> return@combine ChatUiState(isMissing = true)
                 is BellaClawChat -> ChatKind.BELLACLAW to null
                 is PlainChat -> ChatKind.PLAIN to chat.title
+                is Bot -> ChatKind.PLAIN to chat.name
             }
             // A new chat was created: the screen follows it to its id.
             if (chat.id != id) {

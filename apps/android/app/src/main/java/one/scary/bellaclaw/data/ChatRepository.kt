@@ -20,11 +20,19 @@ import one.scary.bellaclaw.data.local.ImageCache
 import one.scary.bellaclaw.data.local.PickedImages
 import one.scary.bellaclaw.data.local.LocalChats
 import one.scary.bellaclaw.data.remote.ApiClient
+import one.scary.bellaclaw.data.remote.AgentSettingsBody
+import one.scary.bellaclaw.data.remote.ApiResult
 import one.scary.bellaclaw.data.remote.ConversationBody
+import one.scary.bellaclaw.data.remote.ConversationCreatedBody
+import one.scary.bellaclaw.data.remote.ConversationKeyBody
+import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.AppPush
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
 import one.scary.bellaclaw.model.BellaClawChat
+import one.scary.bellaclaw.model.Bot
+import one.scary.bellaclaw.model.BotIcon
+import one.scary.bellaclaw.model.CreateBotResult
 import one.scary.bellaclaw.model.Chat
 import one.scary.bellaclaw.model.ChatNotification
 import one.scary.bellaclaw.model.CommandEntry
@@ -96,6 +104,9 @@ class ChatRepository(
             listOf(BellaClawChat) + plainChats(list, local, settings)
         }
 
+    /** The bots, oldest first. */
+    val bots: Flow<List<Bot>> = state.map { bots(it.conversations) }.distinctUntilChanged()
+
     /**
      * The newest row of each chat that has one, by chat id: the list's, else the newest this phone holds
      * (a send in progress), so a chat whose first message is on its way already has one.
@@ -150,14 +161,16 @@ class ChatRepository(
         // The list and whether it loaded come from one snapshot, so a loaded list never shows without its chats.
         val list = state.map { it.conversations to it.isListLoaded }.distinctUntilChanged()
         return combine(list, chatStore.chats, settings) { (conversations, loaded), local, settings ->
-            plainChats(conversations, local, settings).firstOrNull { it.id == chatId } to loaded
+            val chat = plainChats(conversations, local, settings).firstOrNull { it.id == chatId }
+                ?: bots(conversations).firstOrNull { it.id == chatId }
+            chat to loaded
         }.filter { (chat, loaded) -> chat != null || loaded }.map { it.first }.distinctUntilChanged()
     }
 
     /** Whether [chatId]'s conversation is known and, for a plain chat, its model, so a message can be sent to it. */
     fun canSend(chatId: String): Flow<Boolean> = combine(state, chatStore.chats, settings) { current, local, settings ->
         val key = current.keyOf(chatId) ?: return@combine false
-        chatId == BELLACLAW_CHAT_ID || modelOf(key, local, settings) != null
+        chatId == BELLACLAW_CHAT_ID || current.conversation(key)?.kind == ChatState.AGENT || modelOf(key, local, settings) != null
     }.distinctUntilChanged()
 
     /**
@@ -248,9 +261,48 @@ class ChatRepository(
         scope.launch { chatStore.forget(newChatId) }
     }
 
+    /** Creates a bot and reads the list, so its chat is known once this answers. */
+    suspend fun createBot(name: String, icon: BotIcon, description: String, instructions: String, model: ModelChoice): CreateBotResult {
+        val body = AgentSettingsBody(name, icon.wireName(), instructions, description, model.toBody())
+        return when (val result = api.postSignedIn<AgentSettingsBody, ConversationCreatedBody>("/api/agents", body)) {
+            is ApiResult.Success -> {
+                sync.refreshList()
+                CreateBotResult.Created(result.value.conversationKey)
+            }
+            else -> CreateBotResult.Failed(result.error())
+        }
+    }
+
+    /** Stores every setting of [bot] and reads the list; null once done, else why not. */
+    suspend fun changeBot(bot: Bot): AccountError? {
+        val body = AgentSettingsBody(bot.name, bot.icon.wireName(), bot.instructions, bot.description, bot.model.toBody())
+        return api.putSignedIn<AgentSettingsBody, ConversationKeyBody>("/api/agents/${bot.id}", body).afterChange()
+    }
+
+    /** Deletes the bot [chatId] with its history and reads the list; null once done, else why not. */
+    suspend fun deleteBot(chatId: String): AccountError? =
+        api.deleteSignedIn<ConversationKeyBody>("/api/conversations/$chatId").afterChange()
+
+    private suspend fun ApiResult<*>.afterChange(): AccountError? {
+        if (this !is ApiResult.Success) {
+            return error()
+        }
+        sync.refreshList()
+        return null
+    }
+
+    private fun ApiResult<*>.error(): AccountError = when (this) {
+        is ApiResult.ApiError -> AccountError.Server(status, message)
+        else -> AccountError.Network
+    }
+
+    /** The bots of [list], oldest first. */
+    private fun bots(list: List<ConversationBody>): List<Bot> =
+        list.filter { it.kind == ChatState.AGENT }.sortedBy { it.createdAt }.map { it.toBot() }
+
     /** The plain chats of [list], in its order. */
     private fun plainChats(list: List<ConversationBody>, local: LocalChats, settings: SettingsSnapshot): List<PlainChat> =
-        list.filter { it.kind != ChatState.BELLA }.map { conversation ->
+        list.filter { it.kind == ChatState.PLAIN }.map { conversation ->
             val key = conversation.conversationKey
             PlainChat(key, conversation.title, iconOf(key), modelOf(key, local, settings))
         }

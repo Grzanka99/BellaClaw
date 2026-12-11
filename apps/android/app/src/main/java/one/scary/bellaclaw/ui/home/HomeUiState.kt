@@ -1,6 +1,7 @@
 package one.scary.bellaclaw.ui.home
 
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
 
 /** One row of the chat list. A plain chat with no messages is not listed. */
@@ -18,6 +19,15 @@ data class BellaClawSummary(
     val lastMessage: String? = null,
 ) : ChatSummary
 
+/** A bot's card: [lastMessage] as on BellaClaw's. */
+data class BotSummary(
+    override val id: String,
+    val name: String,
+    val icon: BotIcon,
+    override val isUnread: Boolean = false,
+    val lastMessage: String? = null,
+) : ChatSummary
+
 /** [title] is null for a new chat. */
 data class PlainChatSummary(
     override val id: String,
@@ -28,6 +38,8 @@ data class PlainChatSummary(
 
 data class HomeUiState(
     val bellaClaw: BellaClawSummary = BellaClawSummary(BELLACLAW_CHAT_ID),
+    /** Oldest first. */
+    val bots: List<BotSummary> = emptyList(),
     val chats: List<PlainChatSummary> = emptyList(),
 )
 

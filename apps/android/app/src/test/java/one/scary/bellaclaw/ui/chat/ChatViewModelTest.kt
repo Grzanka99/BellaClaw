@@ -402,6 +402,20 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a bot's chat shows under its name and its sends name no model`() = runTest {
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 1)
+        val viewModel = viewModel("agent:ada:cook", repository())
+        viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
+
+        viewModel.onDraftChange("Soup tonight?")
+        viewModel.send()
+
+        val body = takeSend()
+        assertEquals("Soup tonight?", body.getValue("text").jsonPrimitive.content)
+        assertFalse("model" in body)
+    }
+
+    @Test
     fun `a refused send shows the server's text and a retry sends it again with the same id`() = runTest {
         gateway.sendFailures.put(400 to errorAnswer("The provider has no API key"))
         val viewModel = kotlinChat(repository())

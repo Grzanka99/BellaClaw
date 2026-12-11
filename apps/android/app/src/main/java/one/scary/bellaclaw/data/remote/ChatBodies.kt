@@ -10,7 +10,10 @@ import one.scary.bellaclaw.model.CommandTone
 @Serializable
 data class ConversationsBody(val conversations: List<ConversationBody>)
 
-/** [kind] is `bella` or `plain`; [title] stays null until the server writes one; [lastMessage] is the newest row. */
+/**
+ * [kind] is `bella`, `plain` or `agent`; [title] stays null until the server writes one, an agent's is its name;
+ * [lastMessage] is the newest row. A plain chat and an agent have [createdAt] (epoch ms); an agent has [agent].
+ */
 @Serializable
 data class ConversationBody(
     val conversationKey: String,
@@ -19,6 +22,8 @@ data class ConversationBody(
     val rewriteRevision: Long,
     val title: String? = null,
     val lastMessage: HistoryRowBody? = null,
+    val createdAt: Long? = null,
+    val agent: AgentBody? = null,
 )
 
 /**
@@ -112,7 +117,7 @@ data class MediaBody(val id: String, val mimeType: String)
 @Serializable
 data class ModelBody(val provider: String, val model: String, val effort: String)
 
-/** POST /api/conversations: the new plain chat. */
+/** POST /api/conversations: the new plain chat; POST /api/agents: the new agent's chat. */
 @Serializable
 data class ConversationCreatedBody(val conversationKey: String)
 

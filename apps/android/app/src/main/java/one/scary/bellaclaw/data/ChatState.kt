@@ -8,12 +8,15 @@ import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.FinishedList
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.Bot
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
 import one.scary.bellaclaw.model.CommandEntry
 import one.scary.bellaclaw.model.CommandRow
 import one.scary.bellaclaw.model.CommandRun
 import one.scary.bellaclaw.model.CommandState
 import one.scary.bellaclaw.model.CommandStatus
+import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
@@ -98,6 +101,7 @@ internal data class ChatState(
     companion object {
         const val BELLA = "bella"
         const val PLAIN = "plain"
+        const val AGENT = "agent"
     }
 }
 
@@ -153,6 +157,17 @@ internal data class PendingSend(
 
 /** The app's chat id of a conversation: the Bella conversation is always [BELLACLAW_CHAT_ID]. */
 internal fun ConversationBody.chatId(): String = if (kind == ChatState.BELLA) BELLACLAW_CHAT_ID else conversationKey
+
+/** The bot of an agent's conversation. */
+internal fun ConversationBody.toBot(): Bot {
+    val settings = checkNotNull(agent)
+    val icon = BotIcon.valueOf(settings.icon.uppercase())
+    val effort = Effort.valueOf(settings.model.effort.uppercase())
+    val model = ModelChoice(settings.model.provider, settings.model.model, effort)
+    return Bot(conversationKey, checkNotNull(title), icon, settings.description, settings.instructions, model)
+}
+
+internal fun BotIcon.wireName(): String = name.lowercase()
 
 internal fun HistoryRowBody.toMessage(chatId: String) = Message(
     id = id.toString(),

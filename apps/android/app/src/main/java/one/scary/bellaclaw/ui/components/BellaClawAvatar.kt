@@ -11,20 +11,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 
 @Composable
 fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier) {
+    BotAvatar(Icons.Filled.SmartToy, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, size, modifier)
+}
+
+/** A bot's round avatar: its [icon] at half the [size] on [color]. */
+@Composable
+fun BotAvatar(icon: ImageVector, color: Color, contentColor: Color, size: Dp, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(size)
-            .background(MaterialTheme.colorScheme.primary, CircleShape),
+            .background(color, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Filled.SmartToy,
+            imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimary,
+            tint = contentColor,
             modifier = Modifier.size(size * 0.5f),
         )
     }

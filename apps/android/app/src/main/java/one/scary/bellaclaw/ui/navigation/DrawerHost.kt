@@ -142,6 +142,7 @@ internal fun DrawerHost(
                 frontChatId = frontChatId,
                 onOpenChat = openChat,
                 onNewChat = { openChat(newChatId()) },
+                onNewBot = {},
                 onOpenSettings = onOpenSettings,
                 onClose = { settle(false, 0f) },
                 modifier = Modifier

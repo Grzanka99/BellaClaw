@@ -6,6 +6,7 @@
     <string name="action_open_menu">Open menu</string>
     <string name="action_close_menu">Close menu</string>
     <string name="action_new_chat">New chat</string>
+    <string name="action_new_bot">New bot</string>
     <string name="action_send">Send</string>
     <string name="action_attach_image">Attach image</string>
     <string name="action_remove_image">Remove image</string>
