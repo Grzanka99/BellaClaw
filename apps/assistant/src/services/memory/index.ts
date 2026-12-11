@@ -236,7 +236,7 @@ export class Memory {
     });
   }
 
-  // oldest first, so a new fact changes only the end of the list
+  // oldest first, so a new fact lands at the end of the list
   public async listLiveFacts(chatId: string): Promise<Pick<TFact, "text" | "createdAt">[]> {
     return this.database.run((db) =>
       db
