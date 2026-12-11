@@ -99,6 +99,7 @@ async function createAgent(ownerKey: string) {
       name: "Kuk",
       icon: EAgentIcon.BakeryDining,
       instructions: "No gluten.",
+      description: "Cooking without gluten.",
       model: GPT,
     },
     {

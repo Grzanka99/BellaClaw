@@ -102,7 +102,8 @@ export const memoriesTable = sqliteTable(
 // moved in by a merge); kind: an account's Bella conversation or an unlinked chat (bella), or a
 // plain chat or an agent's chat, listed from its creation; title: a plain chat's title, none until
 // one is written, or an agent's name; createdAt: when a plain chat or an agent was created, none
-// for the others; instructions, icon, provider, model, effort: an agent's, set for an agent only
+// for the others; instructions, icon, provider, model, effort, description: an agent's, set for an
+// agent only; description: one line of what the agent is for
 export const conversationsTable = sqliteTable("conversations", {
   conversationKey: text("conversationKey").primaryKey(),
   ownerKey: text("ownerKey").notNull(),
@@ -116,6 +117,7 @@ export const conversationsTable = sqliteTable("conversations", {
   provider: text("provider"),
   model: text("model"),
   effort: text("effort"),
+  description: text("description"),
 });
 
 // the images the app uploaded, whose bytes the App channel keeps on its data volume under the id;

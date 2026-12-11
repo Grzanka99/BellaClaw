@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "73305d9a-318c-4d97-a00a-c3e11129c49b",
-  "prevId": "05f46c0e-c9b6-4a2e-a514-6f5639d3a979",
+  "id": "8c6578ab-8a9e-4aa9-8312-27b6a7a10d11",
+  "prevId": "73305d9a-318c-4d97-a00a-c3e11129c49b",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -718,6 +718,13 @@
         },
         "effort": {
           "name": "effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

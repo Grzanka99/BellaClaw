@@ -1,0 +1,26 @@
+<instructions>
+
+  <purpose>
+    Create a new assistant for the user: its own chat in the app, its own instructions, the user's Main model.
+  </purpose>
+
+  <tool>
+    <name>create-assistant</name>
+    <description>
+      Takes name, icon, description (one line of what it is for) and instructions. Returns its name and that it has its own chat in the app.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Call it when the user asks for a new assistant</rule>
+    <rule>Write the instructions in the second person, from what the user said the assistant is for, and only that</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>User says: "make me a gluten-free cooking assistant called Kuk"</context>
+      <toolCall>{ "name": "Kuk", "icon": "bakery_dining", "description": "Gluten-free cooking", "instructions": "You help the user cook gluten-free meals." }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

@@ -244,7 +244,7 @@ export class MessageHandler {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: async (event, ctx) => {
-        const { ownerKey, name, icon, instructions } = event.payload;
+        const { ownerKey, name, icon, instructions, description } = event.payload;
         const conversationKey = IdentityService.instance.agentConversationKey(ownerKey);
         let model: TOption<TModelChoice> = event.payload.model;
 
@@ -268,10 +268,12 @@ export class MessageHandler {
         }
 
         const createdAt = Date.now();
-        const agent = { name, icon, instructions, model };
+        const agent = { name, icon, instructions, description, model };
 
         await ctx.complete(async (tx, emit) => {
           await this.conversations.createAgent(tx, conversationKey, ownerKey, agent, createdAt);
+          // an open app reads the list again
+          await this.changed(tx, emit, conversationKey, ownerKey, false, undefined, undefined);
           emit(
             EEventType.ConversationCreated,
             { conversationKey, ownerKey, kind: EConversationKind.Agent, createdAt },
@@ -287,10 +289,11 @@ export class MessageHandler {
       mode: ESubscriptionMode.Durable,
       backoffMs: [],
       handler: async (event, ctx) => {
-        const { conversationKey, ownerKey, name, icon, instructions, model } = event.payload;
+        const { conversationKey, ownerKey, name, icon, instructions, description, model } =
+          event.payload;
 
         await ctx.complete(async (tx, emit) => {
-          const changes = { name, icon, instructions, model };
+          const changes = { name, icon, instructions, description, model };
 
           if (!(await this.conversations.updateAgent(tx, conversationKey, ownerKey, changes))) {
             emit(

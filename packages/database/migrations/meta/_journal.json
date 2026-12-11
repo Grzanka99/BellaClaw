@@ -267,6 +267,13 @@
       "when": 1796933119315,
       "tag": "0037_agent_conversations",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1796940239160,
+      "tag": "0038_agent_description",
+      "breakpoints": true
     }
   ]
 }
