@@ -9,6 +9,8 @@ import {
   EAgentIcon,
   EConnectorKind,
   EConversationKind,
+  EMBEDDING_DIMENSIONS,
+  factsTable,
   memoriesTable,
 } from "@bellaclaw/database";
 import { logger, type TOption } from "@bellaclaw/shared";
@@ -367,6 +369,63 @@ describe("AgentHarness", () => {
       expect(await prompt(EAgentName.Main, "account:other")).not.toContain("<contacts>");
     } finally {
       await database.delete(contactsTable);
+    }
+  });
+
+  test("Main's prompt holds the owner's live facts, oldest first; specialists get none", async () => {
+    const harness = AgentHarness.instance as unknown as {
+      createSystemPrompt(args: TAgentRunArgs): Promise<string>;
+    };
+    const prompt = (name: EAgentName, ownerKey: string) =>
+      harness.createSystemPrompt({
+        name,
+        prompt: "Can I have a satay sauce with dinner?",
+        conversationKey: "bella:acct",
+        ownerKey,
+        settings: DefaultConfigRecord,
+        currentTimeContext: undefined,
+        platform: undefined,
+        trace: TEST_TRACE,
+        events: testEventRequester,
+        parentToolCallId: undefined,
+        signal: undefined,
+      });
+    const fact = (chatId: string, text: string, createdAt: string) => ({
+      chatId,
+      text,
+      embedding: new Array(EMBEDDING_DIMENSIONS).fill(0),
+      createdAt: new Date(createdAt),
+      sourceMessageId: 1,
+    });
+    const database = DatabaseConnector.instance.database;
+    await database.delete(factsTable);
+    await database.insert(factsTable).values([
+      fact("account:acct", "The user lives in Gdansk.", "2026-11-02T10:00:00Z"),
+      fact("account:acct", "The user is allergic to peanuts.", "2026-03-01T10:00:00Z"),
+      {
+        ...fact("account:acct", "The user lives in Krakow.", "2026-01-01T10:00:00Z"),
+        supersededBy: 1,
+      },
+      {
+        ...fact("account:acct", "The user owns a cat.", "2026-02-01T10:00:00Z"),
+        forgottenAt: new Date(),
+      },
+      fact("account:other", "The user is vegan.", "2026-01-01T10:00:00Z"),
+    ]);
+
+    try {
+      expect(await prompt(EAgentName.Main, "account:acct")).toContain(
+        `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(
+          [
+            { fact: "The user is allergic to peanuts.", recorded: "2026-03-01" },
+            { fact: "The user lives in Gdansk.", recorded: "2026-11-02" },
+          ],
+        )}\n</user_facts>`,
+      );
+      expect(await prompt(EAgentName.Memory, "account:acct")).not.toContain("<user_facts>");
+      expect(await prompt(EAgentName.Main, "account:none")).not.toContain("<user_facts>");
+    } finally {
+      await database.delete(factsTable);
     }
   });
 

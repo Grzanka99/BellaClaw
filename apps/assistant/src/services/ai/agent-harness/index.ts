@@ -47,6 +47,7 @@ import {
   type TConversation,
 } from "../../conversation/types";
 import { IdentityService } from "../../identity";
+import { Memory } from "../../memory";
 import type { TAttachmentRef } from "../../messaging/types";
 import { ResearchService } from "../../research";
 import { SettingsService } from "../../settings";
@@ -907,6 +908,18 @@ export class AgentHarness {
           ).length,
         };
         parts.push(`<running_research>\n${JSON.stringify(status)}\n</running_research>`);
+      }
+    }
+
+    if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
+      const facts = (await Memory.instance.listLiveFacts(args.ownerKey)).map(
+        ({ text, createdAt }) => ({ fact: text, recorded: createdAt.toISOString().slice(0, 10) }),
+      );
+
+      if (facts.length > 0) {
+        parts.push(
+          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts)}\n</user_facts>`,
+        );
       }
     }
 
