@@ -363,6 +363,7 @@ export function DrawerHost({
           frontChatId={frontChatId}
           onOpenChat={openChat}
           onNewChat={() => openChat(newChatId())}
+          onNewBot={() => {}}
           onOpenSettings={onOpenSettings}
           onClose={closeDrawer}
         />

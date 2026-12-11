@@ -4,7 +4,7 @@ import type { ListsRepository } from "../../data/ListsRepository";
 import type { ResearchRepository } from "../../data/ResearchRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, isNewChatId } from "../../model/Chat";
 import type { TCommandEntry } from "../../model/Commands";
 import type { TMention } from "../../model/Mentions";
 import {
@@ -38,7 +38,7 @@ const SETTLE_MS = 10_000;
 // nothing can be sent. commands and mentions: the command catalog and the contacts to mention, in
 // BellaClaw's chat only, empty until read
 export type TChatUiState = {
-  kind: TChat["kind"];
+  kind: "bellaclaw" | "plain";
   title: TOption<string>;
   rows: TChatRow[];
   isStreamOpen: boolean;
@@ -280,14 +280,16 @@ export class ChatState {
       () => {
         const chat = lookup.value;
         const local = this.#local.value;
-        let kind: TChat["kind"] = "plain";
+        let kind: TChatUiState["kind"] = "plain";
         let title: TOption<string>;
 
         if (chat.kind === "found") {
-          kind = chat.chat.kind;
-
-          if (chat.chat.kind === "plain") {
+          if (chat.chat.kind === "bellaclaw") {
+            kind = "bellaclaw";
+          } else if (chat.chat.kind === "plain") {
             title = chat.chat.title;
+          } else {
+            title = chat.chat.name;
           }
         }
 

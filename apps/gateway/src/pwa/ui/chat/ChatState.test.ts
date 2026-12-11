@@ -871,6 +871,22 @@ describe("ChatViewModelTest", () => {
     );
   });
 
+  test("a bot's chat shows under its name and its sends name no model", async () => {
+    const { chats, database, owner, accountId, sent, screen } = await signedIn();
+    const key = `agent:${accountId}:cook`;
+    await database.createAgent(key, owner, "Cook");
+    await chats.refreshList();
+    const chat = screen(key);
+    await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
+
+    chat.onDraftChange("Soup tonight?");
+    chat.send();
+
+    const body = await sent(1);
+    expect(body.text).toBe("Soup tonight?");
+    expect("model" in body).toBe(false);
+  });
+
   test("a refused send shows the server's text and a retry sends it again with the same id", async () => {
     const { pwa, sent, plainChat, screen } = await signedIn();
     const assistant = pwa.gateway.assistant;

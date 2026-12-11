@@ -3,11 +3,20 @@ import { BELLACLAW_CHAT_ID, isNewChatId } from "../model/Chat";
 import { ESendState, type TPickedImage } from "../model/Message";
 import type { TModelChoice } from "../model/Models";
 import type { ChatImages } from "./ChatImages";
-import { keyOf, type TChatState, type TPendingSend, withEntry, withoutEntry } from "./ChatState";
+import {
+  AGENT,
+  conversationOf,
+  keyOf,
+  type TChatState,
+  type TPendingSend,
+  withEntry,
+  withoutEntry,
+} from "./ChatState";
 import { type ChatSync, Lock, messagesPath } from "./ChatSync";
 import type { ApiClient } from "./remote/ApiClient";
 import type { TApiResult } from "./remote/ApiResult";
 import { SSentBody, type TSendBody } from "./remote/ChatBodies";
+import { toModelBody } from "./SettingsMapping";
 import type { MutableState } from "./State";
 
 // the refusals whose text a failed send shows: 400, and an upload's 413 or 415
@@ -51,10 +60,10 @@ export class ChatSends {
   }
 
   // Shows text and image at once as pending and sends them with a fresh client message id, the
-  // image uploaded first; a plain chat's send names its model, which stays the chat's pick and
-  // becomes the model used last. Accepted, it shows as sent until history's row with that id
-  // replaces it. False, and nothing sent, while the chat's conversation is not known, or a plain
-  // chat has no model
+  // image uploaded first; a plain chat's send, unlike BellaClaw's or a bot's, names its model, which
+  // stays the chat's pick and becomes the model used last. Accepted, it shows as sent until
+  // history's row with that id replaces it. False, and nothing sent, while the chat's conversation
+  // is not known, or a plain chat has no model
   send(chatId: string, text: string, image: TOption<TPickedImage>): boolean {
     const current = this.#state.value;
     const generation = current.generation;
@@ -66,7 +75,7 @@ export class ChatSends {
 
     let model: TOption<TModelChoice>;
 
-    if (chatId !== BELLACLAW_CHAT_ID) {
+    if (chatId !== BELLACLAW_CHAT_ID && conversationOf(current, key)?.kind !== AGENT) {
       model = this.#modelOf(key);
 
       if (model === undefined) {
@@ -185,11 +194,7 @@ export class ChatSends {
       const body: TSendBody = { clientMessageId: id, text: message.text };
 
       if (message.model !== undefined) {
-        body.model = {
-          provider: message.model.providerId,
-          model: message.model.model,
-          effort: message.model.effort,
-        };
+        body.model = toModelBody(message.model);
       }
 
       if (uploaded !== undefined) {

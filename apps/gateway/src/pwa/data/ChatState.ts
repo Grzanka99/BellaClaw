@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { BELLACLAW_CHAT_ID, EChatIcon, isNewChatId } from "../model/Chat";
+import { BELLACLAW_CHAT_ID, EChatIcon, isNewChatId, type TBot } from "../model/Chat";
 import type { TCommandEntry } from "../model/Commands";
 import type { TMention } from "../model/Mentions";
 import {
@@ -13,6 +13,7 @@ import {
   type TPickedImage,
 } from "../model/Message";
 import type { TModelChoice } from "../model/Models";
+import type { TAgentBody } from "./remote/AgentBodies";
 import type {
   TCommandBody,
   TCommandToneBody,
@@ -23,6 +24,7 @@ import type {
 
 export const BELLA = "bella";
 export const PLAIN = "plain";
+export const AGENT = "agent";
 
 // A conversation's loaded rows, oldest first, synced to revision; nextBefore pages older rows
 export type THistory = { rows: THistoryRowBody[]; revision: number; nextBefore: TOption<number> };
@@ -108,6 +110,23 @@ export function chatIdOf(conversation: TConversationBody): string {
   }
 
   return conversation.conversationKey;
+}
+
+// the bot of the agent's conversation key, named name, with its settings
+export function toBot(key: string, name: string, settings: TAgentBody): TBot {
+  return {
+    kind: "bot",
+    id: key,
+    name,
+    icon: settings.icon,
+    description: settings.description,
+    instructions: settings.instructions,
+    model: {
+      providerId: settings.model.provider,
+      model: settings.model.model,
+      effort: settings.model.effort,
+    },
+  };
 }
 
 // map with key set to value

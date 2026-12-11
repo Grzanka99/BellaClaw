@@ -2,12 +2,13 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
-import { BellaClawAvatar, Dot } from "../components/BellaClawAvatar";
+import { Dot } from "../components/BellaClawAvatar";
 import { IconButton } from "../components/Buttons";
 import { CHAT_ICON_SYMBOLS } from "../components/ChatIcons";
 import { Icon } from "../components/Icon";
 import { useStateValue } from "../components/useStateValue";
-import { cardShrink, type HomeState, type TBellaClawSummary } from "./HomeState";
+import { BotGroup, PLUS_GONE } from "./BotGroup";
+import { cardShrink, type HomeState } from "./HomeState";
 import { InstallCard } from "./InstallCard";
 import type { InstallState } from "./InstallState";
 
@@ -21,13 +22,14 @@ type THomeDrawerProps = {
   frontChatId: string;
   onOpenChat: (chatId: string) => void;
   onNewChat: () => void;
+  onNewBot: () => void;
   onOpenSettings: () => void;
   onClose: () => void;
 };
 
-// The full-screen drawer under the chat: BellaClaw's card pinned under the title, the plain chats
+// The full-screen drawer under the chat: the bot group pinned under the title, the plain chats
 // newest first scrolling under it, and Settings and New chat floating over the list's bottom.
-// Scrolling the list shrinks the card through --k. The item of frontChatId is highlighted; the
+// Scrolling the list shrinks the cards through --k. The item of frontChatId is highlighted; the
 // others show a dot while unread. Chrome's install card is the list's first item
 export function HomeDrawer({
   state,
@@ -35,6 +37,7 @@ export function HomeDrawer({
   frontChatId,
   onOpenChat,
   onNewChat,
+  onNewBot,
   onOpenSettings,
   onClose,
 }: THomeDrawerProps) {
@@ -46,8 +49,9 @@ export function HomeDrawer({
   // set straight on the element, as the drawer drag sets its progress: no render per frame
   function updateShrink() {
     const element = list.current;
+    const root = drawer.current;
 
-    if (element === null) {
+    if (element === null || root === null) {
       return;
     }
 
@@ -56,11 +60,17 @@ export function HomeDrawer({
       element.scrollHeight - element.clientHeight,
       SHRINK_RANGE,
     );
-    drawer.current?.style.setProperty("--k", String(k));
+    root.style.setProperty("--k", String(k));
+    root.classList.toggle("plus-gone", k >= PLUS_GONE);
   }
 
-  // the list's length changes what it can scroll
-  useEffect(updateShrink, [ui.chats.length, offer.showCard]);
+  // the list's room for the group
+  useEffect(() => {
+    drawer.current?.style.setProperty("--cards", String(1 + ui.bots.length));
+  }, [ui.bots.length]);
+
+  // the list's length and its room for the group change what it can scroll
+  useEffect(updateShrink, [ui.chats.length, ui.bots.length, offer.showCard]);
 
   return (
     <div ref={drawer} class="home-drawer">
@@ -68,7 +78,7 @@ export function HomeDrawer({
         <h1 class="drawer-title">{strings.bellaclaw_name}</h1>
         <IconButton icon="close" label={strings.action_close_menu} onClick={onClose} />
       </div>
-      {/* the list fills the rest and never moves; the card is drawn over its top */}
+      {/* the list fills the rest and never moves; the cards are drawn over its top */}
       <div class="drawer-body">
         <div ref={list} class="drawer-list" onScroll={updateShrink}>
           {offer.showCard && (
@@ -90,15 +100,12 @@ export function HomeDrawer({
           ))}
         </div>
         <div class="drawer-fade" />
-        <div class="drawer-bots">
-          <BotCard
-            summary={ui.bellaClaw}
-            isSelected={frontChatId === ui.bellaClaw.id}
-            isFirst
-            isLast
-            onClick={() => onOpenChat(ui.bellaClaw.id)}
-          />
-        </div>
+        <BotGroup
+          state={ui}
+          frontChatId={frontChatId}
+          onOpenChat={onOpenChat}
+          onNewBot={onNewBot}
+        />
         <button
           class="drawer-settings"
           type="button"
@@ -113,52 +120,6 @@ export function HomeDrawer({
         </button>
       </div>
     </div>
-  );
-}
-
-type TBotCardProps = {
-  summary: TBellaClawSummary;
-  isSelected: boolean;
-  // its place in the group, which rounds the group's outer corners
-  isFirst: boolean;
-  isLast: boolean;
-  onClick: () => void;
-};
-
-// A bot's card in the group pinned under the title: avatar, name, last message, and a dot while it
-// is unread and not in front. It shrinks with --k
-function BotCard({ summary, isSelected, isFirst, isLast, onClick }: TBotCardProps) {
-  let classes = "bot-card";
-
-  if (isFirst) {
-    classes += " first";
-  }
-
-  if (isLast) {
-    classes += " last";
-  }
-
-  if (isSelected) {
-    classes += " selected";
-  }
-
-  let current: TOption<"page">;
-
-  if (isSelected) {
-    current = "page";
-  }
-
-  return (
-    <button class={classes} type="button" aria-current={current} onClick={onClick}>
-      <BellaClawAvatar />
-      <span class="bot-card-text">
-        <span class="bot-card-name">{strings.bellaclaw_name}</span>
-        {summary.lastMessage !== undefined && (
-          <span class="bot-card-message">{summary.lastMessage}</span>
-        )}
-      </span>
-      {summary.isUnread && !isSelected && <Dot label={strings.unread} />}
-    </button>
   );
 }
 

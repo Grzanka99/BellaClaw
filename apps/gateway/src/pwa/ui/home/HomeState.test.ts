@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { memoriesTable } from "@bellaclaw/database";
+import { conversationsTable, EAgentIcon, memoriesTable } from "@bellaclaw/database";
+import type { TGatewayAgentCreate } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { createAssistantDatabase, registerApp } from "../../../test-utils";
-import { BELLACLAW_CHAT_ID } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, EBotIcon } from "../../model/Chat";
+import { EEffort } from "../../model/Models";
 import { createPwaTest, PASSWORD } from "../../test-utils";
 import { cardShrink, HomeState } from "./HomeState";
 
@@ -54,6 +56,120 @@ describe("HomeViewModelTest", () => {
     expect(state.bellaClaw.id).toBe(BELLACLAW_CHAT_ID);
     expect(state.chats.map((chat) => chat.id)).toEqual([a, b]);
     expect(state.chats.map((chat) => chat.title)).toEqual([undefined, undefined]);
+  });
+
+  // a row added after the first read is unread
+  test("lists the bots apart from the plain chats, oldest first", async () => {
+    const { chats, database, owner, ada, addRow } = await signedIn();
+    const a = `plain:${ada.publicId}:a`;
+    const cook = `agent:${ada.publicId}:cook`;
+    const promo = `agent:${ada.publicId}:promo`;
+    await database.createPlain(a, owner);
+    await addRow(a, "user", "Match a postcode", 2_000);
+    await database.createAgent(promo, owner, "Promotion detector");
+    await database.db
+      .update(conversationsTable)
+      .set({ icon: EAgentIcon.Sell, createdAt: new Date(600) })
+      .where(eq(conversationsTable.conversationKey, promo));
+    await database.createAgent(cook, owner, "Cook");
+    const home = new HomeState(chats);
+    await home.refresh();
+
+    await addRow(promo, "assistant", "Butter −40% until Sunday.", 3_000);
+    await home.refresh();
+    const state = home.uiState.value;
+
+    expect(state.bots.map((bot) => bot.name)).toEqual(["Cook", "Promotion detector"]);
+    expect(state.bots.map((bot) => bot.icon)).toEqual([EBotIcon.BakeryDining, EBotIcon.Sell]);
+    expect(state.bots.map((bot) => bot.lastMessage)).toEqual([
+      undefined,
+      "Butter −40% until Sunday.",
+    ]);
+    expect(state.bots.map((bot) => bot.isUnread)).toEqual([false, true]);
+    expect(state.chats.map((chat) => chat.id)).toEqual([a]);
+  });
+
+  // the assistant's create, change and delete write its database, which the list reads
+  test("a bot created, changed and deleted shows in the group as soon as each answers", async () => {
+    const { pwa, chats, database, owner, ada } = await signedIn();
+    const key = `agent:${ada.publicId}:cook`;
+    const internalApi = pwa.gateway.assistant.internalApi;
+    const creates: TGatewayAgentCreate[] = [];
+    internalApi.createAgent = async (_accountId, agent) => {
+      creates.push(agent);
+      await database.createAgent(key, owner, agent.name);
+      await database.db
+        .update(conversationsTable)
+        .set({
+          instructions: agent.instructions,
+          description: agent.description,
+          provider: agent.model?.provider,
+          model: agent.model?.model,
+          effort: agent.model?.effort,
+        })
+        .where(eq(conversationsTable.conversationKey, key));
+
+      return { data: { conversationKey: key, createdAt: 500 } };
+    };
+    internalApi.updateAgent = async (_accountId, conversationKey, update) => {
+      await database.db
+        .update(conversationsTable)
+        .set({ title: update.name, icon: update.icon as EAgentIcon })
+        .where(eq(conversationsTable.conversationKey, conversationKey));
+
+      return { data: { conversationKey } };
+    };
+    internalApi.deleteConversation = async (_accountId, conversationKey) => {
+      await database.removeConversation(conversationKey);
+
+      return { data: { conversationKey } };
+    };
+    const home = new HomeState(chats);
+    await home.refresh();
+    const model = { providerId: "openai-codex", model: "gpt-5", effort: EEffort.High };
+
+    const created = await chats.createBot(
+      "Cook",
+      EBotIcon.BakeryDining,
+      "Plans meals.",
+      "Cook with what is in the fridge.",
+      model,
+    );
+
+    expect(created).toEqual({ kind: "created", chatId: key });
+    expect(home.uiState.value.bots.map((bot) => bot.id)).toEqual([key]);
+    expect(creates).toEqual([
+      {
+        name: "Cook",
+        icon: "bakery_dining",
+        instructions: "Cook with what is in the fridge.",
+        description: "Plans meals.",
+        model: { provider: "openai-codex", model: "gpt-5", effort: "high" },
+      },
+    ]);
+
+    const [bot] = chats.bots.value;
+    expect(bot).toEqual({
+      kind: "bot",
+      id: key,
+      name: "Cook",
+      icon: EBotIcon.BakeryDining,
+      description: "Plans meals.",
+      instructions: "Cook with what is in the fridge.",
+      model,
+    });
+
+    if (bot === undefined) {
+      throw new Error("no bot");
+    }
+
+    expect(await chats.changeBot({ ...bot, name: "Chef", icon: EBotIcon.School })).toBeUndefined();
+    expect(home.uiState.value.bots.map((it) => [it.name, it.icon])).toEqual([
+      ["Chef", EBotIcon.School],
+    ]);
+
+    expect(await chats.deleteBot(key)).toBeUndefined();
+    expect(home.uiState.value.bots).toEqual([]);
   });
 
   test("BellaClaw's card shows its newest message", async () => {

@@ -351,11 +351,12 @@ svg.icon.small {
   background: var(--primary);
 }
 
-/* ---------- The drawer: BellaClaw's card pinned over the top of a list of 56 px pills, Settings
-   and New chat floating over its bottom. --k runs from 0 (full card) to 1 (one-line card) over the
-   list's first 120 px of scroll ---------- */
+/* ---------- The drawer: the bot group pinned over the top of a list of 56 px pills, Settings
+   and New chat floating over its bottom. --k runs from 0 (full cards) to 1 (one-line cards) over
+   the list's first 120 px of scroll; --cards is the group's number of cards ---------- */
 .home-drawer {
   --k: 0;
+  --cards: 1;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -388,14 +389,15 @@ svg.icon.small {
   min-height: 0;
 }
 
-/* room at the top for the full card and 12 px under it, at the bottom for the floating buttons.
-   Nothing shows above the card's bottom; below it the list fades in over 40 px * --k */
+/* room at the top for the full cards, 2 px apart, and 12 px under them, at the bottom for the
+   floating buttons. Nothing shows above the group's bottom; below it the list fades in over
+   40 px * --k */
 .drawer-list {
-  --visible-top: calc(88px - 28px * var(--k));
+  --visible-top: calc((78px - 28px * var(--k)) * var(--cards) + 10px);
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 88px 0 calc(88px + env(safe-area-inset-bottom));
+  padding: calc(78px * var(--cards) + 10px) 0 calc(88px + env(safe-area-inset-bottom));
   mask-image: linear-gradient(
     to bottom,
     transparent var(--visible-top),
@@ -453,8 +455,15 @@ svg.icon.small {
 }
 
 /* the bot cards: 2 px apart, 4 px inner corners, the group's outer corners 24 px to 18 px; a
-   selected card keeps its place in the group's shape */
+   selected card keeps its place in the group's shape. --last-card is the last card's colour,
+   which the drop takes */
 .drawer-bots {
+  --last-card: var(--surface-container-high);
+  --drop: color-mix(
+    in srgb,
+    var(--secondary-container),
+    var(--last-card) clamp(0%, calc(100% * var(--k) / 0.35), 100%)
+  );
   position: absolute;
   top: 0;
   left: 16px;
@@ -462,9 +471,94 @@ svg.icon.small {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  isolation: isolate;
+}
+
+.drawer-bots.last-selected {
+  --last-card: var(--secondary-container);
+}
+
+.bot-liquid-filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+/* The liquid under the cards: a copy of the last card's bottom 40 px, inset 1 px, which the blur
+   grows back, and the drop, blurred and cut at an alpha of 10/24, so the two merge on a neck with
+   crisp edges. It reaches 24 px past the group's end and 32 px below it, so the drop has room. It
+   appears, over 0.01 of --k, once the plus has lost its ring, which would otherwise draw a hairline
+   over the neck */
+.bot-liquid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: -24px;
+  bottom: -32px;
+  filter: url(#bot-liquid);
+  pointer-events: none;
+  opacity: clamp(0, calc((var(--k) - 4 / 30) * 100), 1);
+}
+
+.bot-liquid-card {
+  position: absolute;
+  left: 1px;
+  right: 25px;
+  bottom: 33px;
+  height: 39px;
+  border-radius: 0 0 calc(23px - 6px * var(--k)) calc(23px - 6px * var(--k));
+  background: var(--last-card);
+}
+
+/* the drop and the plus: out and down, furthest near --k 0.35, then back up into the card */
+.bot-liquid-drop,
+.new-bot {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--drop);
+  transform: translate(
+      calc(28.5px * var(--k) - 42.5px * var(--k) * var(--k)),
+      calc(56px * var(--k) - 80px * var(--k) * var(--k))
+    )
+    scale(calc(1 - 0.6 * var(--k)));
+}
+
+.bot-liquid-drop {
+  right: 16px;
+  bottom: 18px;
+}
+
+/* the New bot plus: centred 10 px in from the group's end and 4 px above its bottom, cut out of
+   the drawer's background by a ring, 4 px thinning by 30 px per unit of --k. It fades out once the
+   liquid holds an identical drop, and takes no tap once gone */
+.new-bot {
+  z-index: 2;
+  right: -8px;
+  bottom: -14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  color: var(--on-secondary-container);
+  box-shadow: 0 0 0 max(0px, calc(4px - 30px * var(--k))) var(--surface-container-low);
+  opacity: clamp(0, calc((0.38 - var(--k)) * 30), 1);
+}
+
+.new-bot .icon {
+  font-size: 20px;
+  opacity: max(0, 1 - 4 * var(--k));
+}
+
+.plus-gone .new-bot {
+  visibility: hidden;
 }
 
 .bot-card {
+  position: relative;
+  z-index: 1;
   --outer: calc(24px - 6px * var(--k));
   display: flex;
   align-items: center;
@@ -502,13 +596,13 @@ svg.icon.small {
   );
 }
 
-.bot-card .bellaclaw-avatar {
+.bot-card .bot-avatar {
   width: calc(40px - 16px * var(--k));
   height: calc(40px - 16px * var(--k));
 }
 
-.bot-card .bellaclaw-avatar .icon {
-  font-size: calc(20px - 6px * var(--k));
+.bot-card .bot-avatar .icon {
+  font-size: calc(20px - 8px * var(--k));
 }
 
 .bot-card-text {
@@ -610,7 +704,7 @@ svg.icon.small {
   );
 }
 
-.bellaclaw-avatar {
+.bot-avatar {
   flex: none;
   display: flex;
   align-items: center;
@@ -618,12 +712,31 @@ svg.icon.small {
   width: 56px;
   height: 56px;
   border-radius: 50%;
+}
+
+.bot-avatar.primary {
   background: var(--primary);
   color: var(--on-primary);
 }
 
-.bellaclaw-avatar .icon {
+.bot-avatar.secondary {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+
+.bot-avatar.tertiary {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
+}
+
+.bot-avatar .icon {
   font-size: 28px;
+}
+
+/* an outline the font lacks follows the font size, as a glyph does */
+.bot-avatar svg.icon {
+  width: 1em;
+  height: 1em;
 }
 
 .dot {
