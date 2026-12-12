@@ -39,7 +39,14 @@ class FakeGateway : Dispatcher() {
         val command: String? = null,
     )
 
-    class Conversation(val key: String, val kind: String, var title: String? = null) {
+    /** An agent's [agent] settings are JSON, as the list has them. */
+    class Conversation(
+        val key: String,
+        val kind: String,
+        var title: String? = null,
+        val createdAt: Long? = null,
+        var agent: JsonObject? = null,
+    ) {
         val rows = mutableListOf<Row>()
         var revision = 0L
         var rewriteRevision = 0L
@@ -50,6 +57,9 @@ class FakeGateway : Dispatcher() {
     /** How many chats `POST /api/conversations` created. */
     var createdChats = 0
         private set
+    /** Bodies of the agent creates that arrived, in order. */
+    val agentBodies = LinkedBlockingQueue<JsonObject>()
+
     /** The events of each open stream, not yet written. */
     private val streams = CopyOnWriteArrayList<LinkedBlockingQueue<String>>()
 
@@ -99,6 +109,9 @@ class FakeGateway : Dispatcher() {
     @Volatile
     var research: String = """{"run":null}"""
 
+    /** `GET /api/conversations/{key}/research` of the other conversations, as JSON; no run where none is set. */
+    val botResearch = ConcurrentHashMap<String, String>()
+
     /** The answer of `GET /api/commands`, as JSON. */
     private val commands = """{"commands":[""" +
         """{"name":"connector","group":"Connectors","description":"Manage connectors","usage":"!connector list | !connector approve|reject CONNECTOR"},""" +
@@ -124,6 +137,22 @@ class FakeGateway : Dispatcher() {
     @Synchronized
     fun addChat(key: String, title: String? = null) {
         conversations.add(1, Conversation(key, "plain", title))
+    }
+
+    /** Adds a bot named [name], created at [createdAt], on GPT-5 at medium effort. */
+    @Synchronized
+    fun addBot(key: String, name: String, createdAt: Long, icon: String = "bakery_dining") {
+        val agent = buildJsonObject {
+            put("icon", icon)
+            put("instructions", "Cook with what is in the fridge.")
+            put("description", "Plans meals.")
+            put("model", buildJsonObject {
+                put("provider", "openai-codex")
+                put("model", "gpt-5")
+                put("effort", "medium")
+            })
+        }
+        conversations.add(1, Conversation(key, "agent", name, createdAt, agent))
     }
 
     /**
@@ -192,6 +221,7 @@ class FakeGateway : Dispatcher() {
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
             request.url.encodedPath == "/api/conversations/$BELLA_KEY/research" -> json(research)
+            segments.size == 4 && segments[1] == "conversations" && segments[3] == "research" -> json(botResearch[segments[2]] ?: """{"run":null}""")
             request.url.encodedPath == "/api/commands" -> json(commands)
             request.url.encodedPath == "/api/mentions" -> json(mentions)
             request.url.encodedPath == "/api/lists/changes" -> {
@@ -201,6 +231,12 @@ class FakeGateway : Dispatcher() {
             segments == listOf("api", "conversations") && request.method == "GET" ->
                 listFailures.poll()?.let { failure(it, errorAnswer("Unavailable")) } ?: json(list())
             segments == listOf("api", "conversations") && request.method == "POST" -> json(create())
+            segments == listOf("api", "agents") && request.method == "POST" -> json(createAgent(request.json()))
+            segments.size == 3 && segments[1] == "agents" && request.method == "PUT" -> json(changeAgent(segments[2], request.json()))
+            segments.size == 3 && segments[1] == "conversations" && request.method == "DELETE" -> {
+                deleteChat(segments[2])
+                json("""{"conversationKey":"${segments[2]}"}""")
+            }
             segments.size == 4 && segments[3] == "messages" && request.method == "GET" ->
                 historyFailures.poll()?.let { failure(it, errorAnswer("Unavailable")) }
                     ?: json(history(segments[2], request.url.queryParameter("before"), request.url.queryParameter("after")))
@@ -246,6 +282,8 @@ class FakeGateway : Dispatcher() {
                         put("revision", conversation.revision)
                         put("rewriteRevision", conversation.rewriteRevision)
                         conversation.title?.let { put("title", it) }
+                        conversation.createdAt?.let { put("createdAt", it) }
+                        conversation.agent?.let { put("agent", it) }
                         conversation.rows.lastOrNull()?.let { put("lastMessage", it.toJson()) }
                     },
                 )
@@ -260,6 +298,26 @@ class FakeGateway : Dispatcher() {
         addChat(key)
         return """{"conversationKey":"$key"}"""
     }
+
+    @Synchronized
+    private fun createAgent(body: JsonObject): String {
+        agentBodies.put(body)
+        createdChats++
+        val key = "agent:ada:new-$createdChats"
+        conversations.add(1, Conversation(key, "agent", body.getValue("name").jsonPrimitive.content, CREATED_AT + createdChats, body.agentSettings()))
+        return """{"conversationKey":"$key","createdAt":${CREATED_AT + createdChats}}"""
+    }
+
+    @Synchronized
+    private fun changeAgent(key: String, body: JsonObject): String {
+        val conversation = conversation(key)
+        conversation.title = body.getValue("name").jsonPrimitive.content
+        conversation.agent = body.agentSettings()
+        conversation.revision++
+        return """{"conversationKey":"$key"}"""
+    }
+
+    private fun JsonObject.agentSettings() = JsonObject(filterKeys { it != "name" })
 
     @Synchronized
     private fun history(key: String, before: String?, after: String?): String {

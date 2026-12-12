@@ -68,10 +68,17 @@ class PushNotificationsTest {
         return chats to push
     }
 
-    /** Delivers a push of [key], of the Bella conversation's kind for [BELLA_KEY] and a plain chat's otherwise. */
-    private suspend fun PushRepository.deliver(key: String, messageId: Long, text: String, truncated: Boolean = false) {
-        val kind = if (key == BELLA_KEY) "bella" else "plain"
-        val json = """{"conversationKey":"$key","kind":"$kind","messageId":$messageId,"revision":1,"text":"$text","truncated":$truncated}"""
+    /** Delivers a push of [key], of kind [kind] and titled [title]. */
+    private suspend fun PushRepository.deliver(
+        key: String,
+        messageId: Long,
+        text: String,
+        truncated: Boolean = false,
+        kind: String = if (key == BELLA_KEY) "bella" else "plain",
+        title: String? = null,
+    ) {
+        val titleField = title?.let { ""","title":"$it"""" }.orEmpty()
+        val json = """{"conversationKey":"$key","kind":"$kind"$titleField,"messageId":$messageId,"revision":1,"text":"$text","truncated":$truncated}"""
         receive(encryptLikeServer(json, keys))
         awaitHandled()
     }
@@ -83,7 +90,7 @@ class PushNotificationsTest {
 
         push.deliver(BELLA_KEY, id, "Reminder: call mum.")
 
-        assertEquals(listOf(ChatNotification(BELLA_KEY, BELLACLAW_CHAT_ID, null, "Reminder: call mum.") to true), notifier.shows)
+        assertEquals(listOf(ChatNotification(BELLA_KEY, BELLACLAW_CHAT_ID, null, "Reminder: call mum.", isAssistant = true) to true), notifier.shows)
         assertEquals(listOf("Reminder: call mum."), chats.messages(BELLACLAW_CHAT_ID).first().map { it.text })
     }
 
@@ -97,9 +104,23 @@ class PushNotificationsTest {
 
         assertEquals(
             listOf(
-                ChatNotification("plain:ada:a", "plain:ada:a", null, "Whole rec") to true,
-                ChatNotification("plain:ada:a", "plain:ada:a", "Recipes", "Whole recipe, every step.") to false,
+                ChatNotification("plain:ada:a", "plain:ada:a", null, "Whole rec", isAssistant = false) to true,
+                ChatNotification("plain:ada:a", "plain:ada:a", "Recipes", "Whole recipe, every step.", isAssistant = false) to false,
             ),
+            notifier.shows,
+        )
+    }
+
+    @Test
+    fun `a push of a bot's chat shows under the bot's name in a fresh process`() = runTest {
+        val (_, push) = app(testServer.signedInStore())
+        gateway.addBot("agent:ada:cook", "Cook", FakeGateway.CREATED_AT)
+        val id = gateway.addRow("agent:ada:cook", "assistant", "Reminder: dinner at six.")
+
+        push.deliver("agent:ada:cook", id, "Reminder: dinner at six.", kind = "agent", title = "Cook")
+
+        assertEquals(
+            listOf(ChatNotification("agent:ada:cook", "agent:ada:cook", "Cook", "Reminder: dinner at six.", isAssistant = true) to true),
             notifier.shows,
         )
     }

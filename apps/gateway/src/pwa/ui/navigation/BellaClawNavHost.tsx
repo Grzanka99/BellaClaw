@@ -2,6 +2,8 @@
 // biome-ignore assist/source/organizeImports: settings/ must be resolved before its subfolders. Bun.build (1.3.14, under bun test) caches a folder without its files when it first resolves a path through it, and then cannot find SettingsScreen
 import { SettingsScreen } from "../settings/SettingsScreen";
 import { SettingsState } from "../settings/SettingsState";
+import { BotSettingsScreen } from "../settings/BotSettingsScreen";
+import { BotSettingsState } from "../settings/BotSettingsState";
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
@@ -28,11 +30,12 @@ type TBellaClawEntry =
   | { id: number; name: "link"; state: LinkState }
   | { id: number; name: "models"; state: ModelsState }
   | { id: number; name: "personality"; state: PersonalityState }
-  | { id: number; name: "lists"; state: ListsState };
+  | { id: number; name: "lists"; state: ListsState }
+  | { id: number; name: "botSettings"; state: BotSettingsState };
 
 // The app's graph while signed in. Its start is the main screen: the chat with the drawer
-// underneath. chatToOpen, from a tapped notification, pops whatever is above the main screen,
-// which puts that chat in front
+// underneath. chatToOpen, from a tapped notification or the app's onOpenChat, pops whatever is
+// above the main screen, which puts that chat in front
 export function BellaClawNavHost({
   container,
   hasPendingLink,
@@ -98,6 +101,20 @@ export function BellaClawNavHost({
                   state: new ListsState({ lists, listId }),
                 })
               }
+              onNewBot={() =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "botSettings",
+                  state: new BotSettingsState({ chats, settings, chatId: undefined }),
+                })
+              }
+              onOpenBotSettings={(chatId) =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "botSettings",
+                  state: new BotSettingsState({ chats, settings, chatId }),
+                })
+              }
             />
           );
         }
@@ -150,6 +167,16 @@ export function BellaClawNavHost({
               state={entry.state}
               onBack={() => navigator.back(entry)}
               onGone={() => navigator.close(entry)}
+            />
+          );
+        }
+
+        if (entry.name === "botSettings") {
+          return (
+            <BotSettingsScreen
+              state={entry.state}
+              onBack={() => navigator.back(entry)}
+              onOpenChat={(chatId) => container.app.onOpenChat(chatId)}
             />
           );
         }

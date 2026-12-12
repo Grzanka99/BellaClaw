@@ -10,12 +10,18 @@ import one.scary.bellaclaw.data.FakeGateway.Companion.BELLA_KEY
 import one.scary.bellaclaw.data.TestServer
 import one.scary.bellaclaw.data.local.SessionStore
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.Bot
+import one.scary.bellaclaw.model.BotIcon
+import one.scary.bellaclaw.model.CreateBotResult
+import one.scary.bellaclaw.model.Effort
+import one.scary.bellaclaw.model.ModelChoice
 import one.scary.bellaclaw.model.Session
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.chat.ChatRow
 import one.scary.bellaclaw.ui.chat.ChatViewModel
 import one.scary.bellaclaw.ui.collectIn
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +59,50 @@ class HomeViewModelTest {
         assertEquals(BELLACLAW_CHAT_ID, state.bellaClaw.id)
         assertEquals(listOf("plain:ada:a", "plain:ada:b"), state.chats.map { it.id })
         assertEquals(listOf("Regex", null), state.chats.map { it.title })
+    }
+
+    @Test
+    fun `lists the bots apart from the plain chats, oldest first`() = runTest {
+        gateway.addChat("plain:ada:a", "Regex")
+        gateway.addRow("plain:ada:a", "user", "Match a postcode")
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 1)
+        gateway.addBot("agent:ada:promo", "Promotion detector", createdAt = 2, icon = "sell")
+        gateway.addRow("agent:ada:promo", "assistant", "Butter −40% until Sunday.")
+        val viewModel = home(repository())
+
+        val state = viewModel.uiState.first { it.bots.size == 2 && it.chats.size == 1 }
+
+        assertEquals(listOf("Cook", "Promotion detector"), state.bots.map { it.name })
+        assertEquals(listOf(BotIcon.BAKERY_DINING, BotIcon.SELL), state.bots.map { it.icon })
+        assertEquals(listOf(null, "Butter −40% until Sunday."), state.bots.map { it.lastMessage })
+        assertEquals(listOf(false, true), state.bots.map { it.isUnread })
+        assertEquals(listOf("plain:ada:a"), state.chats.map { it.id })
+    }
+
+    @Test
+    fun `a bot created, changed and deleted shows in the group as soon as each answers`() = runTest {
+        val repository = repository()
+        val viewModel = home(repository)
+        val model = ModelChoice("openai-codex", "gpt-5", Effort.HIGH)
+
+        val created = repository.createBot("Cook", BotIcon.BAKERY_DINING, "Plans meals.", "Cook with what is in the fridge.", model)
+
+        val key = (created as CreateBotResult.Created).chatId
+        viewModel.uiState.first { state -> state.bots.map { it.id } == listOf(key) }
+        assertEquals(
+            """{"name":"Cook","icon":"bakery_dining","instructions":"Cook with what is in the fridge.","description":"Plans meals.",""" +
+                """"model":{"provider":"openai-codex","model":"gpt-5","effort":"high"}}""",
+            checkNotNull(gateway.agentBodies.poll()).toString(),
+        )
+
+        val bot = repository.bots.first().single()
+        assertEquals(Bot(key, "Cook", BotIcon.BAKERY_DINING, "Plans meals.", "Cook with what is in the fridge.", model), bot)
+        assertNull(repository.changeBot(bot.copy(name = "Chef", icon = BotIcon.SCHOOL)))
+        val changed = viewModel.uiState.first { it.bots.singleOrNull()?.name == "Chef" }
+        assertEquals(BotIcon.SCHOOL, changed.bots.single().icon)
+
+        assertNull(repository.deleteBot(key))
+        viewModel.uiState.first { it.bots.isEmpty() }
     }
 
     @Test

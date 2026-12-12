@@ -1,7 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { ChatRepository } from "../../data/ChatRepository";
 import { derived, type TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, type EChatIcon } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, type EBotIcon, type EChatIcon } from "../../model/Chat";
 
 // One row of the chat list. A plain chat with no messages is not listed. isUnread: the newest row
 // is newer than what was seen with the chat open
@@ -10,10 +10,22 @@ type TChatSummary = { id: string; isUnread: boolean };
 // lastMessage is the text of the chat's newest row, undefined while it has none
 export type TBellaClawSummary = TChatSummary & { lastMessage: TOption<string> };
 
+// a bot's card: lastMessage as on BellaClaw's
+export type TBotSummary = TChatSummary & {
+  name: string;
+  icon: EBotIcon;
+  lastMessage: TOption<string>;
+};
+
 // title is undefined for a new chat
 export type TPlainChatSummary = TChatSummary & { title: TOption<string>; icon: EChatIcon };
 
-export type THomeUiState = { bellaClaw: TBellaClawSummary; chats: TPlainChatSummary[] };
+// bots: oldest first
+export type THomeUiState = {
+  bellaClaw: TBellaClawSummary;
+  bots: TBotSummary[];
+  chats: TPlainChatSummary[];
+};
 
 // The drawer's chat list: read each time the drawer opens, and kept current by the live stream.
 export class HomeState {
@@ -22,7 +34,7 @@ export class HomeState {
 
   constructor(chats: ChatRepository) {
     this.#chats = chats;
-    this.uiState = derived([chats.chats, chats.latestMessages, chats.unread], () => {
+    this.uiState = derived([chats.chats, chats.bots, chats.latestMessages, chats.unread], () => {
       const latest = chats.latestMessages.value;
       const unread = chats.unread.value;
       const plain: TPlainChatSummary[] = [];
@@ -45,6 +57,13 @@ export class HomeState {
           isUnread: unread.has(BELLACLAW_CHAT_ID),
           lastMessage: latest.get(BELLACLAW_CHAT_ID)?.text,
         },
+        bots: chats.bots.value.map((bot) => ({
+          id: bot.id,
+          name: bot.name,
+          icon: bot.icon,
+          isUnread: unread.has(bot.id),
+          lastMessage: latest.get(bot.id)?.text,
+        })),
         chats: plain,
       };
     });

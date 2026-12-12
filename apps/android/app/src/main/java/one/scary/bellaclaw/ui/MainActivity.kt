@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
                         BellaClawNavHost(
                             hasPendingLink = state.hasPendingLink,
                             chatToOpen = state.chatToOpen,
+                            onOpenChat = appViewModel::onOpenChat,
                             onChatOpened = appViewModel::onChatOpened,
                         )
                     } else {

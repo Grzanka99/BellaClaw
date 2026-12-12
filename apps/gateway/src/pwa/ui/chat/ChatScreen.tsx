@@ -8,7 +8,7 @@ import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
 import type { ChatState } from "./ChatState";
-import { BellaClawTopBar, PlainChatTopBar } from "./ChatTopBars";
+import { BellaClawTopBar, BotTopBar, PlainChatTopBar } from "./ChatTopBars";
 import { Composer } from "./Composer";
 import { ListPill } from "./ListPill";
 import { ImageViewer, type TImageLoader } from "./MessageImages";
@@ -28,11 +28,13 @@ type TChatScreenProps = {
   onChatMissing: () => void;
   // opens a list's screen
   onOpenList: (listId: string) => void;
+  // opens the settings of the bot on screen
+  onOpenBotSettings: (chatId: string) => void;
 };
 
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
-// BellaClaw's bar is frosted glass and its list and research pills float; a tap on the Done research
-// pill scrolls to the answer. An image opens full screen, and Back
+// BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill and a research pill float; a
+// tap on the Done research pill scrolls to the answer. An image opens full screen, and Back
 // closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
 // stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
 // notifications on shows under the bar, and on iPhone outside the Home Screen its Turn on opens
@@ -43,6 +45,7 @@ export function ChatScreen({
   onOpenMenu,
   onChatMissing,
   onOpenList,
+  onOpenBotSettings,
 }: TChatScreenProps) {
   const ui = useStateValue(state.uiState);
   const askUi = useStateValue(ask.uiState);
@@ -118,18 +121,40 @@ export function ChatScreen({
 
   let bars: Child;
 
-  if (ui.kind === "bellaclaw") {
-    bars = (
-      <div ref={header} class="chat-header">
-        <div class="chat-header-glass">
-          <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onOpenMenu={onOpenMenu} />
-        </div>
-        {askCard}
+  if (ui.botIcon !== undefined || ui.kind === "bellaclaw") {
+    let bar: Child;
+    let listPill: Child = null;
+
+    if (ui.botIcon !== undefined) {
+      bar = (
+        <BotTopBar
+          name={ui.title ?? ""}
+          icon={ui.botIcon}
+          position={ui.botPosition}
+          isStreamOpen={ui.isStreamOpen}
+          onOpenMenu={onOpenMenu}
+          onOpenSettings={() => onOpenBotSettings(state.chatId.value)}
+        />
+      );
+    } else {
+      bar = <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onOpenMenu={onOpenMenu} />;
+    }
+
+    if (ui.kind === "bellaclaw") {
+      listPill = (
         <ListPill
           lists={ui.lists}
           onOpen={onOpenList}
           onDismiss={(list) => state.dismissList(list)}
         />
+      );
+    }
+
+    bars = (
+      <div ref={header} class="chat-header">
+        <div class="chat-header-glass">{bar}</div>
+        {askCard}
+        {listPill}
         <ResearchPill
           pill={ui.research}
           isOpen={ui.isResearchOpen}
@@ -157,6 +182,8 @@ export function ChatScreen({
 
   if (ui.kind === "bellaclaw") {
     placeholder = strings.composer_hint_bellaclaw;
+  } else if (ui.kind === "bot") {
+    placeholder = strings.composer_hint_bot(ui.title ?? "");
   }
 
   return (

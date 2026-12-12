@@ -7,15 +7,21 @@ import {
   EServiceTier,
   type TAiModel,
   type TChatProvider,
+  type TModelChoice,
   type TModelSettings,
   type TRoleModel,
 } from "../model/Models";
 import type { TPersonality } from "../model/Settings";
+import type { TModelBody } from "./remote/ChatBodies";
 import type { TModelCatalogBody, TModelStateBody, TPersonalityBody } from "./remote/SettingsBodies";
 
 // `default` and anything unknown read as undefined: the model's own default
 function effortOf(name: string): TOption<EEffort> {
   return Object.values(EEffort).find((effort) => effort === name);
+}
+
+export function toModelBody(model: TModelChoice): TModelBody {
+  return { provider: model.providerId, model: model.model, effort: model.effort };
 }
 
 export function toModelSettings(body: TModelStateBody): TModelSettings {

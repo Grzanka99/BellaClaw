@@ -3,6 +3,8 @@ package one.scary.bellaclaw.ui.home
 import android.content.res.Configuration
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.EditNote
@@ -31,11 +31,9 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -43,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -60,7 +57,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
@@ -69,19 +65,17 @@ import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
-import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
-/** The cards shrink over the list's first 120 dp of scroll. */
+/**
+ * The cards shrink over the list's first 120 dp of scroll, or over the 28 dp each card loses when that is more, so the
+ * group never shrinks further than the list has scrolled.
+ */
 private val SHRINK_RANGE = 120.dp
-
-/** A card is 76 dp at the top of the list and 48 dp once shrunk; the group has 12 dp under it. */
-private val CARD_HEIGHT = 76.dp
-private val CARD_SHRINK = 28.dp
-private val GROUP_BOTTOM = 12.dp
 
 /** The list fades in under the cards over up to 40 dp, and out behind the floating buttons over 136 dp. */
 private val TOP_FADE = 40.dp
@@ -91,12 +85,15 @@ private val BOTTOM_FADE = 136.dp
 private val BUTTON_MARGIN = 16.dp
 private val BUTTON_SIZE = 56.dp
 
+/** A chat row's height. */
+private val CHAT_ROW = 56.dp
+
 /** The strongest blur on the list's fading edges. */
 private val EDGE_BLUR = 8.dp
 
 /**
- * The full-screen drawer under the chat: BellaClaw's card pinned under the title, the plain chats newest first
- * scrolling under it, and Settings and New chat floating over the list's bottom. Scrolling the list shrinks the card.
+ * The full-screen drawer under the chat: the bot group pinned under the title, the plain chats newest first
+ * scrolling under it, and Settings and New chat floating over the list's bottom. Scrolling the list shrinks the cards.
  * The item of [frontChatId] is highlighted; the others show a dot while unread.
  */
 @Composable
@@ -105,16 +102,18 @@ fun HomeDrawer(
     frontChatId: String?,
     onOpenChat: (String) -> Unit,
     onNewChat: () -> Unit,
+    onNewBot: () -> Unit,
     onOpenSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val range = with(LocalDensity.current) { SHRINK_RANGE.toPx() }
-    val shrink by remember(listState, range) { derivedStateOf { listState.layoutInfo.cardShrink(range) } }
+    val cards = 1 + state.bots.size
+    val range = with(LocalDensity.current) { maxOf(SHRINK_RANGE, CARD_SHRINK * cards).toPx() }
+    val row = with(LocalDensity.current) { CHAT_ROW.roundToPx().toFloat() }
+    val shrink by remember(listState, range, row) { derivedStateOf { listState.layoutInfo.cardShrink(range, row) } }
     val hazeState = rememberHazeState()
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val groupHeight = CARD_HEIGHT + GROUP_BOTTOM
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -130,7 +129,7 @@ fun HomeDrawer(
                 Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close_menu))
             }
         }
-        // The list fills the rest and never moves; the card is drawn over its top. Runs on under the navigation bar.
+        // The list fills the rest and never moves; the cards are drawn over its top. Runs on under the navigation bar.
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             ChatList(
                 state = state,
@@ -138,10 +137,10 @@ fun HomeDrawer(
                 onOpenChat = onOpenChat,
                 listState = listState,
                 contentPadding = PaddingValues(
-                    top = groupHeight,
+                    top = botGroupHeight(cards, 0f),
                     bottom = navigationBar + BUTTON_MARGIN + BUTTON_SIZE + BUTTON_MARGIN,
                 ),
-                visibleTop = { groupHeight - CARD_SHRINK * shrink },
+                visibleTop = { botGroupHeight(cards, shrink) },
                 fade = { TOP_FADE * shrink },
                 modifier = Modifier.fillMaxSize().hazeSource(hazeState),
             )
@@ -151,7 +150,7 @@ fun HomeDrawer(
                 val fadePx = with(LocalDensity.current) { fade.toPx() }
                 Box(
                     modifier = Modifier
-                        .offset(y = groupHeight - CARD_SHRINK * shrink)
+                        .offset(y = botGroupHeight(cards, shrink))
                         .fillMaxWidth()
                         .height(fade)
                         .hazeBlur(
@@ -165,14 +164,16 @@ fun HomeDrawer(
                 hazeState = hazeState,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
-            BellaClawCard(
-                summary = state.bellaClaw,
-                isSelected = frontChatId == state.bellaClaw.id,
+            BotGroup(
+                state = state,
+                frontChatId = frontChatId,
                 shrink = shrink,
-                index = 0,
-                count = 1,
-                onClick = { onOpenChat(state.bellaClaw.id) },
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = GROUP_BOTTOM),
+                onOpenChat = onOpenChat,
+                onNewBot = onNewBot,
+                // A drag that starts on the group scrolls the list, as a drag on the list does.
+                modifier = Modifier
+                    .scrollable(listState, Orientation.Vertical, reverseDirection = true)
+                    .padding(bottom = GROUP_BOTTOM),
             )
             FloatingActionButton(
                 onClick = onOpenSettings,
@@ -199,17 +200,16 @@ fun HomeDrawer(
 
 /**
  * [cardShrink] for this layout. The list's top padding and its first item ("Chats") are together taller than the
- * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. Likewise
- * the bottom padding and a row are taller than the range, so a list whose last item does not show can scroll it all.
+ * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. The rows not
+ * yet shown are all chat rows, counted at their fixed height [row]: with many cards the range can be taller than the
+ * bottom padding and a row.
  */
-private fun LazyListLayoutInfo.cardShrink(range: Float): Float {
+private fun LazyListLayoutInfo.cardShrink(range: Float, row: Float): Float {
     val first = visibleItemsInfo.firstOrNull() ?: return 0f
     val last = visibleItemsInfo.last()
     val scroll = if (first.index == 0) -first.offset.toFloat() else range
-    if (last.index != totalItemsCount - 1) {
-        return cardShrink(scroll, scroll + range, range)
-    }
-    val remaining = last.offset + last.size + afterContentPadding - viewportEndOffset
+    val hidden = totalItemsCount - 1 - last.index
+    val remaining = last.offset + last.size + row * hidden + afterContentPadding - viewportEndOffset
     return cardShrink(scroll, scroll + remaining, range)
 }
 
@@ -314,68 +314,6 @@ private fun ChatList(
     }
 }
 
-/**
- * A bot's card in the group pinned under the title, at [index] of [count]. With [shrink] it goes from 76 to 48 dp,
- * its avatar from 40 to 24 dp and its name from 18 to 15 sp, and its last message fades out. The group's outer
- * corners go from 24 to 18 dp, its inner ones stay 4 dp; a selected card keeps its place in the group's shape.
- */
-@Composable
-private fun BellaClawCard(
-    summary: BellaClawSummary,
-    isSelected: Boolean,
-    shrink: Float,
-    index: Int,
-    count: Int,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val outer = 24.dp - 6.dp * shrink
-    val inner = 4.dp
-    val top = if (index == 0) outer else inner
-    val bottom = if (index == count - 1) outer else inner
-    val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
-    val unread = stringResource(R.string.unread)
-    SegmentedListItem(
-        selected = isSelected,
-        onClick = onClick,
-        shapes = ListItemDefaults.shapes(shape = shape, selectedShape = shape),
-        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        verticalAlignment = Alignment.CenterVertically,
-        contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
-        leadingContent = {
-            // The item puts 12 dp after it; the design has 16 dp at full size.
-            BellaClawAvatar(size = 40.dp - 16.dp * shrink, modifier = Modifier.padding(end = 4.dp * (1f - shrink)))
-        },
-        trailingContent = if (summary.isUnread && !isSelected) {
-            { Dot(MaterialTheme.colorScheme.primary, Modifier.semantics { contentDescription = unread }) }
-        } else {
-            null
-        },
-        supportingContent = summary.lastMessage?.let { text ->
-            {
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .heightIn(max = 20.dp * (1f - shrink))
-                        .clipToBounds()
-                        .graphicsLayer { alpha = (1f - 2f * shrink).coerceAtLeast(0f) },
-                )
-            }
-        },
-        modifier = modifier.fillMaxWidth().height(CARD_HEIGHT - CARD_SHRINK * shrink),
-    ) {
-        Text(
-            text = stringResource(R.string.bellaclaw_name),
-            style = MaterialTheme.typography.bodyLarge.copy(fontSize = (18f - 3f * shrink).sp, lineHeight = 24.sp, letterSpacing = 0.sp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
 /** A chat's 56 dp pill, in the chat's own colours and regular weight; a dot shows while it is unread and not in front. */
 @Composable
 private fun ChatItem(
@@ -411,7 +349,7 @@ private fun ChatItem(
             unselectedTextColor = MaterialTheme.colorScheme.onSurface,
             selectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).height(CHAT_ROW),
     )
 }
 
@@ -423,6 +361,10 @@ private fun HomeDrawerPreview() {
         HomeDrawer(
             state = HomeUiState(
                 bellaClaw = BellaClawSummary("bellaclaw", lastMessage = "Reminder set for 18:00."),
+                bots = listOf(
+                    BotSummary("agent:a", "Cook", BotIcon.BAKERY_DINING, isUnread = true, lastMessage = "Leek and potato soup, about 40 minutes."),
+                    BotSummary("agent:b", "Promotion detector", BotIcon.SELL, lastMessage = "Lidl: Kerrygold butter −40% until Sunday."),
+                ),
                 chats = listOf(
                     PlainChatSummary("a", "Kotlin flow vs channel", ChatIcon.CODE, isUnread = true),
                     PlainChatSummary("b", null, ChatIcon.ROCKET),
@@ -431,6 +373,7 @@ private fun HomeDrawerPreview() {
             frontChatId = "bellaclaw",
             onOpenChat = {},
             onNewChat = {},
+            onNewBot = {},
             onOpenSettings = {},
             onClose = {},
         )

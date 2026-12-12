@@ -70,14 +70,14 @@ export function createAppContainer() {
     settings: settings.settings,
     foreground,
     onListsChanged: () => lists.refresh(),
-    onResearchChanged: () => research.refresh(),
-    onBellaChanged: () => research.refreshMissingAnswer(),
+    onResearchChanged: (key) => research.refresh(key),
+    onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
   });
   const research = new ResearchRepository(
     api,
     sessionStore,
     new ChatStore(localStorage),
-    chats.bellaKey,
+    chats.researchKeys,
   );
 
   const app = new AppState(settings, accounts);

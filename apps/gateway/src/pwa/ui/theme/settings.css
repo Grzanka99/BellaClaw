@@ -247,6 +247,59 @@
   margin: 16px;
 }
 
+/* ---------- New bot and a bot's settings ---------- */
+.screen-content.bot-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+}
+
+.bot-icons-label {
+  padding-bottom: 8px;
+  color: var(--on-surface-variant);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.bot-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+
+/* an unpicked icon; the picked one takes its bot's avatar colours */
+.bot-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  color: var(--on-surface-variant);
+}
+
+/* the radio is the cell's input; the cell draws it */
+.bot-icon input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+}
+
+.bot-icon:has(input:disabled) {
+  opacity: 0.38;
+}
+
+.bot-delete .button {
+  width: 100%;
+}
+
+.bot-delete .button:not([disabled]) {
+  color: var(--error);
+}
+
 /* a multi-line field: at least its rows tall, growing with its text */
 .text-field-input.multiline {
   height: auto;
@@ -262,6 +315,10 @@
 
 .text-field-input.multiline[rows="4"] {
   min-height: 128px;
+}
+
+.text-field-input.multiline[rows="5"] {
+  min-height: 152px;
 }
 
 /* the placeholder shows only in the focused field, where the label has left room for it */

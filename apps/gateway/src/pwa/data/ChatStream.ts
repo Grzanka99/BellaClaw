@@ -1,9 +1,9 @@
 import type { TOption } from "@bellaclaw/shared";
 import { EAuthor, ESendState, type TCommandRun } from "../model/Message";
 import {
-  BELLA,
   chatIdOf,
   conversationOf,
+  isAssistantChat,
   type TChatState,
   toRun,
   withEntry,
@@ -23,9 +23,10 @@ const UNAUTHORIZED = 401;
 // failed reads are tried again while the stream runs. A `deleted` event drops the conversation; a
 // `reply` is dated by now. A `step` is kept until its conversation's typing ends or a `check`. A
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
-// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check`, or a
-// `research` of BellaClaw's conversation, calls onResearchChanged, so the research run is read
-// again; a `changed` of BellaClaw's conversation calls onBellaChanged. Each `check` and `ping` is acked
+// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check`, for
+// each chat with research (BellaClaw's and each bot's), or a `research` of one, calls
+// onResearchChanged with its key, so its research run is read again; a `changed` of one calls
+// onResearchChatChanged. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -35,8 +36,8 @@ export class ChatStream {
   readonly #firstRetryMs: number;
   readonly #maxRetryMs: number;
   readonly #onListsChanged: () => void;
-  readonly #onResearchChanged: () => void;
-  readonly #onBellaChanged: () => void;
+  readonly #onResearchChanged: (conversationKey: string) => void;
+  readonly #onResearchChatChanged: (conversationKey: string) => void;
 
   constructor(options: {
     api: ApiClient;
@@ -46,8 +47,8 @@ export class ChatStream {
     firstRetryMs: number;
     maxRetryMs: number;
     onListsChanged: () => void;
-    onResearchChanged: () => void;
-    onBellaChanged: () => void;
+    onResearchChanged: (conversationKey: string) => void;
+    onResearchChatChanged: (conversationKey: string) => void;
   }) {
     this.#api = options.api;
     this.#state = options.state;
@@ -57,7 +58,7 @@ export class ChatStream {
     this.#maxRetryMs = options.maxRetryMs;
     this.#onListsChanged = options.onListsChanged;
     this.#onResearchChanged = options.onResearchChanged;
-    this.#onBellaChanged = options.onBellaChanged;
+    this.#onResearchChatChanged = options.onResearchChatChanged;
   }
 
   // Keeps the stream open, reconnecting after a drop with a growing delay, until signal aborts
@@ -124,22 +125,28 @@ export class ChatStream {
       void this.#sync.refreshCommands();
       void this.#sync.refreshMentions();
       this.#onListsChanged();
-      this.#onResearchChanged();
+      const current = this.#state.value;
+
+      for (const conversation of current.conversations) {
+        if (isAssistantChat(current, conversation.conversationKey)) {
+          this.#onResearchChanged(conversation.conversationKey);
+        }
+      }
     } else if (type === "ping") {
       void this.#ack();
     } else if (type === "lists") {
       this.#onListsChanged();
     } else if (type === "research") {
-      if (key !== undefined && conversationOf(this.#state.value, key)?.kind === BELLA) {
-        this.#onResearchChanged();
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
+        this.#onResearchChanged(key);
       }
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {
       void this.#sync.refreshList();
 
-      if (key !== undefined && conversationOf(this.#state.value, key)?.kind === BELLA) {
-        this.#onBellaChanged();
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
+        this.#onResearchChatChanged(key);
       }
     } else if (type === "typing" && key !== undefined) {
       this.#state.update((current) => {

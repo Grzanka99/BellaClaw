@@ -42,13 +42,14 @@ import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import java.time.Instant
 import java.time.ZoneId
 
-/** BellaClaw's bar's glass fades out over 32 dp past its edge. */
+/** The glass of BellaClaw's bar and of a bot's bar fades out over 32 dp past its edge. */
 private val BAR_TAIL = 32.dp
 
 @Composable
 fun ChatScreen(
     state: ChatUiState,
     onOpenMenu: () -> Unit,
+    onOpenBotSettings: () -> Unit,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
     onRemoveAttachment: () -> Unit,
@@ -72,7 +73,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val isBellaClaw = state.kind == ChatKind.BELLACLAW
-    // The conversation scrolls under the bars: BellaClaw's bar is frosted glass, its list pill and the composer float.
+    // The conversation scrolls under the bars: BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill and the composer float.
     val hazeState = rememberHazeState()
     // The message the Done research pill was tapped to show, until the list scrolled to it.
     var jumpTo by remember { mutableStateOf<String?>(null) }
@@ -81,7 +82,8 @@ fun ChatScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            if (isBellaClaw) {
+            val botIcon = state.botIcon
+            if (botIcon != null || isBellaClaw) {
                 Column {
                     // The bar's frosted glass runs on BAR_TAIL past its edge and eases out there, blur and tint together,
                     // so the bar has no edge. The tail takes no room: the conversation's top inset stays the bar's.
@@ -105,9 +107,22 @@ fun ChatScreen(
                                     },
                                 ),
                         )
-                        BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
+                        if (botIcon != null) {
+                            BotTopBar(
+                                name = state.title.orEmpty(),
+                                icon = botIcon,
+                                position = state.botPosition,
+                                isStreamOpen = state.isStreamOpen,
+                                onOpenMenu = onOpenMenu,
+                                onOpenSettings = onOpenBotSettings,
+                            )
+                        } else {
+                            BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
+                        }
                     }
-                    ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
+                    if (isBellaClaw) {
+                        ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
+                    }
                     ResearchPill(
                         pill = state.research,
                         isOpen = state.isResearchOpen,
@@ -132,10 +147,10 @@ fun ChatScreen(
                 draft = state.draft,
                 commands = state.commands,
                 mentions = state.mentions,
-                placeholder = if (isBellaClaw) {
-                    stringResource(R.string.composer_hint_bellaclaw)
-                } else {
-                    stringResource(R.string.composer_hint_chat)
+                placeholder = when (state.kind) {
+                    ChatKind.BELLACLAW -> stringResource(R.string.composer_hint_bellaclaw)
+                    ChatKind.BOT -> stringResource(R.string.composer_hint_bot, state.title.orEmpty())
+                    ChatKind.PLAIN -> stringResource(R.string.composer_hint_chat)
                 },
                 attachmentUri = state.attachmentUri,
                 attachmentRefusal = state.attachmentRefusal,
@@ -225,6 +240,7 @@ private fun BellaClawChatPreview() {
                 ),
             ),
             onOpenMenu = {},
+            onOpenBotSettings = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},
@@ -267,6 +283,7 @@ private fun PlainChatPreview() {
                 isReadyToSend = true,
             ),
             onOpenMenu = {},
+            onOpenBotSettings = {},
             onDraftChange = {},
             onAttach = {},
             onRemoveAttachment = {},

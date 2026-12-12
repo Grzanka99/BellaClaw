@@ -11,107 +11,124 @@ import type { ApiClient } from "./remote/ApiClient";
 import { SResearchBody, type TResearchBody } from "./remote/ResearchBodies";
 import { derived, MutableState, type TState } from "./State";
 
-// run: the run last read; cancelling: the run Cancel was tapped on, until it ends or the cancel
-// fails
+// runs: each chat's run last read, by conversation key; cancelling: the runs Cancel was tapped on,
+// until they end or the cancel fails
 type TResearchState = {
   generation: number;
-  run: TOption<TResearchRun>;
-  cancelling: TOption<string>;
+  runs: ReadonlyMap<string, TOption<TResearchRun>>;
+  cancelling: ReadonlySet<string>;
 };
 
-// BellaClaw's chat's latest research run from the gateway, held in memory for the current session.
-// It is read by bellaKey, the Bella conversation's key, once the conversation list names it, and
-// again whenever refresh is called: the live stream's `check` and BellaClaw's `research` events;
-// and, while a completed run has no answer yet, on a change of BellaClaw's conversation
-// (refreshMissingAnswer). Reads and the cancel go one request at a time. A Done pill dismissed is
-// remembered through chatStore, in this browser only
+// The latest research run of each chat with research, BellaClaw's and each bot's, from the
+// gateway, by conversation key, held in memory for the current session. A chat's run is read once
+// researchKeys names its key, and again whenever refresh is called: the live stream's `check` and
+// its chat's `research` events; and, while a completed run has no answer yet, on a change of its
+// conversation (refreshMissingAnswer). Reads and cancels go one request at a time. A Done pill
+// dismissed is remembered through chatStore, in this browser only
 export class ResearchRepository {
   readonly #api: ApiClient;
   readonly #chatStore: ChatStore;
-  readonly #bellaKey: TState<TOption<string>>;
   readonly #state = new MutableState<TResearchState>({
     generation: 0,
-    run: undefined,
-    cancelling: undefined,
+    runs: new Map(),
+    cancelling: new Set(),
   });
-  // the run whose Done pill was dismissed last
-  readonly #dismissed: MutableState<TOption<string>>;
+  // per conversation key, the run whose Done pill was dismissed last
+  readonly #dismissed: MutableState<ReadonlyMap<string, string>>;
   #requests: Promise<void> = Promise.resolve();
-
-  readonly research: TState<TResearch>;
 
   constructor(
     api: ApiClient,
     sessionStore: SessionStore,
     chatStore: ChatStore,
-    bellaKey: TState<TOption<string>>,
+    researchKeys: TState<ReadonlySet<string>>,
   ) {
     this.#api = api;
     this.#chatStore = chatStore;
-    this.#bellaKey = bellaKey;
-    this.#dismissed = new MutableState(chatStore.dismissedResearch);
+    this.#dismissed = new MutableState(chatStore.dismissedResearchRuns);
     sessionStore.session.subscribe(() => {
       this.#state.update((current) => ({
         generation: current.generation + 1,
-        run: undefined,
-        cancelling: undefined,
+        runs: new Map(),
+        cancelling: new Set(),
       }));
     });
-    let known = bellaKey.value;
-    bellaKey.subscribe(() => {
-      if (bellaKey.value === known) {
+    let known = researchKeys.value;
+    researchKeys.subscribe(() => {
+      const keys = researchKeys.value;
+
+      if (keys === known) {
         return;
       }
 
-      known = bellaKey.value;
-
-      if (known !== undefined) {
-        this.refresh();
+      for (const key of keys) {
+        if (!known.has(key)) {
+          this.refresh(key);
+        }
       }
+
+      known = keys;
     });
-    this.research = derived([this.#state, this.#dismissed], () => {
-      const { run, cancelling } = this.#state.value;
+  }
+
+  // The research of the chat conversationKey names; none while it is undefined, as for a chat
+  // whose key the list has not named yet
+  research(conversationKey: TState<TOption<string>>): TState<TResearch> {
+    return derived([conversationKey, this.#state, this.#dismissed], () => {
+      const key = conversationKey.value;
+      let run: TOption<TResearchRun>;
+
+      if (key !== undefined) {
+        run = this.#state.value.runs.get(key);
+      }
 
       return {
         run,
         isCancelling:
-          run !== undefined && run.id === cancelling && run.state === EResearchState.Running,
-        isDismissed: run !== undefined && run.id === this.#dismissed.value,
+          run !== undefined &&
+          this.#state.value.cancelling.has(run.id) &&
+          run.state === EResearchState.Running,
+        isDismissed:
+          run !== undefined && key !== undefined && run.id === this.#dismissed.value.get(key),
       };
     });
   }
 
-  // reads the run again
-  refresh() {
-    this.#requests = this.#requests.then(() => this.#read());
+  // reads the run of conversationKey again
+  refresh(conversationKey: string) {
+    this.#requests = this.#requests.then(() => this.#read(conversationKey));
   }
 
-  // reads the run again if it completed without its answer: the answer's row is written after the
-  // run ends, and BellaClaw's conversation changes then. Checked after a read on its way, which may
-  // bring the completion
-  refreshMissingAnswer() {
+  // reads the run of conversationKey again if it completed without its answer: the answer's row is
+  // written after the run ends, and its conversation changes then. Checked after a read on its way,
+  // which may bring the completion
+  refreshMissingAnswer(conversationKey: string) {
     this.#requests = this.#requests.then(async () => {
-      const run = this.#state.value.run;
+      const run = this.#state.value.runs.get(conversationKey);
 
       if (run?.state === EResearchState.Completed && run.answerMessageId === undefined) {
-        await this.#read();
+        await this.#read(conversationKey);
       }
     });
   }
 
-  // asks the server to cancel the running run; a refusal or failure reads it again
-  cancel() {
-    const { run, generation } = this.#state.value;
-    const key = this.#bellaKey.value;
+  // asks the server to cancel the running run of conversationKey; a refusal or failure reads it
+  // again
+  cancel(conversationKey: string) {
+    const { runs, generation } = this.#state.value;
+    const run = runs.get(conversationKey);
 
-    if (run === undefined || key === undefined) {
+    if (run === undefined) {
       return;
     }
 
-    this.#state.update((current) => ({ ...current, cancelling: run.id }));
+    this.#state.update((current) => ({
+      ...current,
+      cancelling: new Set(current.cancelling).add(run.id),
+    }));
     this.#requests = this.#requests.then(async () => {
       const result = await this.#api.postSignedIn(
-        `/api/conversations/${key}/research/cancel`,
+        `/api/conversations/${conversationKey}/research/cancel`,
         {},
         SResearchBody,
       );
@@ -121,36 +138,45 @@ export class ResearchRepository {
       }
 
       if (result.kind === "success") {
-        this.#state.update((current) => ({ ...current, run: toRun(result.value) }));
+        this.#setRun(conversationKey, toRun(result.value));
         return;
       }
 
-      this.#state.update((current) => ({ ...current, cancelling: undefined }));
-      await this.#read();
+      this.#state.update((current) => {
+        const cancelling = new Set(current.cancelling);
+        cancelling.delete(run.id);
+
+        return { ...current, cancelling };
+      });
+      await this.#read(conversationKey);
     });
   }
 
-  // hides the Done pill of the run runId
-  dismiss(runId: string) {
-    this.#chatStore.dismissResearch(runId);
-    this.#dismissed.value = runId;
+  // hides the Done pill of the run runId in the chat conversationKey
+  dismiss(conversationKey: string, runId: string) {
+    this.#chatStore.dismissResearch(conversationKey, runId);
+    this.#dismissed.value = new Map(this.#dismissed.value).set(conversationKey, runId);
   }
 
-  async #read() {
+  async #read(conversationKey: string) {
     const generation = this.#state.value.generation;
-    const key = this.#bellaKey.value;
-
-    if (key === undefined) {
-      return;
-    }
-
-    const result = await this.#api.getSignedIn(`/api/conversations/${key}/research`, SResearchBody);
+    const result = await this.#api.getSignedIn(
+      `/api/conversations/${conversationKey}/research`,
+      SResearchBody,
+    );
 
     if (result.kind !== "success" || this.#state.value.generation !== generation) {
       return;
     }
 
-    this.#state.update((current) => ({ ...current, run: toRun(result.value) }));
+    this.#setRun(conversationKey, toRun(result.value));
+  }
+
+  #setRun(conversationKey: string, run: TOption<TResearchRun>) {
+    this.#state.update((current) => ({
+      ...current,
+      runs: new Map(current.runs).set(conversationKey, run),
+    }));
   }
 }
 

@@ -15,9 +15,10 @@ import one.scary.bellaclaw.ui.MainActivity
 import one.scary.bellaclaw.ui.components.styledText
 
 /**
- * The notifications in Android: one per conversation, tagged with its key, on the BellaClaw channel or
- * the chats channel, each of which the person can switch off in Android's settings. Tapping one opens
- * its chat. Without the notification permission nothing shows.
+ * The notifications in Android: one per conversation, tagged with its key, on the BellaClaw channel
+ * (BellaClaw's and the bots' chats) or the chats channel (plain chats), each of which the person can
+ * switch off in Android's settings. Tapping one opens its chat. Without the notification permission
+ * nothing shows.
  */
 class AndroidNotifier(private val context: Context) : Notifier {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -42,7 +43,7 @@ class AndroidNotifier(private val context: Context) : Notifier {
             notification.title ?: context.getString(R.string.new_chat_title)
         }
         val text = styledText(notification.text).text
-        val channel = if (isBellaClaw) BELLACLAW_CHANNEL else CHATS_CHANNEL
+        val channel = if (notification.isAssistant) BELLACLAW_CHANNEL else CHATS_CHANNEL
         val open = Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_CHAT_ID, notification.chatId)
         val tap = PendingIntent.getActivity(
             context,

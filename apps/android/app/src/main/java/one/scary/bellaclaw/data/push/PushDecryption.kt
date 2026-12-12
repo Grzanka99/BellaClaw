@@ -98,8 +98,9 @@ private fun hkdf(salt: ByteArray, ikm: ByteArray, info: ByteArray, bytes: Int): 
 private class PushBody(
     val conversationKey: String,
     val kind: String,
+    val title: String? = null,
     val messageId: Long,
     val text: String,
 ) {
-    fun toAppPush() = AppPush(conversationKey, kind, messageId, text)
+    fun toAppPush() = AppPush(conversationKey, kind, title, messageId, text)
 }

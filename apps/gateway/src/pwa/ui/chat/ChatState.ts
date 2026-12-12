@@ -4,7 +4,7 @@ import type { ListsRepository } from "../../data/ListsRepository";
 import type { ResearchRepository } from "../../data/ResearchRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, type EBotIcon, isNewChatId } from "../../model/Chat";
 import type { TCommandEntry } from "../../model/Commands";
 import type { TMention } from "../../model/Mentions";
 import {
@@ -25,21 +25,25 @@ import { researchPill, type TResearchPillState } from "./ResearchPillState";
 
 const SETTLE_MS = 10_000;
 
-// kind is plain and title undefined while a plain chat waits for the list. rows: the conversation
+// kind is plain and title undefined while a plain chat waits for the list; a bot's title is its
+// name. botIcon: a bot's icon, undefined in any other chat. botPosition: a bot's place among the
+// bots, oldest first, which picks its avatar's colour. rows: the conversation
 // newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
 // first the live activity card while a reply is in progress. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
-// account's lists for BellaClaw's pill, the one it shows first. research: BellaClaw's research
-// pill, under the lists' one; undefined when there is none to show. isResearchOpen: whether it is
-// unwrapped into its card. attachment: the picked image;
+// account's lists for BellaClaw's pill, the one it shows first. research: the research pill of
+// BellaClaw's or a bot's chat, under BellaClaw's lists pill; undefined when there is none to show.
+// isResearchOpen: whether it is unwrapped into its card. attachment: the picked image;
 // attachmentRefusal: why the last picked image was not attached, until another is picked, it is
 // removed or a send goes. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
-// nothing can be sent. commands and mentions: the command catalog and the contacts to mention, in
-// BellaClaw's chat only, empty until read
+// nothing can be sent. commands: the command catalog, in BellaClaw's and a bot's chat; mentions: the
+// contacts to mention, in BellaClaw's chat only; both empty until read
 export type TChatUiState = {
-  kind: TChat["kind"];
+  kind: "bellaclaw" | "plain" | "bot";
   title: TOption<string>;
+  botIcon: TOption<EBotIcon>;
+  botPosition: number;
   rows: TChatRow[];
   isStreamOpen: boolean;
   draft: string;
@@ -188,6 +192,8 @@ export class ChatState {
   readonly #chats: ChatRepository;
   readonly #lists: ListsRepository;
   readonly #research: ResearchRepository;
+  // the conversation key of the chat on screen, once the list names it
+  readonly #conversationKey: TState<TOption<string>>;
   readonly #settings: SettingsRepository;
   readonly #chatId: string;
   readonly #lookup: ReturnType<ChatRepository["chat"]>;
@@ -240,6 +246,8 @@ export class ChatState {
       return chatId;
     });
     const canSend = chats.canSend(chatId);
+    this.#conversationKey = chats.conversationKey(chatId);
+    const chatResearch = research.research(this.#conversationKey);
 
     if (chatId !== BELLACLAW_CHAT_ID) {
       settings.reloadChatModels(false);
@@ -267,10 +275,11 @@ export class ChatState {
     this.uiState = derived(
       [
         lookup,
+        chats.bots,
         chatRowsState,
         chats.isStreamOpen,
         lists.lists,
-        research.research,
+        chatResearch,
         this.#local,
         canSend,
         settings.settings,
@@ -280,14 +289,26 @@ export class ChatState {
       () => {
         const chat = lookup.value;
         const local = this.#local.value;
-        let kind: TChat["kind"] = "plain";
+        let kind: TChatUiState["kind"] = "plain";
         let title: TOption<string>;
+        let botIcon: TOption<EBotIcon>;
+        let botPosition = 0;
 
         if (chat.kind === "found") {
-          kind = chat.chat.kind;
+          const found = chat.chat;
 
-          if (chat.chat.kind === "plain") {
-            title = chat.chat.title;
+          if (found.kind === "bellaclaw") {
+            kind = "bellaclaw";
+          } else if (found.kind === "plain") {
+            title = found.title;
+          } else {
+            kind = "bot";
+            title = found.name;
+            botIcon = found.icon;
+            botPosition = Math.max(
+              0,
+              chats.bots.value.findIndex((bot) => bot.id === found.id),
+            );
           }
         }
 
@@ -324,15 +345,20 @@ export class ChatState {
         let mentions: TMention[] = [];
         let pill: TOption<TResearchPillState>;
 
-        if (kind === "bellaclaw") {
+        if (kind !== "plain") {
           commands = chats.commands.value;
+          pill = researchPill(chatResearch.value);
+        }
+
+        if (kind === "bellaclaw") {
           mentions = chats.mentions.value;
-          pill = researchPill(research.research.value);
         }
 
         return {
           kind,
           title,
+          botIcon,
+          botPosition,
           rows,
           isStreamOpen: chats.isStreamOpen.value,
           draft: local.draft,
@@ -529,12 +555,20 @@ export class ChatState {
 
   // asks the server to stop the running research
   cancelResearch() {
-    this.#research.cancel();
+    const key = this.#conversationKey.value;
+
+    if (key !== undefined) {
+      this.#research.cancel(key);
+    }
   }
 
   // hides the research run runId's Done pill on this page
   dismissResearch(runId: string) {
-    this.#research.dismiss(runId);
+    const key = this.#conversationKey.value;
+
+    if (key !== undefined) {
+      this.#research.dismiss(key, runId);
+    }
   }
 
   // folds or unfolds the command card key, for as long as this screen lives
