@@ -353,7 +353,8 @@ svg.icon.small {
 
 /* ---------- The drawer: the bot group pinned over the top of a list of 56 px pills, Settings
    and New chat floating over its bottom. --k runs from 0 (full cards) to 1 (one-line cards) over
-   the list's first 120 px of scroll; --cards is the group's number of cards ---------- */
+   the list's first 120 px of scroll, or 28 px per card when that is more; --cards is the group's
+   number of cards ---------- */
 .home-drawer {
   --k: 0;
   --cards: 1;
@@ -389,19 +390,46 @@ svg.icon.small {
   min-height: 0;
 }
 
-/* room at the top for the full cards, 2 px apart, and 12 px under them, at the bottom for the
-   floating buttons. Nothing shows above the group's bottom; below it the list fades in over
-   40 px * --k */
+/* room at the bottom for the floating buttons */
 .drawer-list {
-  --visible-top: calc((78px - 28px * var(--k)) * var(--cards) + 10px);
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: calc(78px * var(--cards) + 10px) 0 calc(88px + env(safe-area-inset-bottom));
-  mask-image: linear-gradient(
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+/* the group and its fade, held at the list's top; it takes no room. Taps pass through it except on the group */
+.drawer-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
+}
+
+.drawer-top .drawer-bots {
+  pointer-events: auto;
+}
+
+/* room at the top for the full cards, 2 px apart, and 12 px under them */
+.drawer-items {
+  padding-top: calc(78px * var(--cards) + 10px);
+}
+
+/* nothing of the list shows above the group's bottom; below it the list fades in over
+   40 px * --k: the drawer's background over the items, as the list is on nothing else */
+.drawer-top-fade {
+  --visible-top: calc((78px - 28px * var(--k)) * var(--cards) + 10px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--visible-top) + 40px * var(--k));
+  background: linear-gradient(
     to bottom,
-    transparent var(--visible-top),
-    black calc(var(--visible-top) + max(1px, 40px * var(--k)))
+    var(--surface-container-low) var(--visible-top),
+    transparent
   );
 }
 
@@ -675,6 +703,7 @@ svg.icon.small {
   display: flex;
   align-items: center;
   justify-content: center;
+  z-index: 2;
   height: 56px;
   border: 0;
   box-shadow:

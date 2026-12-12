@@ -8,6 +8,9 @@ import type { THomeUiState } from "./HomeState";
 // the --k at which the New bot plus has faded out: past it, taps go to the card under it
 export const PLUS_GONE = 0.38;
 
+// what a card loses in height as --k goes from 0 to 1, as .bot-card's height says
+export const CARD_SHRINK = 28;
+
 type TBotGroupProps = {
   state: THomeUiState;
   // the chat in front, whose card is selected

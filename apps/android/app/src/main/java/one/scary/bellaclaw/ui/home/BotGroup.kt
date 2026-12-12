@@ -61,7 +61,7 @@ import one.scary.bellaclaw.ui.components.imageVector
 
 /** A card is 76 dp at the top of the list and 48 dp once shrunk; cards are 2 dp apart, the group has 12 dp under it. */
 private val CARD_HEIGHT = 76.dp
-private val CARD_SHRINK = 28.dp
+val CARD_SHRINK = 28.dp
 private val CARD_GAP = 2.dp
 val GROUP_BOTTOM = 12.dp
 

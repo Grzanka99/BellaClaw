@@ -7,12 +7,13 @@ import { IconButton } from "../components/Buttons";
 import { CHAT_ICON_SYMBOLS } from "../components/ChatIcons";
 import { Icon } from "../components/Icon";
 import { useStateValue } from "../components/useStateValue";
-import { BotGroup, PLUS_GONE } from "./BotGroup";
+import { BotGroup, CARD_SHRINK, PLUS_GONE } from "./BotGroup";
 import { cardShrink, type HomeState } from "./HomeState";
 import { InstallCard } from "./InstallCard";
 import type { InstallState } from "./InstallState";
 
-// the cards shrink over the list's first 120 px of scroll
+// the cards shrink over the list's first 120 px of scroll, or over the 28 px each card loses when that is more, so
+// the group never shrinks further than the list has scrolled
 const SHRINK_RANGE = 120;
 
 type THomeDrawerProps = {
@@ -58,7 +59,7 @@ export function HomeDrawer({
     const k = cardShrink(
       element.scrollTop,
       element.scrollHeight - element.clientHeight,
-      SHRINK_RANGE,
+      Math.max(SHRINK_RANGE, CARD_SHRINK * (1 + ui.bots.length)),
     );
     root.style.setProperty("--k", String(k));
     root.classList.toggle("plus-gone", k >= PLUS_GONE);
@@ -78,34 +79,40 @@ export function HomeDrawer({
         <h1 class="drawer-title">{strings.bellaclaw_name}</h1>
         <IconButton icon="close" label={strings.action_close_menu} onClick={onClose} />
       </div>
-      {/* the list fills the rest and never moves; the cards are drawn over its top */}
+      {/* the list fills the rest and never moves; the cards are drawn over its top, from inside
+          it, so a drag on them scrolls it */}
       <div class="drawer-body">
         <div ref={list} class="drawer-list" onScroll={updateShrink}>
-          {offer.showCard && (
-            <InstallCard
-              onInstall={() => install.install()}
-              onDismiss={() => install.dismissCard()}
+          <div class="drawer-top">
+            <div class="drawer-top-fade" />
+            <BotGroup
+              state={ui}
+              frontChatId={frontChatId}
+              onOpenChat={onOpenChat}
+              onNewBot={onNewBot}
             />
-          )}
-          <h2 class="drawer-section">{strings.home_chats}</h2>
-          {ui.chats.map((chat) => (
-            <DrawerItem
-              key={chat.id}
-              icon={CHAT_ICON_SYMBOLS[chat.icon]}
-              label={chat.title ?? strings.new_chat_title}
-              isSelected={frontChatId === chat.id}
-              isUnread={chat.isUnread}
-              onClick={() => onOpenChat(chat.id)}
-            />
-          ))}
+          </div>
+          <div class="drawer-items">
+            {offer.showCard && (
+              <InstallCard
+                onInstall={() => install.install()}
+                onDismiss={() => install.dismissCard()}
+              />
+            )}
+            <h2 class="drawer-section">{strings.home_chats}</h2>
+            {ui.chats.map((chat) => (
+              <DrawerItem
+                key={chat.id}
+                icon={CHAT_ICON_SYMBOLS[chat.icon]}
+                label={chat.title ?? strings.new_chat_title}
+                isSelected={frontChatId === chat.id}
+                isUnread={chat.isUnread}
+                onClick={() => onOpenChat(chat.id)}
+              />
+            ))}
+          </div>
         </div>
         <div class="drawer-fade" />
-        <BotGroup
-          state={ui}
-          frontChatId={frontChatId}
-          onOpenChat={onOpenChat}
-          onNewBot={onNewBot}
-        />
         <button
           class="drawer-settings"
           type="button"

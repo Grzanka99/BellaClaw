@@ -3,6 +3,8 @@ package one.scary.bellaclaw.ui.home
 import android.content.res.Configuration
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -69,7 +71,10 @@ import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
-/** The cards shrink over the list's first 120 dp of scroll. */
+/**
+ * The cards shrink over the list's first 120 dp of scroll, or over the 28 dp each card loses when that is more, so the
+ * group never shrinks further than the list has scrolled.
+ */
 private val SHRINK_RANGE = 120.dp
 
 /** The list fades in under the cards over up to 40 dp, and out behind the floating buttons over 136 dp. */
@@ -79,6 +84,9 @@ private val BOTTOM_FADE = 136.dp
 /** The floating buttons: 56 dp, 16 dp from the screen's edges and above the navigation bar. */
 private val BUTTON_MARGIN = 16.dp
 private val BUTTON_SIZE = 56.dp
+
+/** A chat row's height. */
+private val CHAT_ROW = 56.dp
 
 /** The strongest blur on the list's fading edges. */
 private val EDGE_BLUR = 8.dp
@@ -100,11 +108,12 @@ fun HomeDrawer(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    val range = with(LocalDensity.current) { SHRINK_RANGE.toPx() }
-    val shrink by remember(listState, range) { derivedStateOf { listState.layoutInfo.cardShrink(range) } }
+    val cards = 1 + state.bots.size
+    val range = with(LocalDensity.current) { maxOf(SHRINK_RANGE, CARD_SHRINK * cards).toPx() }
+    val row = with(LocalDensity.current) { CHAT_ROW.roundToPx().toFloat() }
+    val shrink by remember(listState, range, row) { derivedStateOf { listState.layoutInfo.cardShrink(range, row) } }
     val hazeState = rememberHazeState()
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val cards = 1 + state.bots.size
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
@@ -161,7 +170,10 @@ fun HomeDrawer(
                 shrink = shrink,
                 onOpenChat = onOpenChat,
                 onNewBot = onNewBot,
-                modifier = Modifier.padding(bottom = GROUP_BOTTOM),
+                // A drag that starts on the group scrolls the list, as a drag on the list does.
+                modifier = Modifier
+                    .scrollable(listState, Orientation.Vertical, reverseDirection = true)
+                    .padding(bottom = GROUP_BOTTOM),
             )
             FloatingActionButton(
                 onClick = onOpenSettings,
@@ -188,17 +200,16 @@ fun HomeDrawer(
 
 /**
  * [cardShrink] for this layout. The list's top padding and its first item ("Chats") are together taller than the
- * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. Likewise
- * the bottom padding and a row are taller than the range, so a list whose last item does not show can scroll it all.
+ * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. The rows not
+ * yet shown are all chat rows, counted at their fixed height [row]: with many cards the range can be taller than the
+ * bottom padding and a row.
  */
-private fun LazyListLayoutInfo.cardShrink(range: Float): Float {
+private fun LazyListLayoutInfo.cardShrink(range: Float, row: Float): Float {
     val first = visibleItemsInfo.firstOrNull() ?: return 0f
     val last = visibleItemsInfo.last()
     val scroll = if (first.index == 0) -first.offset.toFloat() else range
-    if (last.index != totalItemsCount - 1) {
-        return cardShrink(scroll, scroll + range, range)
-    }
-    val remaining = last.offset + last.size + afterContentPadding - viewportEndOffset
+    val hidden = totalItemsCount - 1 - last.index
+    val remaining = last.offset + last.size + row * hidden + afterContentPadding - viewportEndOffset
     return cardShrink(scroll, scroll + remaining, range)
 }
 
@@ -338,7 +349,7 @@ private fun ChatItem(
             unselectedTextColor = MaterialTheme.colorScheme.onSurface,
             selectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).height(CHAT_ROW),
     )
 }
 
