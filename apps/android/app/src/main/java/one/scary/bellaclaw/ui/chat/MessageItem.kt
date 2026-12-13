@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -64,11 +65,13 @@ fun MessageItem(
     }
     if (message.author != Author.USER) {
         Column(modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            MessageText(
-                text = message.text,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            SelectionContainer {
+                MessageText(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             Text(
                 text = formatTime(message.sentAt),
                 style = MaterialTheme.typography.labelSmall,
@@ -99,10 +102,12 @@ fun MessageItem(
                     )
                 }
                 if (message.text.isNotEmpty()) {
-                    Text(
-                        text = remember(message.text, mentions) { mentionText(message.text, mentions, MentionStyle) },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
+                    SelectionContainer {
+                        Text(
+                            text = remember(message.text, mentions) { mentionText(message.text, mentions, MentionStyle) },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
                 message.failure?.let {
                     Text(text = it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
@@ -157,12 +162,13 @@ private fun ScheduledCard(message: Message, modifier: Modifier) {
                     )
                 }
                 if (title != null) {
-                    MessageText(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = content,
-                        modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                    )
+                    SelectionContainer(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        MessageText(
+                            text = title,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = content,
+                        )
+                    }
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -173,7 +179,9 @@ private fun ScheduledCard(message: Message, modifier: Modifier) {
                 )
             }
             if (body.isNotEmpty()) {
-                MessageText(text = body, style = MaterialTheme.typography.bodyLarge, color = content)
+                SelectionContainer {
+                    MessageText(text = body, style = MaterialTheme.typography.bodyLarge, color = content)
+                }
             }
         }
     }
