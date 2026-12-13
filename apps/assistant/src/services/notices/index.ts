@@ -169,6 +169,32 @@ export class Notices {
         continue;
       }
 
+      const dedupeKey = `updater-notice:${fileName}`;
+
+      // a step of the app's run goes to its Server row, in no chat
+      if (notice.data.source === "app") {
+        const { runId, state, outcome } = notice.data;
+
+        await EventBus.instance.transact(async (_tx, emit) => {
+          emit({
+            type: EEventType.ServerUpdateStepped,
+            source: "notices",
+            key: "global",
+            trace: {
+              turnId: `update:${crypto.randomUUID()}`,
+              chatId: undefined,
+              platform: undefined,
+            },
+            payload: { runId, text: notice.data.text, state, outcome },
+            causationId: undefined,
+            dedupeKey,
+          });
+        });
+        await rm(path, { force: true });
+        continue;
+      }
+
+      const { command } = notice.data;
       const chatId = await IdentityService.instance.conversationKeyOf(notice.data.chatId);
 
       await EventBus.instance.transact(async (_tx, emit) => {
@@ -177,9 +203,9 @@ export class Notices {
           source: "notices",
           key: chatId,
           trace: { turnId: `update:${crypto.randomUUID()}`, chatId, platform: undefined },
-          payload: { chatId, text: notice.data.text, command: notice.data.command },
+          payload: { chatId, text: notice.data.text, command },
           causationId: undefined,
-          dedupeKey: `updater-notice:${fileName}`,
+          dedupeKey,
         });
       });
       await rm(path, { force: true });

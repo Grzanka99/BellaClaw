@@ -20,6 +20,8 @@ import {
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
   gatewayAccountResearchCancelPath,
+  gatewayAccountServerPath,
+  gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,
   SGatewayAccount,
   SGatewayActivationCheck,
@@ -40,6 +42,7 @@ import {
   SGatewayPersonality,
   SGatewayPresenceAccepted,
   SGatewayResearchCancelled,
+  SGatewayServer,
   SGatewayVapidPublicKey,
   type TGatewayAccount,
   type TGatewayActivationCheck,
@@ -67,6 +70,7 @@ import {
   type TGatewayPresence,
   type TGatewayPresenceAccepted,
   type TGatewayResearchCancelled,
+  type TGatewayServer,
   type TOption,
 } from "@bellaclaw/shared";
 import type { z } from "zod";
@@ -81,10 +85,11 @@ const UNAVAILABLE = "The assistant is unavailable";
 const logger = createLogger("INTERNAL-API");
 
 // status 400 carries the assistant's own error, and code the stable code of a rejected
-// command; 403 is a list change only the list's owner may make; 404 is a conversation the
-// account does not own, or a list or an item it does not hold; 409 a research cancel with no
-// running run; 410 an image this conversation does not keep; 413 an image too large, 415 one of an
-// unsupported type or content; 502 is an unreachable or broken assistant
+// command; 403 is a list change only the list's owner may make, or the server's update for an
+// account that may not start it; 404 is a conversation the account does not own, or a list or an
+// item it does not hold; 409 a research cancel with no running run; 410 an image this
+// conversation does not keep; 413 an image too large, 415 one of an unsupported type or content;
+// 502 is an unreachable or broken assistant
 export type TInternalApiResult<T> =
   | { data: T }
   | { error: string; status: 400 | 403 | 404 | 409 | 410 | 413 | 415 | 502; code?: string };
@@ -169,6 +174,10 @@ export type TInternalApi = {
   getVapidPublicKey(): Promise<TOption<string>>;
   // cancels the running research run of the account's Bella conversation; 409 when none runs
   cancelResearch(accountId: string): Promise<TInternalApiResult<TGatewayResearchCancelled>>;
+  // the running commit and the server's update, for an account that may start it
+  getServer(accountId: string): Promise<TInternalApiResult<TGatewayServer>>;
+  // starts the server's update, or answers the run still running; 403 for an account that may not
+  startServerUpdate(accountId: string): Promise<TInternalApiResult<TGatewayServer>>;
 };
 
 // The assistant's internal API. baseUrl has no trailing slash.
@@ -386,6 +395,10 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
         SGatewayResearchCancelled,
         undefined,
       ),
+    getServer: (accountId) =>
+      call("GET", gatewayAccountServerPath(accountId), SGatewayServer, undefined),
+    startServerUpdate: (accountId) =>
+      call("POST", gatewayAccountServerUpdatePath(accountId), SGatewayServer, undefined),
     // NOTE: no timeout: the stream stays open, and the assistant's keep-alives hold it
     openStream: async (signal) => {
       try {

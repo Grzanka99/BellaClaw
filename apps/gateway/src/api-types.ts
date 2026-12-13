@@ -10,6 +10,7 @@ import type {
   TGatewayMedia,
   TGatewayMentions,
   TGatewayMessageDeleted,
+  TGatewayServer,
   TListSnapshot,
 } from "@bellaclaw/shared";
 
@@ -138,7 +139,8 @@ export type TMentionsResponse = TGatewayMentions;
 // ended, result once it ended, a short line of what it found; lists: the account's lists changed,
 // read them again; contacts: the account's contacts changed, read GET /api/mentions again;
 // research: a research run of the account's Bella conversation changed, read GET /api/research
-// again; ping: sent every 25 s, which an app answers, as it answers a check, with
+// again; server: the server's update changed, sent to every account, read GET /api/server again;
+// ping: sent every 25 s, which an app answers, as it answers a check, with
 // POST /api/stream/ack. A client that missed a delete finds the chat gone from the list
 export type TAppStreamEvent =
   | { type: "check" }
@@ -167,7 +169,17 @@ export type TAppStreamEvent =
     }
   | { type: "lists" }
   | { type: "contacts" }
-  | { type: "research" };
+  | { type: "research" }
+  | { type: "server" };
+
+// GET /api/server answer, and POST /api/server/update answer after the start. canUpdate: the
+// account may see and start the server's update, as an activated chat may send !update; without it
+// the answer holds nothing else, and the start answers 403. commit: the running commit, short, absent
+// when it cannot be read. update: the latest run the Update button started, for the whole server,
+// absent before the first; text: its latest step; state: running until the run ends, then done or
+// failed; outcome: the step in a few words; updatedAt: epoch ms. A start while that run is running
+// starts nothing and answers it
+export type TServerResponse = TGatewayServer;
 
 // createdAt: epoch ms
 export type TFactNode = { id: number; text: string; createdAt: number };

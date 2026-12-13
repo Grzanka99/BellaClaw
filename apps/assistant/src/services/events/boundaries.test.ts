@@ -23,6 +23,7 @@ import { MessagingAdapter } from "../messaging";
 import { Notices } from "../notices";
 import { ResearchService } from "../research";
 import { ScheduledDelivery } from "../scheduling/delivery";
+import { ServerUpdate } from "../server-update";
 import { SettingsService } from "../settings";
 import { EEventKind, EVENT_KINDS } from "./catalog";
 import { ESubscriptionMode, EventBus } from "./index";
@@ -84,7 +85,8 @@ const ALLOWED: Record<string, string> = {
   "events -> ai/model-preferences": "the effort enum the catalog payloads use",
   "internal-api -> ai/auth": "findAiLoginProblem, a read of a provider's login state",
   "internal-api -> ai/llm": "driver",
-  "internal-api -> authorization": "matchesActivationToken, a read of the configured code",
+  "internal-api -> authorization":
+    "matchesActivationToken and isActivated, reads of the configured code and the authorized chats",
   "internal-api -> ai/model-preferences": "pure helpers",
   "internal-api -> ai/providers/registry": "driver: the model catalog",
   "internal-api -> ai/tools/get-settings": "resolveAiProvider, a pure helper",
@@ -96,6 +98,7 @@ const ALLOWED: Record<string, string> = {
     "AppChannel.store, open and findAttachments: an upload's bytes, which no event may carry, go to the App channel's store; reads of it. openEdgeConnection and reportPresence: the edge's presence, live state an event cannot carry. listDeviceIds, a cached read model that prepares the unregister commands",
   "internal-api -> messaging/chat-key": "pure functions",
   "internal-api -> contacts": "ContactsService.list read: the account's contacts as mentions",
+  "internal-api -> server-update": "ServerUpdate.latest read: the server's update for the app",
   "connectors -> ai/llm": "driver helper",
   "connectors -> identity": "IdentityService.resolve for a connection's trace, a cached read model",
   "memory -> ai/llm": "driver",
@@ -167,7 +170,15 @@ const ALLOWED_WAITS: Record<string, string[]> = {
   // a message held while its address or account is being linked
   authorization: ["identity"],
   // an HTTP request, on no lane: it awaits the outcome through live subscriptions
-  "internal-api": ["settings", "conversation", "identity", "app", "lists", "research"],
+  "internal-api": [
+    "settings",
+    "conversation",
+    "identity",
+    "app",
+    "lists",
+    "research",
+    "server-update",
+  ],
 };
 
 const STATIC_IMPORT =
@@ -323,6 +334,7 @@ describe("boundaries", () => {
       ListsService.instance.setup();
       ContactsService.instance.setup();
       ResearchService.instance.setup();
+      ServerUpdate.instance.setup();
       setupAiAuth();
       setupMcpAuth();
       ConnectorService.instance.setup();
@@ -359,6 +371,7 @@ describe("boundaries", () => {
         "ListsService.setup",
         "ContactsService.setup",
         "ResearchService.setup",
+        "ServerUpdate.setup",
         "setupAiAuth",
         "setupMcpAuth",
         "ConnectorService.setup",

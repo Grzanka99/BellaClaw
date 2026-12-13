@@ -115,6 +115,17 @@ export function createLiveStream(
       return;
     }
 
+    // the server's update concerns every account; the server answers only an account that may see it
+    if (parsed.data.type === "server") {
+      for (const accountListeners of listeners.values()) {
+        for (const listener of accountListeners.keys()) {
+          listener({ type: "server" });
+        }
+      }
+
+      return;
+    }
+
     const { accountId, ...event } = parsed.data;
 
     if (event.type === "typing" || event.type === "deleted" || event.type === "step") {

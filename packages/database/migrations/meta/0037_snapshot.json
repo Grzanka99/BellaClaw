@@ -1,8 +1,8 @@
 {
-  "id": "05f46c0e-c9b6-4a2e-a514-6f5639d3a979",
-  "prevId": "cf371b3a-ab05-43c0-bfe4-d48528358552",
   "version": "6",
   "dialect": "sqlite",
+  "id": "abb6f3be-3f24-44a9-99d5-3eb1198b73c3",
+  "prevId": "05f46c0e-c9b6-4a2e-a514-6f5639d3a979",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -361,8 +361,8 @@
           "columns": [
             "userId"
           ],
-          "where": "\"calendars\".\"access\" = 'write'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"calendars\".\"access\" = 'write'"
         }
       },
       "foreignKeys": {},
@@ -834,8 +834,8 @@
             "scope",
             "createdBy"
           ],
-          "where": "\"cron_engine_jobs\".\"status\" = 'active'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"cron_engine_jobs\".\"status\" = 'active'"
         }
       },
       "foreignKeys": {},
@@ -1656,6 +1656,58 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "server_update": {
+      "name": "server_update",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "runId": {
+          "name": "runId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "outcome": {
+          "name": "outcome",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "user_configs": {
       "name": "user_configs",
       "columns": {
@@ -1713,9 +1765,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

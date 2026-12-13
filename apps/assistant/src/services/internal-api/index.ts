@@ -21,6 +21,8 @@ import {
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
   gatewayAccountResearchCancelPath,
+  gatewayAccountServerPath,
+  gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,
   MAX_IMAGE_BYTES,
   type TOption,
@@ -51,6 +53,7 @@ import {
   handleResearchCancel,
   handleVapidPublicKey,
 } from "./app-routes";
+import { handleServer, handleServerUpdate } from "./server-routes";
 import { createModelCatalog, handleModel, handlePersonality } from "./settings-routes";
 import { errorResponse } from "./shared";
 
@@ -91,7 +94,9 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
   // ["", "internal", "accounts", accountId, "mentions"],
-  // ["", "internal", "accounts", accountId, "research", "cancel"], ["", "internal", "presence"],
+  // ["", "internal", "accounts", accountId, "research", "cancel"],
+  // ["", "internal", "accounts", accountId, "server"],
+  // ["", "internal", "accounts", accountId, "server", "update"], ["", "internal", "presence"],
   // ["", "internal", "push", "vapid-public-key"]
   const segments = pathname.split("/");
   const messageId = Number(segments[5]);
@@ -173,6 +178,10 @@ export async function handleInternalApiRequest(
     request.method === "POST" &&
     key.length > 0 &&
     pathname === gatewayAccountResearchCancelPath(key);
+  const serverRoute =
+    request.method === "GET" && key.length > 0 && pathname === gatewayAccountServerPath(key);
+  const serverUpdateRoute =
+    request.method === "POST" && key.length > 0 && pathname === gatewayAccountServerUpdatePath(key);
 
   if (
     !activationRoute &&
@@ -195,7 +204,9 @@ export async function handleInternalApiRequest(
     !accountDevicesRoute &&
     !listsRoute &&
     !mentionsRoute &&
-    !researchCancelRoute
+    !researchCancelRoute &&
+    !serverRoute &&
+    !serverUpdateRoute
   ) {
     return errorResponse("Not found", 404, undefined);
   }
@@ -279,6 +290,14 @@ export async function handleInternalApiRequest(
 
     if (researchCancelRoute) {
       return await handleResearchCancel(account);
+    }
+
+    if (serverRoute) {
+      return await handleServer(key);
+    }
+
+    if (serverUpdateRoute) {
+      return await handleServerUpdate(key, account);
     }
 
     if (conversationCreateRoute) {

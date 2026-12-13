@@ -25,7 +25,7 @@ esac
 exit 0
 `;
 const CHAT = "signal:+100";
-const REQUESTER: TUpdateRequest = { chatId: CHAT, runId: "run-1" };
+const REQUESTER: TUpdateRequest = { source: "chat", chatId: CHAT, runId: "run-1" };
 
 let directory: string;
 let origin: string;
@@ -60,7 +60,10 @@ async function commit(files: Record<string, string>, message: string): Promise<s
   return sh(origin, "git", "rev-parse", "HEAD");
 }
 
-async function notices(): Promise<TUpdateNotice[]> {
+// the notices written, as the kind the test asked for
+async function notices<
+  T extends TUpdateNotice = Extract<TUpdateNotice, { source: "chat" }>,
+>(): Promise<T[]> {
   const dir = join(stateDir, "notices");
   let names: string[] = [];
 
@@ -133,7 +136,7 @@ describe("updater", () => {
     expect(await Bun.file(join(stateDir, "request.json")).exists()).toBe(false);
     expect(await calls()).toContain("podman build --pull -t bellaclaw:local -f Containerfile .");
     expect(await calls()).toContain(
-      `podman-compose --profile update run -d --no-deps --name bellaclaw-update-runner update-runner bun --no-env-file /app/apps/updater/src/runner.ts ${initial} ${sha} ${CHAT} run-1`,
+      `podman-compose --profile update run -d --no-deps --name bellaclaw-update-runner update-runner bun --no-env-file /app/apps/updater/src/runner.ts ${initial} ${sha} chat run-1 ${CHAT}`,
     );
 
     const sent = await notices();
@@ -160,11 +163,38 @@ describe("updater", () => {
     ]);
   });
 
+  test("sends the steps of an update the app asked for to the app, as steps of its run", async () => {
+    const sha = await commit({ "a.txt": "a" }, "add a");
+    const updater = new Updater(checkout, stateDir, 60_000);
+
+    await Bun.write(
+      join(stateDir, "request.json"),
+      JSON.stringify({ source: "app", runId: "run-a" }),
+    );
+    await updater.takeRequest();
+
+    expect(await calls()).toContain(
+      `podman-compose --profile update run -d --no-deps --name bellaclaw-update-runner update-runner bun --no-env-file /app/apps/updater/src/runner.ts ${initial} ${sha} app run-a`,
+    );
+    expect(
+      (await notices<Extract<TUpdateNotice, { source: "app" }>>()).map((notice) => [
+        notice.source,
+        notice.runId,
+        notice.state,
+        notice.outcome,
+      ]),
+    ).toEqual([
+      ["app", "run-a", "running", `updating to ${sha.slice(0, 7)}`],
+      ["app", "run-a", "running", `updating to ${sha.slice(0, 7)}`],
+    ]);
+  });
+
   test("says when it is already up to date", async () => {
     await new Updater(checkout, stateDir, 60_000).update(true, REQUESTER);
 
     expect(await notices()).toEqual([
       {
+        source: "chat",
         chatId: CHAT,
         text: `Already on ${initial.slice(0, 7)}.`,
         command: {
@@ -225,10 +255,11 @@ describe("updater", () => {
     Object.assign(updater, { ciRetry: waiting });
 
     try {
-      await updater.update(true, { chatId: "signal:+200", runId: "run-2" });
+      await updater.update(true, { source: "chat", chatId: "signal:+200", runId: "run-2" });
 
       expect(await notices()).toEqual([
         {
+          source: "chat",
           chatId: "signal:+200",
           text: "An update is already running.",
           command: { runId: "run-2", name: "update", state: "failed", outcome: "already running" },
@@ -367,7 +398,10 @@ describe("runner", () => {
   test("finishes the card of the run waiting for a fix when a later update succeeds", async () => {
     const sha = await update({ "a.txt": "a" });
 
-    await Bun.write(join(stateDir, "unhealthy"), JSON.stringify({ chatId: CHAT, runId: "run-0" }));
+    await Bun.write(
+      join(stateDir, "unhealthy"),
+      JSON.stringify({ source: "chat", chatId: CHAT, runId: "run-0" }),
+    );
     await Bun.write(join(directory, "start-ready"), "");
     await runner(sha);
 

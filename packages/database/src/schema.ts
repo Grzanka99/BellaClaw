@@ -1,4 +1,4 @@
-import type { TOption } from "@bellaclaw/shared";
+import type { TCommandState, TOption } from "@bellaclaw/shared";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -281,6 +281,17 @@ export const researchRunsTable = sqliteTable(
   },
   (table) => [index("research_runs_conversation_idx").on(table.conversationKey, table.state)],
 );
+
+// the latest update the app's Update button started, one row (id 1) for the whole server: its run,
+// and its latest step as the updater reported it (state, outcome, text); updatedAt: that step's time
+export const serverUpdateTable = sqliteTable("server_update", {
+  id: integer("id").primaryKey(),
+  runId: text("runId").notNull(),
+  state: text("state").$type<TCommandState>().notNull(),
+  outcome: text("outcome").notNull(),
+  text: text("text").notNull(),
+  updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
+});
 
 export const conversationSummariesTable = sqliteTable("conversation_summaries", {
   chatId: text("chatId").primaryKey(),

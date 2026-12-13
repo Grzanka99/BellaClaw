@@ -9,7 +9,13 @@ import {
   ECronJobType,
   EEventType,
 } from "@bellaclaw/database";
-import { SCommandRun, SListOperations, SListSnapshot, type TOption } from "@bellaclaw/shared";
+import {
+  SCommandRun,
+  SCommandState,
+  SListOperations,
+  SListSnapshot,
+  type TOption,
+} from "@bellaclaw/shared";
 import { z } from "zod";
 import { SThinkingLevel } from "../ai/model-preferences";
 import { EAiProvider } from "../ai/types";
@@ -746,6 +752,26 @@ const SResearchChanged = z
   .object({ ownerKey: z.string(), conversationKey: z.string(), runId: z.string() })
   .strict();
 
+// the app's Update button: starts an update of the server, unless the button's last run is still
+// running
+const SServerUpdateRequested = z.object({}).strict();
+
+// a status line of the button's run, as the updater reported it
+const SServerUpdateStepped = z
+  .object({ runId: z.string(), text: z.string(), state: SCommandState, outcome: z.string() })
+  .strict();
+
+// the server's latest button run and its latest step; updatedAt: epoch ms
+const SServerUpdateChanged = z
+  .object({
+    runId: z.string(),
+    text: z.string(),
+    state: SCommandState,
+    outcome: z.string(),
+    updatedAt: z.number().int(),
+  })
+  .strict();
+
 // errorCode: the handler's stable code for an expected failure, such as job-not-found
 const SCommandRejected = z
   .object({
@@ -875,6 +901,9 @@ export type TEventPayloads = {
   [EEventType.ResearchRunStarted]: z.infer<typeof SResearchRunStarted>;
   [EEventType.ResearchCancelRequested]: z.infer<typeof SResearchCancelRequested>;
   [EEventType.ResearchChanged]: z.infer<typeof SResearchChanged>;
+  [EEventType.ServerUpdateRequested]: z.infer<typeof SServerUpdateRequested>;
+  [EEventType.ServerUpdateStepped]: z.infer<typeof SServerUpdateStepped>;
+  [EEventType.ServerUpdateChanged]: z.infer<typeof SServerUpdateChanged>;
   [EEventType.CommandRejected]: z.infer<typeof SCommandRejected>;
   [EEventType.EventDeadLettered]: z.infer<typeof SEventDeadLettered>;
   [EEventType.AppStarted]: z.infer<typeof SAppStarted>;
@@ -986,6 +1015,9 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ResearchRunStarted]: SResearchRunStarted,
   [EEventType.ResearchCancelRequested]: SResearchCancelRequested,
   [EEventType.ResearchChanged]: SResearchChanged,
+  [EEventType.ServerUpdateRequested]: SServerUpdateRequested,
+  [EEventType.ServerUpdateStepped]: SServerUpdateStepped,
+  [EEventType.ServerUpdateChanged]: SServerUpdateChanged,
   [EEventType.CommandRejected]: SCommandRejected,
   [EEventType.EventDeadLettered]: SEventDeadLettered,
   [EEventType.AppStarted]: SAppStarted,
@@ -1095,6 +1127,9 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ResearchRunStarted]: EEventKind.Event,
   [EEventType.ResearchCancelRequested]: EEventKind.Command,
   [EEventType.ResearchChanged]: EEventKind.Event,
+  [EEventType.ServerUpdateRequested]: EEventKind.Command,
+  [EEventType.ServerUpdateStepped]: EEventKind.Event,
+  [EEventType.ServerUpdateChanged]: EEventKind.Event,
   [EEventType.CommandRejected]: EEventKind.Event,
   [EEventType.EventDeadLettered]: EEventKind.Event,
   [EEventType.AppStarted]: EEventKind.Event,

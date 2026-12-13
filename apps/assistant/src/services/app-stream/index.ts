@@ -8,11 +8,11 @@ import { EMessagePlatform } from "../messaging/types";
 
 type TAppStreamListener = (event: TGatewayStreamEvent) => void;
 
-// NOTE: the app's live stream: nudges, typing, steps, list, contact and research changes and
-// confidential replies for the edge, which fans them out per account. Live only: a stream that was
-// not open misses nothing it can get back, because the app compares revisions and reads its lists,
-// mentions and research on every connect, and a confidential reply is never stored.
-// Only account conversations reach it
+// NOTE: the app's live stream: nudges, typing, steps, list, contact, research and server update
+// changes and confidential replies for the edge, which fans them out per account. Live only: a
+// stream that was not open misses nothing it can get back, because the app compares revisions and
+// reads its lists, mentions, research and server on every connect, and a confidential reply is
+// never stored. Only account conversations reach it
 export class AppStream {
   private static _instance: TOption<AppStream>;
   // the open streams of the edge
@@ -82,6 +82,20 @@ export class AppStream {
       backoffMs: [],
       handler: async (event) => {
         this.send(event.payload.ownerKey, (accountId) => ({ type: "research", accountId }));
+      },
+    });
+
+    // the server's update changed, for every account: open clients read it again, and the server
+    // answers only an account that may see it
+    bus.subscribe({
+      consumer: "app-stream",
+      type: EEventType.ServerUpdateChanged,
+      mode: ESubscriptionMode.Live,
+      backoffMs: [],
+      handler: async () => {
+        for (const listener of this.listeners) {
+          listener({ type: "server" });
+        }
       },
     });
 

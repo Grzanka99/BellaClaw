@@ -804,3 +804,38 @@ test("the app reads its account's mentions from the assistant, and needs a sessi
     { method: "getMentions", accountId: alice.publicId },
   ]);
 });
+
+test("the app starts the server's update for its account and gets the run back; an account that may not is refused with 403; it needs a session", async () => {
+  const { sendApp, store, assistant } = createTestApp();
+  const alice = await registerApp(sendApp, store, "alice");
+  const start = async (token = alice.token) => {
+    const response = await sendApp("POST", "/api/server/update", undefined, token);
+    return [response.status, await response.json()];
+  };
+
+  expect(await start()).toEqual([
+    200,
+    {
+      canUpdate: true,
+      commit: "abc1234",
+      update: {
+        runId: "run-1",
+        text: "Checking for an update.",
+        state: "running",
+        outcome: "checking",
+        updatedAt: 1,
+      },
+    },
+  ]);
+  expect(assistant.calls).toContainEqual({
+    method: "startServerUpdate",
+    accountId: alice.publicId,
+  });
+
+  assistant.state.canUpdate = false;
+  expect(await start()).toEqual([
+    403,
+    { error: "Updating requires BELLACLAW_ACTIVATION_TOKEN and an activated account." },
+  ]);
+  expect((await start("wrong-token"))[0]).toBe(401);
+});

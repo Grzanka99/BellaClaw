@@ -111,7 +111,7 @@ export class Updater {
     private ciRetryMs: number,
   ) {}
 
-  // manual: asked for in a chat; requester: the chat and run that hear of it, undefined for none
+  // manual: asked for in a chat or the app; requester: who hears of it, undefined for none
   public async update(manual: boolean, requester: TOption<TUpdateRequest>): Promise<void> {
     // a pending CI wait is an update in progress
     if (this.updating || this.ciRetry !== undefined) {
@@ -145,7 +145,7 @@ export class Updater {
     }
   }
 
-  // takes the request a chat left in the folder, if any, and runs its update
+  // takes the request a chat or the app left in the folder, if any, and runs its update
   public async takeRequest(): Promise<void> {
     const path = join(this.stateDir, UPDATER_REQUEST_FILE);
     const file = Bun.file(path);
@@ -395,7 +395,11 @@ export class Updater {
     const runnerArgs = [old, sha];
 
     if (requester !== undefined) {
-      runnerArgs.push(requester.chatId, requester.runId);
+      runnerArgs.push(requester.source, requester.runId);
+    }
+
+    if (requester?.source === "chat") {
+      runnerArgs.push(requester.chatId);
     }
 
     let exitCode = "";
