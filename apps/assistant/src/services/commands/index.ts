@@ -41,6 +41,7 @@ export async function runCommand(
   content: string,
   ctx: TEventContext,
   runId: string,
+  conversationKey: string,
 ): Promise<TOption<{ name: string; result: TCommandResult }>> {
   const trimmed = content.trim();
 
@@ -70,7 +71,7 @@ export async function runCommand(
 
   return {
     name: command.entry.name,
-    result: await command.handler(chatId, args, ctx, address, runId),
+    result: await command.handler(chatId, args, ctx, address, runId, conversationKey),
   };
 }
 
@@ -107,13 +108,14 @@ export class Commands {
 
     // NOTE: commands act for the owner: its calendars, credentials and logins; activation is
     // per address. A plain chat has none: its "!" messages are text for the model
-    if (origin.kind === EConversationKind.Bella) {
+    if (origin.kind !== EConversationKind.Plain) {
       ran = await runCommand(
         origin.ownerKey,
         { channel: origin.channel, address: origin.replyAddress },
         content,
         ctx,
         event.id,
+        origin.conversationKey,
       );
     }
 

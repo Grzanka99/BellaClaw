@@ -166,6 +166,7 @@ describe("commands consumer", () => {
             "!update",
             ctx,
             "run-1",
+            "discord:owner",
           ),
         ),
       ).toMatchObject({ result: { text: "Checking for an update." } });
@@ -177,6 +178,7 @@ describe("commands consumer", () => {
             "!update",
             ctx,
             "run-2",
+            "discord:100",
           ),
         ),
       ).toMatchObject({
@@ -205,7 +207,7 @@ describe("commands consumer", () => {
 
     try {
       const reply = await withEventContext((ctx) =>
-        runCommand("account:acct-1", signal, "!app", ctx, "run-1"),
+        runCommand("account:acct-1", signal, "!app", ctx, "run-1", "bella:acct-1"),
       );
       let text = "";
       if (typeof reply?.result === "object" && "confidential" in reply.result) {
@@ -219,7 +221,9 @@ describe("commands consumer", () => {
 
       Bun.env.BELLACLAW_GATEWAY_SECRET = "";
       expect(
-        await withEventContext((ctx) => runCommand("account:acct-1", signal, "!app", ctx, "run-2")),
+        await withEventContext((ctx) =>
+          runCommand("account:acct-1", signal, "!app", ctx, "run-2", "bella:acct-1"),
+        ),
       ).toMatchObject({ result: { text: "The gateway is not configured." } });
     } finally {
       Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;

@@ -15,6 +15,7 @@ type TOutcomeType =
   | EEventType.IdentityLinkStarted
   | EEventType.ConversationCreated
   | EEventType.ConversationDeleted
+  | EEventType.AgentUpdated
   | EEventType.AppDeviceRegistered
   | EEventType.AppDeviceUnregistered
   | EEventType.ListsChanged
@@ -26,6 +27,7 @@ const OUTCOME_TYPES: TOutcomeType[] = [
   EEventType.IdentityLinkStarted,
   EEventType.ConversationCreated,
   EEventType.ConversationDeleted,
+  EEventType.AgentUpdated,
   EEventType.AppDeviceRegistered,
   EEventType.AppDeviceUnregistered,
   EEventType.ListsChanged,

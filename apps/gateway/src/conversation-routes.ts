@@ -1,6 +1,8 @@
 import type { THistoryCursor, TOwnedConversation } from "@bellaclaw/database";
 import {
   COMMAND_CATALOG,
+  SGatewayAgentCreate,
+  SGatewayAgentUpdate,
   SGatewayAppMessage,
   SGatewayListsUpdate,
   SGatewayModelUpdate,
@@ -40,7 +42,7 @@ const SHistoryQuery = z
   );
 
 // the routes of the signed-in account's data: its messages, facts, lists, research, mentions,
-// conversations and their media, and its model and personality settings
+// conversations, agents and their media, and its model and personality settings
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -186,8 +188,42 @@ export function registerConversationRoutes(
     respond(c, await internalApi.createConversation(c.var.account.publicId)),
   );
 
-  // NOTE: only a plain chat is deleted; the assistant answers 404 for the Bella conversation, as
-  // for a conversation of another account
+  // a new agent of the signed-in account; the assistant checks its icon and model and builds its
+  // key
+  app.post("/api/agents", requireSession, async (c) => {
+    const body = await parseBody(c.req.raw, SGatewayAgentCreate);
+
+    if (!body.success) {
+      return c.json(invalidBody(body.error), 400);
+    }
+
+    return respond(c, await internalApi.createAgent(c.var.account.publicId, body.data));
+  });
+
+  // NOTE: only an agent is changed; the assistant answers 404 for any other conversation of the
+  // account, as for a conversation of another account
+  app.put("/api/agents/:conversationKey", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
+
+    if (owned instanceof Response) {
+      return owned;
+    }
+
+    const body = await parseBody(c.req.raw, SGatewayAgentUpdate);
+
+    if (!body.success) {
+      return c.json(invalidBody(body.error), 400);
+    }
+
+    return respond(
+      c,
+      await internalApi.updateAgent(c.var.account.publicId, conversationKey, body.data),
+    );
+  });
+
+  // NOTE: only a plain chat or an agent is deleted; the assistant answers 404 for the Bella
+  // conversation, as for a conversation of another account
   app.delete("/api/conversations/:conversationKey", requireSession, async (c) => {
     const conversationKey = c.req.param("conversationKey");
     const owned = await findConversation(c, conversationKey);

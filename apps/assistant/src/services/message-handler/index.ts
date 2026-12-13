@@ -8,13 +8,13 @@ import {
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { CONVERSATION_NOT_FOUND, createLogger } from "@bellaclaw/shared";
-import type { Message } from "@earendil-works/pi-ai";
+import { getSupportedThinkingLevels, type Message } from "@earendil-works/pi-ai";
 import { AgentHarness } from "../ai/agent-harness";
 import { TurnSteering } from "../ai/agent-harness/steering";
-import type { TMainAgentRunResult } from "../ai/agent-harness/types";
+import type { TAgentBlock, TMainAgentRunResult } from "../ai/agent-harness/types";
 import { LlmClient, type TLlmModelConfig } from "../ai/llm";
 import { checkAiModelChoice, EAiModelChoiceProblem } from "../ai/providers/registry";
-import { ERole } from "../ai/types";
+import { EModelPurpose, ERole, SAiProvider } from "../ai/types";
 import { logHandlerStarted, startHandlerSpan, startMemorySaveSpan } from "../app-logger/operations";
 import { startSpan } from "../app-logger/span";
 import { AppStream } from "../app-stream";
@@ -28,7 +28,12 @@ import {
   type TEventContext,
   type TEventRequester,
 } from "../events";
-import { ERejectionCode, type TEvent, type TMessageOrigin } from "../events/catalog";
+import {
+  ERejectionCode,
+  type TEvent,
+  type TMessageOrigin,
+  type TModelChoice,
+} from "../events/catalog";
 import { IdentityService } from "../identity";
 import { EIdentityLinkOwner } from "../identity/schema";
 import { MessagingAdapter } from "../messaging";
@@ -230,6 +235,84 @@ export class MessageHandler {
         });
       },
     });
+    // NOTE: agents run on a consumer of their own, so a chat turn may wait on a create without
+    // waiting on its own consumer. Without a model, the owner's Main model, with Main's effort for
+    // it, else Medium when the model lists it, else its first, as the app picks a plain chat's
+    bus.subscribe({
+      consumer: "conversation-agent",
+      type: EEventType.AgentCreateRequested,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [],
+      handler: async (event, ctx) => {
+        const { ownerKey, name, icon, instructions } = event.payload;
+        const conversationKey = IdentityService.instance.agentConversationKey(ownerKey);
+        let model: TOption<TModelChoice> = event.payload.model;
+
+        if (model === undefined) {
+          const settings = await SettingsService.instance.getAll(ownerKey);
+          const main = await this.llm.resolveModel(settings, EModelPurpose.Main);
+          const provider = SAiProvider.safeParse(main.model.provider);
+
+          if (!provider.success) {
+            throw new Error(`Unknown AI provider: ${main.model.provider}`);
+          }
+
+          const levels = getSupportedThinkingLevels(main.model);
+          let effort = main.effort ?? levels[0] ?? "off";
+
+          if (main.effort === undefined && levels.includes("medium")) {
+            effort = "medium";
+          }
+
+          model = { provider: provider.data, model: main.model.id, effort };
+        }
+
+        const createdAt = Date.now();
+        const agent = { name, icon, instructions, model };
+
+        await ctx.complete(async (tx, emit) => {
+          await this.conversations.createAgent(tx, conversationKey, ownerKey, agent, createdAt);
+          emit(
+            EEventType.ConversationCreated,
+            { conversationKey, ownerKey, kind: EConversationKind.Agent, createdAt },
+            undefined,
+            undefined,
+          );
+        });
+      },
+    });
+    bus.subscribe({
+      consumer: "conversation-agent",
+      type: EEventType.AgentUpdateRequested,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [],
+      handler: async (event, ctx) => {
+        const { conversationKey, ownerKey, name, icon, instructions, model } = event.payload;
+
+        await ctx.complete(async (tx, emit) => {
+          const changes = { name, icon, instructions, model };
+
+          if (!(await this.conversations.updateAgent(tx, conversationKey, ownerKey, changes))) {
+            emit(
+              EEventType.CommandRejected,
+              {
+                commandType: event.type,
+                code: ERejectionCode.Invalid,
+                message: "No such agent",
+                errorCode: CONVERSATION_NOT_FOUND,
+              },
+              undefined,
+              undefined,
+            );
+            return;
+          }
+
+          // the list carries the agent's settings, so an open app reads it again
+          await this.changed(tx, emit, conversationKey, ownerKey, false, undefined, undefined);
+          emit(EEventType.AgentUpdated, { conversationKey, ownerKey }, undefined, undefined);
+        });
+      },
+    });
     // NOTE: on the chat's lane, behind its queued turns; a turn or a reply that reaches the lane
     // after the delete finds the chat unlisted and stores nothing
     bus.subscribe({
@@ -352,6 +435,7 @@ export class MessageHandler {
           ctx,
           true,
           undefined,
+          undefined,
         );
 
         if (result === undefined) {
@@ -429,12 +513,13 @@ export class MessageHandler {
       return;
     }
 
-    // a deleted plain chat keeps no row
+    // a deleted plain chat or agent keeps no row
     if (
-      IdentityService.instance.isPlainConversation(chatId) &&
+      (IdentityService.instance.isPlainConversation(chatId) ||
+        IdentityService.instance.isAgentConversation(chatId)) &&
       !(await this.conversations.listed(chatId))
     ) {
-      this.logger.warning("A message for a deleted plain chat is not stored");
+      this.logger.warning("A message for a deleted plain chat or agent is not stored");
       return;
     }
 
@@ -521,8 +606,15 @@ export class MessageHandler {
       return;
     }
 
-    const { content, attachments, receivedAt, clientMessageId, model, ...requested } =
-      event.payload;
+    const {
+      content,
+      attachments,
+      receivedAt,
+      clientMessageId,
+      model: chosenModel,
+      ...requested
+    } = event.payload;
+    let model: TOption<TModelChoice> = chosenModel;
     let origin: TMessageOrigin = requested;
     const trace = event.trace;
     const handleMessageStart = performance.now();
@@ -591,23 +683,38 @@ export class MessageHandler {
 
     const { conversationKey, ownerKey, channel, kind } = origin;
 
-    // a turn that reaches the lane after its plain chat was deleted
-    if (kind === EConversationKind.Plain && !(await this.conversations.listed(conversationKey))) {
-      this.logger.warning("handleTurn: the plain chat is deleted, the turn does not run");
+    let agent: TOption<TAgentBlock>;
+
+    // NOTE: an agent's turn runs on the agent's stored model, checked as a plain chat's choice
+    if (kind === EConversationKind.Agent) {
+      const stored = await this.conversations.findAgent(conversationKey);
+
+      if (stored !== undefined) {
+        agent = { name: stored.name, instructions: stored.instructions };
+        model = stored.model;
+      }
+    }
+
+    // a turn that reaches the lane after its plain chat or agent was deleted
+    if (
+      (kind === EConversationKind.Plain && !(await this.conversations.listed(conversationKey))) ||
+      (kind === EConversationKind.Agent && agent === undefined)
+    ) {
+      this.logger.warning("handleTurn: the plain chat or agent is deleted, the turn does not run");
       span.fail("conversation deleted", 0);
       return;
     }
 
     let settings = await SettingsService.instance.getAll(ownerKey);
 
-    // NOTE: a plain chat's turn runs on the provider its message carried, for this turn only. The
-    // turn may start long after the send was checked, so the choice is checked again: when the
-    // catalog no longer lists the model or the model no longer supports the effort, the turn
-    // stores the user's message and fails with a reply saying so, without compaction or a model
-    // run on another model. Otherwise the config the check answers is the one the plain agent runs
-    // on and the compaction summary uses, without resolving the choice again; every other purpose,
-    // such as the connector specialist's, uses that provider's saved preference for its purpose, else
-    // the provider's default
+    // NOTE: a plain chat's turn runs on the provider its message carried, for this turn only, and
+    // an agent's on its stored one. The turn may start long after the send was checked, so the
+    // choice is checked again: when the catalog no longer lists the model or the model no longer
+    // supports the effort, the turn stores the user's message and fails with a reply saying so,
+    // without compaction or a model run on another model. Otherwise the config the check answers is
+    // the one the turn runs on and the compaction summary uses, without resolving the choice again;
+    // every other purpose, such as the connector specialist's, uses that provider's saved
+    // preference for its purpose, else the provider's default
     let unavailable: TOption<string>;
     let chosen: TOption<TLlmModelConfig>;
 
@@ -644,7 +751,15 @@ export class MessageHandler {
     try {
       conversation = await this.conversations.load(conversationKey);
       if (conversation !== undefined && unavailable === undefined) {
-        conversation = await this.compact(origin, conversation, settings, chosen, trace, ctx);
+        conversation = await this.compact(
+          origin,
+          conversation,
+          settings,
+          chosen,
+          agent,
+          trace,
+          ctx,
+        );
       }
 
       const storedText = storedTextOf(content, attachments);
@@ -693,6 +808,7 @@ export class MessageHandler {
         events: ctx,
         signal: controller.signal,
         model: chosen,
+        agent,
         steering: turn.steering,
         onStep: (step) => {
           AppStream.instance.step(ownerKey, conversationKey, step);
@@ -765,12 +881,12 @@ export class MessageHandler {
         this.logger.warning("handleTurn: AI returned no final response");
         let fallback = FAILED_REPLY;
 
-        // NOTE: a plain chat's provider comes from its message, so the diagnosis, which switches
-        // the owner's provider, is not requested; the app learns at send time that a provider
-        // cannot be used
+        // NOTE: a plain chat's provider comes from its message and an agent's from its settings,
+        // so the diagnosis, which switches the owner's provider, is not requested; the app learns
+        // at send time that a provider cannot be used
         if (unavailable !== undefined) {
           fallback = unavailable;
-        } else if (kind !== EConversationKind.Plain) {
+        } else if (kind === EConversationKind.Bella) {
           const diagnosed = await ctx.request(
             EEventType.AiAuthDiagnoseRequested,
             { chatId: ownerKey, providerId: settings[EConfigKey.AiProvider] },
@@ -940,7 +1056,7 @@ export class MessageHandler {
 
     // acked; the chat lane is still held, so the next turn waits for compaction.
     // compact() reports its own failures
-    await this.compact(origin, persisted, settings, chosen, trace, ctx);
+    await this.compact(origin, persisted, settings, chosen, agent, trace, ctx);
   }
 
   // the rows of the messages a turn took in while it ran, by their index in its messages
@@ -1000,6 +1116,7 @@ export class MessageHandler {
     state: TConversation,
     settings: TConfigRecord,
     model: TOption<TLlmModelConfig>,
+    agent: TOption<TAgentBlock>,
     trace: TBehaviorTraceContext,
     events: TEventRequester,
   ): Promise<TConversation> {
@@ -1015,6 +1132,7 @@ export class MessageHandler {
         events,
         false,
         model,
+        agent,
       );
       if (result === undefined) {
         return state;

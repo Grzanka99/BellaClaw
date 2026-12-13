@@ -1,5 +1,5 @@
 import { createMessageTurnId } from "@bellaclaw/behavior-logs";
-import { EConversationKind, EEventType } from "@bellaclaw/database";
+import { EAgentIcon, EConversationKind, EEventType } from "@bellaclaw/database";
 import {
   CONTACT_NOT_FOUND,
   CONVERSATION_NOT_FOUND,
@@ -10,10 +10,13 @@ import {
   LIST_NOT_FOUND,
   LIST_OWNER_ONLY,
   MAX_IMAGE_BYTES,
+  SGatewayAgentCreate,
+  SGatewayAgentUpdate,
   SGatewayAppMessage,
   SGatewayDeviceId,
   SGatewayDeviceRegistration,
   SGatewayListsUpdate,
+  type TGatewayAgentUpdated,
   type TGatewayAppMessageAccepted,
   type TGatewayConversationCreated,
   type TGatewayConversationDeleted,
@@ -27,6 +30,7 @@ import {
   type TGatewayVapidPublicKey,
   type TOption,
 } from "@bellaclaw/shared";
+import { z } from "zod";
 import { AppChannel, imageTypeOf } from "../app";
 import { ContactsService } from "../contacts";
 import { DatabaseConnector } from "../database";
@@ -38,6 +42,8 @@ import { EResearchErrorCode } from "../research/types";
 import { COMMAND_TIMEOUT_MS, DELETE_TIMEOUT_MS, requestOutcome } from "./outcomes";
 import { checkModelChoice } from "./settings-routes";
 import { describeIssues, errorResponse, systemTrace } from "./shared";
+
+const SAgentIcon = z.enum(EAgentIcon);
 
 // The request's body, read until it passes maxBytes; undefined when it does
 async function readBody(request: Request, maxBytes: number): Promise<TOption<Uint8Array>> {
@@ -65,7 +71,8 @@ async function readBody(request: Request, maxBytes: number): Promise<TOption<Uin
 // NOTE: the send answers once message.received is stored and waits for no outcome. The client's
 // id is the dedupe key, so a repeated send stores nothing and answers the same. Authorization
 // checks the ownership again before the message reaches a turn. A plain chat's send carries
-// its model, checked here; the Bella conversation runs on the account's settings
+// its model, checked here; the Bella conversation runs on the account's settings, an agent's chat
+// on the agent's model
 export async function handleAppMessage(
   request: Request,
   accountId: string,
@@ -97,6 +104,8 @@ export async function handleAppMessage(
     }
 
     model = await checkModelChoice(message.data.model);
+  } else if (kind === EConversationKind.Agent && message.data.model !== undefined) {
+    throw new Error("An agent's chat runs on the agent's model");
   } else if (message.data.model !== undefined) {
     throw new Error("The Bella conversation runs on the account's model settings");
   }
@@ -332,15 +341,121 @@ export async function handleConversationCreate(account: TAccountKeys): Promise<R
   return Response.json(body);
 }
 
-// NOTE: on the chat's lane, behind its running turn. Only a listed plain chat of the account
-// reaches the lane; Conversation checks the owner and the kind again in the delete's
+// a new agent of the account, on the owner's lane; without a model, Conversation stores the
+// owner's Main model with Main's effort for it, else Medium when the model lists it, else its first
+export async function handleAgentCreate(
+  request: Request,
+  account: TAccountKeys,
+): Promise<Response> {
+  const agent = SGatewayAgentCreate.safeParse(await request.json());
+
+  if (!agent.success) {
+    throw new Error(describeIssues(agent.error));
+  }
+
+  const icon = SAgentIcon.safeParse(agent.data.icon);
+
+  if (!icon.success) {
+    throw new Error(describeIssues(icon.error));
+  }
+
+  let model: TOption<TModelChoice>;
+
+  if (agent.data.model !== undefined) {
+    model = await checkModelChoice(agent.data.model);
+  }
+
+  const body: TGatewayConversationCreated = await requestOutcome(
+    systemTrace(account.conversationKey),
+    account.ownerKey,
+    EEventType.AgentCreateRequested,
+    {
+      ownerKey: account.ownerKey,
+      name: agent.data.name,
+      icon: icon.data,
+      instructions: agent.data.instructions,
+      model,
+    },
+    EEventType.ConversationCreated,
+    ({ conversationKey, createdAt }) => ({ conversationKey, createdAt }),
+    COMMAND_TIMEOUT_MS,
+    "Creating the agent timed out",
+  );
+
+  return Response.json(body);
+}
+
+// NOTE: on the agent's lane of the agent consumer, so it waits behind no turn. Only a listed agent
+// of the account gets here; Conversation checks the owner and the kind again in the update's
+// transaction
+export async function handleAgentUpdate(
+  request: Request,
+  account: TAccountKeys,
+  conversationKey: string,
+  kind: EConversationKind,
+): Promise<Response> {
+  if (kind !== EConversationKind.Agent) {
+    return errorResponse("Not found", 404, undefined);
+  }
+
+  const update = SGatewayAgentUpdate.safeParse(await request.json());
+
+  if (!update.success) {
+    throw new Error(describeIssues(update.error));
+  }
+
+  const icon = SAgentIcon.optional().safeParse(update.data.icon);
+
+  if (!icon.success) {
+    throw new Error(describeIssues(icon.error));
+  }
+
+  let model: TOption<TModelChoice>;
+
+  if (update.data.model !== undefined) {
+    model = await checkModelChoice(update.data.model);
+  }
+
+  try {
+    await requestOutcome(
+      systemTrace(conversationKey),
+      conversationKey,
+      EEventType.AgentUpdateRequested,
+      {
+        conversationKey,
+        ownerKey: account.ownerKey,
+        name: update.data.name,
+        icon: icon.data,
+        instructions: update.data.instructions,
+        model,
+      },
+      EEventType.AgentUpdated,
+      () => undefined,
+      COMMAND_TIMEOUT_MS,
+      "Changing the agent timed out",
+    );
+  } catch (error) {
+    if (error instanceof CommandRejectedError && error.errorCode === CONVERSATION_NOT_FOUND) {
+      return errorResponse("Not found", 404, undefined);
+    }
+
+    throw error;
+  }
+
+  const body: TGatewayAgentUpdated = { conversationKey };
+
+  return Response.json(body);
+}
+
+// NOTE: on the chat's lane, behind its running turn. Only a listed plain chat or agent of the
+// account reaches the lane; Conversation checks the owner and the kind again in the delete's
 // transaction
 export async function handleConversationDelete(
   account: TAccountKeys,
   conversationKey: string,
   kind: EConversationKind,
 ): Promise<Response> {
-  if (kind !== EConversationKind.Plain) {
+  if (kind === EConversationKind.Bella) {
     return errorResponse("Not found", 404, undefined);
   }
 

@@ -2,7 +2,7 @@ import { SCommandRun, type TCommandRun, type TOption } from "@bellaclaw/shared";
 import { and, asc, desc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 import type { BaseSQLiteDatabase } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
-import { EConversationKind } from "./enums";
+import { type EAgentIcon, EConversationKind } from "./enums";
 import { appMediaTable, conversationsTable, memoriesTable } from "./schema";
 
 // the assistant's handle or transaction, or the gateway's read-only connection
@@ -13,14 +13,23 @@ export const IMAGE_MARKER = "[Image]";
 
 export type TOwnedConversation = { revision: number; rewriteRevision: number };
 
-// a conversation as the app's home lists it. title: a plain chat's, once written; createdAt: when
-// a plain chat was created, epoch ms; lastMessage: its newest row the app shows
+// an agent's settings; model: the model its turns run on, the shape of a plain chat's model choice
+export type TListedAgent = {
+  icon: EAgentIcon;
+  instructions: string;
+  model: { provider: string; model: string; effort: string };
+};
+
+// a conversation as the app's home lists it. title: a plain chat's, once written, or an agent's
+// name; createdAt: when a plain chat or an agent was created, epoch ms; lastMessage: its newest row
+// the app shows; agent: an agent's settings, for an agent only
 export type TListedConversation = TOwnedConversation & {
   conversationKey: string;
   kind: EConversationKind;
   title: TOption<string>;
   createdAt: TOption<number>;
   lastMessage: TOption<THistoryMessage>;
+  agent: TOption<TListedAgent>;
 };
 
 // after: the rows above the id, for an append; before: the rows below it, for an older page
@@ -172,7 +181,7 @@ export async function findOwnedConversationKind(
 }
 
 // The account's conversations for the app's home: its Bella conversation first, then its plain
-// chats, the latest active first (by their newest row, else their creation)
+// chats and agents, the latest active first (by their newest row, else their creation)
 export async function listConversations(
   db: TReadHandle,
   account: { conversationKey: string; ownerKey: string },
@@ -189,13 +198,29 @@ export async function listConversations(
     .where(
       and(
         eq(conversationsTable.ownerKey, account.ownerKey),
-        eq(conversationsTable.kind, EConversationKind.Plain),
+        inArray(conversationsTable.kind, [EConversationKind.Plain, EConversationKind.Agent]),
       ),
     );
   const plain: TListedConversation[] = [];
 
   for (const row of rows) {
     const [lastMessage] = await listHistory(db, row.conversationKey, undefined, 1);
+    let agent: TOption<TListedAgent>;
+
+    if (
+      row.icon !== null &&
+      row.instructions !== null &&
+      row.provider !== null &&
+      row.model !== null &&
+      row.effort !== null
+    ) {
+      agent = {
+        icon: row.icon,
+        instructions: row.instructions,
+        model: { provider: row.provider, model: row.model, effort: row.effort },
+      };
+    }
+
     plain.push({
       conversationKey: row.conversationKey,
       kind: row.kind,
@@ -204,6 +229,7 @@ export async function listConversations(
       title: row.title ?? undefined,
       createdAt: row.createdAt?.getTime(),
       lastMessage,
+      agent,
     });
   }
 
@@ -219,6 +245,7 @@ export async function listConversations(
       title: undefined,
       createdAt: undefined,
       lastMessage: bellaLast,
+      agent: undefined,
     },
     ...plain.sort((left, right) => activeAt(right) - activeAt(left)),
   ];

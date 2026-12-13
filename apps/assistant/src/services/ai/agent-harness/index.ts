@@ -58,7 +58,13 @@ import { aiModels } from "../providers/registry";
 import { type TToolExecutionContext, validateToolArguments } from "../tools/define-tool";
 import { EModelPurpose } from "../types";
 import type { TSteeredMessage } from "./steering";
-import type { TAgentRunArgs, TAgentRunResult, TAgentStep, TMainAgentRunResult } from "./types";
+import type {
+  TAgentBlock,
+  TAgentRunArgs,
+  TAgentRunResult,
+  TAgentStep,
+  TMainAgentRunResult,
+} from "./types";
 
 const SEQUENTIAL: "sequential" = "sequential";
 const NO_VISION_NOTE = "[User sent an image; the current model cannot view images]";
@@ -162,6 +168,8 @@ export class AgentHarness {
     force: boolean,
     // the model the summary runs on instead of the one the settings resolve to
     selected: TOption<TLlmModelConfig>,
+    // the dedicated agent whose chat this is
+    agent: TOption<TAgentBlock>,
   ) {
     let config = selected;
     if (config === undefined) {
@@ -188,6 +196,7 @@ export class AgentHarness {
       signal: undefined,
       parentToolCallId: undefined,
       delegationCount: undefined,
+      agent,
     };
     const tools = await this.createTools(args);
     const systemPrompt = await this.createSystemPrompt(args);
@@ -820,6 +829,12 @@ export class AgentHarness {
       if (personas.length > 0) {
         parts.unshift(`<persona>\n${personas.join("\n\n")}\n</persona>`);
       }
+    }
+
+    if (args.agent !== undefined) {
+      parts.push(
+        `<agent>\nIn this chat your name is ${args.agent.name}. Follow the owner's standing instructions for you:\n<instructions>\n${args.agent.instructions}\n</instructions>\n</agent>`,
+      );
     }
 
     if (args.connector?.connector.instructions !== undefined) {

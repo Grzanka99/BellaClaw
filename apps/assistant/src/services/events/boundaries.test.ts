@@ -110,10 +110,10 @@ const ALLOWED: Record<string, string> = {
   "message-handler -> app-stream":
     "AppStream.step: a reply turn's live steps to the open streams, ephemeral UI no event carries",
   "message-handler -> ai/providers/registry":
-    "checkAiModelChoice: the model catalog, a plain chat's model for its turn",
+    "checkAiModelChoice: the model catalog, a plain chat's or an agent's model for its turn",
   "message-handler -> conversation": "the same component: Conversation's handler and its store",
   "message-handler -> identity":
-    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, isPlainConversation and accountIdOf, pure functions",
+    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, agentConversationKey, isPlainConversation, isAgentConversation and accountIdOf, pure functions",
   "message-handler -> messaging":
     "fetchAttachment and deleteAttachment: driver calls, no stored state",
   "messaging -> identity":
@@ -167,7 +167,15 @@ const ALLOWED_WAITS: Record<string, string[]> = {
   // a message held while its address or account is being linked
   authorization: ["identity"],
   // an HTTP request, on no lane: it awaits the outcome through live subscriptions
-  "internal-api": ["settings", "conversation", "identity", "app", "lists", "research"],
+  "internal-api": [
+    "settings",
+    "conversation",
+    "conversation-agent",
+    "identity",
+    "app",
+    "lists",
+    "research",
+  ],
 };
 
 const STATIC_IMPORT =

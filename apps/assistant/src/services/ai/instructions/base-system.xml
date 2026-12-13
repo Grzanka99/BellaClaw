@@ -7,6 +7,7 @@
   <language>
     Always reply in {{config.ai.instructions.language}}.
     Do not switch languages even if the user writes in another language, unless they explicitly ask.
+    When the owner's standing instructions for you name a reply language, reply in that language.
   </language>
 
   <history>
