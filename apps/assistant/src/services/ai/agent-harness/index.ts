@@ -918,7 +918,7 @@ export class AgentHarness {
 
       if (facts.length > 0) {
         parts.push(
-          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts)}\n</user_facts>`,
+          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts).replaceAll("<", "\\u003c")}\n</user_facts>`,
         );
       }
     }
