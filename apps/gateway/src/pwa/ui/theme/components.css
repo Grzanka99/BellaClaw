@@ -399,17 +399,11 @@ svg.icon.small {
   padding-bottom: calc(88px + env(safe-area-inset-bottom));
 }
 
-/* the group and its fade, held at the list's top; it takes no room. Taps pass through it except on the group */
+/* the group and its fade, held at the list's top; they take no room */
 .drawer-top {
   position: sticky;
   top: 0;
   z-index: 1;
-  height: 0;
-  pointer-events: none;
-}
-
-.drawer-top .drawer-bots {
-  pointer-events: auto;
 }
 
 /* room at the top for the full cards, 2 px apart, and 12 px under them */
@@ -418,7 +412,8 @@ svg.icon.small {
 }
 
 /* nothing of the list shows above the group's bottom; below it the list fades in over
-   40 px * --k: the drawer's background over the items, as the list is on nothing else */
+   40 px * --k: the drawer's background over the items, as the list is on nothing else.
+   Taps pass through it to the items */
 .drawer-top-fade {
   --visible-top: calc((78px - 28px * var(--k)) * var(--cards) + 10px);
   position: absolute;
@@ -431,6 +426,7 @@ svg.icon.small {
     var(--surface-container-low) var(--visible-top),
     transparent
   );
+  pointer-events: none;
 }
 
 .drawer-item {

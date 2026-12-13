@@ -46,6 +46,7 @@ export function HomeDrawer({
   const offer = useStateValue(install.uiState);
   const drawer = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const cards = 1 + ui.bots.length;
 
   // set straight on the element, as the drawer drag sets its progress: no render per frame
   function updateShrink() {
@@ -59,7 +60,7 @@ export function HomeDrawer({
     const k = cardShrink(
       element.scrollTop,
       element.scrollHeight - element.clientHeight,
-      Math.max(SHRINK_RANGE, CARD_SHRINK * (1 + ui.bots.length)),
+      Math.max(SHRINK_RANGE, CARD_SHRINK * cards),
       SHRINK_RANGE,
     );
     root.style.setProperty("--k", String(k));
@@ -68,11 +69,11 @@ export function HomeDrawer({
 
   // the list's room for the group
   useEffect(() => {
-    drawer.current?.style.setProperty("--cards", String(1 + ui.bots.length));
-  }, [ui.bots.length]);
+    drawer.current?.style.setProperty("--cards", String(cards));
+  }, [cards]);
 
   // the list's length and its room for the group change what it can scroll
-  useEffect(updateShrink, [ui.chats.length, ui.bots.length, offer.showCard]);
+  useEffect(updateShrink, [ui.chats.length, cards, offer.showCard]);
 
   return (
     <div ref={drawer} class="home-drawer">
