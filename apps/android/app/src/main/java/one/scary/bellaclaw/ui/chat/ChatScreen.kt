@@ -1,7 +1,6 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.animation.core.EaseIn
-import androidx.compose.animation.core.EaseOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -41,9 +39,6 @@ import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import java.time.Instant
 import java.time.ZoneId
-
-/** The glass of BellaClaw's bar and of a bot's bar fades out over 32 dp past its edge. */
-private val BAR_TAIL = 32.dp
 
 @Composable
 fun ChatScreen(
@@ -85,28 +80,7 @@ fun ChatScreen(
             val botIcon = state.botIcon
             if (botIcon != null || isBellaClaw) {
                 Column {
-                    // The bar's frosted glass runs on BAR_TAIL past its edge and eases out there, blur and tint together,
-                    // so the bar has no edge. The tail takes no room: the conversation's top inset stays the bar's.
-                    var barHeight by remember { mutableIntStateOf(0) }
-                    val tailPx = with(LocalDensity.current) { BAR_TAIL.toPx() }
-                    Box(modifier = Modifier.onSizeChanged { barHeight = it.height }) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .layout { measurable, constraints ->
-                                    val height = constraints.maxHeight + BAR_TAIL.roundToPx()
-                                    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
-                                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, 0) }
-                                }
-                                .hazeBlur(
-                                    HazeInput.Sources(hazeState),
-                                    HazeMaterials.thin().then {
-                                        progressive(
-                                            HazeProgressive.verticalGradient(EaseOut, barHeight.toFloat(), 1f, barHeight + tailPx, 0f),
-                                        )
-                                    },
-                                ),
-                        )
+                    Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
                         if (botIcon != null) {
                             BotTopBar(
                                 name = state.title.orEmpty(),
