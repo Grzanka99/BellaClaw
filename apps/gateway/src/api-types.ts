@@ -174,8 +174,8 @@ export type TAppStreamEvent =
 
 // GET /api/server answer, and POST /api/server/update answer after the start. canUpdate: the
 // account may see and start the server's update, as an activated chat may send !update; without it
-// the answer holds nothing else, and the start answers 403. commit: the running commit, short, absent
-// when it cannot be read. update: the latest run the Update button started, for the whole server,
+// the answer holds nothing else, and the start answers 403. commit: the running commit, short.
+// update: the latest run the Update button started, for the whole server,
 // absent before the first; text: its latest step; state: running until the run ends, then done or
 // failed; outcome: the step in a few words; updatedAt: epoch ms. A start while that run is running
 // starts nothing and answers it

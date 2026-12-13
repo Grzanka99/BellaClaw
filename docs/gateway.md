@@ -315,7 +315,7 @@ Server, for the Settings row that updates the server as `!update` does
 - `GET /api/server`: `{ canUpdate, commit?, update? }`. `canUpdate` is true when an activated chat
   may send `!update`, which for an account means `BELLACLAW_ACTIVATION_TOKEN` is set; without it
   the answer is `{ canUpdate: false }` and the app shows no row. `commit` is the running commit,
-  7 characters, absent when it cannot be read. `update` is the latest run the Update button
+  7 characters. `update` is the latest run the Update button
   started, for the whole server, absent before the first: `{ runId, text, state, outcome,
   updatedAt }`, `text` its latest step, `state` `running` until the run ends and then `done` or
   `failed`, `outcome` the step in a few words, `updatedAt` epoch ms. It survives the restart the

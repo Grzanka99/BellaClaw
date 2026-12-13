@@ -237,7 +237,7 @@ export type TGatewayResearchCancelled = z.infer<typeof SGatewayResearchCancelled
 
 // GET /internal/accounts/:accountId/server and POST .../server/update response. canUpdate: the
 // account may see and start the server's update, as an activated chat may send !update; nothing else
-// is sent without it. commit: the running commit, short, absent when it cannot be read. update: the
+// is sent without it. commit: the running commit, short. update: the
 // latest run the app's Update button started, for the whole server, absent before the first: its
 // latest step's text, state (running until the run ends, then done or failed) and outcome,
 // updatedAt epoch ms

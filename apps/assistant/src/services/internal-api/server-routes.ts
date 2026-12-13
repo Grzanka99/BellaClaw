@@ -16,20 +16,12 @@ async function readCommit(): Promise<TOption<string>> {
     return commit;
   }
 
-  try {
-    const git = Bun.spawn(["git", "rev-parse", "--short=7", "HEAD"], {
-      cwd: REPOSITORY_ROOT,
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    const [output, exitCode] = await Promise.all([new Response(git.stdout).text(), git.exited]);
-
-    if (exitCode === 0) {
-      commit = output.trim();
-    }
-  } catch {
-    // no git: the commit stays unknown
-  }
+  const git = Bun.spawn(["git", "rev-parse", "--short=7", "HEAD"], {
+    cwd: REPOSITORY_ROOT,
+    stdout: "pipe",
+    stderr: "ignore",
+  });
+  commit = (await new Response(git.stdout).text()).trim();
 
   return commit;
 }
