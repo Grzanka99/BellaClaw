@@ -134,7 +134,7 @@ command's card, which ends on the outcome. A scheduled update reports to no chat
 
 The lines of an update started by the app's Update button go to no chat. The assistant keeps the
 latest one in the database and the app's Server row shows it, so the outcome is there after the
-restart. A second press while that update runs starts nothing. The
+restart. A second press while that update runs starts nothing, unless it has been quiet for 30 minutes. The
 outcome of an installed update is in `podman logs bellaclaw-update-runner`, which stays until the
 next update. `podman logs bellaclaw-updater` holds the checks and anything that stopped before the
 runner started; it starts empty after each installed update, because the updater is replaced.

@@ -19,6 +19,8 @@ const NO_DEAD_LETTER_NOTICE: ReadonlySet<string> = new Set([
   EEventType.EventDeadLettered,
   // a push, which gives up without a dead letter unless the process dies on its last attempt
   EEventType.ConversationChanged,
+  // a step of the app's run, which posts nothing into chats
+  EEventType.ServerUpdateStepped,
 ]);
 // the user's request succeeded before these consumers ran, so their failure has nothing to retry
 const NO_DEAD_LETTER_NOTICE_CONSUMERS: ReadonlySet<string> = new Set(["conversation-title"]);
@@ -169,8 +171,6 @@ export class Notices {
         continue;
       }
 
-      const dedupeKey = `updater-notice:${fileName}`;
-
       // a step of the app's run goes to its Server row, in no chat
       if (notice.data.source === "app") {
         const { runId, state, outcome } = notice.data;
@@ -187,7 +187,7 @@ export class Notices {
             },
             payload: { runId, text: notice.data.text, state, outcome },
             causationId: undefined,
-            dedupeKey,
+            dedupeKey: `updater-notice:${fileName}`,
           });
         });
         await rm(path, { force: true });
@@ -205,7 +205,7 @@ export class Notices {
           trace: { turnId: `update:${crypto.randomUUID()}`, chatId, platform: undefined },
           payload: { chatId, text: notice.data.text, command },
           causationId: undefined,
-          dedupeKey,
+          dedupeKey: `updater-notice:${fileName}`,
         });
       });
       await rm(path, { force: true });

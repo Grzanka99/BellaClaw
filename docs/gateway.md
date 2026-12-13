@@ -322,7 +322,7 @@ Server, for the Settings row that updates the server as `!update` does
   update causes, so an app opened afterwards shows the outcome.
 - `POST /api/server/update`: starts an update and answers as `GET` does, its `update` the new run
   at `Checking for an update.` (`running`, `checking`). While the button's run is `running`, it
-  starts nothing and answers that run. Without the updater the run fails at once (`failed`,
+  starts nothing and answers that run, unless that run has been quiet for 30 minutes. Without the updater the run fails at once (`failed`,
   `unavailable`). 403 when `canUpdate` is false.
 - The updater's steps of a button run go only to this row, never to a chat, and each one sends
   `server` on the stream. A `!update` from a chat does not show here.

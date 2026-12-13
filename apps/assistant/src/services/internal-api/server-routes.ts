@@ -1,5 +1,5 @@
 import { EEventType } from "@bellaclaw/database";
-import { REPOSITORY_ROOT, type TGatewayServer, type TOption } from "@bellaclaw/shared";
+import { REPOSITORY_ROOT, type TGatewayServer } from "@bellaclaw/shared";
 import { AuthorizationService } from "../authorization";
 import { DatabaseConnector } from "../database";
 import type { TAccountKeys } from "../identity";
@@ -8,22 +8,14 @@ import { ServerUpdate } from "../server-update";
 import { COMMAND_TIMEOUT_MS, requestOutcome } from "./outcomes";
 import { errorResponse, systemTrace } from "./shared";
 
-// the running commit, read once: the image holds the checkout's .git, as the updater checks
-let commit: TOption<string>;
-
-async function readCommit(): Promise<TOption<string>> {
-  if (commit !== undefined) {
-    return commit;
-  }
-
+// the running commit: the image holds the checkout's .git, as the updater checks
+async function readCommit(): Promise<string> {
   const git = Bun.spawn(["git", "rev-parse", "--short=7", "HEAD"], {
     cwd: REPOSITORY_ROOT,
     stdout: "pipe",
     stderr: "ignore",
   });
-  commit = (await new Response(git.stdout).text()).trim();
-
-  return commit;
+  return (await new Response(git.stdout).text()).trim();
 }
 
 // the server's update for an account that may start it, as an activated chat may send !update;
