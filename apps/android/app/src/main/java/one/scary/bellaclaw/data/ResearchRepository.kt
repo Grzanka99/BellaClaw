@@ -4,10 +4,13 @@ import java.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -24,14 +27,16 @@ import one.scary.bellaclaw.model.ResearchStep
 import one.scary.bellaclaw.model.Session
 
 /**
- * BellaClaw's chat's latest research run from the gateway, held in memory for the current [session]. It is read again
- * whenever [refresh] is called: the live stream's `check` and `research` events; and, while a completed run has no
- * answer yet, on a change of BellaClaw's conversation ([refreshMissingAnswer]). Reads and the cancel go one request at
+ * BellaClaw's chat's latest research run from the gateway, held in memory for the current [session]. It is read by
+ * [bellaKey], the Bella conversation's key, once the conversation list names it, and again whenever [refresh] is
+ * called: the live stream's `check` and BellaClaw's `research` events; and, while a completed run has no answer yet,
+ * on a change of BellaClaw's conversation ([refreshMissingAnswer]). Reads and the cancel go one request at
  * a time in the application [scope]. A Done pill dismissed is remembered through [chatStore], on this phone only.
  */
 class ResearchRepository(
     private val api: ApiClient,
     session: StateFlow<Session?>,
+    bellaKey: Flow<String?>,
     private val chatStore: ChatStore,
     private val scope: CoroutineScope,
 ) {
@@ -44,6 +49,7 @@ class ResearchRepository(
 
     private val state = MutableStateFlow(State())
     private val requests = Mutex()
+    private val bellaKey = bellaKey.stateIn(scope, SharingStarted.Eagerly, null)
 
     init {
         scope.launch {
@@ -51,6 +57,7 @@ class ResearchRepository(
                 state.update { State(generation = it.generation + 1) }
             }
         }
+        scope.launch { this@ResearchRepository.bellaKey.filterNotNull().collect { refresh() } }
     }
 
     val research: Flow<Research> = combine(state, chatStore.chats.map { it.dismissedResearch }.distinctUntilChanged()) { current, dismissed ->
@@ -85,11 +92,12 @@ class ResearchRepository(
     /** Asks the server to cancel the running run; a refusal or failure reads it again. */
     fun cancel() {
         val run = state.value.run ?: return
+        val key = bellaKey.value ?: return
         val generation = state.value.generation
         state.update { it.copy(cancelling = run.id) }
         scope.launch {
             requests.withLock {
-                val result = api.postSignedIn<EmptyBody, ResearchBody>("/api/research/cancel", EmptyBody)
+                val result = api.postSignedIn<EmptyBody, ResearchBody>("/api/conversations/$key/research/cancel", EmptyBody)
                 if (result is ApiResult.Success) {
                     state.update { if (it.generation == generation) it.copy(run = result.value.run()) else it }
                     return@withLock
@@ -107,7 +115,8 @@ class ResearchRepository(
 
     private suspend fun read() {
         val generation = state.value.generation
-        val result = api.getSignedIn<ResearchBody>("/api/research")
+        val key = bellaKey.value ?: return
+        val result = api.getSignedIn<ResearchBody>("/api/conversations/$key/research")
         if (result is ApiResult.Success) {
             state.update { if (it.generation == generation) it.copy(run = result.value.run()) else it }
         }

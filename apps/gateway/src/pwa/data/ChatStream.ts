@@ -23,9 +23,9 @@ const UNAUTHORIZED = 401;
 // failed reads are tried again while the stream runs. A `deleted` event drops the conversation; a
 // `reply` is dated by now. A `step` is kept until its conversation's typing ends or a `check`. A
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
-// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
-// `research` event calls onResearchChanged, so the research run is read again; a `changed` of
-// BellaClaw's conversation calls onBellaChanged. Each `check` and `ping` is acked
+// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check`, or a
+// `research` of BellaClaw's conversation, calls onResearchChanged, so the research run is read
+// again; a `changed` of BellaClaw's conversation calls onBellaChanged. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -130,7 +130,9 @@ export class ChatStream {
     } else if (type === "lists") {
       this.#onListsChanged();
     } else if (type === "research") {
-      this.#onResearchChanged();
+      if (key !== undefined && conversationOf(this.#state.value, key)?.kind === BELLA) {
+        this.#onResearchChanged();
+      }
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {

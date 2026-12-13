@@ -20,13 +20,15 @@ type TResearchState = {
 };
 
 // BellaClaw's chat's latest research run from the gateway, held in memory for the current session.
-// It is read again whenever refresh is called: the live stream's `check` and `research` events;
+// It is read by bellaKey, the Bella conversation's key, once the conversation list names it, and
+// again whenever refresh is called: the live stream's `check` and BellaClaw's `research` events;
 // and, while a completed run has no answer yet, on a change of BellaClaw's conversation
 // (refreshMissingAnswer). Reads and the cancel go one request at a time. A Done pill dismissed is
 // remembered through chatStore, in this browser only
 export class ResearchRepository {
   readonly #api: ApiClient;
   readonly #chatStore: ChatStore;
+  readonly #bellaKey: TState<TOption<string>>;
   readonly #state = new MutableState<TResearchState>({
     generation: 0,
     run: undefined,
@@ -38,9 +40,15 @@ export class ResearchRepository {
 
   readonly research: TState<TResearch>;
 
-  constructor(api: ApiClient, sessionStore: SessionStore, chatStore: ChatStore) {
+  constructor(
+    api: ApiClient,
+    sessionStore: SessionStore,
+    chatStore: ChatStore,
+    bellaKey: TState<TOption<string>>,
+  ) {
     this.#api = api;
     this.#chatStore = chatStore;
+    this.#bellaKey = bellaKey;
     this.#dismissed = new MutableState(chatStore.dismissedResearch);
     sessionStore.session.subscribe(() => {
       this.#state.update((current) => ({
@@ -48,6 +56,18 @@ export class ResearchRepository {
         run: undefined,
         cancelling: undefined,
       }));
+    });
+    let known = bellaKey.value;
+    bellaKey.subscribe(() => {
+      if (bellaKey.value === known) {
+        return;
+      }
+
+      known = bellaKey.value;
+
+      if (known !== undefined) {
+        this.refresh();
+      }
     });
     this.research = derived([this.#state, this.#dismissed], () => {
       const { run, cancelling } = this.#state.value;
@@ -82,14 +102,19 @@ export class ResearchRepository {
   // asks the server to cancel the running run; a refusal or failure reads it again
   cancel() {
     const { run, generation } = this.#state.value;
+    const key = this.#bellaKey.value;
 
-    if (run === undefined) {
+    if (run === undefined || key === undefined) {
       return;
     }
 
     this.#state.update((current) => ({ ...current, cancelling: run.id }));
     this.#requests = this.#requests.then(async () => {
-      const result = await this.#api.postSignedIn("/api/research/cancel", {}, SResearchBody);
+      const result = await this.#api.postSignedIn(
+        `/api/conversations/${key}/research/cancel`,
+        {},
+        SResearchBody,
+      );
 
       if (this.#state.value.generation !== generation) {
         return;
@@ -113,7 +138,13 @@ export class ResearchRepository {
 
   async #read() {
     const generation = this.#state.value.generation;
-    const result = await this.#api.getSignedIn("/api/research", SResearchBody);
+    const key = this.#bellaKey.value;
+
+    if (key === undefined) {
+      return;
+    }
+
+    const result = await this.#api.getSignedIn(`/api/conversations/${key}/research`, SResearchBody);
 
     if (result.kind !== "success" || this.#state.value.generation !== generation) {
       return;

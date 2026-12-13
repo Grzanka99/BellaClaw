@@ -44,7 +44,6 @@ class AppContainer(context: Context) {
     )
     private val chatStore = ChatStore(File(context.filesDir, "chats.json"))
     val listsRepository = ListsRepository(apiClient, sessionStore.session, chatStore, applicationScope)
-    val researchRepository = ResearchRepository(apiClient, sessionStore.session, chatStore, applicationScope)
     val chatRepository = ChatRepository(
         api = apiClient,
         session = sessionStore.session,
@@ -55,9 +54,10 @@ class AppContainer(context: Context) {
         imageCache = ImageCache(File(context.cacheDir, "images")),
         scope = applicationScope,
         onListsChanged = listsRepository::refresh,
-        onResearchChanged = researchRepository::refresh,
-        onBellaChanged = researchRepository::refreshMissingAnswer,
+        onResearchChanged = { researchRepository.refresh() },
+        onBellaChanged = { researchRepository.refreshMissingAnswer() },
     )
+    val researchRepository: ResearchRepository = ResearchRepository(apiClient, sessionStore.session, chatRepository.bellaKey, chatStore, applicationScope)
     val updateRepository = UpdateRepository(BuildConfig.VERSION_CODE, applicationScope, { apk, size -> installApk(context, apk, size) })
     val accountRepository = AccountRepository(apiClient, sessionStore, allowCleartext = BuildConfig.DEBUG, deviceLock)
     val pushRepository = PushRepository(

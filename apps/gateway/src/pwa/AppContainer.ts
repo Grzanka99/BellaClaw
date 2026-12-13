@@ -64,7 +64,6 @@ export function createAppContainer() {
     foreground.value = document.visibilityState === "visible";
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
-  const research = new ResearchRepository(api, sessionStore, new ChatStore(localStorage));
   const chats = new ChatRepository({
     api,
     sessionStore,
@@ -74,6 +73,12 @@ export function createAppContainer() {
     onResearchChanged: () => research.refresh(),
     onBellaChanged: () => research.refreshMissingAnswer(),
   });
+  const research = new ResearchRepository(
+    api,
+    sessionStore,
+    new ChatStore(localStorage),
+    chats.bellaKey,
+  );
 
   const app = new AppState(settings, accounts);
   // a tapped notification asks this open page to show its chat

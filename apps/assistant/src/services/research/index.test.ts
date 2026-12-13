@@ -221,6 +221,39 @@ describe("ResearchService", () => {
     expect(await eventsOf(EEventType.DeliveryReady)).toEqual([]);
   });
 
+  test("deleting the chat aborts its run, deletes its research and posts nothing", async () => {
+    let signal: AbortSignal | undefined;
+    const running = Promise.withResolvers<void>();
+    const aborted = Promise.withResolvers<void>();
+    const { promise, resolve } = Promise.withResolvers<TAgentRunResult>();
+    runResearch.mockImplementation(async (args) => {
+      signal = args.signal;
+      args.signal?.addEventListener("abort", () => aborted.resolve());
+      running.resolve();
+      return promise;
+    });
+
+    await start(chatId);
+    await running.promise;
+    await EventBus.instance.publish({
+      type: EEventType.ConversationDeleted,
+      source: "test",
+      key: chatId,
+      trace: { turnId: "test", chatId, platform: undefined },
+      causationId: undefined,
+      dedupeKey: undefined,
+      payload: { conversationKey: chatId, ownerKey: chatId },
+    });
+    await aborted.promise;
+    resolve(result("A partial answer."));
+    await EventBus.instance.idle();
+
+    expect(signal?.aborted).toBe(true);
+    expect(await eventsOf(EEventType.NoticeReady)).toEqual([]);
+    expect(await eventsOf(EEventType.DeliveryReady)).toEqual([]);
+    expect(await runsOf(chatId)).toEqual([]);
+  });
+
   test("a cancel from the app's pill also posts the cancel notice to the chat", async () => {
     const { promise, resolve } = Promise.withResolvers<TAgentRunResult>();
     runResearch.mockImplementation(() => promise);

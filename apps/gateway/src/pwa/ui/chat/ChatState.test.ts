@@ -1527,7 +1527,7 @@ describe("ChatResearchTest", () => {
     );
 
     await writeRun(chat, "r1", EResearchState.Running, { startedAt: 2_000 });
-    chat.push({ type: "research" });
+    chat.push({ type: "research", conversationKey: chat.bella });
 
     const pill = (await until(screen.uiState, (ui) => ui.research?.runId === "r1")).research;
     expect(pill?.kind === "running" && pill.phase).toEqual({ kind: "starting" });
@@ -1540,7 +1540,7 @@ describe("ChatResearchTest", () => {
     await until(screen.uiState, (ui) => ui.research?.kind === "running");
 
     await writeRun(chat, "r1", EResearchState.Completed, { endedAt: 61_000 });
-    chat.push({ type: "research" });
+    chat.push({ type: "research", conversationKey: chat.bella });
     await until(screen.uiState, (ui) => ui.research?.kind === "done");
 
     const answer = await chat.addRow(chat.bella, "assistant", "The fines so far");
@@ -1557,6 +1557,22 @@ describe("ChatResearchTest", () => {
       )
     ).research;
     expect(done?.kind === "done" && done.answerMessageId).toBe(String(answer));
+  });
+
+  test("a research event of another conversation has BellaClaw's run not read again", async () => {
+    const chat = await signedIn();
+    await writeRun(chat, "r1", EResearchState.Running);
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    await until(screen.uiState, (ui) => ui.research?.runId === "r1");
+
+    await writeRun(chat, "r2", EResearchState.Running, { startedAt: 2_000 });
+    chat.push({ type: "research", conversationKey: `agent:${chat.accountId}:kuk` });
+    // a row after it, so the stream reached the research event by the time it shows
+    await chat.addRow(chat.bella, "assistant", "Still on it");
+    await chat.changed();
+    await until(screen.uiState, (ui) => messages(ui).length === 1);
+
+    expect(screen.uiState.value.research?.runId).toBe("r1");
   });
 
   test("a plain chat shows no research", async () => {
@@ -1582,7 +1598,7 @@ describe("ChatResearchTest", () => {
     await until(screen.uiState, (ui) => ui.isResearchOpen);
 
     await writeRun(chat, "r2", EResearchState.Running, { startedAt: 2_000 });
-    chat.push({ type: "research" });
+    chat.push({ type: "research", conversationKey: chat.bella });
     expect((await until(screen.uiState, (ui) => ui.research?.runId === "r2")).isResearchOpen).toBe(
       false,
     );

@@ -107,6 +107,9 @@ export class ChatRepository {
   // whether a chat's newest row turned into a reply after the first list this page read
   readonly hasNewReply: TState<boolean>;
 
+  // the Bella conversation's key, once the list names it
+  readonly bellaKey: TState<TOption<string>>;
+
   constructor(options: TChatRepositoryOptions) {
     const retryMs = options.retryMs ?? FIRST_RETRY_MS;
     this.#sessionStore = options.sessionStore;
@@ -236,6 +239,7 @@ export class ChatRepository {
     this.isStreamOpen = derived([this.#state], () => this.#state.value.isStreamOpen);
     this.commands = derived([this.#state], () => this.#state.value.commands);
     this.mentions = derived([this.#state], () => this.#state.value.mentions);
+    this.bellaKey = derived([this.#state], () => keyOf(this.#state.value, BELLACLAW_CHAT_ID));
   }
 
   // reads the list again; a failure keeps the one held and tries again while the stream runs

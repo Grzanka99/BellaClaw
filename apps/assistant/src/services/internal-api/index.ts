@@ -12,6 +12,7 @@ import {
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
   gatewayAccountConversationPath,
+  gatewayAccountConversationResearchCancelPath,
   gatewayAccountConversationsPath,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
@@ -22,7 +23,6 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
-  gatewayAccountResearchCancelPath,
   gatewayChatLinkPath,
   MAX_IMAGE_BYTES,
   type TOption,
@@ -91,13 +91,14 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "messages"] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "media"] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "media", mediaId] or
+  // ["", "internal", "accounts", accountId, "conversations", key, "research", "cancel"] or
   // ["", "internal", "accounts", accountId, "agents"] or
   // ["", "internal", "accounts", accountId, "agents", conversationKey] or
   // ["", "internal", "accounts", accountId, "devices"] or
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
   // ["", "internal", "accounts", accountId, "mentions"],
-  // ["", "internal", "accounts", accountId, "research", "cancel"], ["", "internal", "presence"],
+  // ["", "internal", "presence"],
   // ["", "internal", "push", "vapid-public-key"]
   const segments = pathname.split("/");
   const messageId = Number(segments[5]);
@@ -185,7 +186,8 @@ export async function handleInternalApiRequest(
   const researchCancelRoute =
     request.method === "POST" &&
     key.length > 0 &&
-    pathname === gatewayAccountResearchCancelPath(key);
+    itemKey.length > 0 &&
+    pathname === gatewayAccountConversationResearchCancelPath(key, itemKey);
 
   if (
     !activationRoute &&
@@ -257,7 +259,8 @@ export async function handleInternalApiRequest(
       mediaUploadRoute ||
       mediaDownloadRoute ||
       conversationDeleteRoute ||
-      agentUpdateRoute
+      agentUpdateRoute ||
+      researchCancelRoute
     ) {
       const kind = await DatabaseConnector.instance.run((db) =>
         findOwnedConversationKind(db, itemKey, account),
@@ -283,6 +286,10 @@ export async function handleInternalApiRequest(
         return await handleAgentUpdate(request, account, itemKey, kind);
       }
 
+      if (researchCancelRoute) {
+        return await handleResearchCancel(account, itemKey);
+      }
+
       return await handleConversationDelete(account, itemKey, kind);
     }
 
@@ -300,10 +307,6 @@ export async function handleInternalApiRequest(
 
     if (mentionsRoute) {
       return await handleMentions(account);
-    }
-
-    if (researchCancelRoute) {
-      return await handleResearchCancel(account);
     }
 
     if (conversationCreateRoute) {

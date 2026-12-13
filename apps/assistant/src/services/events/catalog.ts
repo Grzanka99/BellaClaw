@@ -172,6 +172,7 @@ const SCronFired = z
     nextRunAt: z.number().int(),
     timezone: z.string().optional(),
     createdByName: z.string().optional(),
+    targetConversationKey: z.string().optional(),
   })
   .strict();
 
@@ -198,6 +199,7 @@ const SCronJobRecord = z
     finishedAt: z.number().int().optional(),
     finishedReason: z.enum(ECronFinishedReason).optional(),
     timezone: z.string().optional(),
+    targetConversationKey: z.string().optional(),
   })
   .strict();
 
@@ -212,6 +214,7 @@ const SCronJobFields = {
   automationIds: z.array(z.number().int()),
   overwrite: z.boolean().optional(),
   timezone: z.string().optional(),
+  targetConversationKey: z.string().optional(),
 };
 
 const SCronJobScheduleRequested = z.union([

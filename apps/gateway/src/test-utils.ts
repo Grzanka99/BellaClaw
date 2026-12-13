@@ -63,9 +63,9 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
 // does without changing rows, except one naming the list id "missing", which answers 404.
 // getMentions answers one contact whose id names the account. getVapidPublicKey answers
-// state.vapidPublicKey, undefined (Web Push off) by default. researching: the accounts whose
-// research a cancel finds running, by account id, with the run id; a cancel takes the account out
-// without changing rows, and answers 409 research-not-running for any other
+// state.vapidPublicKey, undefined (Web Push off) by default. researching: the conversations whose
+// research a cancel finds running, by conversation key, with the run id; a cancel takes the
+// conversation out without changing rows, and answers 409 research-not-running for any other
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -330,9 +330,9 @@ export function createFakeAssistant() {
         },
       };
     },
-    cancelResearch: async (accountId) => {
+    cancelResearch: async (accountId, conversationKey) => {
       calls.push({ method: "cancelResearch", accountId });
-      const runId = researching.get(accountId);
+      const runId = researching.get(conversationKey);
 
       if (runId === undefined) {
         return {
@@ -342,7 +342,7 @@ export function createFakeAssistant() {
         };
       }
 
-      researching.delete(accountId);
+      researching.delete(conversationKey);
 
       return { data: { runId } };
     },

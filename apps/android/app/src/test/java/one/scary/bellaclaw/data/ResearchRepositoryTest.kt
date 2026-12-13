@@ -57,14 +57,14 @@ class ResearchRepositoryTest {
     @Test
     fun cancellingLastsUntilTheRunEnds() = runTest {
         gateway.research = researchAnswer()
-        testServer.route("POST", "/api/research/cancel", 200, researchAnswer())
+        testServer.route("POST", CANCEL_PATH, 200, researchAnswer())
         val repository = testServer.researchRepository(testServer.signedInStore(), backgroundScope)
         repository.refresh()
         repository.research.first { it.run != null }
 
         repository.cancel()
         repository.research.first { it.isCancelling }
-        val request = withContext(Dispatchers.IO) { testServer.takeRequest("POST", "/api/research/cancel") }
+        val request = withContext(Dispatchers.IO) { testServer.takeRequest("POST", CANCEL_PATH) }
         assertEquals("{}", checkNotNull(request.body).utf8())
 
         gateway.research = researchAnswer(state = "cancelled", endedAt = FakeGateway.CREATED_AT + 10_000)
@@ -75,7 +75,7 @@ class ResearchRepositoryTest {
     @Test
     fun aRefusedCancelReadsTheRunAgain() = runTest {
         gateway.research = researchAnswer()
-        testServer.route("POST", "/api/research/cancel", 409, errorAnswer("research-not-running"))
+        testServer.route("POST", CANCEL_PATH, 409, errorAnswer("research-not-running"))
         val repository = testServer.researchRepository(testServer.signedInStore(), backgroundScope)
         repository.refresh()
         repository.research.first { it.run != null }
@@ -85,5 +85,9 @@ class ResearchRepositoryTest {
 
         val research = repository.research.first { it.run?.state == ResearchState.COMPLETED }
         assertFalse(research.isCancelling)
+    }
+
+    private companion object {
+        const val CANCEL_PATH = "/api/conversations/${FakeGateway.BELLA_KEY}/research/cancel"
     }
 }

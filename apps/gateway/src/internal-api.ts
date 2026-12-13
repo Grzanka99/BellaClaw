@@ -11,6 +11,7 @@ import {
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
   gatewayAccountConversationPath,
+  gatewayAccountConversationResearchCancelPath,
   gatewayAccountConversationsPath,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
@@ -21,7 +22,6 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
-  gatewayAccountResearchCancelPath,
   gatewayChatLinkPath,
   SGatewayAccount,
   SGatewayActivationCheck,
@@ -185,8 +185,11 @@ export type TInternalApi = {
   // the VAPID public key a browser subscribes to push with, base64url; undefined while the
   // assistant has Web Push off, or cannot be reached
   getVapidPublicKey(): Promise<TOption<string>>;
-  // cancels the running research run of the account's Bella conversation; 409 when none runs
-  cancelResearch(accountId: string): Promise<TInternalApiResult<TGatewayResearchCancelled>>;
+  // cancels the running research run of the account's conversation; 409 when none runs
+  cancelResearch(
+    accountId: string,
+    conversationKey: string,
+  ): Promise<TInternalApiResult<TGatewayResearchCancelled>>;
 };
 
 // The assistant's internal API. baseUrl has no trailing slash.
@@ -408,10 +411,10 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
 
       return undefined;
     },
-    cancelResearch: (accountId) =>
+    cancelResearch: (accountId, conversationKey) =>
       call(
         "POST",
-        gatewayAccountResearchCancelPath(accountId),
+        gatewayAccountConversationResearchCancelPath(accountId, conversationKey),
         SGatewayResearchCancelled,
         undefined,
       ),

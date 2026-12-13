@@ -3,6 +3,7 @@ import type { TOption } from "@bellaclaw/shared";
 import { arr, bool, obj, opt, type Static, str } from "@earendil-works/pi-schema";
 import { AutomationService } from "../../../automation";
 import { fromCronJobRecord } from "../../../cron/types";
+import { IdentityService } from "../../../identity";
 import { EConfigKey } from "../../../settings/schema";
 import { runAutomationOperation } from "../automation-errors";
 import {
@@ -74,6 +75,7 @@ export const scheduleRecurring = defineTool({
     let scope = ownerKey;
     let createdByName: TOption<string>;
     let recipient: TOption<string>;
+    let targetConversationKey: TOption<string>;
 
     const recipientId = absentIfBlank(args.recipient);
 
@@ -82,6 +84,12 @@ export const scheduleRecurring = defineTool({
       scope = contact.targetOwnerKey;
       createdByName = contact.knownAs;
       recipient = contact.name;
+    } else if (
+      context.conversationKey !== undefined &&
+      IdentityService.instance.isAgentConversation(context.conversationKey)
+    ) {
+      // the owner's own job set in an agent's chat delivers to that chat
+      targetConversationKey = context.conversationKey;
     }
 
     const job = await runCronJobOperation(ownerKey, async () => {
@@ -93,6 +101,7 @@ export const scheduleRecurring = defineTool({
           scope,
           createdBy: ownerKey,
           createdByName,
+          targetConversationKey,
           timezone,
         },
         { outcome: EEventType.CronJobScheduled, step: undefined, key: scope, timeoutMs: undefined },

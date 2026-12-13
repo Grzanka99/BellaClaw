@@ -215,8 +215,9 @@ The live consumer `app-stream` turns `conversation.changed`, `conversation.delet
 account's conversations into nudges, deletes and typing for the gateway's one stream, tagged with the account id.
 It turns `lists.changed` of an account's owner key into `lists`, which names no conversation: the
 app reads the account's lists again, as it does on every connect.
-It turns `research.changed` of an account's owner key into `research`: the app reads
-`GET /api/research` again, which the gateway answers from `findLatestResearch`.
+It turns `research.changed` of an account's owner key into `research`, tagged with the
+conversation: the app reads `GET /api/conversations/:conversationKey/research` again, which the
+gateway answers from `findLatestResearch`.
 It turns `contacts.changed` of an account's owner key, and `identity.link.moved` by Contacts, into
 `contacts`: the app reads `GET /api/mentions` again, which the internal API answers from
 `ContactsService.list`.

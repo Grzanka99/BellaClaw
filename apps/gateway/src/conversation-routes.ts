@@ -131,29 +131,31 @@ export function registerConversationRoutes(
     });
   });
 
-  // the latest research run of the account's Bella conversation
-  app.get("/api/research", requireSession, async (c) => {
-    const account = await internalApi.getAccount(c.var.account.publicId);
+  // the latest research run of the conversation
+  app.get("/api/conversations/:conversationKey/research", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
 
-    if ("error" in account) {
-      return apiFailed(c, account);
+    if (owned instanceof Response) {
+      return owned;
     }
 
     return c.json<TResearchResponse>({
-      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
+      run: (await reader.findResearch(conversationKey)) ?? null,
     });
   });
 
   // NOTE: the assistant cancels the run on the chat's lane and posts the notice; the answer is the
   // run read after it, as GET answers
-  app.post("/api/research/cancel", requireSession, async (c) => {
-    const account = await internalApi.getAccount(c.var.account.publicId);
+  app.post("/api/conversations/:conversationKey/research/cancel", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
 
-    if ("error" in account) {
-      return apiFailed(c, account);
+    if (owned instanceof Response) {
+      return owned;
     }
 
-    const result = await internalApi.cancelResearch(c.var.account.publicId);
+    const result = await internalApi.cancelResearch(c.var.account.publicId, conversationKey);
 
     if ("error" in result && result.status === 409) {
       return c.json<TApiError>({ error: result.error, code: "research-not-running" }, 409);
@@ -164,7 +166,7 @@ export function registerConversationRoutes(
     }
 
     return c.json<TResearchResponse>({
-      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
+      run: (await reader.findResearch(conversationKey)) ?? null,
     });
   });
 

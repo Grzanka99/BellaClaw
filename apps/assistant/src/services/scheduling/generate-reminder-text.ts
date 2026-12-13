@@ -2,11 +2,13 @@ import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
 import type { TOption } from "@bellaclaw/shared";
 import { createLogger } from "@bellaclaw/shared";
 import type { AgentHarness } from "../ai/agent-harness";
+import type { TAgentBlock } from "../ai/agent-harness/types";
 import baseInstructions from "../ai/instructions/base-system.xml" with { type: "text" };
 import { createPlatformInstructions } from "../ai/instructions/platform";
 import { readXmlAndInjectConfig } from "../ai/instructions/read-xml-and-inject-config";
 import type { LlmClient } from "../ai/llm";
 import { EModelPurpose } from "../ai/types";
+import { ConversationStore } from "../conversation";
 import type { TEventRequester } from "../events";
 import type { TCronFiredPayload } from "../events/catalog";
 import type { EMessagePlatform } from "../messaging/types";
@@ -143,6 +145,14 @@ export async function generateScheduledTaskText(
   }
 
   try {
+    let agent: TOption<TAgentBlock>;
+    // a task delivered to an agent's chat is done as that agent
+    const stored = await ConversationStore.instance.findAgent(conversationKey);
+
+    if (stored !== undefined) {
+      agent = { name: stored.name, instructions: stored.instructions };
+    }
+
     const result = await ai.runScheduledTask({
       prompt,
       currentTimeContext: `Scheduled firing context JSON:\n${JSON.stringify(createFiringContext(new Date(ctx.nextRunAt), timezone))}`,
@@ -153,6 +163,7 @@ export async function generateScheduledTaskText(
       trace,
       events,
       signal: undefined,
+      agent,
     });
 
     if (result.text !== undefined && result.text.trim().length > 0) {

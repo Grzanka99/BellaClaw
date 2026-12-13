@@ -352,6 +352,9 @@ export const cronEngineJobsTable = sqliteTable(
     finishedReason: text("finishedReason").$type<ECronFinishedReason>(),
     timezone: text("timezone"),
     automationIds: text("automationIds", { mode: "json" }).$type<number[]>(),
+    // the agent's chat the job was set in, which it delivers to while the agent is listed; null
+    // delivers to the owner's chat
+    targetConversationKey: text("targetConversationKey"),
   },
   (table) => [
     uniqueIndex("cron_engine_jobs_name_scope_created_by_unique")
