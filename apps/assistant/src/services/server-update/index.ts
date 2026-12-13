@@ -45,6 +45,13 @@ export class ServerUpdate {
       backoffMs: [1_000, 5_000],
       handler: async (event, ctx) => {
         await ctx.complete(async (tx, emit) => {
+          const current = await this.latest(tx);
+
+          // a late step of a replaced run leaves the newer run alone
+          if (current !== undefined && current.runId !== event.payload.runId) {
+            return;
+          }
+
           const update = await this.save(tx, event.payload);
           emit(EEventType.ServerUpdateChanged, update, undefined, undefined);
         });
