@@ -13,10 +13,10 @@ import { type EThemeMode, mapLoadable, type TLoadable } from "../../model/Settin
 // the provider and the Main role's model name
 export type TModelsSummary = { provider: string; mainModel: string };
 
-// The Server row: the running commit and the latest run's step, each undefined when absent;
+// The Server row: the running commit and the latest run's step, undefined before the first;
 // isFailed when that run failed, isRunning while it runs
 export type TServerRowState = {
-  commit: TOption<string>;
+  commit: string;
   step: TOption<string>;
   isFailed: boolean;
   isRunning: boolean;
@@ -137,7 +137,7 @@ export class SettingsState {
 }
 
 function serverRow(server: TOption<TServer>): TOption<TServerRowState> {
-  if (server === undefined || !server.canUpdate) {
+  if (server === undefined || !server.canUpdate || server.commit === undefined) {
     return undefined;
   }
 

@@ -158,12 +158,6 @@ function AccountSection({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: ()
 
 // The server's commit, its update's latest step, and the Update button, off while a run runs
 function ServerRow({ server, onUpdate }: { server: TServerRowState; onUpdate: () => void }) {
-  let headline = strings.server_title;
-
-  if (server.commit !== undefined) {
-    headline = strings.server_version(server.commit);
-  }
-
   let supporting: TOption<Child>;
 
   if (server.step !== undefined) {
@@ -176,7 +170,7 @@ function ServerRow({ server, onUpdate }: { server: TServerRowState; onUpdate: ()
 
   return (
     <ListItem
-      headline={headline}
+      headline={strings.server_version(server.commit)}
       supporting={supporting}
       leading={<Icon name="dns" />}
       trailing={

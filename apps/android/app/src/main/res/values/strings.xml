@@ -142,7 +142,6 @@
     <string name="update_to">Update to %1$s</string>
     <string name="update_downloading">Downloading the update…</string>
     <string name="update_failed">Update failed. Tap to try again.</string>
-    <string name="server_title">Server</string>
     <string name="server_version">Server %1$s</string>
     <string name="server_update">Update</string>
     <string name="channel_bellaclaw">BellaClaw</string>

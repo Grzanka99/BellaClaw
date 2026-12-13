@@ -46,7 +46,7 @@ class SettingsViewModel(
             signOutError = signOut.error,
             versionName = BuildConfig.VERSION_NAME,
             update = update,
-            server = if (server != null && server.canUpdate) {
+            server = if (server != null && server.canUpdate && server.commit != null) {
                 ServerRowState(
                     server.commit,
                     server.update?.text,

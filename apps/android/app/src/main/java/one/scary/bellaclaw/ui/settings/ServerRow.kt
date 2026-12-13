@@ -16,13 +16,7 @@ import one.scary.bellaclaw.ui.components.TransparentListItemColors
 @Composable
 fun ServerRow(server: ServerRowState, onUpdate: () -> Unit) {
     ListItem(
-        headlineContent = {
-            if (server.commit != null) {
-                Text(stringResource(R.string.server_version, server.commit))
-            } else {
-                Text(stringResource(R.string.server_title))
-            }
-        },
+        headlineContent = { Text(stringResource(R.string.server_version, server.commit)) },
         supportingContent = server.step?.let { step ->
             {
                 if (server.isFailed) {
