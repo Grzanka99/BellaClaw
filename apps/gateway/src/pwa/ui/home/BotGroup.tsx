@@ -3,6 +3,7 @@ import type { TOption } from "@bellaclaw/shared";
 import { strings } from "../../strings";
 import { BotAvatar, botColors, Dot, type TAvatarColor } from "../components/BellaClawAvatar";
 import { Icon } from "../components/Icon";
+import { plainText } from "../components/StyledText";
 import type { THomeUiState } from "./HomeState";
 
 // the --k at which the New bot plus has faded out: past it, taps go to the card under it
@@ -131,7 +132,9 @@ function BotCard({
       <BotAvatar icon={icon} color={color} />
       <span class="bot-card-text">
         <span class="bot-card-name">{name}</span>
-        {lastMessage !== undefined && <span class="bot-card-message">{lastMessage}</span>}
+        {lastMessage !== undefined && (
+          <span class="bot-card-message">{plainText(lastMessage)}</span>
+        )}
       </span>
       {isUnread && !isSelected && <Dot label={strings.unread} />}
     </button>

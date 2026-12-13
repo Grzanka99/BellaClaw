@@ -58,6 +58,7 @@ import one.scary.bellaclaw.ui.components.BotAvatar
 import one.scary.bellaclaw.ui.components.botColors
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
+import one.scary.bellaclaw.ui.components.styledText
 
 /** A card is 76 dp at the top of the list and 48 dp once shrunk; cards are 2 dp apart, the group has 12 dp under it. */
 private val CARD_HEIGHT = 76.dp
@@ -325,7 +326,7 @@ private fun BotCard(
         supportingContent = lastMessage?.let { text ->
             {
                 Text(
-                    text = text,
+                    text = remember(text) { styledText(text).text },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
