@@ -117,10 +117,10 @@ bus.subscribe({
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
-- `internal-api` → `settings`, `conversation`, `identity`, `app`, `lists`, `research`. An HTTP request is on no lane: it publishes the
+- `internal-api` → `settings`, `conversation`, `identity`, `app`, `lists`, `research`, `server-update`. An HTTP request is on no lane: it publishes the
   command (a settings update, a message delete, a plain chat's create or delete, a link, a
   device's register or unregister, a list change on the owner's lane, a research cancel on the
-  Bella conversation's lane) and awaits the outcome
+  Bella conversation's lane, a server update on `global`) and awaits the outcome
   through live subscriptions. An app send publishes
   `message.received` (channel `app`, the client's message id as the dedupe key) and waits for
   nothing. Its stream (`/internal/stream`) forwards what `AppStream.listen` hears.
@@ -134,7 +134,8 @@ A call across services is allowed only when it changes no state:
 - Infrastructure: `DatabaseConnector`, `EventBus`, `AppLogger`, `startSpan`.
 - Cached read models: `SettingsService.getAll` (fed by `settings.changed`),
   `AuthorizationService.listAuthorizedChatIds` (fed by `authorization.changed`) and
-  `matchesActivationToken` (the configured code, for the gateway's registration),
+  `matchesActivationToken` (the configured code, for the gateway's registration) and `isActivated`
+  (whether an account may update the server),
   `IdentityService.resolve`, `linkedAccount`, `link`, `account`,
   `waitWhileLinking` and `listNoticeRecipients`
   (loaded from `identity_links`, fed by `identity.link.started` and `identity.linked`),
@@ -153,7 +154,7 @@ A call across services is allowed only when it changes no state:
 - Bytes an event must not carry: the internal API hands an app upload to `AppChannel.store` and
   reads it back with `open`; `findAttachments` checks a send's named images.
 - Reads, including reads that prepare a command (`AutomationService.resolveNames`,
-  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries), dry runs, status slash commands, and pure functions such as
+  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries), `ServerUpdate.latest` (the app's Server row), dry runs, status slash commands, and pure functions such as
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free
@@ -192,7 +193,7 @@ Table owners: `memories`, `conversation_summaries`, `conversations` → Conversa
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·
 `message_authorizations` → Authorization · `identity_links` → Identity · `app_media`,
 `app_devices` → App channel · `lists`, `list_items`, `list_members` → Lists · `connectors` → Connectors · `contacts`,
-`contact_link_codes` → Contacts ·
+`contact_link_codes` → Contacts · `server_update` → ServerUpdate ·
 `events`, `event_deliveries` → EventBus.
 
 Every change of a transcript (`memories`), and a plain chat's title, raises the conversation's
@@ -216,6 +217,7 @@ It turns `research.changed` of an account's owner key into `research`: the app r
 It turns `contacts.changed` of an account's owner key, and `identity.link.moved` by Contacts, into
 `contacts`: the app reads `GET /api/mentions` again, which the internal API answers from
 `ContactsService.list`.
+It turns `server.update.changed` into `server` for every account: the app reads `GET /api/server` again.
 It turns a `reply.ready` marked `confidential` whose channel is the app into a `reply` with its text,
 and a command's run and request `clientMessageId`, which the gateway sends to that account's app
 sessions only: the only copy of the secret, lost when no stream is open.
@@ -282,6 +284,12 @@ snapshot schemas and the codes live in `@bellaclaw/shared`, which the gateway va
 Research owns `research_runs`: `research.cancel.requested` answers `research.changed`, or
 `command.rejected` with `research-not-running`; its `notice` (true only from the app's pill) adds
 `The research on <topic> was cancelled.` to the chat in the same commit.
+
+ServerUpdate owns `server_update`, one row: the app's Update button run. Its durable consumer
+`server-update` answers `server.update.requested` with `server.update.changed` (a fresh `running`
+run answers itself; one not stepped for 30 minutes counts as dead). Notices turns the updater's
+app-sourced notices into `server.update.stepped`, which it saves and answers with
+`server.update.changed`.
 
 Connectors owns an owner's added MCP and UTCP servers: its durable consumer `connectors` answers
 `connector.add.requested`, `connector.update.requested`, `connector.remove.requested` and

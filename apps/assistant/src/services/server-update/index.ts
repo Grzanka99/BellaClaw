@@ -7,6 +7,8 @@ import type { TEvent, TEventPayloads } from "../events/catalog";
 
 // the one row of server_update
 const ROW_ID = 1;
+// a running run not stepped for this long is taken as dead, so the button can start another
+const STALE_RUN_MS = 30 * 60_000;
 
 export type TServerUpdate = TEventPayloads[EEventType.ServerUpdateChanged];
 
@@ -67,8 +69,9 @@ export class ServerUpdate {
     };
   }
 
-  // A run still running answers with itself, so a second press queues nothing. Without the
-  // updater's folder the run fails at once, as !update does
+  // A run still running answers with itself, so a second press queues nothing, unless its last
+  // step is older than STALE_RUN_MS. Without the updater's folder the run fails at once, as
+  // !update does
   private async handleRequested(
     event: TEvent<EEventType.ServerUpdateRequested>,
     ctx: TEventContext,
@@ -76,7 +79,7 @@ export class ServerUpdate {
     try {
       const current = await DatabaseConnector.instance.run((db) => this.latest(db));
 
-      if (current?.state === "running") {
+      if (current?.state === "running" && Date.now() - current.updatedAt < STALE_RUN_MS) {
         await ctx.complete(async (_tx, emit) => {
           emit(EEventType.ServerUpdateChanged, current, undefined, undefined);
         });

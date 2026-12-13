@@ -67,6 +67,24 @@ test("the app's update asks the updater as the app, keeps its run, and a second 
   expect(await send("GET", gatewayAccountServerPath(accountId))).toEqual([200, started]);
 });
 
+test("a run left running for over 30 minutes no longer blocks a new one", async () => {
+  await DatabaseConnector.instance.database.insert(serverUpdateTable).values({
+    id: 1,
+    runId: "run-stale",
+    text: "Checking for an update.",
+    state: "running",
+    outcome: "checking",
+    updatedAt: new Date(Date.now() - 31 * 60_000),
+  });
+
+  const [status, started] = await send("POST", gatewayAccountServerUpdatePath(accountId));
+  const request = await Bun.file(join(directory, "request.json")).json();
+
+  expect(status).toBe(200);
+  expect(started).toMatchObject({ update: { runId: request.runId, state: "running" } });
+  expect(request.runId).not.toBe("run-stale");
+});
+
 test("without the activation token an account sees nothing of the server and may not update it", async () => {
   delete Bun.env.BELLACLAW_ACTIVATION_TOKEN;
 
