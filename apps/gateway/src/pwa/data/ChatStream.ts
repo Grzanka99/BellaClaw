@@ -25,8 +25,8 @@ const UNAUTHORIZED = 401;
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
 // command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
 // `research` event calls onResearchChanged, so the research run is read again; a `changed` of
-// BellaClaw's conversation calls onBellaChanged. A `server` event calls onServerChanged, so the
-// server is read again. Each `check` and `ping` is acked
+// BellaClaw's conversation calls onBellaChanged. A `check` or `server` event calls onServerChanged,
+// so the server is read again. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -129,6 +129,7 @@ export class ChatStream {
       void this.#sync.refreshMentions();
       this.#onListsChanged();
       this.#onResearchChanged();
+      this.#onServerChanged();
     } else if (type === "ping") {
       void this.#ack();
     } else if (type === "lists") {

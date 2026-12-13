@@ -25,8 +25,8 @@ import one.scary.bellaclaw.model.Message
  * the conversation; a `reply` is dated by [clock]. A `step` is kept until its conversation's typing ends or a `check`.
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
  * A `check` or `contacts` event reads the contacts to mention. A `check` or `research` event calls [onResearchChanged],
- * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged]. A `server` event
- * calls [onServerChanged], so the server is read again. Each `check` and
+ * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged]. A `check` or
+ * `server` event calls [onServerChanged], so the server is read again. Each `check` and
  * `ping` is acked (`POST /api/stream/ack`): only a stream the phone acks holds the server's pushes back.
  */
 internal class ChatStream(
@@ -99,6 +99,7 @@ internal class ChatStream(
                 scope.launch { sync.refreshMentions() }
                 onListsChanged()
                 onResearchChanged()
+                onServerChanged()
             }
             "ping" -> scope.launch { ack() }
             "lists" -> onListsChanged()
