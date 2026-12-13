@@ -2,8 +2,10 @@
 // as the PWA's page would send them from its own origin, with the browser's cookie jar.
 import { expect } from "bun:test";
 import type {
+  TCommandState,
   TGatewayModelState,
   TGatewayModelUpdate,
+  TGatewayServer,
   TGatewayServiceTier,
   TOption,
 } from "@bellaclaw/shared";
@@ -152,6 +154,16 @@ export function modelAnswer(
       },
       { id: "glm-5", name: "GLM 5", supportedEfforts: ["low", "high"], supportsServiceTier: false },
     ],
+  };
+}
+
+// GET /api/server as the Android app's tests answer it: on commit abc1234, the run's latest step
+// text in state
+export function serverAnswer(text: string, state: TCommandState): TGatewayServer {
+  return {
+    canUpdate: true,
+    commit: "abc1234",
+    update: { runId: "run-1", text, state, outcome: state, updatedAt: 1 },
   };
 }
 

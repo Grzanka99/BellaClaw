@@ -17,7 +17,6 @@ import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.ModelRole
-import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.ui.appContainer
 
 class SettingsViewModel(
@@ -46,16 +45,7 @@ class SettingsViewModel(
             signOutError = signOut.error,
             versionName = BuildConfig.VERSION_NAME,
             update = update,
-            server = if (server != null && server.canUpdate && server.commit != null) {
-                ServerRowState(
-                    server.commit,
-                    server.update?.text,
-                    isFailed = server.update?.state == ServerUpdateState.FAILED,
-                    isRunning = server.update?.state == ServerUpdateState.RUNNING,
-                )
-            } else {
-                null
-            },
+            server = server,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 

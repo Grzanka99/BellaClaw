@@ -10,25 +10,27 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.Server
+import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.ui.components.TransparentListItemColors
 
 /** The server's commit, its update's latest step, and the Update button, off while a run runs. */
 @Composable
-fun ServerRow(server: ServerRowState, onUpdate: () -> Unit) {
+fun ServerRow(server: Server, onUpdate: () -> Unit) {
     ListItem(
         headlineContent = { Text(stringResource(R.string.server_version, server.commit)) },
-        supportingContent = server.step?.let { step ->
+        supportingContent = server.update?.let { update ->
             {
-                if (server.isFailed) {
-                    Text(step, color = MaterialTheme.colorScheme.error)
+                if (update.state == ServerUpdateState.FAILED) {
+                    Text(update.text, color = MaterialTheme.colorScheme.error)
                 } else {
-                    Text(step)
+                    Text(update.text)
                 }
             }
         },
         leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
         trailingContent = {
-            FilledTonalButton(onClick = onUpdate, enabled = !server.isRunning) { Text(stringResource(R.string.server_update)) }
+            FilledTonalButton(onClick = onUpdate, enabled = server.update?.state != ServerUpdateState.RUNNING) { Text(stringResource(R.string.server_update)) }
         },
         colors = TransparentListItemColors,
     )

@@ -17,7 +17,8 @@ import one.scary.bellaclaw.model.ServerUpdate
 import one.scary.bellaclaw.model.Session
 
 /**
- * The server's commit and its update from the gateway, held in memory for the current [session]; null until read. It
+ * The server's commit and its update from the gateway, held in memory for the current [session]; null until read and
+ * unless the account may update the server. It
  * is read again whenever [refresh] is called: Settings opening and the live stream's `server` events. Reads and the
  * start go one request at a time in the application [scope]; a failed one keeps what was read before.
  */
@@ -50,7 +51,11 @@ class ServerRepository(
     private fun keep(result: ApiResult<ServerBody>) {
         if (result is ApiResult.Success) {
             val body = result.value
-            state.value = Server(body.canUpdate, body.commit, body.update?.let { ServerUpdate(it.text, it.state) })
+            if (body.canUpdate && body.commit != null) {
+                state.value = Server(body.commit, body.update?.let { ServerUpdate(it.text, it.state) })
+            } else {
+                state.value = null
+            }
         }
     }
 }

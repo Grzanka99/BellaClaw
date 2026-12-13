@@ -17,7 +17,6 @@ class ServerRepositoryTest {
         val store = testServer.signedInStore()
         val server = testServer.serverRepository(store, backgroundScope)
         val chats = testServer.chatRepository(store, backgroundScope, onServerChanged = server::refresh)
-        server.refresh()
         server.server.first { it != null }
         chats.isStreamOpen.first { it }
 

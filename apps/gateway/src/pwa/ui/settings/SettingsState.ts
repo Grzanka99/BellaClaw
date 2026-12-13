@@ -7,20 +7,11 @@ import { derived, MutableState, type TState } from "../../data/State";
 import type { TAccountError } from "../../model/Account";
 import { EModelRole, modelName } from "../../model/Models";
 import { EPushState, type TPushError } from "../../model/Push";
-import { EServerUpdateState, type TServer } from "../../model/Server";
+import type { TServer } from "../../model/Server";
 import { type EThemeMode, mapLoadable, type TLoadable } from "../../model/Settings";
 
 // the provider and the Main role's model name
 export type TModelsSummary = { provider: string; mainModel: string };
-
-// The Server row: the running commit and the latest run's step, undefined before the first;
-// isFailed when that run failed, isRunning while it runs
-export type TServerRowState = {
-  commit: string;
-  step: TOption<string>;
-  isFailed: boolean;
-  isRunning: boolean;
-};
 
 // serverUrl: the page's own origin, which is the server. isHomeScreenSheetShown: the Notifications
 // row opened the Add to Home Screen steps
@@ -37,7 +28,7 @@ export type TSettingsUiState = {
   isSigningOut: boolean;
   signOutError: TOption<TAccountError>;
   // undefined, and the row hidden, unless the account may update the server
-  server: TOption<TServerRowState>;
+  server: TOption<TServer>;
 };
 
 type TSignOut = { isRunning: boolean; error: TOption<TAccountError> };
@@ -94,7 +85,7 @@ export class SettingsState {
         serverUrl: accounts.origin,
         isSigningOut: this.#signOut.value.isRunning,
         signOutError: this.#signOut.value.error,
-        server: serverRow(server.server.value),
+        server: server.server.value,
       }),
     );
     server.refresh();
@@ -134,17 +125,4 @@ export class SettingsState {
     const error = await this.#accounts.signOut();
     this.#signOut.value = { isRunning: false, error };
   }
-}
-
-function serverRow(server: TOption<TServer>): TOption<TServerRowState> {
-  if (server === undefined || !server.canUpdate || server.commit === undefined) {
-    return undefined;
-  }
-
-  return {
-    commit: server.commit,
-    step: server.update?.text,
-    isFailed: server.update?.state === EServerUpdateState.Failed,
-    isRunning: server.update?.state === EServerUpdateState.Running,
-  };
 }

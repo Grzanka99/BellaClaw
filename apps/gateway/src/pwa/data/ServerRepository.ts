@@ -7,7 +7,7 @@ import { SServerBody, type TServerBody } from "./remote/ServerBodies";
 import { MutableState, type TState } from "./State";
 
 // The server's commit and its update from the gateway, held in memory for the current session;
-// undefined until read. It is read again whenever refresh is called: Settings opening and the live
+// undefined until read and unless the account may update the server. It is read again whenever refresh is called: Settings opening and the live
 // stream's `server` events. Reads and the start go one request at a time; a failed one keeps what
 // was read before
 export class ServerRepository {
@@ -43,10 +43,10 @@ export class ServerRepository {
       return;
     }
 
-    this.#server.value = {
-      canUpdate: result.value.canUpdate,
-      commit: result.value.commit,
-      update: result.value.update,
-    };
+    if (result.value.canUpdate && result.value.commit !== undefined) {
+      this.#server.value = { commit: result.value.commit, update: result.value.update };
+    } else {
+      this.#server.value = undefined;
+    }
   }
 }

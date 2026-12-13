@@ -12,12 +12,13 @@ import one.scary.bellaclaw.data.serverAnswer
 import one.scary.bellaclaw.data.local.SessionStore
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.Server
+import one.scary.bellaclaw.model.ServerUpdate
+import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.model.ThemeMode
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.collectIn
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
@@ -143,7 +144,7 @@ class SettingsViewModelTest {
 
         val server = checkNotNull(viewModel(gateway.signedInStore()).uiState.first { it.server != null }.server)
 
-        assertEquals(ServerRowState("abc1234", "Update failed: no network.", isFailed = true, isRunning = false), server)
+        assertEquals(Server("abc1234", ServerUpdate("Update failed: no network.", ServerUpdateState.FAILED)), server)
     }
 
     @Test
@@ -163,13 +164,12 @@ class SettingsViewModelTest {
     fun `Update starts the server's update and shows the run, its button off while it runs`() = runTest {
         gateway.route("POST", "/api/server/update", 200, serverAnswer(state = "running"))
         val viewModel = viewModel(gateway.signedInStore())
-        assertFalse(checkNotNull(viewModel.uiState.first { it.server != null }.server).isRunning)
+        assertNull(checkNotNull(viewModel.uiState.first { it.server != null }.server).update)
 
         viewModel.updateServer()
 
-        val server = checkNotNull(viewModel.uiState.first { it.server?.step != null }.server)
-        assertEquals("Checking for an update.", server.step)
-        assertTrue(server.isRunning)
+        val update = checkNotNull(viewModel.uiState.first { it.server?.update != null }.server?.update)
+        assertEquals(ServerUpdate("Checking for an update.", ServerUpdateState.RUNNING), update)
         assertEquals("{}", checkNotNull(gateway.takeRequest("POST", "/api/server/update").body).utf8())
     }
 }

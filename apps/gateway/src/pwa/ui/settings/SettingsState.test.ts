@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { EServerUpdateState } from "../../model/Server";
 import { EThemeMode } from "../../model/Settings";
-import { createPwaTest, lastRequest, waitFor } from "../../test-utils";
+import { createPwaTest, lastRequest, serverAnswer, waitFor } from "../../test-utils";
 import { SettingsState } from "./SettingsState";
 
 describe("SettingsViewModelTest", () => {
@@ -45,17 +46,7 @@ describe("SettingsViewModelTest", () => {
   test("shows the server's commit and its update's latest step", async () => {
     const pwa = createPwaTest();
     pwa.gateway.assistant.internalApi.getServer = async () => ({
-      data: {
-        canUpdate: true,
-        commit: "abc1234",
-        update: {
-          runId: "run-1",
-          text: "Update failed: no network.",
-          state: "failed",
-          outcome: "failed",
-          updatedAt: 1,
-        },
-      },
+      data: serverAnswer("Update failed: no network.", "failed"),
     });
     const app = await pwa.startSignedIn();
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
@@ -64,9 +55,7 @@ describe("SettingsViewModelTest", () => {
 
     expect(ui.server).toEqual({
       commit: "abc1234",
-      step: "Update failed: no network.",
-      isFailed: true,
-      isRunning: false,
+      update: { text: "Update failed: no network.", state: EServerUpdateState.Failed },
     });
   });
 
@@ -92,15 +81,17 @@ describe("SettingsViewModelTest", () => {
     });
     const app = await pwa.startSignedIn();
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
-    expect((await waitFor(state.uiState, (it) => it.server !== undefined)).server?.isRunning).toBe(
-      false,
+    expect((await waitFor(state.uiState, (it) => it.server !== undefined)).server?.update).toBe(
+      undefined,
     );
 
     state.updateServer();
 
-    const ui = await waitFor(state.uiState, (it) => it.server?.step !== undefined);
-    expect(ui.server?.step).toBe("Checking for an update.");
-    expect(ui.server?.isRunning).toBe(true);
+    const ui = await waitFor(state.uiState, (it) => it.server?.update !== undefined);
+    expect(ui.server?.update).toEqual({
+      text: "Checking for an update.",
+      state: EServerUpdateState.Running,
+    });
     expect(lastRequest(pwa.requests, "/api/server/update")?.body).toEqual({});
   });
 });

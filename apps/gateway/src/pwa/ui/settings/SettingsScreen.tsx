@@ -2,6 +2,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { EPushState } from "../../model/Push";
+import { EServerUpdateState, type TServer } from "../../model/Server";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 import { accountErrorText, pushErrorText } from "../components/AccountErrors";
@@ -13,7 +14,7 @@ import { BackTopBar } from "../components/TopBar";
 import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
-import type { SettingsState, TServerRowState, TSettingsUiState } from "./SettingsState";
+import type { SettingsState, TSettingsUiState } from "./SettingsState";
 
 // the Notifications row's subtitle for each state
 const NOTIFICATIONS_SUMMARIES: Record<EPushState, string> = {
@@ -157,14 +158,14 @@ function AccountSection({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: ()
 }
 
 // The server's commit, its update's latest step, and the Update button, off while a run runs
-function ServerRow({ server, onUpdate }: { server: TServerRowState; onUpdate: () => void }) {
+function ServerRow({ server, onUpdate }: { server: TServer; onUpdate: () => void }) {
   let supporting: TOption<Child>;
 
-  if (server.step !== undefined) {
-    supporting = server.step;
+  if (server.update !== undefined) {
+    supporting = server.update.text;
 
-    if (server.isFailed) {
-      supporting = <span class="error-text">{server.step}</span>;
+    if (server.update.state === EServerUpdateState.Failed) {
+      supporting = <span class="error-text">{server.update.text}</span>;
     }
   }
 
@@ -174,7 +175,11 @@ function ServerRow({ server, onUpdate }: { server: TServerRowState; onUpdate: ()
       supporting={supporting}
       leading={<Icon name="dns" />}
       trailing={
-        <TonalButton text={strings.server_update} enabled={!server.isRunning} onClick={onUpdate} />
+        <TonalButton
+          text={strings.server_update}
+          enabled={server.update?.state !== EServerUpdateState.Running}
+          onClick={onUpdate}
+        />
       }
     />
   );
