@@ -11,6 +11,7 @@ import one.scary.bellaclaw.data.AccountRepository
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
 import one.scary.bellaclaw.data.ResearchRepository
+import one.scary.bellaclaw.data.ServerRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.data.local.ChatStore
@@ -45,6 +46,7 @@ class AppContainer(context: Context) {
     private val chatStore = ChatStore(File(context.filesDir, "chats.json"))
     val listsRepository = ListsRepository(apiClient, sessionStore.session, chatStore, applicationScope)
     val researchRepository = ResearchRepository(apiClient, sessionStore.session, chatStore, applicationScope)
+    val serverRepository = ServerRepository(apiClient, sessionStore.session, applicationScope)
     val chatRepository = ChatRepository(
         api = apiClient,
         session = sessionStore.session,
@@ -57,6 +59,7 @@ class AppContainer(context: Context) {
         onListsChanged = listsRepository::refresh,
         onResearchChanged = researchRepository::refresh,
         onBellaChanged = researchRepository::refreshMissingAnswer,
+        onServerChanged = serverRepository::refresh,
     )
     val updateRepository = UpdateRepository(BuildConfig.VERSION_CODE, applicationScope, { apk, size -> installApk(context, apk, size) })
     val accountRepository = AccountRepository(apiClient, sessionStore, allowCleartext = BuildConfig.DEBUG, deviceLock)

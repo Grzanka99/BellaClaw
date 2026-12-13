@@ -12,16 +12,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.data.AccountRepository
 import one.scary.bellaclaw.BuildConfig
+import one.scary.bellaclaw.data.ServerRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.ModelRole
+import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.ui.appContainer
 
 class SettingsViewModel(
     settingsRepository: SettingsRepository,
     private val accountRepository: AccountRepository,
     private val updateRepository: UpdateRepository,
+    private val serverRepository: ServerRepository,
 ) : ViewModel() {
     private val signOut = MutableStateFlow(SignOut())
 
@@ -30,7 +33,8 @@ class SettingsViewModel(
         accountRepository.session,
         signOut,
         updateRepository.update,
-    ) { settings, session, signOut, update ->
+        serverRepository.server,
+    ) { settings, session, signOut, update, server ->
         SettingsUiState(
             models = settings.models.map { ModelsSummary(it.providerId, it.roles[ModelRole.MAIN]?.let { main -> it.modelName(main.model) }.orEmpty()) },
             personalityInChats = settings.personality.map { it.useInChats },
@@ -42,11 +46,26 @@ class SettingsViewModel(
             signOutError = signOut.error,
             versionName = BuildConfig.VERSION_NAME,
             update = update,
+            server = if (server != null && server.canUpdate) {
+                ServerRowState(
+                    server.commit,
+                    server.update?.text,
+                    isFailed = server.update?.state == ServerUpdateState.FAILED,
+                    isRunning = server.update?.state == ServerUpdateState.RUNNING,
+                )
+            } else {
+                null
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     init {
         updateRepository.check()
+        serverRepository.refresh()
+    }
+
+    fun updateServer() {
+        serverRepository.update()
     }
 
     fun update() {
@@ -74,7 +93,7 @@ class SettingsViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val container = appContainer()
-                SettingsViewModel(container.settingsRepository, container.accountRepository, container.updateRepository)
+                SettingsViewModel(container.settingsRepository, container.accountRepository, container.updateRepository, container.serverRepository)
             }
         }
     }

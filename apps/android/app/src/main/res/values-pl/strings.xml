@@ -152,6 +152,9 @@
     <string name="update_to">Zaktualizuj do %1$s</string>
     <string name="update_downloading">Pobieranie aktualizacji…</string>
     <string name="update_failed">Aktualizacja nie powiodła się. Dotknij, aby spróbować ponownie.</string>
+    <string name="server_title">Serwer</string>
+    <string name="server_version">Serwer %1$s</string>
+    <string name="server_update">Aktualizuj</string>
     <string name="channel_bellaclaw">BellaClaw</string>
     <string name="channel_chats">Czaty</string>
 

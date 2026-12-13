@@ -12,6 +12,7 @@ import { PushRepository } from "./data/push/PushRepository";
 import { BrowserPushSubscriptions } from "./data/push/PushSubscriptions";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient } from "./data/remote/ApiClient";
+import { ServerRepository } from "./data/ServerRepository";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState } from "./data/State";
 import { AppState } from "./ui/AppState";
@@ -65,6 +66,7 @@ export function createAppContainer() {
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
   const research = new ResearchRepository(api, sessionStore, new ChatStore(localStorage));
+  const server = new ServerRepository(api, sessionStore);
   const chats = new ChatRepository({
     api,
     sessionStore,
@@ -73,6 +75,7 @@ export function createAppContainer() {
     onListsChanged: () => lists.refresh(),
     onResearchChanged: () => research.refresh(),
     onBellaChanged: () => research.refreshMissingAnswer(),
+    onServerChanged: () => server.refresh(),
   });
 
   const app = new AppState(settings, accounts);
@@ -100,6 +103,7 @@ export function createAppContainer() {
     chats,
     lists,
     research,
+    server,
     push,
     notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),
     install: new InstallState(installStore, isHomeScreenMissing()),

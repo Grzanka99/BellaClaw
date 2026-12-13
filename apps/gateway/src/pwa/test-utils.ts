@@ -20,6 +20,7 @@ import { PushRepository } from "./data/push/PushRepository";
 import type { TPushSubscriptions, TSubscribeResult } from "./data/push/PushSubscriptions";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
+import { ServerRepository } from "./data/ServerRepository";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState, type TState } from "./data/State";
 import { EPushStep, type TPushSubscription } from "./model/Push";
@@ -261,6 +262,7 @@ export function createPwaTest(reader?: TChatReader) {
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
     const research = new ResearchRepository(api, sessionStore, new ChatStore(storage));
+    const server = new ServerRepository(api, sessionStore);
     const chats = new ChatRepository({
       api,
       sessionStore,
@@ -269,6 +271,7 @@ export function createPwaTest(reader?: TChatReader) {
       onListsChanged: () => lists.refresh(),
       onResearchChanged: () => research.refresh(),
       onBellaChanged: () => research.refreshMissingAnswer(),
+      onServerChanged: () => server.refresh(),
       retryMs: options.retryMs ?? 1,
     });
     const pushRepository = new PushRepository({
@@ -288,6 +291,7 @@ export function createPwaTest(reader?: TChatReader) {
       chats,
       lists,
       research,
+      server,
       foreground,
       now,
       push: pushRepository,

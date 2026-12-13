@@ -25,7 +25,8 @@ const UNAUTHORIZED = 401;
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
 // command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
 // `research` event calls onResearchChanged, so the research run is read again; a `changed` of
-// BellaClaw's conversation calls onBellaChanged. Each `check` and `ping` is acked
+// BellaClaw's conversation calls onBellaChanged. A `server` event calls onServerChanged, so the
+// server is read again. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -37,6 +38,7 @@ export class ChatStream {
   readonly #onListsChanged: () => void;
   readonly #onResearchChanged: () => void;
   readonly #onBellaChanged: () => void;
+  readonly #onServerChanged: () => void;
 
   constructor(options: {
     api: ApiClient;
@@ -48,6 +50,7 @@ export class ChatStream {
     onListsChanged: () => void;
     onResearchChanged: () => void;
     onBellaChanged: () => void;
+    onServerChanged: () => void;
   }) {
     this.#api = options.api;
     this.#state = options.state;
@@ -58,6 +61,7 @@ export class ChatStream {
     this.#onListsChanged = options.onListsChanged;
     this.#onResearchChanged = options.onResearchChanged;
     this.#onBellaChanged = options.onBellaChanged;
+    this.#onServerChanged = options.onServerChanged;
   }
 
   // Keeps the stream open, reconnecting after a drop with a growing delay, until signal aborts
@@ -131,6 +135,8 @@ export class ChatStream {
       this.#onListsChanged();
     } else if (type === "research") {
       this.#onResearchChanged();
+    } else if (type === "server") {
+      this.#onServerChanged();
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {

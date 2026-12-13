@@ -5,7 +5,7 @@ import { EPushState } from "../../model/Push";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 import { accountErrorText, pushErrorText } from "../components/AccountErrors";
-import { Spinner } from "../components/Buttons";
+import { Spinner, TonalButton } from "../components/Buttons";
 import { Icon } from "../components/Icon";
 import { THEME_MODE_LABELS } from "../components/Labels";
 import { Divider, ListItem, SectionHeader, SettingsRow } from "../components/ListItem";
@@ -13,7 +13,7 @@ import { BackTopBar } from "../components/TopBar";
 import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
-import type { SettingsState, TSettingsUiState } from "./SettingsState";
+import type { SettingsState, TServerRowState, TSettingsUiState } from "./SettingsState";
 
 // the Notifications row's subtitle for each state
 const NOTIFICATIONS_SUMMARIES: Record<EPushState, string> = {
@@ -32,8 +32,9 @@ type TSettingsScreenProps = {
   onOpenPersonality: () => void;
 };
 
-// The models and the personality, the theme and notifications rows and the account. On iPhone
-// outside the Home Screen, the Notifications row opens the Add to Home Screen steps
+// The models and the personality, the theme and notifications rows, the account and, when the
+// account may update it, the server. On iPhone outside the Home Screen, the Notifications row
+// opens the Add to Home Screen steps
 export function SettingsScreen({
   state,
   onBack,
@@ -104,6 +105,12 @@ export function SettingsScreen({
         />
         <Divider inset />
         <AccountSection ui={ui} onSignOut={() => state.signOut()} />
+        {ui.server !== undefined && (
+          <>
+            <Divider inset />
+            <ServerRow server={ui.server} onUpdate={() => state.updateServer()} />
+          </>
+        )}
       </div>
       {ui.isHomeScreenSheetShown && (
         <AddToHomeScreenSheet
@@ -146,5 +153,35 @@ function AccountSection({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: ()
         onClick={onSignOut}
       />
     </>
+  );
+}
+
+// The server's commit, its update's latest step, and the Update button, off while a run runs
+function ServerRow({ server, onUpdate }: { server: TServerRowState; onUpdate: () => void }) {
+  let headline = strings.server_title;
+
+  if (server.commit !== undefined) {
+    headline = strings.server_version(server.commit);
+  }
+
+  let supporting: TOption<Child>;
+
+  if (server.step !== undefined) {
+    supporting = server.step;
+
+    if (server.isFailed) {
+      supporting = <span class="error-text">{server.step}</span>;
+    }
+  }
+
+  return (
+    <ListItem
+      headline={headline}
+      supporting={supporting}
+      leading={<Icon name="dns" />}
+      trailing={
+        <TonalButton text={strings.server_update} enabled={!server.isRunning} onClick={onUpdate} />
+      }
+    />
   );
 }

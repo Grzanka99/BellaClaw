@@ -8,6 +8,12 @@ import one.scary.bellaclaw.model.ThemeMode
 /** The provider and the Main role's model name. */
 data class ModelsSummary(val provider: String, val mainModel: String)
 
+/**
+ * The Server row: the running [commit] and the latest run's [step], each null when absent; [isFailed] when that run
+ * failed, [isRunning] while it runs.
+ */
+data class ServerRowState(val commit: String?, val step: String?, val isFailed: Boolean, val isRunning: Boolean)
+
 data class SettingsUiState(
     val models: Loadable<ModelsSummary> = Loadable.Loading,
     val personalityInChats: Loadable<Boolean> = Loadable.Loading,
@@ -19,4 +25,6 @@ data class SettingsUiState(
     val signOutError: AccountError? = null,
     val versionName: String = "",
     val update: AppUpdate = AppUpdate.Checking,
+    /** Null, and the row hidden, unless the account may update the server. */
+    val server: ServerRowState? = null,
 )

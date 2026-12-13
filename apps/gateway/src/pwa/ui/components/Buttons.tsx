@@ -9,7 +9,7 @@ type TButtonProps = {
   submit?: boolean;
 };
 
-// Material's filled, outlined and text buttons, full width as every sign-in form lays them out
+// Material's filled, tonal, outlined and text buttons, full width as every sign-in form lays them out
 function MaterialButton({
   text,
   onClick,
@@ -28,6 +28,10 @@ function MaterialButton({
       {text}
     </button>
   );
+}
+
+export function TonalButton(props: TButtonProps) {
+  return <MaterialButton {...props} variant="tonal" />;
 }
 
 export function OutlinedButton(props: TButtonProps) {
