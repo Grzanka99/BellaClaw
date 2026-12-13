@@ -45,11 +45,11 @@ data class HomeUiState(
 
 /**
  * How far the pinned cards have shrunk, from 0 (full) to 1 (one line), with the list scrolled [scroll] out of its
- * [maxScroll], over the first [range]. A list that cannot scroll the whole range leaves the cards full: they would
- * stop half-way at its end.
+ * [maxScroll], over the first [range]. A list that cannot scroll [minScroll] leaves the cards full; one that ends
+ * before the range does leaves them partly shrunk at its end.
  */
-fun cardShrink(scroll: Float, maxScroll: Float, range: Float): Float {
-    if (maxScroll < range) {
+fun cardShrink(scroll: Float, maxScroll: Float, range: Float, minScroll: Float): Float {
+    if (maxScroll < minScroll) {
         return 0f
     }
     return (scroll / range).coerceIn(0f, 1f)

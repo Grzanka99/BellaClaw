@@ -73,7 +73,7 @@ import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
 /**
  * The cards shrink over the list's first 120 dp of scroll, or over the 28 dp each card loses when that is more, so the
- * group never shrinks further than the list has scrolled.
+ * group never shrinks further than the list has scrolled; a list that cannot scroll 120 dp leaves them full.
  */
 private val SHRINK_RANGE = 120.dp
 
@@ -84,9 +84,6 @@ private val BOTTOM_FADE = 136.dp
 /** The floating buttons: 56 dp, 16 dp from the screen's edges and above the navigation bar. */
 private val BUTTON_MARGIN = 16.dp
 private val BUTTON_SIZE = 56.dp
-
-/** A chat row's height. */
-private val CHAT_ROW = 56.dp
 
 /** The strongest blur on the list's fading edges. */
 private val EDGE_BLUR = 8.dp
@@ -110,8 +107,10 @@ fun HomeDrawer(
     val listState = rememberLazyListState()
     val cards = 1 + state.bots.size
     val range = with(LocalDensity.current) { maxOf(SHRINK_RANGE, CARD_SHRINK * cards).toPx() }
-    val row = with(LocalDensity.current) { CHAT_ROW.roundToPx().toFloat() }
-    val shrink by remember(listState, range, row) { derivedStateOf { listState.layoutInfo.cardShrink(range, row) } }
+    val minScroll = with(LocalDensity.current) { SHRINK_RANGE.toPx() }
+    val shrink by remember(listState, range, minScroll) {
+        derivedStateOf { listState.layoutInfo.cardShrink(range, minScroll) }
+    }
     val hazeState = rememberHazeState()
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -200,17 +199,19 @@ fun HomeDrawer(
 
 /**
  * [cardShrink] for this layout. The list's top padding and its first item ("Chats") are together taller than the
- * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. The rows not
- * yet shown are all chat rows, counted at their fixed height [row]: with many cards the range can be taller than the
- * bottom padding and a row.
+ * range, so while the first item shows, its offset is the scroll; past it the scroll is beyond the range. The bottom
+ * padding and a row are together taller than the 120 dp a list must be able to scroll, so a list whose last item does
+ * not show can scroll that far.
  */
-private fun LazyListLayoutInfo.cardShrink(range: Float, row: Float): Float {
+private fun LazyListLayoutInfo.cardShrink(range: Float, minScroll: Float): Float {
     val first = visibleItemsInfo.firstOrNull() ?: return 0f
     val last = visibleItemsInfo.last()
     val scroll = if (first.index == 0) -first.offset.toFloat() else range
-    val hidden = totalItemsCount - 1 - last.index
-    val remaining = last.offset + last.size + row * hidden + afterContentPadding - viewportEndOffset
-    return cardShrink(scroll, scroll + remaining, range)
+    if (last.index != totalItemsCount - 1) {
+        return cardShrink(scroll, scroll + minScroll, range, minScroll)
+    }
+    val remaining = last.offset + last.size + afterContentPadding - viewportEndOffset
+    return cardShrink(scroll, scroll + remaining, range, minScroll)
 }
 
 /** The list's own background shows through, so the blur adds no tint and no noise. */
@@ -349,7 +350,7 @@ private fun ChatItem(
             unselectedTextColor = MaterialTheme.colorScheme.onSurface,
             selectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding).height(CHAT_ROW),
+        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
     )
 }
 

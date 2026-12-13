@@ -115,11 +115,17 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `the cards shrink over the range only when the list can scroll all of it`() {
-        assertEquals(0f, cardShrink(scroll = 0f, maxScroll = 500f, range = 120f))
-        assertEquals(0.5f, cardShrink(scroll = 60f, maxScroll = 500f, range = 120f))
-        assertEquals(1f, cardShrink(scroll = 300f, maxScroll = 500f, range = 120f))
-        assertEquals(0f, cardShrink(scroll = 60f, maxScroll = 100f, range = 120f))
+    fun `the cards shrink only when the list can scroll at least the minimum`() {
+        assertEquals(0f, cardShrink(scroll = 0f, maxScroll = 500f, range = 120f, minScroll = 120f))
+        assertEquals(0.5f, cardShrink(scroll = 60f, maxScroll = 500f, range = 120f, minScroll = 120f))
+        assertEquals(1f, cardShrink(scroll = 300f, maxScroll = 500f, range = 120f, minScroll = 120f))
+        assertEquals(0f, cardShrink(scroll = 60f, maxScroll = 100f, range = 120f, minScroll = 120f))
+    }
+
+    @Test
+    fun `with many cards and a short list the shrink follows the scroll to the list's end`() {
+        assertEquals(0.5f, cardShrink(scroll = 112f, maxScroll = 185f, range = 224f, minScroll = 120f))
+        assertEquals(185f / 224f, cardShrink(scroll = 185f, maxScroll = 185f, range = 224f, minScroll = 120f), 0.0001f)
     }
 
     @Test

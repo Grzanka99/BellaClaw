@@ -183,11 +183,16 @@ describe("HomeViewModelTest", () => {
     expect(home.uiState.value.bellaClaw.lastMessage).toBe("Reminder set for 18:00.");
   });
 
-  test("the cards shrink over the range only when the list can scroll all of it", () => {
-    expect(cardShrink(0, 500, 120)).toBe(0);
-    expect(cardShrink(60, 500, 120)).toBe(0.5);
-    expect(cardShrink(300, 500, 120)).toBe(1);
-    expect(cardShrink(60, 100, 120)).toBe(0);
+  test("the cards shrink only when the list can scroll at least the minimum", () => {
+    expect(cardShrink(0, 500, 120, 120)).toBe(0);
+    expect(cardShrink(60, 500, 120, 120)).toBe(0.5);
+    expect(cardShrink(300, 500, 120, 120)).toBe(1);
+    expect(cardShrink(60, 100, 120, 120)).toBe(0);
+  });
+
+  test("with many cards and a short list the shrink follows the scroll to the list's end", () => {
+    expect(cardShrink(112, 185, 224, 120)).toBe(0.5);
+    expect(cardShrink(185, 185, 224, 120)).toBeCloseTo(185 / 224);
   });
 
   // the message arrives in the assistant's database; the drawer reads the list again on refresh

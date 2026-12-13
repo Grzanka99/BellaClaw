@@ -13,7 +13,7 @@ import { InstallCard } from "./InstallCard";
 import type { InstallState } from "./InstallState";
 
 // the cards shrink over the list's first 120 px of scroll, or over the 28 px each card loses when that is more, so
-// the group never shrinks further than the list has scrolled
+// the group never shrinks further than the list has scrolled; a list that cannot scroll 120 px leaves them full
 const SHRINK_RANGE = 120;
 
 type THomeDrawerProps = {
@@ -60,6 +60,7 @@ export function HomeDrawer({
       element.scrollTop,
       element.scrollHeight - element.clientHeight,
       Math.max(SHRINK_RANGE, CARD_SHRINK * (1 + ui.bots.length)),
+      SHRINK_RANGE,
     );
     root.style.setProperty("--k", String(k));
     root.classList.toggle("plus-gone", k >= PLUS_GONE);
