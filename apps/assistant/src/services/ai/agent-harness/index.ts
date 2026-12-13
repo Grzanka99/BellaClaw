@@ -844,6 +844,12 @@ export class AgentHarness {
       );
     }
 
+    if (args.connector !== undefined) {
+      parts.push(
+        `<connector>You operate the connector with id "${args.connector.connector.id}". All your tools belong to this connector.</connector>`,
+      );
+    }
+
     if (args.connector?.connector.instructions !== undefined) {
       parts.push(
         `<connector_instructions>${args.connector.connector.instructions}</connector_instructions>`,

@@ -1638,6 +1638,9 @@ describe("AgentHarness", () => {
         signal: undefined,
       });
       expect(specialistPrompt).toContain(
+        '<connector>You operate the connector with id "fixture". All your tools belong to this connector.</connector>',
+      );
+      expect(specialistPrompt).toContain(
         "<connector_instructions>Use fixture</connector_instructions>",
       );
       expect(specialistPrompt).toContain(
