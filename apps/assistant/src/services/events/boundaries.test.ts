@@ -41,6 +41,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> calendar": "read tools",
   "ai -> calendar/recurrence": "pure helper",
   "ai -> commands": "formatCommandList, a pure helper for instructions",
+  "ai -> conversation":
+    "ConversationStore.listAgents, findAgent and load reads: the owner's other agents in Main's prompt; an asked assistant's block, model and history; the assistant update-assistant finds",
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
@@ -49,7 +51,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
   "ai -> connectors/mcp/sampling": "pure request and result mappers",
   "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
-  "ai -> identity": "IdentityService.resolve, a cached read model",
+  "ai -> identity":
+    "IdentityService.resolve and conversationKeyOf, a cached read model; accountIdOf, a pure function",
   "ai -> lists": "ListsService.list read",
   "ai -> research": "ResearchService.running, a read for Main's prompt",
   "ai -> contacts":
@@ -157,6 +160,8 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "contacts",
     // start-research and cancel-research, inside a chat turn
     "research",
+    // create-assistant and update-assistant, inside a chat turn
+    "conversation-agent",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked

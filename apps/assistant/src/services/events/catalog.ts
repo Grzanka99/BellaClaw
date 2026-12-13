@@ -553,14 +553,20 @@ const SConversationDeleted = z
   .strict();
 
 // a dedicated agent of the owner, an account's owner key; Conversation builds its key and answers
-// conversation.created. name and instructions: not blank; model: when none is given, the owner's
-// Main model, with Main's effort for it, else Medium when the model lists it, else its first
+// conversation.created. name and instructions: not blank; description: one line of what the agent
+// is for; model: when none is given, the owner's Main model, with Main's effort for it, else Medium
+// when the model lists it, else its first
 const SAgentCreateRequested = z
   .object({
     ownerKey: z.string(),
     name: z.string().trim().min(1),
     icon: z.enum(EAgentIcon),
     instructions: z.string().trim().min(1),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .regex(/^[^\r\n]*$/),
     model: SModelChoice.optional(),
   })
   .strict();
@@ -573,6 +579,12 @@ const SAgentUpdateRequested = z
     name: z.string().trim().min(1).optional(),
     icon: z.enum(EAgentIcon).optional(),
     instructions: z.string().trim().min(1).optional(),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .regex(/^[^\r\n]*$/)
+      .optional(),
     model: SModelChoice.optional(),
   })
   .strict();

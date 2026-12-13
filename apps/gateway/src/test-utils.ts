@@ -615,6 +615,7 @@ export async function createAssistantDatabase() {
       kind: EConversationKind.Agent,
       title: name,
       instructions: "No gluten.",
+      description: "Cooking without gluten.",
       icon: EAgentIcon.BakeryDining,
       provider: "openrouter",
       model: "openai/gpt-5",

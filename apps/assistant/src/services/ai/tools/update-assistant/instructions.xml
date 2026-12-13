@@ -1,0 +1,28 @@
+<instructions>
+
+  <purpose>
+    Change how one of the user's assistants behaves from now on, by replacing its instructions.
+  </purpose>
+
+  <tool>
+    <name>update-assistant</name>
+    <description>
+      Takes the assistant's name and, optionally, its complete new instructions. Without instructions it changes nothing and returns the current ones.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Call it when the user asks an assistant to behave differently from now on</rule>
+    <rule>For another assistant, read its current instructions first; in your own chat, start from your &lt;agent&gt; block</rule>
+    <rule>Send the complete new instructions: the user's change plus everything they kept</rule>
+    <rule>A fact about the user (an allergy, a preference) goes to Memory; it goes into instructions when the user says the assistant itself should act on it</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>User says: "Kuk should also avoid nuts from now on" (Kuk's instructions: "You help the user cook gluten-free meals.")</context>
+      <toolCall>{ "name": "Kuk", "instructions": "You help the user cook gluten-free meals, without nuts." }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

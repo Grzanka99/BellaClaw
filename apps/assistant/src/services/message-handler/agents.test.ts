@@ -55,7 +55,13 @@ function account(accountId: string) {
 
 async function createAgent(
   ownerKey: string,
-  agent: { name: string; icon: EAgentIcon; instructions: string; model?: typeof SONNET },
+  agent: {
+    name: string;
+    icon: EAgentIcon;
+    instructions: string;
+    description: string;
+    model?: typeof SONNET;
+  },
 ) {
   const created = await testEventRequester.request(
     EEventType.AgentCreateRequested,
@@ -85,12 +91,14 @@ test("an agent created without a model stores the owner's Main model, with Main'
     name: "Kuk",
     icon: EAgentIcon.BakeryDining,
     instructions: "No gluten.",
+    description: "Cooking without gluten.",
   });
   mainEffort = "high";
   const chef = await createAgent(keys.ownerKey, {
     name: "Chef",
     icon: EAgentIcon.Science,
     instructions: "Cook.",
+    description: "Recipes.",
   });
 
   expect(kuk.startsWith(`agent:${accountId}:`)).toBe(true);
@@ -108,6 +116,7 @@ test("an agent created without a model stores the owner's Main model, with Main'
       agent: {
         icon: EAgentIcon.Science,
         instructions: "Cook.",
+        description: "Recipes.",
         model: { provider: "openrouter", model: "openai/gpt-5", effort: "high" },
       },
     },
@@ -118,6 +127,7 @@ test("an agent created without a model stores the owner's Main model, with Main'
       agent: {
         icon: EAgentIcon.BakeryDining,
         instructions: "No gluten.",
+        description: "Cooking without gluten.",
         model: { provider: "openrouter", model: "openai/gpt-5", effort: "medium" },
       },
     },
@@ -131,6 +141,7 @@ test("an agent created with a model keeps that model", async () => {
     name: "Coach",
     icon: EAgentIcon.FitnessCenter,
     instructions: "Plan my runs.",
+    description: "Running plans.",
     model: SONNET,
   });
 
@@ -145,11 +156,12 @@ test("an update changes the given settings and keeps the rest; another owner's u
     name: "Kuk",
     icon: EAgentIcon.BakeryDining,
     instructions: "No gluten.",
+    description: "Cooking without gluten.",
   });
 
   await testEventRequester.request(
     EEventType.AgentUpdateRequested,
-    { conversationKey: kuk, ownerKey, name: "Chef", model: SONNET },
+    { conversationKey: kuk, ownerKey, name: "Chef", description: "Every meal.", model: SONNET },
     { outcome: EEventType.AgentUpdated, ...OUTCOME },
   );
 
@@ -157,7 +169,12 @@ test("an update changes the given settings and keeps the rest; another owner's u
     conversationKey: kuk,
     kind: EConversationKind.Agent,
     title: "Chef",
-    agent: { icon: EAgentIcon.BakeryDining, instructions: "No gluten.", model: SONNET },
+    agent: {
+      icon: EAgentIcon.BakeryDining,
+      instructions: "No gluten.",
+      description: "Every meal.",
+      model: SONNET,
+    },
   });
 
   const foreign = testEventRequester.request(
@@ -179,6 +196,7 @@ test("deleting an agent removes it and its history", async () => {
     name: "Kuk",
     icon: EAgentIcon.BakeryDining,
     instructions: "No gluten.",
+    description: "Cooking without gluten.",
   });
   await db.insert(memoriesTable).values({
     chatId: kuk,
@@ -220,13 +238,19 @@ test("a create with a blank name or an unknown icon is rejected and lists nothin
   const { ownerKey } = account(accountId);
 
   await expect(
-    createAgent(ownerKey, { name: "  ", icon: EAgentIcon.Pets, instructions: "Walk the dog." }),
+    createAgent(ownerKey, {
+      name: "  ",
+      icon: EAgentIcon.Pets,
+      instructions: "Walk the dog.",
+      description: "Dog walks.",
+    }),
   ).rejects.toBeInstanceOf(CommandRejectedError);
   await expect(
     createAgent(ownerKey, {
       name: "Kuk",
       icon: "skillet" as EAgentIcon,
       instructions: "No gluten.",
+      description: "Cooking without gluten.",
     }),
   ).rejects.toBeInstanceOf(CommandRejectedError);
   await EventBus.instance.idle();

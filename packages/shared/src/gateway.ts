@@ -224,14 +224,20 @@ export const SGatewayConversationDeleted = z.object({ conversationKey: z.string(
 export type TGatewayConversationDeleted = z.infer<typeof SGatewayConversationDeleted>;
 
 // POST /internal/accounts/:accountId/agents body: a new agent. name, instructions: trimmed, not
-// blank; icon: one of EAgentIcon (in @bellaclaw/database), which the assistant checks; model:
-// checked as a plain chat's; none for the account's Main model, with Main's effort for it, else
-// Medium when the model lists it, else its first. The answer is SGatewayConversationCreated
+// blank; description: trimmed, not blank, one line of what the agent is for; icon: one of
+// EAgentIcon (in @bellaclaw/database), which the assistant checks; model: checked as a plain
+// chat's; none for the account's Main model, with Main's effort for it, else Medium when the model
+// lists it, else its first. The answer is SGatewayConversationCreated
 export const SGatewayAgentCreate = z
   .object({
     name: z.string().trim().min(1, "The name is blank"),
     icon: z.string(),
     instructions: z.string().trim().min(1, "The instructions are blank"),
+    description: z
+      .string()
+      .trim()
+      .min(1, "The description is blank")
+      .regex(/^[^\r\n]*$/, "The description is more than one line"),
     model: SGatewayModelChoice.optional(),
   })
   .strict();

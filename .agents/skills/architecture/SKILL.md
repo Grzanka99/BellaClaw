@@ -108,9 +108,11 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
-  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane
+  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane;
+  a turn's create-assistant and update-assistant waiting on the agents' own consumer,
+  `conversation-agent`
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
 - `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`
@@ -153,7 +155,9 @@ A call across services is allowed only when it changes no state:
 - Bytes an event must not carry: the internal API hands an app upload to `AppChannel.store` and
   reads it back with `open`; `findAttachments` checks a send's named images.
 - Reads, including reads that prepare a command (`AutomationService.resolveNames`,
-  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries), dry runs, status slash commands, and pure functions such as
+  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries),
+  `ConversationStore.load` (an asked assistant's history, which the ask tool reads and never
+  writes), dry runs, status slash commands, and pure functions such as
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free

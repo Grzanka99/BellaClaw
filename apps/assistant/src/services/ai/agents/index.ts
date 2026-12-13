@@ -9,6 +9,7 @@ import { automationRun } from "../tools/automation-run";
 import { automationSave } from "../tools/automation-save";
 import { automationSetStatus } from "../tools/automation-set-status";
 import { cancelResearch } from "../tools/cancel-research";
+import { createAssistant } from "../tools/create-assistant";
 import { createCalendarEvent } from "../tools/create-calendar-event";
 import type { TTool } from "../tools/define-tool";
 import { deleteCalendarEvent } from "../tools/delete-calendar-event";
@@ -29,6 +30,7 @@ import { scheduleRecurring } from "../tools/schedule-recurring";
 import { searchMemory } from "../tools/search-memory";
 import { startResearch } from "../tools/start-research";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
+import { updateAssistant } from "../tools/update-assistant";
 import { updateCalendarEvent } from "../tools/update-calendar-event";
 import { updateConnector } from "../tools/update-connector";
 import { updateContact } from "../tools/update-contact";
@@ -147,7 +149,14 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     maxIterations: 30,
     base: true,
     instructions: mainInstructions,
-    tools: [...WEB_TOOLS, updateContact, startResearch, cancelResearch],
+    tools: [
+      ...WEB_TOOLS,
+      updateContact,
+      startResearch,
+      cancelResearch,
+      createAssistant,
+      updateAssistant,
+    ],
     delegates: [
       EAgentName.Calendar,
       EAgentName.Memory,
