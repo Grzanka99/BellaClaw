@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.TaskAlt
@@ -22,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,11 +105,15 @@ fun MessageItem(
                     )
                 }
                 if (message.text.isNotEmpty()) {
-                    SelectionContainer {
-                        Text(
-                            text = remember(message.text, mentions) { mentionText(message.text, mentions, MentionStyle) },
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                    // the default selection colours are the bubble's own primary
+                    val selection = TextSelectionColors(handleColor = content, backgroundColor = content.copy(alpha = SELECTION_ALPHA))
+                    CompositionLocalProvider(LocalTextSelectionColors provides selection) {
+                        SelectionContainer {
+                            Text(
+                                text = remember(message.text, mentions) { mentionText(message.text, mentions, MentionStyle) },
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
                 }
                 message.failure?.let {
@@ -226,4 +233,5 @@ private const val TITLE_MAX_CHARS = 60
 /** Share of the width a bubble leaves free on its start side. */
 private const val BUBBLE_INSET_FRACTION = 0.2f
 private const val TIME_ALPHA = 0.7f
+private const val SELECTION_ALPHA = 0.4f
 
