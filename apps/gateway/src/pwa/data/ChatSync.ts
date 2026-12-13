@@ -15,6 +15,7 @@ import {
   SConversationsBody,
   SHistoryBody,
   SMentionsBody,
+  type TConversationBody,
   type THistoryRowBody,
 } from "./remote/ChatBodies";
 import { MutableState } from "./State";
@@ -211,7 +212,12 @@ export class ChatSync {
           return current;
         }
 
-        const created = { conversationKey: key, kind: PLAIN, revision: 0, rewriteRevision: 0 };
+        const created: TConversationBody = {
+          conversationKey: key,
+          kind: PLAIN,
+          revision: 0,
+          rewriteRevision: 0,
+        };
         const list = current.conversations;
 
         return { ...current, conversations: [...list.slice(0, 1), created, ...list.slice(1)] };

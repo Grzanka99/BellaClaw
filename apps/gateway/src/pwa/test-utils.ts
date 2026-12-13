@@ -266,15 +266,15 @@ export function createPwaTest(reader?: TChatReader) {
       settings: settings.settings,
       foreground,
       onListsChanged: () => lists.refresh(),
-      onResearchChanged: () => research.refresh(),
-      onBellaChanged: () => research.refreshMissingAnswer(),
+      onResearchChanged: (key) => research.refresh(key),
+      onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
       retryMs: options.retryMs ?? 1,
     });
     const research = new ResearchRepository(
       api,
       sessionStore,
       new ChatStore(storage),
-      chats.bellaKey,
+      chats.researchKeys,
     );
     const pushRepository = new PushRepository({
       api,

@@ -60,6 +60,8 @@ internal fun DrawerHost(
     onChatOpened: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenList: (String) -> Unit,
+    onNewBot: () -> Unit,
+    onOpenBotSettings: (String) -> Unit,
 ) {
     val chatNavController = rememberNavController()
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
@@ -142,6 +144,7 @@ internal fun DrawerHost(
                 frontChatId = frontChatId,
                 onOpenChat = openChat,
                 onNewChat = { openChat(newChatId()) },
+                onNewBot = onNewBot,
                 onOpenSettings = onOpenSettings,
                 onClose = { settle(false, 0f) },
                 modifier = Modifier
@@ -168,6 +171,7 @@ internal fun DrawerHost(
                     // Not gated on resumed: a restored entry reports this before it resumes, and the pop is idempotent.
                     onChatMissing = { chatNavController.popBackStack(ChatDestination(BELLACLAW_CHAT_ID), inclusive = false) },
                     onOpenList = onOpenList,
+                    onOpenBotSettings = onOpenBotSettings,
                 )
             }
         }

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,7 +21,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.ui.components.BellaClawAvatar
+import one.scary.bellaclaw.ui.components.BotAvatar
+import one.scary.bellaclaw.ui.components.botColors
+import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 
@@ -40,6 +45,42 @@ fun BellaClawTopBar(isStreamOpen: Boolean, onOpenMenu: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     Dot(color = BellaClawThemeTokens.extraColors.online)
                 }
+            }
+        },
+    )
+}
+
+/**
+ * A bot's bar, as BellaClaw's with the bot's avatar (its [icon], in the colour of its [position]) and [name], and the stream
+ * dot before the settings button.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BotTopBar(
+    name: String,
+    icon: BotIcon,
+    position: Int,
+    isStreamOpen: Boolean,
+    onOpenMenu: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    val (color, contentColor) = botColors(position)
+    TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+        navigationIcon = { MenuButton(onOpenMenu) },
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BotAvatar(icon.imageVector, color, contentColor, size = 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
+        actions = {
+            if (isStreamOpen) {
+                Dot(color = BellaClawThemeTokens.extraColors.online)
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.action_bot_settings))
             }
         },
     )

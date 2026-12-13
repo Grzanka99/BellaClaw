@@ -38,7 +38,8 @@ type TResearchPillProps = {
   onOpenAnswer: (messageId: string) => void;
 };
 
-// BellaClaw's research under the lists' pill. Running, a 40 px strip that a tap (onToggle) unwraps,
+// The research of BellaClaw's or a bot's chat, under the lists' pill (a bot's chat: under its
+// bar). Running, a 40 px strip that a tap (onToggle) unwraps,
 // while isOpen, into a card floating over the conversation: the bar keeps the strip's height, so
 // the chat does not move. Completed, a green pill whose tap opens the answer (onOpenAnswer) and
 // that × or a swipe dismisses (onDismiss). It comes and goes folding up. The open card ends above

@@ -29,6 +29,14 @@ describe("PushNotificationsTest", () => {
     });
   });
 
+  test("a push of a bot's chat shows under the bot's name in a fresh process", () => {
+    expect(
+      notificationOf(() =>
+        push({ conversationKey: "agent:ada:cook", kind: "agent", title: "Cook" }),
+      ),
+    ).toEqual({ title: "Cook", text: "Hello", chatId: "agent:ada:cook" });
+  });
+
   test("the text shows as plain text: marks go, markup stays characters", () => {
     expect(
       notificationOf(() => push({ text: "**Done**: see [the list](https://x.test)" })).text,

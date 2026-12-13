@@ -16,11 +16,13 @@ import one.scary.bellaclaw.ui.appContainer
 class HomeViewModel(private val chatRepository: ChatRepository) : ViewModel() {
     val uiState: StateFlow<HomeUiState> = combine(
         chatRepository.chats,
+        chatRepository.bots,
         chatRepository.latestMessages,
         chatRepository.unread,
-    ) { chats, latest, unread ->
+    ) { chats, bots, latest, unread ->
         HomeUiState(
             bellaClaw = BellaClawSummary(BellaClawChat.id, BellaClawChat.id in unread, latest[BellaClawChat.id]?.text),
+            bots = bots.map { bot -> BotSummary(bot.id, bot.name, bot.icon, bot.id in unread, latest[bot.id]?.text) },
             // The repository's order: the latest active first. A chat with no message yet is left out.
             chats = chats
                 .filterIsInstance<PlainChat>()

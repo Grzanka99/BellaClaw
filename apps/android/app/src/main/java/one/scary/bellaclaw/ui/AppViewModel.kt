@@ -54,7 +54,7 @@ class AppViewModel(
         accountRepository.openLink(link)
     }
 
-    /** A notification of [chatId] was tapped; it opens while signed in. */
+    /** A notification of [chatId] was tapped, or the chat was created or is to show after a delete; it opens while signed in. */
     fun onOpenChat(chatId: String) {
         if (accountRepository.session.value != null) {
             chatToOpen.value = chatId

@@ -1,6 +1,7 @@
 package one.scary.bellaclaw.ui.chat
 
 import one.scary.bellaclaw.model.ActivityStep
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatKind
 import one.scary.bellaclaw.model.ChatProvider
 import one.scary.bellaclaw.model.CommandEntry
@@ -19,8 +20,12 @@ import java.time.LocalDate
 
 data class ChatUiState(
     val kind: ChatKind = ChatKind.PLAIN,
-    /** Null for BellaClaw and for a new plain chat. */
+    /** Null for BellaClaw and for a new plain chat; a bot's name. */
     val title: String? = null,
+    /** A bot's icon, null in any other chat. */
+    val botIcon: BotIcon? = null,
+    /** A bot's place among the bots, oldest first, which picks its avatar's colour. */
+    val botPosition: Int = 0,
     /**
      * The conversation newest first, as the bottom-up list lays it out, with a day row above each day's
      * messages, and first the live activity card while a reply is in progress.
@@ -45,11 +50,11 @@ data class ChatUiState(
     val dictationLanguage: String? = null,
     /** The account's lists for BellaClaw's pill, the one it shows first. */
     val lists: List<TodoList> = emptyList(),
-    /** BellaClaw's research pill, under the lists' one; null when there is none to show. */
+    /** The research pill of BellaClaw's or a bot's chat, under the lists' one; null when there is none to show. */
     val research: ResearchPillState? = null,
     /** Whether the research pill is unwrapped into its card. */
     val isResearchOpen: Boolean = false,
-    /** The command catalog, in BellaClaw's chat only; empty until read. */
+    /** The command catalog, in BellaClaw's and a bot's chat; empty until read. */
     val commands: List<CommandEntry> = emptyList(),
     /** The contacts to mention, in BellaClaw's chat only; empty until read. */
     val mentions: List<Mention> = emptyList(),

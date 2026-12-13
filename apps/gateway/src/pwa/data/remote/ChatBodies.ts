@@ -1,6 +1,7 @@
 // Request and answer bodies of the gateway's conversation routes and its live stream; answers are
 // checked as they arrive.
 import { z } from "zod";
+import { SAgentBody } from "./AgentBodies";
 
 const SCommandStateBody = z.enum(["running", "done", "failed"]);
 const SCommandToneBody = z.enum(["neutral", "good", "warning", "bad"]);
@@ -50,16 +51,28 @@ export const SHistoryRowBody = z.object({
   command: SCommandBody.optional(),
 });
 
-// kind is bella or plain; title stays absent until the server writes one; lastMessage is the
-// newest row
-export const SConversationBody = z.object({
+// the fields every conversation has: lastMessage is the newest row
+const SConversationFields = z.object({
   conversationKey: z.string(),
-  kind: z.string(),
   revision: z.number(),
   rewriteRevision: z.number(),
-  title: z.string().optional(),
   lastMessage: SHistoryRowBody.optional(),
 });
+
+// Bella's conversation or a plain chat, whose title stays absent until the server writes one; or
+// an agent, with its name as title, createdAt (epoch ms) and agent
+export const SConversationBody = z.discriminatedUnion("kind", [
+  SConversationFields.extend({
+    kind: z.enum(["bella", "plain"]),
+    title: z.string().optional(),
+  }),
+  SConversationFields.extend({
+    kind: z.literal("agent"),
+    title: z.string(),
+    createdAt: z.number(),
+    agent: SAgentBody,
+  }),
+]);
 
 // GET /api/conversations: the Bella conversation first, then the plain chats, the latest active first
 export const SConversationsBody = z.object({ conversations: z.array(SConversationBody) });
@@ -88,18 +101,21 @@ export const SMentionsBody = z.object({
 // the answer of POST /api/conversations/{key}/media: the uploaded image, as a send names it
 export const SMediaBody = z.object({ id: z.string(), mimeType: z.string() });
 
-// POST /api/conversations: the new plain chat
+// POST /api/conversations: the new plain chat; POST /api/agents: the new agent's chat
 export const SConversationCreatedBody = z.object({ conversationKey: z.string() });
 
 // the answer of POST /api/conversations/{key}/messages, whose clientMessageId this app holds already
 export const SSentBody = z.object({});
+
+// a model as a body names it, effort in the server's names
+export type TModelBody = { provider: string; model: string; effort: string };
 
 // POST /api/conversations/{key}/messages; model only for a plain chat, effort in the server's
 // names; images as their uploads answered. An undefined field is left out
 export type TSendBody = {
   clientMessageId: string;
   text: string;
-  model?: { provider: string; model: string; effort: string };
+  model?: TModelBody;
   images?: TMediaBody[];
 };
 

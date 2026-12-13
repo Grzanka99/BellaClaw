@@ -24,12 +24,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import one.scary.bellaclaw.R
 
-/** [onOpenMenu] opens the drawer. [onOpenList] opens a list's screen. [onChatMissing] runs when no chat has this screen's id, e.g. a restored screen of a chat the app no longer has. */
+/** [onOpenMenu] opens the drawer. [onOpenList] opens a list's screen, [onOpenBotSettings] a bot's settings. [onChatMissing] runs when no chat has this screen's id, e.g. a restored screen of a chat the app no longer has. */
 @Composable
 fun ChatRoute(
     onOpenMenu: () -> Unit,
     onChatMissing: () -> Unit,
     onOpenList: (String) -> Unit,
+    onOpenBotSettings: (String) -> Unit,
     viewModel: ChatViewModel = viewModel(factory = ChatViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -92,6 +93,7 @@ fun ChatRoute(
     ChatScreen(
         state = state,
         onOpenMenu = onOpenMenu,
+        onOpenBotSettings = { onOpenBotSettings(viewModel.chatId.value) },
         onDraftChange = viewModel::onDraftChange,
         onAttach = {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

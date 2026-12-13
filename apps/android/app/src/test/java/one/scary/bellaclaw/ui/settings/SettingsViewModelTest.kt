@@ -1,5 +1,13 @@
 package one.scary.bellaclaw.ui.settings
 
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.serialization.json.jsonPrimitive
+import one.scary.bellaclaw.data.FakeGateway
+import one.scary.bellaclaw.data.json
+import one.scary.bellaclaw.model.BotIcon
+import one.scary.bellaclaw.model.Effort
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -128,5 +136,118 @@ class SettingsViewModelTest {
 
         assertEquals("t0", store.session.value?.token)
         assertEquals(AccountError.Network, state.signOutError)
+    }
+
+    /** The New bot screen when [chatId] is null, else the bot's settings, on a fake gateway; Main on Kimi K3.1 Pro at its default effort. */
+    private suspend fun TestScope.botSettings(chatId: String?, fake: FakeGateway.() -> Unit = {}): BotSettingsViewModel {
+        gateway.gateway().fake()
+        val store = gateway.signedInStore()
+        val settings = gateway.settingsRepository(store, backgroundScope)
+        val chats = gateway.chatRepository(store, backgroundScope, settings = settings)
+        return BotSettingsViewModel(chatId, chats, settings, SavedStateHandle()).also { collectIn(it.uiState) }
+    }
+
+    @Test
+    fun `a new bot starts from Main's model and is created once its three texts are filled`() = runTest {
+        val viewModel = botSettings(null) { addBot("agent:ada:cook", "Cook", createdAt = 1) }
+
+        val empty = viewModel.uiState.first { !it.isLoading && it.position == 1 }
+        assertEquals(BotDraft(providerId = "opencode-go", model = "kimi-k3.1-pro", effort = Effort.MEDIUM), empty.draft)
+        assertFalse(empty.canSave)
+        viewModel.onNameChange("Fitness coach")
+        viewModel.onIconChange(BotIcon.FITNESS_CENTER)
+        viewModel.onInstructionsChange("Plan my workouts.")
+        assertFalse(viewModel.uiState.value.canSave)
+        viewModel.onDescriptionChange(" Plans workouts. ")
+        assertTrue(viewModel.uiState.value.canSave)
+        viewModel.save()
+
+        val created = viewModel.uiState.first { it.createdChatId != null }
+        assertEquals("agent:ada:new-1", created.createdChatId)
+        val body = gateway.takeRequest("POST", "/api/agents").json()
+        assertEquals("Fitness coach", body["name"]?.jsonPrimitive?.content)
+        assertEquals("fitness_center", body["icon"]?.jsonPrimitive?.content)
+        assertEquals("Plans workouts.", body["description"]?.jsonPrimitive?.content)
+        assertEquals("""{"provider":"opencode-go","model":"kimi-k3.1-pro","effort":"medium"}""", body["model"].toString())
+    }
+
+    @Test
+    fun `a refused create keeps the draft and shows the server's text`() = runTest {
+        val viewModel = botSettings(null)
+        gateway.route("POST", "/api/agents", 400, errorAnswer("description must be one line"))
+        viewModel.uiState.first { !it.isLoading }
+        viewModel.onNameChange("Cook")
+        viewModel.onInstructionsChange("Cook.")
+        viewModel.onDescriptionChange("Plans meals.")
+
+        viewModel.save()
+
+        val state = viewModel.uiState.first { it.saveError != null }
+        assertEquals(AccountError.Server(400, "description must be one line"), state.saveError)
+        assertEquals("Cook", state.draft.name)
+        assertNull(state.createdChatId)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `a model without the picked effort takes medium if it lists it, else its first`() = runTest {
+        val viewModel = botSettings(null)
+        viewModel.uiState.first { !it.isLoading }
+
+        viewModel.onModelChange("glm-5")
+
+        val state = viewModel.uiState.value
+        assertEquals("glm-5", state.draft.model)
+        assertEquals(Effort.LOW, state.draft.effort)
+        assertEquals(listOf(Effort.LOW, Effort.HIGH), state.efforts)
+    }
+
+    @Test
+    fun `a bot on another provider's model offers that model's efforts`() = runTest {
+        gateway.route(
+            "GET",
+            "/api/models",
+            200,
+            """{"providers":[{"id":"openai-codex","usable":true,"models":[{"id":"gpt-5","name":"GPT 5","supportedEfforts":["minimal","medium"]}]}]}""",
+        )
+        val viewModel = botSettings("agent:ada:cook") { addBot("agent:ada:cook", "Cook", createdAt = 1) }
+
+        val state = viewModel.uiState.first { !it.isLoading && it.efforts.isNotEmpty() }
+        assertEquals(listOf(Effort.MINIMAL, Effort.MEDIUM), state.efforts)
+    }
+
+    @Test
+    fun `a bot's settings save once something changed`() = runTest {
+        val viewModel = botSettings("agent:ada:promo") {
+            addBot("agent:ada:cook", "Cook", createdAt = 1)
+            addBot("agent:ada:promo", "Promotion detector", createdAt = 2, icon = "sell")
+        }
+
+        val shown = viewModel.uiState.first { !it.isLoading }
+        assertEquals("Promotion detector", shown.title)
+        assertEquals(1, shown.position)
+        assertEquals(BotIcon.SELL, shown.draft.icon)
+        assertEquals("Plans meals.", shown.draft.description)
+        assertFalse(shown.canSave)
+        viewModel.onNameChange("Deals")
+        viewModel.onIconChange(BotIcon.SAVINGS)
+        viewModel.save()
+
+        viewModel.uiState.first { it.isSaved }
+        viewModel.uiState.first { it.title == "Deals" }
+        val body = gateway.takeRequest("PUT", "/api/agents/agent:ada:promo").json()
+        assertEquals("savings", body["icon"]?.jsonPrimitive?.content)
+        assertEquals("""{"provider":"openai-codex","model":"gpt-5","effort":"medium"}""", body["model"].toString())
+    }
+
+    @Test
+    fun `a deleted bot's settings are missing`() = runTest {
+        val viewModel = botSettings("agent:ada:cook") { addBot("agent:ada:cook", "Cook", createdAt = 1) }
+        viewModel.uiState.first { !it.isLoading }
+
+        viewModel.delete()
+
+        viewModel.uiState.first { it.isMissing }
+        gateway.takeRequest("DELETE", "/api/conversations/agent:ada:cook")
     }
 }

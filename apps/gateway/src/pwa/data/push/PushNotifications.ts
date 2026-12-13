@@ -14,15 +14,17 @@ import { webStrings } from "../../webStrings";
 const SAppPushBody: z.ZodType<TAppPush> = z.object({
   conversationKey: z.string().min(1),
   kind: z.string(),
+  title: z.string().optional(),
   text: z.string(),
 });
 
 // what the worker keeps on a notification for its tap
 const SNotificationData = z.object({ chatId: z.string() });
 
-// The notification of the push whose decrypted body read gives: the BellaClaw chat's, or a plain
-// chat's, with the message as plain text. A push that cannot be read, parsed or formatted still
-// shows one, which opens the app: Safari takes the permission from a site whose push shows nothing
+// The notification of the push whose decrypted body read gives: the BellaClaw chat's, a bot's under
+// its name, or a plain chat's, with the message as plain text. A push that cannot be read, parsed
+// or formatted still shows one, which opens the app: Safari takes the permission from a site whose
+// push shows nothing
 export function notificationOf(read: () => TOption<string>): TChatNotification {
   try {
     const push = SAppPushBody.safeParse(JSON.parse(read() ?? ""));
@@ -32,6 +34,14 @@ export function notificationOf(read: () => TOption<string>): TChatNotification {
         title: strings.channel_bellaclaw,
         text: plainText(push.data.text),
         chatId: BELLACLAW_CHAT_ID,
+      };
+    }
+
+    if (push.success && push.data.kind === "agent" && push.data.title !== undefined) {
+      return {
+        title: push.data.title,
+        text: plainText(push.data.text),
+        chatId: push.data.conversationKey,
       };
     }
 

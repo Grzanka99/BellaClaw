@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appMediaTable,
+  conversationsTable,
+  EAgentIcon,
   EResearchState,
   listItemsTable,
   listsTable,
@@ -18,7 +20,7 @@ import type { TInternalApiResult } from "../../../internal-api";
 import { createAssistantDatabase, registerApp, waitUntil } from "../../../test-utils";
 import type { TChatLookup } from "../../data/ChatRepository";
 import type { TState } from "../../data/State";
-import { BELLACLAW_CHAT_ID, newChatId } from "../../model/Chat";
+import { BELLACLAW_CHAT_ID, EBotIcon, newChatId } from "../../model/Chat";
 import {
   EAuthor,
   ECommandState,
@@ -871,6 +873,31 @@ describe("ChatViewModelTest", () => {
     );
   });
 
+  test("a bot's chat shows under its name and icon and its sends name no model", async () => {
+    const { chats, database, owner, accountId, sent, screen } = await signedIn();
+    const promo = `agent:${accountId}:promo`;
+    const key = `agent:${accountId}:cook`;
+    await database.createAgent(promo, owner, "Promotion detector");
+    await database.createAgent(key, owner, "Cook");
+    await database.db
+      .update(conversationsTable)
+      .set({ icon: EAgentIcon.Sell, createdAt: new Date(400) })
+      .where(eq(conversationsTable.conversationKey, promo));
+    await chats.refreshList();
+    const chat = screen(key);
+    const state = await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
+    expect(state.kind).toBe("bot");
+    expect(state.botIcon).toBe(EBotIcon.BakeryDining);
+    expect(state.botPosition).toBe(1);
+
+    chat.onDraftChange("Soup tonight?");
+    chat.send();
+
+    const body = await sent(1);
+    expect(body.text).toBe("Soup tonight?");
+    expect("model" in body).toBe(false);
+  });
+
   test("a refused send shows the server's text and a retry sends it again with the same id", async () => {
     const { pwa, sent, plainChat, screen } = await signedIn();
     const assistant = pwa.gateway.assistant;
@@ -954,6 +981,24 @@ describe("ChatViewModelTest", () => {
     ]);
     expect(done?.kind === "command" && done.isFolded).toBe(true);
     expect(chat.uiState.value.rows.filter((row) => row.kind === "item").length).toBe(0);
+  });
+
+  test("a pending command in a bot's chat is a command card", async () => {
+    const { chats, database, owner, accountId, screen } = await signedIn();
+    const key = `agent:${accountId}:cook`;
+    await database.createAgent(key, owner, "Cook");
+    await chats.refreshList();
+    const chat = screen(key);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.commands.length > 0);
+
+    chat.onDraftChange("!update");
+    chat.send();
+
+    const sending = await until(chat.uiState, (ui) => cards(ui).length > 0);
+    expect(messages(sending)).toEqual([]);
+    const pending = cards(sending)[0];
+    expect(pending?.kind === "command" && pending.header).toBe("!update");
+    expect(pending?.kind === "command" && pending.state).toBe(ECommandState.Running);
   });
 
   test("a command send that starts a model turn becomes a bubble once history has it", async () => {
@@ -1489,13 +1534,13 @@ describe("ChatListsTest", () => {
 });
 
 describe("ChatResearchTest", () => {
-  // a research run id of ada's Bella conversation about EU AI Act fines, as the assistant stores
-  // it; startedAt and endedAt: epoch ms
+  // a research run id about EU AI Act fines of ada's conversation key, her Bella conversation by
+  // default, as the assistant stores it; startedAt and endedAt: epoch ms
   async function writeRun(
     chat: Awaited<ReturnType<typeof signedIn>>,
     id: string,
     state: EResearchState,
-    times: { startedAt?: number; endedAt?: number } = {},
+    times: { startedAt?: number; endedAt?: number; key?: string } = {},
   ) {
     let endedAt: TOption<Date>;
 
@@ -1508,7 +1553,7 @@ describe("ChatResearchTest", () => {
       .values({
         id,
         ownerKey: chat.owner,
-        conversationKey: chat.bella,
+        conversationKey: times.key ?? chat.bella,
         topic: "EU AI Act fines",
         task: "Find the fines issued so far.",
         state,
@@ -1586,6 +1631,92 @@ describe("ChatResearchTest", () => {
 
     expect(plain.uiState.value.kind).toBe("plain");
     expect(plain.uiState.value.research).toBeUndefined();
+  });
+
+  // ada's bot Cook, listed
+  async function cook(chat: Awaited<ReturnType<typeof signedIn>>) {
+    const key = `agent:${chat.accountId}:cook`;
+    await chat.database.createAgent(key, chat.owner, "Cook");
+    await chat.chats.refreshList();
+
+    return key;
+  }
+
+  test("a bot's chat shows its own run and BellaClaw's chat not", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "b1", EResearchState.Running, { key });
+    const bella = chat.screen(BELLACLAW_CHAT_ID);
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research?.runId === "b1");
+
+    await writeRun(chat, "b2", EResearchState.Running, { startedAt: 2_000, key });
+    chat.push({ type: "research", conversationKey: key });
+
+    await until(bot.uiState, (ui) => ui.research?.runId === "b2");
+    expect(bella.uiState.value.research).toBeUndefined();
+  });
+
+  test("the cancel in a bot's chat stops its run", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    const cancelPath = `/api/conversations/${key}/research/cancel`;
+    await writeRun(chat, "b1", EResearchState.Running, { key });
+    chat.pwa.gateway.assistant.researching.set(key, "b1");
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research !== undefined);
+
+    bot.cancelResearch();
+
+    const pill = (
+      await until(
+        bot.uiState,
+        (ui) => ui.research?.kind === "running" && ui.research.phase.kind === "stopping",
+      )
+    ).research;
+    expect(pill?.runId).toBe("b1");
+    await waitUntil(() => chat.pwa.requests.some((request) => request.path === cancelPath));
+  });
+
+  test("the answer posted in a bot's chat is read on its change", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "b1", EResearchState.Completed, { endedAt: 61_000, key });
+    const bot = chat.screen(key);
+    await until(bot.uiState, (ui) => ui.research?.kind === "done");
+
+    const answer = await chat.addRow(key, "assistant", "The fines so far");
+    await chat.database.db
+      .update(memoriesTable)
+      .set({ researchRunId: "b1" })
+      .where(eq(memoriesTable.id, answer));
+    await chat.changed(false, key);
+
+    const done = (
+      await until(
+        bot.uiState,
+        (ui) => ui.research?.kind === "done" && ui.research.answerMessageId !== undefined,
+      )
+    ).research;
+    expect(done?.kind === "done" && done.answerMessageId).toBe(String(answer));
+  });
+
+  test("a Done dismissed in a bot's chat stays dismissed when BellaClaw's is dismissed", async () => {
+    const chat = await signedIn();
+    const key = await cook(chat);
+    await writeRun(chat, "r1", EResearchState.Completed, { endedAt: 61_000 });
+    await writeRun(chat, "b1", EResearchState.Completed, { endedAt: 61_000, key });
+    const bella = chat.screen(BELLACLAW_CHAT_ID);
+    const bot = chat.screen(key);
+    await until(bella.uiState, (ui) => ui.research !== undefined);
+    await until(bot.uiState, (ui) => ui.research !== undefined);
+
+    bot.dismissResearch("b1");
+    await until(bot.uiState, (ui) => ui.research === undefined);
+    bella.dismissResearch("r1");
+    await until(bella.uiState, (ui) => ui.research === undefined);
+
+    expect(chat.research.research(chat.chats.conversationKey(key)).value.isDismissed).toBe(true);
   });
 
   test("the card opens for its run only", async () => {

@@ -27,6 +27,7 @@ import one.scary.bellaclaw.data.modelAnswer
 import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatKind
 import one.scary.bellaclaw.model.CommandRow
 import one.scary.bellaclaw.model.CommandState
@@ -402,6 +403,24 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a bot's chat shows under its name and icon and its sends name no model`() = runTest {
+        gateway.addBot("agent:ada:promo", "Promotion detector", createdAt = 1, icon = "sell")
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 2)
+        val viewModel = viewModel("agent:ada:cook", repository())
+        val state = viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
+        assertEquals(ChatKind.BOT, state.kind)
+        assertEquals(BotIcon.BAKERY_DINING, state.botIcon)
+        assertEquals(1, state.botPosition)
+
+        viewModel.onDraftChange("Soup tonight?")
+        viewModel.send()
+
+        val body = takeSend()
+        assertEquals("Soup tonight?", body.getValue("text").jsonPrimitive.content)
+        assertFalse("model" in body)
+    }
+
+    @Test
     fun `a refused send shows the server's text and a retry sends it again with the same id`() = runTest {
         gateway.sendFailures.put(400 to errorAnswer("The provider has no API key"))
         val viewModel = kotlinChat(repository())
@@ -483,6 +502,22 @@ class ChatViewModelTest {
         assertEquals(listOf(CommandState.DONE, CommandState.DONE), done.lines.map { it.state })
         assertTrue(done.isFolded)
         assertEquals(0, viewModel.uiState.value.rows.count { it is ChatRow.Item })
+    }
+
+    @Test
+    fun `a pending command in a bot's chat is a command card`() = runTest {
+        gateway.addBot("agent:ada:cook", "Cook", createdAt = 1)
+        val viewModel = viewModel("agent:ada:cook", repository())
+        viewModel.uiState.first { it.isReadyToSend && it.commands.isNotEmpty() }
+
+        viewModel.onDraftChange("!update")
+        viewModel.send()
+
+        val sending = viewModel.uiState.first { it.cards().isNotEmpty() }
+        assertTrue(sending.messages().isEmpty())
+        val pending = sending.cards().single()
+        assertEquals("!update", pending.header)
+        assertEquals(CommandState.RUNNING, pending.state)
     }
 
     @Test

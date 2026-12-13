@@ -121,8 +121,8 @@ class TestServer : ExternalResource() {
         settings: SettingsRepository = settingsRepository(store, scope),
         retryMillis: Long = 1_000L,
         onListsChanged: () -> Unit = {},
-        onResearchChanged: () -> Unit = {},
-        onBellaChanged: () -> Unit = {},
+        onResearchChanged: (String) -> Unit = {},
+        onResearchChatChanged: (String) -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
         store.session,
@@ -135,7 +135,7 @@ class TestServer : ExternalResource() {
         retryMillis = retryMillis,
         onListsChanged = onListsChanged,
         onResearchChanged = onResearchChanged,
-        onBellaChanged = onBellaChanged,
+        onResearchChatChanged = onResearchChatChanged,
     )
 
     /** The real lists repository on [store]'s session, shown at the times [now] ticks, [LISTS_NOW] unless the test passes its own. */
@@ -145,9 +145,9 @@ class TestServer : ExternalResource() {
         now: Flow<Instant> = MutableStateFlow(LISTS_NOW),
     ) = ListsRepository(ApiClient(store), store.session, ChatStore(File(folder, "lists-chats.json")), scope, Clock.fixed(LISTS_NOW, ZoneOffset.UTC), now)
 
-    /** The real research repository on [store]'s session, reading the Bella conversation [bellaKey]. */
-    fun researchRepository(store: SessionStore, scope: CoroutineScope, bellaKey: Flow<String?> = flowOf(FakeGateway.BELLA_KEY)) =
-        ResearchRepository(ApiClient(store), store.session, bellaKey, ChatStore(File(folder, "research-chats.json")), scope)
+    /** The real research repository on [store]'s session, reading the chats [researchKeys]. */
+    fun researchRepository(store: SessionStore, scope: CoroutineScope, researchKeys: Flow<Set<String>> = flowOf(setOf(FakeGateway.BELLA_KEY))) =
+        ResearchRepository(ApiClient(store), store.session, researchKeys, ChatStore(File(folder, "research-chats.json")), scope)
 
     fun answer(code: Int, body: String) {
         server.enqueue(MockResponse.Builder().code(code).body(body).build())

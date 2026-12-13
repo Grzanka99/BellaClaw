@@ -1,4 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
+import type { TAccountError } from "./Account";
 import type { TModelChoice } from "./Models";
 
 export const BELLACLAW_CHAT_ID = "bellaclaw";
@@ -31,9 +32,37 @@ export enum EChatIcon {
   Calculate = "calculate",
 }
 
-// BellaClaw's chat, or a plain chat. A plain chat's title is undefined until the server writes one
-// (always for a new chat); its model is undefined while none is picked, none was used last on this
-// page and the account's models are not loaded
+// a bot's icon, one of twelve, as the server stores it
+export enum EBotIcon {
+  BakeryDining = "bakery_dining",
+  Sell = "sell",
+  FitnessCenter = "fitness_center",
+  Savings = "savings",
+  School = "school",
+  Pets = "pets",
+  MusicNote = "music_note",
+  Lightbulb = "lightbulb",
+  Code = "code",
+  Flight = "flight",
+  Science = "science",
+  LocalFlorist = "local_florist",
+}
+
+// A bot: a chat of its own with its name, icon, one-line description, instructions and model. Its
+// id is its conversation key
+export type TBot = {
+  kind: "bot";
+  id: string;
+  name: string;
+  icon: EBotIcon;
+  description: string;
+  instructions: string;
+  model: TModelChoice;
+};
+
+// BellaClaw's chat, a plain chat or a bot's chat. A plain chat's title is undefined until the
+// server writes one (always for a new chat); its model is undefined while none is picked, none was
+// used last on this page and the account's models are not loaded
 export type TChat =
   | { kind: "bellaclaw"; id: string }
   | {
@@ -42,4 +71,10 @@ export type TChat =
       title: TOption<string>;
       icon: EChatIcon;
       model: TOption<TModelChoice>;
-    };
+    }
+  | TBot;
+
+// the outcome of creating a bot: its chat's id, or why the server refused it
+export type TCreateBotResult =
+  | { kind: "created"; chatId: string }
+  | { kind: "failed"; error: TAccountError };
