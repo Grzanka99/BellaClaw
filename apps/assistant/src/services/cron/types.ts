@@ -28,6 +28,7 @@ type TCreateJobArgs = {
   automationIds?: number[];
   overwrite?: boolean;
   timezone?: string;
+  targetConversationKey?: string;
 };
 
 export type TCreateRecurringArgs = TCreateJobArgs & { pattern: string };
@@ -78,6 +79,7 @@ export function toCronJobRecord(job: TCronJob): TCronJobRecord {
     finishedAt: job.finishedAt?.getTime(),
     finishedReason: job.finishedReason ?? undefined,
     timezone: job.timezone ?? undefined,
+    targetConversationKey: job.targetConversationKey ?? undefined,
   };
 }
 
@@ -103,5 +105,6 @@ export function fromCronJobRecord(record: TCronJobRecord): TCronJob {
     finishedAt,
     finishedReason: record.finishedReason ?? null,
     timezone: record.timezone ?? null,
+    targetConversationKey: record.targetConversationKey ?? null,
   };
 }

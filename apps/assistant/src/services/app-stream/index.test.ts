@@ -527,7 +527,7 @@ test("a change of an account's lists streams a lists event for the account", asy
   await stream.close();
 });
 
-test("a change of a research run of an account's Bella conversation streams a research event for the account; an unlinked chat's streams nothing", async () => {
+test("a change of a research run of an account's conversation streams a research event naming the conversation; an unlinked chat's streams nothing", async () => {
   await start();
   const accountId = `acct-${crypto.randomUUID()}`;
   const stream = await openStream();
@@ -544,9 +544,13 @@ test("a change of a research run of an account's Bella conversation streams a re
 
   await publishChanged("signal:+100", "signal:+100");
   await publishChanged(`account:${accountId}`, `bella:${accountId}`);
+  await publishChanged(`account:${accountId}`, `agent:${accountId}:kuk`);
   await EventBus.instance.idle();
 
-  expect(await stream.drainToMarker()).toEqual([{ type: "research", accountId }]);
+  expect(await stream.drainToMarker()).toEqual([
+    { type: "research", accountId, conversationKey: `bella:${accountId}` },
+    { type: "research", accountId, conversationKey: `agent:${accountId}:kuk` },
+  ]);
   await stream.close();
 });
 

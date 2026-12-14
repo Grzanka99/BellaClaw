@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   conversationsTable,
+  EAgentIcon,
   EConversationKind,
   listItemsTable,
   listsTable,
@@ -62,10 +63,11 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // next reportPresence calls answer 502. listUpdates: every list change, accepted as the assistant
 // does without changing rows, except one naming the list id "missing", which answers 404.
 // getMentions answers one contact whose id names the account. getVapidPublicKey answers
-// state.vapidPublicKey, undefined (Web Push off) by default. researching: the accounts whose
-// research a cancel finds running, by account id, with the run id; a cancel takes the account out
-// without changing rows, and answers 409 research-not-running for any other. state.canUpdate: whether
-// accounts may start the server's update; a start answers a running run, a second the same run
+// state.vapidPublicKey, undefined (Web Push off) by default. researching: the conversations whose
+// research a cancel finds running, by conversation key, with the run id; a cancel takes the
+// conversation out without changing rows, and answers 409 research-not-running for any other.
+// state.canUpdate: whether accounts may start the server's update; a start answers a running run,
+// a second the same run
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -245,6 +247,16 @@ export function createFakeAssistant() {
 
       return { data: { conversationKey: `plain:${accountId}:${calls.length}`, createdAt: 1_000 } };
     },
+    createAgent: async (accountId) => {
+      calls.push({ method: "createAgent", accountId });
+
+      return { data: { conversationKey: `agent:${accountId}:${calls.length}`, createdAt: 1_000 } };
+    },
+    updateAgent: async (accountId, conversationKey) => {
+      calls.push({ method: "updateAgent", accountId });
+
+      return { data: { conversationKey } };
+    },
     deleteConversation: async (accountId, conversationKey) => {
       calls.push({ method: "deleteConversation", accountId });
 
@@ -322,9 +334,9 @@ export function createFakeAssistant() {
         },
       };
     },
-    cancelResearch: async (accountId) => {
+    cancelResearch: async (accountId, conversationKey) => {
       calls.push({ method: "cancelResearch", accountId });
-      const runId = researching.get(accountId);
+      const runId = researching.get(conversationKey);
 
       if (runId === undefined) {
         return {
@@ -334,7 +346,7 @@ export function createFakeAssistant() {
         };
       }
 
-      researching.delete(accountId);
+      researching.delete(conversationKey);
 
       return { data: { runId } };
     },
@@ -629,6 +641,22 @@ export async function createAssistantDatabase() {
     });
   }
 
+  function createAgent(conversationKey: string, ownerKey: string, name: string) {
+    return db.insert(conversationsTable).values({
+      conversationKey,
+      ownerKey,
+      kind: EConversationKind.Agent,
+      title: name,
+      instructions: "No gluten.",
+      description: "Cooking without gluten.",
+      icon: EAgentIcon.BakeryDining,
+      provider: "openrouter",
+      model: "openai/gpt-5",
+      effort: "low",
+      createdAt: new Date(500),
+    });
+  }
+
   async function removeConversation(conversationKey: string) {
     await db.delete(memoriesTable).where(eq(memoriesTable.chatId, conversationKey));
     await db
@@ -679,6 +707,7 @@ export async function createAssistantDatabase() {
     insertRow,
     setRevision,
     createPlain,
+    createAgent,
     removeConversation,
     deleteRow: (id: number) => db.delete(memoriesTable).where(eq(memoriesTable.id, id)),
     remove: () => rm(dir, { recursive: true, force: true }),

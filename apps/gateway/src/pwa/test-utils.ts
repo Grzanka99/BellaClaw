@@ -273,7 +273,6 @@ export function createPwaTest(reader?: TChatReader) {
     const foreground = new MutableState(false);
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
-    const research = new ResearchRepository(api, sessionStore, new ChatStore(storage));
     const server = new ServerRepository(api, sessionStore);
     const chats = new ChatRepository({
       api,
@@ -281,11 +280,17 @@ export function createPwaTest(reader?: TChatReader) {
       settings: settings.settings,
       foreground,
       onListsChanged: () => lists.refresh(),
-      onResearchChanged: () => research.refresh(),
-      onBellaChanged: () => research.refreshMissingAnswer(),
+      onResearchChanged: (key) => research.refresh(key),
+      onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
       onServerChanged: () => server.refresh(),
       retryMs: options.retryMs ?? 1,
     });
+    const research = new ResearchRepository(
+      api,
+      sessionStore,
+      new ChatStore(storage),
+      chats.researchKeys,
+    );
     const pushRepository = new PushRepository({
       api,
       session: sessionStore.session,

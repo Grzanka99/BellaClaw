@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { EEventType, EResearchState, eventsTable, researchRunsTable } from "@bellaclaw/database";
+import {
+  EConversationKind,
+  EEventType,
+  EResearchState,
+  eventsTable,
+  researchRunsTable,
+} from "@bellaclaw/database";
 import { eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
@@ -66,4 +72,53 @@ test("!stop with no running turn cancels the chat's research run", async () => {
   expect(replies.map((reply) => reply.payload)).toEqual([
     expect.objectContaining({ text: "Stopped the research." }),
   ]);
+});
+
+test("!stop in an agent's chat cancels that chat's research run and not the Bella conversation's", async () => {
+  const accountId = `acct-${crypto.randomUUID()}`;
+  const ownerKey = `account:${accountId}`;
+  const agentKey = `agent:${accountId}:${crypto.randomUUID()}`;
+  const db = DatabaseConnector.instance.database;
+
+  for (const conversationKey of [agentKey, `bella:${accountId}`]) {
+    await db.insert(researchRunsTable).values({
+      id: crypto.randomUUID(),
+      ownerKey,
+      conversationKey,
+      topic: "heat pumps",
+      task: "Compare brands.",
+      state: EResearchState.Running,
+      steps: [],
+      createdAt: new Date(),
+      endedAt: null,
+    });
+  }
+
+  await EventBus.instance.publish({
+    type: EEventType.MessageAuthorized,
+    source: "test",
+    key: agentKey,
+    trace: { turnId: "test:stop", chatId: agentKey, platform: EMessagePlatform.App },
+    payload: {
+      ...testMessageOrigin(agentKey, EMessagePlatform.App),
+      ownerKey,
+      kind: EConversationKind.Agent,
+      content: "!stop",
+      attachments: [],
+      receivedAt: 1,
+    },
+    causationId: undefined,
+    dedupeKey: undefined,
+  });
+  await EventBus.instance.idle();
+
+  const runs = await db
+    .select({ conversationKey: researchRunsTable.conversationKey, state: researchRunsTable.state })
+    .from(researchRunsTable)
+    .where(eq(researchRunsTable.ownerKey, ownerKey));
+  expect(runs).toContainEqual({ conversationKey: agentKey, state: EResearchState.Cancelled });
+  expect(runs).toContainEqual({
+    conversationKey: `bella:${accountId}`,
+    state: EResearchState.Running,
+  });
 });

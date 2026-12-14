@@ -8,12 +8,15 @@ import one.scary.bellaclaw.model.ActivityStep
 import one.scary.bellaclaw.model.FinishedList
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.Bot
+import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
 import one.scary.bellaclaw.model.CommandEntry
 import one.scary.bellaclaw.model.CommandRow
 import one.scary.bellaclaw.model.CommandRun
 import one.scary.bellaclaw.model.CommandState
 import one.scary.bellaclaw.model.CommandStatus
+import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
@@ -67,6 +70,9 @@ internal data class ChatState(
     /** The listed conversation [key], or null while the list has none. */
     fun conversation(key: String): ConversationBody? = conversations.firstOrNull { it.conversationKey == key }
 
+    /** Whether the listed conversation [key] is BellaClaw's or a bot's: the chats with research and commands. */
+    fun isAssistantChat(key: String): Boolean = conversation(key)?.kind.let { it == BELLA || it == AGENT }
+
     fun withoutConversation(key: String) = copy(
         conversations = conversations.filter { it.conversationKey != key },
         histories = histories - key,
@@ -78,8 +84,8 @@ internal data class ChatState(
 
     /**
      * History, replies and accepted sends by time, then the sends the server has not accepted. A reply to a
-     * command stands in for the run's stored reply row, which holds only its outcome. In BellaClaw's chat a
-     * send of a catalog command is a pending run of it.
+     * command stands in for the run's stored reply row, which holds only its outcome. In BellaClaw's chat and a
+     * bot's a send of a catalog command is a pending run of it.
      */
     fun messagesOf(chatId: String): List<Message> {
         val key = keyOf(chatId) ?: return emptyList()
@@ -89,7 +95,7 @@ internal data class ChatState(
             val runId = row.command?.runId
             row.author == Author.USER || runId == null || runId !in repliedRuns
         }
-        val catalog = if (chatId == BELLACLAW_CHAT_ID) commands else emptyList()
+        val catalog = if (isAssistantChat(key)) commands else emptyList()
         val (accepted, sending) = pending[key].orEmpty().map { it.toMessage(chatId, catalog) }.partition { it.sendState == SendState.STORED }
         val stored = rows + chatReplies + accepted
         return stored.sortedBy { it.sentAt } + sending
@@ -98,6 +104,7 @@ internal data class ChatState(
     companion object {
         const val BELLA = "bella"
         const val PLAIN = "plain"
+        const val AGENT = "agent"
     }
 }
 
@@ -153,6 +160,17 @@ internal data class PendingSend(
 
 /** The app's chat id of a conversation: the Bella conversation is always [BELLACLAW_CHAT_ID]. */
 internal fun ConversationBody.chatId(): String = if (kind == ChatState.BELLA) BELLACLAW_CHAT_ID else conversationKey
+
+/** The bot of an agent's conversation. */
+internal fun ConversationBody.toBot(): Bot {
+    val settings = checkNotNull(agent)
+    val icon = BotIcon.valueOf(settings.icon.uppercase())
+    val effort = Effort.valueOf(settings.model.effort.uppercase())
+    val model = ModelChoice(settings.model.provider, settings.model.model, effort)
+    return Bot(conversationKey, checkNotNull(title), icon, settings.description, settings.instructions, model)
+}
+
+internal fun BotIcon.wireName(): String = name.lowercase()
 
 internal fun HistoryRowBody.toMessage(chatId: String) = Message(
     id = id.toString(),

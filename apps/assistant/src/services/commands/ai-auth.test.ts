@@ -246,7 +246,7 @@ test("an app message passes the activation check exactly when an activation toke
   const originalToken = Bun.env.BELLACLAW_ACTIVATION_TOKEN;
   const app = { channel: EMessagePlatform.App, address: "acct-1" };
   const status = (ctx: TEventContext) =>
-    runCommand("account:acct-1", app, "!ai-auth status openai-codex", ctx, "run-1");
+    runCommand("account:acct-1", app, "!ai-auth status openai-codex", ctx, "run-1", "bella:acct-1");
 
   try {
     Bun.env.BELLACLAW_ACTIVATION_TOKEN = "";

@@ -62,6 +62,13 @@ export class ResearchService {
       backoffMs: [],
       handler: (event, ctx) => this.handleCancel(event, ctx),
     });
+    EventBus.instance.subscribe({
+      consumer: "research",
+      type: EEventType.ConversationDeleted,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [5_000],
+      handler: (event, ctx) => this.handleConversationDeleted(event, ctx),
+    });
   }
 
   // the conversation's running research run, for the chat agent's prompt
@@ -325,6 +332,24 @@ export class ResearchService {
 
     if (runId !== undefined) {
       this.controllers.get(runId)?.abort();
+    }
+  }
+
+  // the chat is gone with its history: its runs go too, and a run in flight ends without a word,
+  // since its end finds no row
+  private async handleConversationDeleted(
+    event: TEvent<EEventType.ConversationDeleted>,
+    ctx: TEventContext,
+  ) {
+    const deleted = await ctx.complete(async (tx) => {
+      return await tx
+        .delete(researchRunsTable)
+        .where(eq(researchRunsTable.conversationKey, event.payload.conversationKey))
+        .returning({ id: researchRunsTable.id });
+    });
+
+    for (const { id } of deleted) {
+      this.controllers.get(id)?.abort();
     }
   }
 

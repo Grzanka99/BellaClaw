@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "abb6f3be-3f24-44a9-99d5-3eb1198b73c3",
-  "prevId": "05f46c0e-c9b6-4a2e-a514-6f5639d3a979",
+  "id": "71b05dcc-1712-4e0b-84fa-788fcf785653",
+  "prevId": "54ac5a07-9890-4100-a276-e3896969c234",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -687,6 +687,48 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "instructions": {
+          "name": "instructions",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "effort": {
+          "name": "effort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -820,6 +862,13 @@
         },
         "automationIds": {
           "name": "automationIds",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "targetConversationKey": {
+          "name": "targetConversationKey",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

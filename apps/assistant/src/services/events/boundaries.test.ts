@@ -42,6 +42,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> calendar": "read tools",
   "ai -> calendar/recurrence": "pure helper",
   "ai -> commands": "formatCommandList, a pure helper for instructions",
+  "ai -> conversation":
+    "ConversationStore.listAgents, findAgent and load reads: the owner's other agents in Main's prompt; an asked assistant's block, model and history; the assistant update-assistant finds",
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
@@ -49,8 +51,9 @@ const ALLOWED: Record<string, string> = {
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
   "ai -> connectors/mcp/sampling": "pure request and result mappers",
-  "ai -> memory": "Memory.searchFacts read; request timeout and error constants",
-  "ai -> identity": "IdentityService.resolve, a cached read model",
+  "ai -> memory": "Memory.searchFacts and listLiveFacts reads; request timeout and error constants",
+  "ai -> identity":
+    "IdentityService.resolve and conversationKeyOf, a cached read model; accountIdOf and isAgentConversation, pure functions",
   "ai -> lists": "ListsService.list read",
   "ai -> research": "ResearchService.running, a read for Main's prompt",
   "ai -> contacts":
@@ -113,10 +116,10 @@ const ALLOWED: Record<string, string> = {
   "message-handler -> app-stream":
     "AppStream.step: a reply turn's live steps to the open streams, ephemeral UI no event carries",
   "message-handler -> ai/providers/registry":
-    "checkAiModelChoice: the model catalog, a plain chat's model for its turn",
+    "checkAiModelChoice: the model catalog, a plain chat's or an agent's model for its turn",
   "message-handler -> conversation": "the same component: Conversation's handler and its store",
   "message-handler -> identity":
-    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, isPlainConversation and accountIdOf, pure functions",
+    "IdentityService.linkedAccount and waitWhileLinking, a cached read model; plainConversationKey, agentConversationKey, isPlainConversation, isAgentConversation and accountIdOf, pure functions",
   "message-handler -> messaging":
     "fetchAttachment and deleteAttachment: driver calls, no stored state",
   "messaging -> identity":
@@ -135,6 +138,8 @@ const ALLOWED: Record<string, string> = {
   "scheduling -> ai/llm": "driver",
   "scheduling -> automation": "getByIds read; failure limit constant",
   "scheduling -> automation/runner": "run-mode and outcome enums, timeout constant",
+  "scheduling -> conversation":
+    "ConversationStore.findAgent read: a job set in an agent's chat delivers there as that agent",
   "scheduling -> identity": "IdentityService.resolve and waitWhileLinking, a cached read model",
   "settings -> ai/model-preferences": "pure helpers",
   "settings -> ai/instructions/inject-config": "injectConfig, the prompt builder's pure resolver",
@@ -160,6 +165,8 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "contacts",
     // start-research and cancel-research, inside a chat turn
     "research",
+    // create-assistant and update-assistant, inside a chat turn
+    "conversation-agent",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked
@@ -173,6 +180,7 @@ const ALLOWED_WAITS: Record<string, string[]> = {
   "internal-api": [
     "settings",
     "conversation",
+    "conversation-agent",
     "identity",
     "app",
     "lists",

@@ -24,9 +24,10 @@ import one.scary.bellaclaw.model.Message
  * [sync]'s failed reads are tried again in the stream's scope. A `deleted` event has the phone [forget]
  * the conversation; a `reply` is dated by [clock]. A `step` is kept until its conversation's typing ends or a `check`.
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
- * A `check` or `contacts` event reads the contacts to mention. A `check` or `research` event calls [onResearchChanged],
- * so the research run is read again; a `changed` of BellaClaw's conversation calls [onBellaChanged]. A `check` or
- * `server` event calls [onServerChanged], so the server is read again. Each `check` and
+ * A `check` or `contacts` event reads the contacts to mention. A `check`, for each chat with research (BellaClaw's and
+ * each bot's), or a `research` of one, calls [onResearchChanged] with its key, so its research run is read again; a
+ * `changed` of one calls [onResearchChatChanged]. A `check` or `server` event calls
+ * [onServerChanged], so the server is read again. Each `check` and
  * `ping` is acked (`POST /api/stream/ack`): only a stream the phone acks holds the server's pushes back.
  */
 internal class ChatStream(
@@ -39,8 +40,8 @@ internal class ChatStream(
     private val firstRetryMillis: Long,
     private val maxRetryMillis: Long,
     private val onListsChanged: () -> Unit,
-    private val onResearchChanged: () -> Unit,
-    private val onBellaChanged: () -> Unit,
+    private val onResearchChanged: (conversationKey: String) -> Unit,
+    private val onResearchChatChanged: (conversationKey: String) -> Unit,
     private val onServerChanged: () -> Unit,
 ) {
     /**
@@ -98,18 +99,21 @@ internal class ChatStream(
                 scope.launch { sync.refreshCommands() }
                 scope.launch { sync.refreshMentions() }
                 onListsChanged()
-                onResearchChanged()
+                val current = state.value
+                current.conversations.map { it.conversationKey }.filter(current::isAssistantChat).forEach(onResearchChanged)
                 onServerChanged()
             }
             "ping" -> scope.launch { ack() }
             "lists" -> onListsChanged()
-            "research" -> onResearchChanged()
+            "research" -> if (key != null && state.value.isAssistantChat(key)) {
+                onResearchChanged(key)
+            }
             "server" -> onServerChanged()
             "contacts" -> scope.launch { sync.refreshMentions() }
             "changed" -> {
                 scope.launch { sync.refreshList() }
-                if (key != null && state.value.conversation(key)?.kind == ChatState.BELLA) {
-                    onBellaChanged()
+                if (key != null && state.value.isAssistantChat(key)) {
+                    onResearchChatChanged(key)
                 }
             }
             "typing" -> if (key != null) {

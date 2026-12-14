@@ -18,6 +18,7 @@ import type { EMessagePlatform } from "../messaging/types";
 import {
   createAutomationFailedNotices,
   createAutomationPausedNotices,
+  resolveDeliveryChat,
   runCronJobAutomations,
   type TCronAutomationsResult,
 } from "./cron-automations";
@@ -85,8 +86,10 @@ export class ScheduledDelivery {
     // account: its automations, settings and tools are the account's
     const job = { ...event.payload, scope: resolved.ownerKey };
 
-    const conversationKey = resolved.conversationKey;
-    const destination = resolved.destination;
+    const { conversationKey, destination } = await resolveDeliveryChat(
+      resolved,
+      job.targetConversationKey,
+    );
 
     let messages: TCronMessage[];
 

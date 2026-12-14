@@ -38,6 +38,7 @@ import { createMcpSamplingRequest, createMcpSamplingResult } from "../../connect
 import type { TMcpElicit, TMcpSampleParams, TMcpSampleResult } from "../../connectors/mcp/types";
 import { ConnectorRunRegistry, type TConnectorRunStatus } from "../../connectors/runs";
 import { ContactsService } from "../../contacts";
+import { ConversationStore } from "../../conversation";
 import { compactConversation } from "../../conversation/compaction";
 import {
   attachmentBlock,
@@ -45,8 +46,11 @@ import {
   SAttachmentBlock,
   type TConversation,
 } from "../../conversation/types";
+import { IdentityService } from "../../identity";
+import { Memory } from "../../memory";
 import type { TAttachmentRef } from "../../messaging/types";
 import { ResearchService } from "../../research";
+import { SettingsService } from "../../settings";
 import { EConfigKey, type TConfigRecord } from "../../settings/schema";
 import { AGENTS, EAgentName } from "../agents";
 import baseInstructions from "../instructions/base-system.xml" with { type: "text" };
@@ -54,11 +58,17 @@ import { injectConfig } from "../instructions/inject-config";
 import { createPlatformInstructions } from "../instructions/platform";
 import { readXmlAndInjectConfig } from "../instructions/read-xml-and-inject-config";
 import { emptyUsage, LlmClient, type TLlmModelConfig } from "../llm";
-import { aiModels } from "../providers/registry";
+import { aiModels, checkAiModelChoice, EAiModelChoiceProblem } from "../providers/registry";
 import { type TToolExecutionContext, validateToolArguments } from "../tools/define-tool";
 import { EModelPurpose } from "../types";
 import type { TSteeredMessage } from "./steering";
-import type { TAgentRunArgs, TAgentRunResult, TAgentStep, TMainAgentRunResult } from "./types";
+import type {
+  TAgentBlock,
+  TAgentRunArgs,
+  TAgentRunResult,
+  TAgentStep,
+  TMainAgentRunResult,
+} from "./types";
 
 const SEQUENTIAL: "sequential" = "sequential";
 const NO_VISION_NOTE = "[User sent an image; the current model cannot view images]";
@@ -73,6 +83,9 @@ const CONTEXT_WINDOW_REPLY =
 // and never less than the minimum
 const RESEARCH_CONTEXT_SHARE = 0.2;
 const RESEARCH_MIN_CONTEXT_TOKENS = 100_000;
+
+// an assistant Main's root run can ask; Bella's conversation key is undefined
+type TBot = { name: string; description: string; conversationKey: TOption<string> };
 
 export class AgentHarness {
   private static _instance: TOption<AgentHarness>;
@@ -162,6 +175,8 @@ export class AgentHarness {
     force: boolean,
     // the model the summary runs on instead of the one the settings resolve to
     selected: TOption<TLlmModelConfig>,
+    // the dedicated agent whose chat this is
+    agent: TOption<TAgentBlock>,
   ) {
     let config = selected;
     if (config === undefined) {
@@ -188,6 +203,7 @@ export class AgentHarness {
       signal: undefined,
       parentToolCallId: undefined,
       delegationCount: undefined,
+      agent,
     };
     const tools = await this.createTools(args);
     const systemPrompt = await this.createSystemPrompt(args);
@@ -822,6 +838,18 @@ export class AgentHarness {
       }
     }
 
+    if (args.agent !== undefined) {
+      parts.push(
+        `<agent>\nIn this chat your name is ${args.agent.name}. Follow the owner's standing instructions for you:\n<instructions>\n${args.agent.instructions}\n</instructions>\n</agent>`,
+      );
+    }
+
+    if (args.connector !== undefined) {
+      parts.push(
+        `<connector>You operate the connector with id "${args.connector.connector.id}". All your tools belong to this connector.</connector>`,
+      );
+    }
+
     if (args.connector?.connector.instructions !== undefined) {
       parts.push(
         `<connector_instructions>${args.connector.connector.instructions}</connector_instructions>`,
@@ -863,6 +891,17 @@ export class AgentHarness {
       }
     }
 
+    const bots = (await this.listBots(args)).map(({ name, description }) => ({
+      name,
+      description,
+    }));
+
+    if (bots.length > 0) {
+      parts.push(
+        `<bots>\nThe owner's other assistants, each with its own chat in the app, and what each is for.\n${JSON.stringify(bots)}\n</bots>`,
+      );
+    }
+
     // NOTE: in the system prompt, rebuilt every turn, so the transcript never keeps a stale status
     if (args.name === EAgentName.Main && args.conversationKey !== undefined) {
       const research = await ResearchService.instance.running(args.conversationKey);
@@ -878,6 +917,18 @@ export class AgentHarness {
       }
     }
 
+    if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
+      const facts = (await Memory.instance.listLiveFacts(args.ownerKey)).map(
+        ({ text, createdAt }) => ({ fact: text, recorded: createdAt.toISOString().slice(0, 10) }),
+      );
+
+      if (facts.length > 0) {
+        parts.push(
+          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts).replaceAll("<", "\\u003c")}\n</user_facts>`,
+        );
+      }
+    }
+
     const platformInstructions = createPlatformInstructions(args.platform);
 
     if (platformInstructions !== undefined) {
@@ -885,6 +936,31 @@ export class AgentHarness {
     }
 
     return parts.join("\n\n");
+  }
+
+  // the owner's other agents for Main's root run; in an agent's chat, Bella first
+  private async listBots(args: TAgentRunArgs): Promise<TBot[]> {
+    if (
+      args.name !== EAgentName.Main ||
+      args.ownerKey === undefined ||
+      args.parentToolCallId !== undefined
+    ) {
+      return [];
+    }
+
+    const bots: TBot[] = (await ConversationStore.instance.listAgents(args.ownerKey)).filter(
+      ({ conversationKey }) => conversationKey !== args.conversationKey,
+    );
+
+    if (args.agent !== undefined) {
+      bots.unshift({
+        name: args.settings[EConfigKey.AiInstructionsAssistantName],
+        description: "The main assistant",
+        conversationKey: undefined,
+      });
+    }
+
+    return bots;
   }
 
   private async createTools(args: TAgentRunArgs & { delegationCount: TOption<() => void> }) {
@@ -906,6 +982,11 @@ export class AgentHarness {
       ...agentDefinition.tools.map((tool) => tool.createAgentTool(context)),
       ...this.createDelegationTools(args),
     ];
+    const bots = await this.listBots(args);
+
+    if (args.ownerKey !== undefined && bots.length > 0) {
+      tools.push(this.createAskTool(args, args.ownerKey, bots));
+    }
 
     if (agentDefinition.connectors && args.withoutConnectors !== true) {
       tools.push(...(await this.createConnectorDelegationTools(args)));
@@ -985,6 +1066,115 @@ export class AgentHarness {
         },
       };
     });
+  }
+
+  // one question to another assistant, answered by one run of Main on that assistant's history,
+  // block and model; the asked run gets no bots, so no ask tool
+  private createAskTool(
+    args: TAgentRunArgs & { delegationCount: TOption<() => void> },
+    ownerKey: string,
+    bots: TBot[],
+  ): AgentTool {
+    const schema = obj(
+      {
+        assistant: str({ minLength: 1, description: "The assistant's name, as <bots> lists it" }),
+        question: str({ minLength: 1, description: "The question, with the context it needs" }),
+      },
+      { open: true },
+    );
+
+    return {
+      name: "ask-assistant",
+      label: "Ask assistant",
+      description:
+        "Ask one of the assistants in <bots> a question. It answers once, from its own chat's history and instructions; its answer is this tool's result.",
+      parameters: schema,
+      executionMode: SEQUENTIAL,
+      execute: async (toolCallId: string, parameters: unknown, signal?: AbortSignal) => {
+        const parsed: Static<typeof schema> = validateToolArguments(schema, parameters);
+        args.delegationCount?.();
+        const bot = bots.find(({ name }) => name.toLowerCase() === parsed.assistant.toLowerCase());
+
+        if (bot === undefined) {
+          throw new Error(
+            `No assistant is named ${parsed.assistant}. The assistants: ${bots.map(({ name }) => name).join(", ")}`,
+          );
+        }
+
+        let settings = await SettingsService.instance.getAll(ownerKey);
+        let conversationKey = bot.conversationKey;
+        let agent: TOption<TAgentBlock>;
+        let model: TOption<TLlmModelConfig>;
+
+        // NOTE: a bot answers on its stored model, checked as its own turn checks it; Bella on the
+        // owner's Main model
+        if (conversationKey === undefined) {
+          conversationKey = await IdentityService.instance.conversationKeyOf(ownerKey);
+        } else {
+          const stored = await ConversationStore.instance.findAgent(conversationKey);
+
+          if (stored === undefined) {
+            throw new Error(`${bot.name} was deleted`);
+          }
+
+          const { provider, model: id, effort } = stored.model;
+          const checked = await checkAiModelChoice(provider, id, effort);
+
+          if (checked === EAiModelChoiceProblem.ModelUnavailable) {
+            throw new Error(`${bot.name}'s model ${id} is no longer available from ${provider}`);
+          }
+
+          if (checked === EAiModelChoiceProblem.EffortUnsupported) {
+            throw new Error(`${bot.name}'s model ${id} no longer supports the effort ${effort}`);
+          }
+
+          agent = { name: stored.name, instructions: stored.instructions };
+          model = checked;
+          settings = { ...settings, [EConfigKey.AiProvider]: provider };
+        }
+
+        let images: TAgentRunArgs["images"];
+        if (args.images !== undefined) {
+          images = { refs: [], fetch: args.images.fetch };
+        }
+
+        let askSignal = args.signal;
+        if (signal !== undefined) {
+          askSignal = signal;
+        }
+
+        const asker = args.agent?.name ?? args.settings[EConfigKey.AiInstructionsAssistantName];
+        // the asked chat's history is read, never written: an ask leaves no trace there
+        const result = await this.run({
+          ...args,
+          settings,
+          prompt: `${asker}, another of the owner's assistants, asks you this during its own chat with the owner. Answer once and in full, from your chat's history and your instructions: your answer goes to ${asker}, who cannot reply.\n\nQuestion:\n${parsed.question}`,
+          conversation: await ConversationStore.instance.load(conversationKey),
+          images,
+          agent,
+          model,
+          parentToolCallId: toolCallId,
+          delegationCount: undefined,
+          signal: askSignal,
+          onStep: undefined,
+          steering: undefined,
+        });
+
+        if (result.text === undefined || result.text.trim().length === 0) {
+          throw new Error(`${bot.name} returned no answer`);
+        }
+
+        return {
+          content: [{ type: "text" as const, text: result.text }],
+          details: {
+            text: result.text,
+            iterations: result.iterations,
+            toolCallCount: result.toolCallCount,
+            stopReason: result.stopReason,
+          },
+        };
+      },
+    };
   }
 
   private async createConnectorDelegationTools(
@@ -1304,6 +1494,7 @@ export function isSerializedToolCall(text: string, tools: Array<{ name: string }
 const STEP_DETAIL_FIELDS = new Map([
   ["web-search", "query"],
   ["delegate-connector", "connectorId"],
+  ["ask-assistant", "assistant"],
 ]);
 
 // what a step shows of its call: a fetch's host, a delegation's task, or the field

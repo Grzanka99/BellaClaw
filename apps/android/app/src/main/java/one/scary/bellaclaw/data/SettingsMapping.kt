@@ -1,12 +1,14 @@
 package one.scary.bellaclaw.data
 
 import one.scary.bellaclaw.data.remote.AvailableModelBody
+import one.scary.bellaclaw.data.remote.ModelBody
 import one.scary.bellaclaw.data.remote.ModelCatalogBody
 import one.scary.bellaclaw.data.remote.ModelStateBody
 import one.scary.bellaclaw.data.remote.PersonalityBody
 import one.scary.bellaclaw.model.AiModel
 import one.scary.bellaclaw.model.ChatProvider
 import one.scary.bellaclaw.model.Effort
+import one.scary.bellaclaw.model.ModelChoice
 import one.scary.bellaclaw.model.ModelRole
 import one.scary.bellaclaw.model.ModelSettings
 import one.scary.bellaclaw.model.Personality
@@ -25,6 +27,8 @@ internal fun ModelRole.purpose(): String = when (this) {
 }
 
 internal fun Effort.wireName(): String = name.lowercase()
+
+internal fun ModelChoice.toBody() = ModelBody(providerId, model, effort.wireName())
 
 /** `default` and anything unknown read as null: the model's own default. */
 private fun effortOf(name: String): Effort? = Effort.entries.firstOrNull { it.wireName() == name }

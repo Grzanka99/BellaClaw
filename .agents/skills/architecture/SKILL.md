@@ -108,17 +108,19 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
-  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane
+  its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane;
+  a turn's create-assistant and update-assistant waiting on the agents' own consumer,
+  `conversation-agent`
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
 - `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
-- `internal-api` → `settings`, `conversation`, `identity`, `app`, `lists`, `research`, `server-update`. An HTTP request is on no lane: it publishes the
-  command (a settings update, a message delete, a plain chat's create or delete, a link, a
+- `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`. An HTTP request is on no lane: it publishes the
+  command (a settings update, a message delete, a plain chat's create, a plain chat's or an agent's delete, an agent's create or change, a link, a
   device's register or unregister, a list change on the owner's lane, a research cancel on the
   Bella conversation's lane, a server update on `global`) and awaits the outcome
   through live subscriptions. An app send publishes
@@ -154,7 +156,10 @@ A call across services is allowed only when it changes no state:
 - Bytes an event must not carry: the internal API hands an app upload to `AppChannel.store` and
   reads it back with `open`; `findAttachments` checks a send's named images.
 - Reads, including reads that prepare a command (`AutomationService.resolveNames`,
-  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries), `ServerUpdate.latest` (the app's Server row), dry runs, status slash commands, and pure functions such as
+  `CronScheduler.get`), `ConversationStore.findMessage` (the row a push carries),
+  `ServerUpdate.latest` (the app's Server row),
+  `ConversationStore.load` (an asked assistant's history, which the ask tool reads and never
+  writes), dry runs, status slash commands, and pure functions such as
   `parseCanonicalChatKey` and `IdentityService.accountIdOf`, `plainConversationKey` and
   `isPlainConversation`, `ConnectorService.listStored` (an owner's stored connectors, which
   `!connector list` and list-connectors show) and `ConnectorService.probe` (one credential-free
@@ -212,8 +217,9 @@ The live consumer `app-stream` turns `conversation.changed`, `conversation.delet
 account's conversations into nudges, deletes and typing for the gateway's one stream, tagged with the account id.
 It turns `lists.changed` of an account's owner key into `lists`, which names no conversation: the
 app reads the account's lists again, as it does on every connect.
-It turns `research.changed` of an account's owner key into `research`: the app reads
-`GET /api/research` again, which the gateway answers from `findLatestResearch`.
+It turns `research.changed` of an account's owner key into `research`, tagged with the
+conversation: the app reads `GET /api/conversations/:conversationKey/research` again, which the
+gateway answers from `findLatestResearch`.
 It turns `contacts.changed` of an account's owner key, and `identity.link.moved` by Contacts, into
 `contacts`: the app reads `GET /api/mentions` again, which the internal API answers from
 `ContactsService.list`.

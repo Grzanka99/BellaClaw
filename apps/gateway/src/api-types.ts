@@ -25,7 +25,14 @@ export type { THistoryImage, THistoryMessage, THistoryStep } from "@bellaclaw/da
 // images: what uploads to the conversation answered
 // GET and PUT /api/personality answer, and PUT /api/personality body (the fields to change, at
 // least one): Bella's persona and the persona of the plain chats
+// POST /api/agents body: name and instructions not blank, description one line not blank, icon one
+// of EAgentIcon, model optional (none for the account's Main model, with Main's effort for it, else
+// Medium when the model lists it, else its first); the answer is TConversationCreatedResponse.
+// PUT /api/agents/:conversationKey body (the fields to change, at least one) and answer
 export type {
+  TGatewayAgentCreate,
+  TGatewayAgentUpdate,
+  TGatewayAgentUpdated,
   TGatewayAppMessage,
   TGatewayAppMessageAccepted,
   TGatewayModelChoice,
@@ -93,11 +100,12 @@ export type TMessageDeletedResponse = TGatewayMessageDeleted;
 // the rows after its newest by cursor; one below it reloads
 export type TConversationRevision = { revision: number; rewriteRevision: number };
 
-// GET /api/conversations answer: the account's Bella conversation first, then its plain chats, the
-// latest active first (by their newest row, else their creation). kind bella: the account's Bella
-// conversation; plain: a plain chat. title: a plain chat's, absent until one is written;
-// createdAt: when a plain chat was created, epoch ms; lastMessage: the newest row the app shows,
-// absent while there is none
+// GET /api/conversations answer: the account's Bella conversation first, then its plain chats and
+// agents, the latest active first (by their newest row, else their creation). kind bella: the
+// account's Bella conversation; plain: a plain chat; agent: an agent's chat. title: a plain chat's,
+// absent until one is written, or an agent's name; createdAt: when a plain chat or an agent was
+// created, epoch ms; lastMessage: the newest row the app shows, absent while there is none; agent:
+// an agent's icon, instructions, description and model
 export type TConversationsResponse = { conversations: TListedConversation[] };
 
 // POST /api/conversations answer: a new plain chat, listed and empty, at revision 0
@@ -107,7 +115,8 @@ export type TConversationCreatedResponse = TGatewayConversationCreated;
 // The body is the image's bytes, Content-Type its type
 export type TMediaUploadedResponse = TGatewayMedia;
 
-// DELETE /api/conversations/:conversationKey answer: the plain chat is gone with its history
+// DELETE /api/conversations/:conversationKey answer: the plain chat or the agent is gone with its
+// history
 export type TConversationDeletedResponse = TGatewayConversationDeleted;
 
 // GET /api/conversations/:conversationKey/messages answer, oldest first: the newest rows, the rows
@@ -131,17 +140,18 @@ export type TMentionsResponse = TGatewayMentions;
 // GET /api/stream server-sent events, data as JSON, each of the signed-in account only. check:
 // compare revisions now, sent on connect and whenever the edge's stream to the assistant opens or
 // drops, and stop showing typing; changed: the conversation's transcript changed; typing: a turn of
-// the conversation started (true) or ended (false); deleted: the plain chat is gone; reply: a
-// confidential reply to a message sent from the app, shown once and never stored, sent to app
-// sessions' streams only, with the command run and the request's clientMessageId when it answers a
-// command; step: a tool call of the conversation's reply turn started, completed or
+// the conversation started (true) or ended (false); deleted: the plain chat or the agent is gone;
+// reply: a confidential reply to a message sent from the app, shown once and never stored, sent
+// to app sessions' streams only, with the command run and the request's clientMessageId when it
+// answers a command; step: a tool call of the conversation's reply turn started, completed or
 // failed, stepId its tool call id, tool the tool's name, startedAt epoch ms, durationMs once it
 // ended, result once it ended, a short line of what it found; lists: the account's lists changed,
 // read them again; contacts: the account's contacts changed, read GET /api/mentions again;
-// research: a research run of the account's Bella conversation changed, read GET /api/research
-// again; server: the server's update changed, sent to every account, read GET /api/server again;
-// ping: sent every 25 s, which an app answers, as it answers a check, with
-// POST /api/stream/ack. A client that missed a delete finds the chat gone from the list
+// research: a research run of the conversation changed, read
+// GET /api/conversations/:conversationKey/research again; server: the server's update changed,
+// sent to every account, read GET /api/server again; ping: sent every 25 s, which an app answers,
+// as it answers a check, with POST /api/stream/ack. A client that missed a delete finds the chat
+// gone from the list
 export type TAppStreamEvent =
   | { type: "check" }
   | { type: "ping" }
@@ -169,7 +179,7 @@ export type TAppStreamEvent =
     }
   | { type: "lists" }
   | { type: "contacts" }
-  | { type: "research" }
+  | { type: "research"; conversationKey: string }
   | { type: "server" };
 
 // GET /api/server answer, and POST /api/server/update answer after the start. canUpdate: the
@@ -202,9 +212,10 @@ export type { TGatewayListsUpdate, TListOperation, TListSnapshot } from "@bellac
 // answers 404 and changes nothing; an invalid one 400
 export type TListsResponse = { lists: TListSnapshot[] };
 
-// GET /api/research answer, and POST /api/research/cancel answer after the cancel: the latest
-// research run of the account's Bella conversation, by its start, or null when it has none. A
-// cancel with no running run answers 409 with code research-not-running
+// GET /api/conversations/:conversationKey/research answer, and
+// POST /api/conversations/:conversationKey/research/cancel answer after the cancel: the latest
+// research run of the conversation, by its start, or null when it has none. A cancel with no
+// running run answers 409 with code research-not-running
 export type TResearchResponse = { run: TResearchRunView | null };
 
 // startedAt, endedAt: epoch ms, endedAt null while running; answerMessageId: the id of the history

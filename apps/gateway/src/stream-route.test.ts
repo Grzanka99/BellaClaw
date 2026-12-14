@@ -151,11 +151,17 @@ test("a change of an account's research reaches its phone's stream only", async 
     expect(await aliceApp.next(1)).toEqual([{ type: "check" }]);
     expect(await bobApp.next(1)).toEqual([{ type: "check" }]);
 
-    assistant.push({ type: "research", accountId: alice.publicId });
+    assistant.push({
+      type: "research",
+      accountId: alice.publicId,
+      conversationKey: `agent:${alice.publicId}:kuk`,
+    });
     // bob's stream reads up to this event, after alice's research change
     assistant.push({ type: "deleted", accountId: bob.publicId, conversationKey: "plain:bob:1" });
 
-    expect(await aliceApp.next(1)).toEqual([{ type: "research" }]);
+    expect(await aliceApp.next(1)).toEqual([
+      { type: "research", conversationKey: `agent:${alice.publicId}:kuk` },
+    ]);
     expect(await bobApp.next(1)).toEqual([{ type: "deleted", conversationKey: "plain:bob:1" }]);
 
     await aliceApp.close();

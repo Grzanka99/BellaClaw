@@ -63,6 +63,10 @@ class ApiClient(private val sessionStore: SessionStore) {
     suspend inline fun <reified B, reified R> putSignedIn(path: String, body: B): ApiResult<R> =
         signedIn("PUT", path, jsonBodyOf(body), decode = decodeJson())
 
+    /** DELETEs [path] on the session's server with its token. */
+    suspend inline fun <reified R> deleteSignedIn(path: String): ApiResult<R> =
+        signedIn("DELETE", path, body = null, decode = decodeJson())
+
     /** PUTs [body] to [path] like [putSignedIn], waiting up to [LONG_WAIT_READ_TIMEOUT_SECONDS] for the answer. */
     suspend inline fun <reified B, reified R> putSignedInLongWait(path: String, body: B): ApiResult<R> =
         signedIn("PUT", path, jsonBodyOf(body), longWait = true, decode = decodeJson())

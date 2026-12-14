@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.serialization.json.Json
@@ -120,8 +121,8 @@ class TestServer : ExternalResource() {
         settings: SettingsRepository = settingsRepository(store, scope),
         retryMillis: Long = 1_000L,
         onListsChanged: () -> Unit = {},
-        onResearchChanged: () -> Unit = {},
-        onBellaChanged: () -> Unit = {},
+        onResearchChanged: (String) -> Unit = {},
+        onResearchChatChanged: (String) -> Unit = {},
         onServerChanged: () -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
@@ -135,7 +136,7 @@ class TestServer : ExternalResource() {
         retryMillis = retryMillis,
         onListsChanged = onListsChanged,
         onResearchChanged = onResearchChanged,
-        onBellaChanged = onBellaChanged,
+        onResearchChatChanged = onResearchChatChanged,
         onServerChanged = onServerChanged,
     )
 
@@ -146,9 +147,9 @@ class TestServer : ExternalResource() {
         now: Flow<Instant> = MutableStateFlow(LISTS_NOW),
     ) = ListsRepository(ApiClient(store), store.session, ChatStore(File(folder, "lists-chats.json")), scope, Clock.fixed(LISTS_NOW, ZoneOffset.UTC), now)
 
-    /** The real research repository on [store]'s session. */
-    fun researchRepository(store: SessionStore, scope: CoroutineScope) =
-        ResearchRepository(ApiClient(store), store.session, ChatStore(File(folder, "research-chats.json")), scope)
+    /** The real research repository on [store]'s session, reading the chats [researchKeys]. */
+    fun researchRepository(store: SessionStore, scope: CoroutineScope, researchKeys: Flow<Set<String>> = flowOf(setOf(FakeGateway.BELLA_KEY))) =
+        ResearchRepository(ApiClient(store), store.session, researchKeys, ChatStore(File(folder, "research-chats.json")), scope)
 
     /** The real server repository on [store]'s session; `GET /api/server` answers [serverAnswer] unless a test routed it already. */
     fun serverRepository(store: SessionStore, scope: CoroutineScope): ServerRepository {
@@ -290,7 +291,7 @@ fun listAnswer(id: String, name: String, items: List<Pair<String, Pair<String, B
 fun listsAnswer(vararg lists: String) = """{"lists":[${lists.joinToString(",")}]}"""
 
 /**
- * A `GET /api/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its
+ * A `GET /api/conversations/{key}/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its
  * [steps] from [researchStep].
  */
 fun researchAnswer(

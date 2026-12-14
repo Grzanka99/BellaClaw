@@ -6,10 +6,13 @@ import {
   GATEWAY_PRESENCE_PATH,
   GATEWAY_STREAM_PATH,
   GATEWAY_VAPID_PUBLIC_KEY_PATH,
+  gatewayAccountAgentPath,
+  gatewayAccountAgentsPath,
   gatewayAccountConversationMediaFilePath,
   gatewayAccountConversationMediaPath,
   gatewayAccountConversationMessagesPath,
   gatewayAccountConversationPath,
+  gatewayAccountConversationResearchCancelPath,
   gatewayAccountConversationsPath,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
@@ -20,7 +23,6 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
-  gatewayAccountResearchCancelPath,
   gatewayAccountServerPath,
   gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,
@@ -41,6 +43,8 @@ import {
 } from "./account-routes";
 import {
   handleAccountDevices,
+  handleAgentCreate,
+  handleAgentUpdate,
   handleAppMessage,
   handleConversationCreate,
   handleConversationDelete,
@@ -90,11 +94,13 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "messages"] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "media"] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "media", mediaId] or
+  // ["", "internal", "accounts", accountId, "conversations", key, "research", "cancel"] or
+  // ["", "internal", "accounts", accountId, "agents"] or
+  // ["", "internal", "accounts", accountId, "agents", conversationKey] or
   // ["", "internal", "accounts", accountId, "devices"] or
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
   // ["", "internal", "accounts", accountId, "mentions"],
-  // ["", "internal", "accounts", accountId, "research", "cancel"],
   // ["", "internal", "accounts", accountId, "server"],
   // ["", "internal", "accounts", accountId, "server", "update"], ["", "internal", "presence"],
   // ["", "internal", "push", "vapid-public-key"]
@@ -151,6 +157,13 @@ export async function handleInternalApiRequest(
     key.length > 0 &&
     itemKey.length > 0 &&
     pathname === gatewayAccountConversationPath(key, itemKey);
+  const agentCreateRoute =
+    request.method === "POST" && key.length > 0 && pathname === gatewayAccountAgentsPath(key);
+  const agentUpdateRoute =
+    request.method === "PUT" &&
+    key.length > 0 &&
+    itemKey.length > 0 &&
+    pathname === gatewayAccountAgentPath(key, itemKey);
 
   const mediaUploadRoute =
     request.method === "POST" &&
@@ -177,7 +190,8 @@ export async function handleInternalApiRequest(
   const researchCancelRoute =
     request.method === "POST" &&
     key.length > 0 &&
-    pathname === gatewayAccountResearchCancelPath(key);
+    itemKey.length > 0 &&
+    pathname === gatewayAccountConversationResearchCancelPath(key, itemKey);
   const serverRoute =
     request.method === "GET" && key.length > 0 && pathname === gatewayAccountServerPath(key);
   const serverUpdateRoute =
@@ -198,6 +212,8 @@ export async function handleInternalApiRequest(
     !appMessageRoute &&
     !conversationCreateRoute &&
     !conversationDeleteRoute &&
+    !agentCreateRoute &&
+    !agentUpdateRoute &&
     !mediaUploadRoute &&
     !mediaDownloadRoute &&
     !deviceRoute &&
@@ -248,7 +264,14 @@ export async function handleInternalApiRequest(
     }
 
     // a conversation route answers 404 for a conversation that is not the account's
-    if (appMessageRoute || mediaUploadRoute || mediaDownloadRoute || conversationDeleteRoute) {
+    if (
+      appMessageRoute ||
+      mediaUploadRoute ||
+      mediaDownloadRoute ||
+      conversationDeleteRoute ||
+      agentUpdateRoute ||
+      researchCancelRoute
+    ) {
       const kind = await DatabaseConnector.instance.run((db) =>
         findOwnedConversationKind(db, itemKey, account),
       );
@@ -267,6 +290,14 @@ export async function handleInternalApiRequest(
 
       if (mediaDownloadRoute) {
         return await handleMediaDownload(itemKey, mediaId);
+      }
+
+      if (agentUpdateRoute) {
+        return await handleAgentUpdate(request, account, itemKey, kind);
+      }
+
+      if (researchCancelRoute) {
+        return await handleResearchCancel(account, itemKey);
       }
 
       return await handleConversationDelete(account, itemKey, kind);
@@ -288,10 +319,6 @@ export async function handleInternalApiRequest(
       return await handleMentions(account);
     }
 
-    if (researchCancelRoute) {
-      return await handleResearchCancel(account);
-    }
-
     if (serverRoute) {
       return await handleServer(key);
     }
@@ -302,6 +329,10 @@ export async function handleInternalApiRequest(
 
     if (conversationCreateRoute) {
       return await handleConversationCreate(account);
+    }
+
+    if (agentCreateRoute) {
+      return await handleAgentCreate(request, account);
     }
 
     if (messageDeleteRoute) {

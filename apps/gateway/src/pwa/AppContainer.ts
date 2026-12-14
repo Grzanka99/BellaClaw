@@ -65,7 +65,6 @@ export function createAppContainer() {
     foreground.value = document.visibilityState === "visible";
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
-  const research = new ResearchRepository(api, sessionStore, new ChatStore(localStorage));
   const server = new ServerRepository(api, sessionStore);
   const chats = new ChatRepository({
     api,
@@ -73,10 +72,16 @@ export function createAppContainer() {
     settings: settings.settings,
     foreground,
     onListsChanged: () => lists.refresh(),
-    onResearchChanged: () => research.refresh(),
-    onBellaChanged: () => research.refreshMissingAnswer(),
+    onResearchChanged: (key) => research.refresh(key),
+    onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
     onServerChanged: () => server.refresh(),
   });
+  const research = new ResearchRepository(
+    api,
+    sessionStore,
+    new ChatStore(localStorage),
+    chats.researchKeys,
+  );
 
   const app = new AppState(settings, accounts);
   // a tapped notification asks this open page to show its chat

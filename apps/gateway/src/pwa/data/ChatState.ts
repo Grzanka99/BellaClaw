@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { BELLACLAW_CHAT_ID, EChatIcon, isNewChatId } from "../model/Chat";
+import { BELLACLAW_CHAT_ID, EChatIcon, isNewChatId, type TBot } from "../model/Chat";
 import type { TCommandEntry } from "../model/Commands";
 import type { TMention } from "../model/Mentions";
 import {
@@ -13,6 +13,7 @@ import {
   type TPickedImage,
 } from "../model/Message";
 import type { TModelChoice } from "../model/Models";
+import type { TAgentBody } from "./remote/AgentBodies";
 import type {
   TCommandBody,
   TCommandToneBody,
@@ -23,6 +24,7 @@ import type {
 
 export const BELLA = "bella";
 export const PLAIN = "plain";
+export const AGENT = "agent";
 
 // A conversation's loaded rows, oldest first, synced to revision; nextBefore pages older rows
 export type THistory = { rows: THistoryRowBody[]; revision: number; nextBefore: TOption<number> };
@@ -87,6 +89,13 @@ export function conversationOf(state: TChatState, key: string): TOption<TConvers
   return state.conversations.find((conversation) => conversation.conversationKey === key);
 }
 
+// whether the listed conversation key is BellaClaw's or a bot's: the chats with research and commands
+export function isAssistantChat(state: TChatState, key: string): boolean {
+  const kind = conversationOf(state, key)?.kind;
+
+  return kind === BELLA || kind === AGENT;
+}
+
 // The conversation key of the app's chatId, or undefined while the list has none. A new chat's
 // sends are held under its own id until it is created
 export function keyOf(state: TChatState, chatId: string): TOption<string> {
@@ -108,6 +117,23 @@ export function chatIdOf(conversation: TConversationBody): string {
   }
 
   return conversation.conversationKey;
+}
+
+// the bot of the agent's conversation key, named name, with its settings
+export function toBot(key: string, name: string, settings: TAgentBody): TBot {
+  return {
+    kind: "bot",
+    id: key,
+    name,
+    icon: settings.icon,
+    description: settings.description,
+    instructions: settings.instructions,
+    model: {
+      providerId: settings.model.provider,
+      model: settings.model.model,
+      effort: settings.model.effort,
+    },
+  };
 }
 
 // map with key set to value
@@ -145,7 +171,7 @@ export function withoutConversation(state: TChatState, key: string): TChatState 
 
 // History, replies and accepted sends by time, then the sends the server has not accepted. A reply
 // to a command stands in for the run's stored reply row, which holds only its outcome. In
-// BellaClaw's chat a send of a catalog command is a pending run of it
+// BellaClaw's chat and a bot's a send of a catalog command is a pending run of it
 export function messagesOf(state: TChatState, chatId: string): TMessage[] {
   const key = keyOf(state, chatId);
 
@@ -173,7 +199,7 @@ export function messagesOf(state: TChatState, chatId: string): TMessage[] {
 
   let catalog: TCommandEntry[] = [];
 
-  if (chatId === BELLACLAW_CHAT_ID) {
+  if (isAssistantChat(state, key)) {
     catalog = state.commands;
   }
 

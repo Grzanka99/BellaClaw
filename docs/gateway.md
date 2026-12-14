@@ -126,7 +126,7 @@ browser when it has a gateway public URL; see [Configuration](configuration.md#p
 
 - One push per new message for the app, to every registered device of the account, while the
   account has no app stream open: a reply to a message sent from the app, in the Bella
-  conversation or a plain chat (command and failure replies included), a reminder, scheduled
+  conversation, a plain chat or an agent's chat (command and failure replies included), a reminder, scheduled
   task result or notice that went to the app, and a finished list's card. Never for a reply to a Signal or Discord message, a
   confidential reply (a login link) or the user's own message.
 - An FCM data-only message with Android priority `HIGH`. Its only data field, `ciphertext`, is
@@ -139,9 +139,11 @@ browser when it has a gateway public URL; see [Configuration](configuration.md#p
   internal listener answers `{ publicKey }`, an uncompressed P-256 point, base64url; 503 while
   Web Push is off.
 - The payload, once decrypted, is UTF-8 JSON (`SAppPush` in `@bellaclaw/shared`):
-  `{ conversationKey, kind, messageId, revision, text, truncated }`. `kind` is the conversation's
-  kind as the conversation list names it (`bella` or `plain`), so an app started by the push picks
-  the notification channel and the chat to open without a fetch. `messageId` is the row's `id` in
+  `{ conversationKey, kind, title, messageId, revision, text, truncated }`. `kind` is the
+  conversation's kind as the conversation list names it (`bella`, `plain` or `agent`), so an app
+  started by the push picks the notification channel and the chat to open without a fetch.
+  `title` is the conversation's title as the list has it, an agent's name or a plain chat's
+  title, absent while there is none. `messageId` is the row's `id` in
   history and `revision` the conversation's revision with it. `text` is the row's text; when the
   whole payload would exceed 2,800 bytes, `text` is its longest start that fits, cut between
   Unicode code points, and `truncated` is `true`. The app then fetches history as on a
@@ -171,18 +173,39 @@ Ways in:
 Conversations:
 
 - `GET /api/conversations`: the account's Bella conversation first (`kind: "bella"`), then its
-  plain chats (`kind: "plain"`), the latest active first: by their newest row, else their
-  creation. Each has `conversationKey`, `kind`, `revision` and `rewriteRevision`; `lastMessage`,
-  the newest row the app shows (as in history), once there is one; a plain chat also has
-  `createdAt` (epoch ms) and, once written, `title`. An account with no message yet has
-  revision 0. After a completed turn of an untitled plain chat, the account's Utility model writes
-  its title (one line, at most 60 characters) from that turn's message and reply. The title raises
-  the chat's revision, so the stream sends `changed` and the app reads the list again. A failed
-  title call leaves the chat untitled, without a notice, until its next completed turn.
+  plain chats (`kind: "plain"`) and agents (`kind: "agent"`), the latest active first: by their
+  newest row, else their creation. Each has `conversationKey`, `kind`, `revision` and
+  `rewriteRevision`; `lastMessage`, the newest row the app shows (as in history), once there is
+  one; a plain chat also has `createdAt` (epoch ms) and, once written, `title`. An agent has
+  `createdAt`, its name as `title`, and `agent: { icon, instructions, description, model }`,
+  `model` being `{ provider, model, effort }`. The list is how the app reads an agent's settings.
+  An account with no message yet has revision 0. After a completed turn of an untitled plain chat,
+  the account's Utility model writes its title (one line, at most 60 characters) from that turn's
+  message and reply. The title raises the chat's revision, so the stream sends `changed` and the
+  app reads the list again. A failed title call leaves the chat untitled, without a notice, until
+  its next completed turn.
 - `POST /api/conversations`: creates a plain chat and answers `{ conversationKey, createdAt }`.
   The chat is listed at once, empty, at revision 0. The assistant builds the key.
-- `DELETE /api/conversations/:conversationKey`: deletes a plain chat with its history and summary,
-  and answers `{ conversationKey }`. The Bella conversation cannot be deleted and answers 404 at
+- `POST /api/agents` with `name`, `icon`, `instructions`, `description` and optionally `model`
+  (`{ provider, model, effort }`): creates an agent and answers
+  `{ conversationKey, createdAt }`, its chat's key. The agent is listed at once, empty, at
+  revision 1, and the stream sends `changed`, so an open app reads the list again; an agent the
+  assistant creates in a chat arrives the same way. Without `model` it stores the account's Main
+  model at its creation, with Main's effort for it, else Medium when the model lists it, else the
+  model's first effort.
+  `name` and `instructions` are trimmed and must not be blank; `description`, one line of what
+  the agent is for, is trimmed and must not be blank or hold a line break; `icon` is one of
+  `bakery_dining`, `sell`, `fitness_center`, `savings`, `school`, `pets`, `music_note`,
+  `lightbulb`, `code`, `flight`, `science`, `local_florist`; `model` is checked as a plain chat's
+  send checks it.
+  Anything else answers 400 and creates nothing.
+- `PUT /api/agents/:conversationKey` with any of `name`, `icon`, `instructions`, `description`
+  and `model`, at least one: changes them, checked as on create, and answers
+  `{ conversationKey }`. A `model` replaces the stored one whole, its effort with it. A body with
+  no field answers 400. The change raises the agent's revision, so the stream sends `changed` and
+  the app reads the list again. Any conversation that is no agent of the account answers 404.
+- `DELETE /api/conversations/:conversationKey`: deletes a plain chat or an agent with its history
+  and summary, and answers `{ conversationKey }`. The Bella conversation cannot be deleted and answers 404 at
   once, like a conversation of another account. The delete waits behind a turn the chat is
   running.
 - `GET /api/conversations/:conversationKey/messages`: the rows the app shows, oldest first, with
@@ -206,7 +229,8 @@ Conversations:
   shows, and it reloads.
 - `POST /api/conversations/:conversationKey/messages` with `clientMessageId`, `text`, optionally
   `images` (uploads to this conversation, as the upload answered them; `text` may then be empty)
-  and, for a plain chat only, `model: { provider, model, effort }`: answers `{ clientMessageId }` once the
+  and, for a plain chat only, `model: { provider, model, effort }` (an agent's chat runs on the
+  agent's model and names none): answers `{ clientMessageId }` once the
   assistant accepted the message, before the reply. The model applies to this turn of the plain
   chat only: the turn runs on its provider, Main on its model and effort, compaction on its model,
   and every other purpose, such as the connector specialist's, on that provider's saved preference for
@@ -214,7 +238,7 @@ Conversations:
   `model`, for a provider it does not offer or cannot use now (its API key is missing, its login
   is not connected or expired; the error names the reason), a model that provider does not list
   or an effort the model does not support, and for a `model` sent to the
-  Bella conversation, which runs on the account's model settings. A failed turn of a plain chat
+  Bella conversation, which runs on the account's model settings, or to an agent's chat. A failed turn of a plain chat
   answers the plain failure reply and leaves the account's provider as it is. A turn whose model
   the provider no longer lists when it starts, or whose effort the model no longer supports, runs
   no model, not even another one: it fails with a reply saying so. A repeated send
@@ -226,7 +250,13 @@ Conversations:
   from the app answers with a plain stored reply. An
   image that was not uploaded by this account to this conversation, or is named with another type,
   answers 400 and nothing is sent.
-- `GET /api/models`: every provider a plain chat's `model` may name, in the assistant's order, as
+- `GET /api/conversations/:conversationKey/research`: `{ run }`, the latest research run of the
+  conversation, by its start, or `null` before any.
+- `POST /api/conversations/:conversationKey/research/cancel`: the assistant cancels the
+  conversation's running research run on its lane and posts a notice in the chat; answers
+  `{ run }` read after it, as the read answers. With no run running it answers
+  `409 { error, code: "research-not-running" }`.
+- `GET /api/models`: every provider a plain chat's or an agent's `model` may name, in the assistant's order, as
   `{ providers: [{ id, usable, reason?, models: [{ id, name, supportedEfforts }] }] }`. A provider
   that cannot be used now is listed with its models, `usable: false` and `reason`, the error a send
   to it answers. A send's `model` comes from this list: a usable provider, one of its models and
@@ -245,7 +275,7 @@ Images:
 - The assistant keeps an image until the cleanup that deletes the files of images older than three
   compactions of the conversation, until its message is deleted, or until its plain chat is
   deleted. An image sent with a command is deleted at once: a command takes none. An image
-  uploaded and never sent stays until its plain chat is deleted; in the Bella
+  uploaded and never sent stays until its plain chat or agent is deleted; in the Bella
   conversation it stays. Images that came through Signal or Discord are never stored, and history
   shows them as placeholders.
 
@@ -256,16 +286,17 @@ Live stream, while the app is in the foreground:
   `rewriteRevision` of a conversation whose transcript changed; `typing`: `conversationKey` and
   `typing`, on when a turn of the conversation is requested and again when it starts running, and
   off when it completes, fails or is dropped, whatever channel its message came from; `deleted`:
-  `conversationKey` of a plain chat that is gone; `reply`: `conversationKey` and `text` of a
+  `conversationKey` of a plain chat or an agent that is gone; `reply`: `conversationKey` and `text` of a
   confidential reply (provider sign-in instructions, a connector sign-in link) to a message sent from
   the app, sent to app sessions' streams only. The app shows a `reply` once in its conversation as a
   message that is not in history: it is never stored or pushed, and is gone after a reload. It
   reaches only a stream open when it is ready; the user asks again for one that was missed.
   `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
   fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
-  again; `server`: the server's update changed, sent to every account, and the app reads
-  `GET /api/server` again. A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA
-  alike, answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
+  again; `research`: `conversationKey` of a conversation whose research run changed; `server`:
+  the server's update changed, sent to every account, and the app reads `GET /api/server` again.
+  A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA alike,
+  answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
   new password, expiry) the stream closes at its next event or ping. An account holds four
   streams at most: a fifth ends its oldest.
@@ -286,15 +317,21 @@ Live stream, while the app is in the foreground:
   assistant restarts, every account reads closed until the next report.
 
 A conversation of another account answers `404 { "error": "Not found" }`, exactly like one that
-does not exist, for reading, sending, deleting, uploading and downloading. The gateway checks ownership in the
-assistant's conversation registry (`findOwnedConversation` in `@bellaclaw/database`); the
-assistant checks it again on a send and a delete.
+does not exist, for reading, sending, deleting, uploading, downloading, changing an agent and
+reading or cancelling research. The gateway checks ownership in the assistant's conversation
+registry (`findOwnedConversation` in `@bellaclaw/database`); the assistant checks it again on a
+send, a delete, an agent's change and a research cancel.
 
 A plain chat is a side conversation of the app: web tools and connector tools (the connectors that set
 `plainChats: true`; `vault` and `logs` stay closed), no memory, reminders, schedules, calendars, automations or settings, and `!` messages
 are plain text there. Its persona is the account's setting for all plain chats: Bella's persona,
 Bella's persona followed by the chats text, the chats text alone, or none when Bella's persona is
 off and the chats text is empty. The Bella conversation always speaks with Bella's persona.
+
+An agent's chat is a conversation of its own that runs as the Bella conversation does, with
+Bella's persona, memory and tools, plus the agent's name and instructions, on the agent's model.
+It lives in the app only. Every turn of the Bella conversation or of an agent's chat knows the
+account's other agents by name and description, and an agent's chat knows Bella too.
 
 Personality:
 
@@ -409,7 +446,8 @@ The page registers `/sw.js` with `updateViaCache: "none"`. The worker:
 - leaves `/api` and other origins to the network, uncached;
 - shows a notification for every push (a browser may stop a worker's push subscription when one
   shows none). The payload is checked against `SAppPush`: the title is BellaClaw for the Bella
-  conversation and Chats for a plain chat, the body is the text without Markdown marks, and the
+  conversation, the payload's `title` (the bot's name) for an agent's chat and Chats for a plain
+  chat, the body is the text without Markdown marks, and the
   tag is the chat, so a chat holds one notification, which a new push replaces and announces again.
   A payload it cannot read shows "New message" under BellaClaw. Nothing of the payload is markup;
 - on a notification's click, opens its chat: in an open PWA window, which it focuses and tells
@@ -427,9 +465,9 @@ Sign-out unsubscribes the browser from push and closes its notifications, clears
 then loads the page again. A session the server ends (a 401) does the same, except while a login
 link waits: then the site data is cleared and the page stays, for the link's signed-out step. A 401
 on a signed-out page's first `/api/me` only shows sign-in. The PWA keeps only the
-theme mode, whether the install offers and the notification ask were dismissed, and the id of the
-research run whose Done pill was dismissed last in `localStorage`; nothing else about the account
-or its chats.
+theme mode, whether the install offers and the notification ask were dismissed, and per chat the id
+of the research run whose Done pill was dismissed last in `localStorage`; nothing else about the
+account or its chats.
 
 ### Notifications
 
@@ -523,16 +561,19 @@ and switch lists with the chips.
 
 ### Research
 
-The research pill in the BellaClaw chat sits under the list pill, as in the Android app: a strip
+The research pill in the BellaClaw chat sits under the list pill, and in a bot's chat under its
+bar, as in the Android app; each chat shows its own run, a plain chat none: a strip
 while a research runs, a tap unwraps it into a card with its steps and Cancel research, and once
 the run completes a Done pill whose tap scrolls to the answer and that × or a swipe dismisses.
 
-- The run is read from `GET /api/research` when a session starts, on `check` and on `research`
-  from the stream. A run that completed without its answer row is read again when the Bella
-  conversation changes. Cancel posts `POST /api/research/cancel` and shows Stopping… until the run
+- A chat's run is read from `GET /api/conversations/:conversationKey/research` with its
+  conversation's key once the list names it, on `check` (every such chat) and on a `research` of
+  that conversation from the stream. A run that completed without its answer row is read again
+  when its conversation changes. Cancel posts
+  `POST /api/conversations/:conversationKey/research/cancel` and shows Stopping… until the run
   ends; a refused cancel reads the run again.
-- The id of the run whose Done pill was dismissed last is kept in `localStorage`, so that pill
-  stays away after a reload; a newer run shows. Sign-out clears it with the rest.
+- Per chat, the id of the run whose Done pill was dismissed last is kept in `localStorage`, so that
+  pill stays away after a reload; a newer run shows. Sign-out clears it with the rest.
 
 ## Facts
 

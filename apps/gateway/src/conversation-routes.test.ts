@@ -348,6 +348,120 @@ test("the app creates a plain chat, lists it, sends with a model, reads the repl
   }
 });
 
+test("the app creates an agent, lists it with its settings, changes and deletes it; an invalid body is refused at the edge, and another account's agent does not exist for it", async () => {
+  const database = await createAssistantDatabase();
+
+  try {
+    const { sendApp, assistant, store } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const bob = await registerApp(sendApp, store, "bob");
+    const agent = `agent:${alice.publicId}:kuk`;
+    const bodies: unknown[] = [];
+    // the assistant's side: Conversation lists the agent
+    assistant.internalApi.createAgent = async (accountId, body) => {
+      bodies.push(body);
+      await database.createAgent(agent, `account:${accountId}`, body.name);
+      return { data: { conversationKey: agent, createdAt: 500 } };
+    };
+    assistant.internalApi.updateAgent = async (_accountId, conversationKey, update) => {
+      bodies.push(update);
+      return { data: { conversationKey } };
+    };
+    assistant.internalApi.deleteConversation = async (_accountId, conversationKey) => {
+      await database.removeConversation(conversationKey);
+      return { data: { conversationKey } };
+    };
+    const kuk = {
+      name: " Kuk ",
+      icon: "bakery_dining",
+      instructions: "No gluten.",
+      description: " Cooking without gluten. ",
+    };
+
+    const created = await sendApp("POST", "/api/agents", kuk, alice.token);
+    expect([created.status, await created.json()]).toEqual([
+      200,
+      { conversationKey: agent, createdAt: 500 },
+    ]);
+    const list = async (token: string) =>
+      (await (await sendApp("GET", "/api/conversations", undefined, token)).json()).conversations;
+    expect((await list(alice.token))[1]).toEqual({
+      conversationKey: agent,
+      kind: "agent",
+      revision: 0,
+      rewriteRevision: 0,
+      title: "Kuk",
+      createdAt: 500,
+      agent: {
+        icon: "bakery_dining",
+        instructions: "No gluten.",
+        description: "Cooking without gluten.",
+        model: { provider: "openrouter", model: "openai/gpt-5", effort: "low" },
+      },
+    });
+
+    const agentPath = `/api/agents/${encodeURIComponent(agent)}`;
+    const changed = await sendApp(
+      "PUT",
+      agentPath,
+      { instructions: "Vegan.", description: "Vegan cooking." },
+      alice.token,
+    );
+    expect([changed.status, await changed.json()]).toEqual([200, { conversationKey: agent }]);
+    expect(bodies).toEqual([
+      {
+        name: "Kuk",
+        icon: "bakery_dining",
+        instructions: "No gluten.",
+        description: "Cooking without gluten.",
+      },
+      { instructions: "Vegan.", description: "Vegan cooking." },
+    ]);
+
+    // refused at the edge
+    for (const [method, path, body] of [
+      ["POST", "/api/agents", { ...kuk, name: " " }],
+      ["POST", "/api/agents", { ...kuk, instructions: "" }],
+      ["POST", "/api/agents", { name: "Kuk", icon: "bakery_dining" }],
+      ["POST", "/api/agents", { ...kuk, description: " " }],
+      ["POST", "/api/agents", { ...kuk, description: "Cooking.\nBaking." }],
+      ["POST", "/api/agents", { name: "Kuk", icon: "bakery_dining", instructions: "No gluten." }],
+      ["PUT", agentPath, {}],
+      ["PUT", agentPath, { name: "" }],
+      ["PUT", agentPath, { description: "" }],
+      ["PUT", agentPath, { description: "Cooking.\nBaking." }],
+      ["PUT", agentPath, { mood: "dark" }],
+    ] as const) {
+      expect((await sendApp(method, path, body, alice.token)).status).toBe(400);
+    }
+
+    // another account: changing and deleting answer like an agent that does not exist
+    expect((await sendApp("PUT", agentPath, { name: "X" }, bob.token)).status).toBe(404);
+    expect(
+      (
+        await sendApp(
+          "DELETE",
+          `/api/conversations/${encodeURIComponent(agent)}`,
+          undefined,
+          bob.token,
+        )
+      ).status,
+    ).toBe(404);
+    expect(bodies).toHaveLength(2);
+
+    const removed = await sendApp(
+      "DELETE",
+      `/api/conversations/${encodeURIComponent(agent)}`,
+      undefined,
+      alice.token,
+    );
+    expect([removed.status, await removed.json()]).toEqual([200, { conversationKey: agent }]);
+    expect((await list(alice.token)).map((row: { kind: string }) => row.kind)).toEqual(["bella"]);
+  } finally {
+    await database.remove();
+  }
+});
+
 test("the app uploads an image through the edge, sends it, downloads it again with a fresh session, and another account reaches none of it", async () => {
   const database = await createAssistantDatabase();
 
@@ -603,7 +717,7 @@ test("the app's list changes go to the assistant for its account and answer its 
   }
 });
 
-test("the app reads the latest research run of its Bella conversation with its answer's row, null before any, and needs a session", async () => {
+test("the app reads the latest research run of a conversation with its answer's row, null before any, 404 for another account's, and needs a session", async () => {
   const database = await createAssistantDatabase();
 
   try {
@@ -611,15 +725,22 @@ test("the app reads the latest research run of its Bella conversation with its a
     const alice = await registerApp(sendApp, store, "alice");
     const bob = await registerApp(sendApp, store, "bob");
     const conversationKey = `bella:${alice.publicId}`;
-    const read = async (token: string) => {
-      const response = await sendApp("GET", "/api/research", undefined, token);
+    const agent = `agent:${alice.publicId}:kuk`;
+    await database.createAgent(agent, `account:${alice.publicId}`, "Kuk");
+    const read = async (token: string, key = conversationKey) => {
+      const response = await sendApp(
+        "GET",
+        `/api/conversations/${encodeURIComponent(key)}/research`,
+        undefined,
+        token,
+      );
       return [response.status, await response.json()];
     };
-    // a run of the account's Bella conversation
-    const run = (id: string, accountId: string, createdAt: number) => ({
+    // a run of the conversation
+    const run = (id: string, accountId: string, createdAt: number, key = `bella:${accountId}`) => ({
       id,
       ownerKey: `account:${accountId}`,
-      conversationKey: `bella:${accountId}`,
+      conversationKey: key,
       topic: `topic ${id}`,
       task: "Compare brands.",
       state: EResearchState.Completed,
@@ -658,6 +779,7 @@ test("the app reads the latest research run of its Bella conversation with its a
         ],
       },
       run("bobs", bob.publicId, 9_000),
+      run("kuks", alice.publicId, 9_000, agent),
     ]);
     const answer = await database.db
       .insert(memoriesTable)
@@ -708,31 +830,45 @@ test("the app reads the latest research run of its Bella conversation with its a
         },
       },
     ]);
-    expect(await read(bob.token)).toEqual([
+    expect(await read(bob.token, `bella:${bob.publicId}`)).toEqual([
       200,
       { run: expect.objectContaining({ id: "bobs", answerMessageId: null }) },
     ]);
-    expect((await sendApp("GET", "/api/research", undefined, "wrong-token")).status).toBe(401);
+    expect(await read(alice.token, agent)).toEqual([
+      200,
+      { run: expect.objectContaining({ id: "kuks" }) },
+    ]);
+    expect(await read(bob.token, conversationKey)).toEqual([404, { error: "Not found" }]);
+    expect(await read(bob.token, agent)).toEqual([404, { error: "Not found" }]);
+    expect((await read("wrong-token"))[0]).toBe(401);
   } finally {
     await database.remove();
   }
 });
 
-test("the app's research cancel goes to the assistant for its account and answers the run read after it; with nothing running it is 409 research-not-running, and it needs a session", async () => {
+test("the app's research cancel of a conversation goes to the assistant and answers the run read after it; with nothing running it is 409 research-not-running, another account's conversation is 404, and it needs a session", async () => {
   const database = await createAssistantDatabase();
 
   try {
     const { sendApp, store, assistant } = createTestApp(":memory:", database.reader);
     const alice = await registerApp(sendApp, store, "alice");
-    const cancel = async (token = alice.token) => {
-      const response = await sendApp("POST", "/api/research/cancel", undefined, token);
+    const bob = await registerApp(sendApp, store, "bob");
+    const agent = `agent:${alice.publicId}:kuk`;
+    await database.createAgent(agent, `account:${alice.publicId}`, "Kuk");
+    const cancel = async (key: string, token = alice.token) => {
+      const response = await sendApp(
+        "POST",
+        `/api/conversations/${encodeURIComponent(key)}/research/cancel`,
+        undefined,
+        token,
+      );
       return [response.status, await response.json()];
     };
     // the run as the assistant's cancel leaves it
     await database.db.insert(researchRunsTable).values({
       id: "run-1",
       ownerKey: `account:${alice.publicId}`,
-      conversationKey: `bella:${alice.publicId}`,
+      conversationKey: agent,
       topic: "heat pumps",
       task: "Compare brands.",
       state: EResearchState.Cancelled,
@@ -740,9 +876,10 @@ test("the app's research cancel goes to the assistant for its account and answer
       createdAt: new Date(1_000),
       endedAt: new Date(2_000),
     });
-    assistant.researching.set(alice.publicId, "run-1");
+    assistant.researching.set(agent, "run-1");
 
-    expect(await cancel()).toEqual([
+    expect(await cancel(agent, bob.token)).toEqual([404, { error: "Not found" }]);
+    expect(await cancel(agent)).toEqual([
       200,
       {
         run: {
@@ -758,11 +895,11 @@ test("the app's research cancel goes to the assistant for its account and answer
     ]);
     expect(assistant.calls).toContainEqual({ method: "cancelResearch", accountId: alice.publicId });
 
-    expect(await cancel()).toEqual([
+    expect(await cancel(agent)).toEqual([
       409,
       { error: "No research run is running in this chat.", code: "research-not-running" },
     ]);
-    expect((await cancel("wrong-token"))[0]).toBe(401);
+    expect((await cancel(agent, "wrong-token"))[0]).toBe(401);
   } finally {
     await database.remove();
   }

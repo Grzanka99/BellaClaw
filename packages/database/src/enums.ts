@@ -21,10 +21,27 @@ export enum ECronFinishedReason {
 }
 
 // bella: an account's Bella conversation, or the chat of an unlinked address; plain: a plain chat
-// of the app, with no memory
+// of the app, with no memory; agent: a dedicated agent's chat of the app
 export enum EConversationKind {
   Bella = "bella",
   Plain = "plain",
+  Agent = "agent",
+}
+
+// the icons a dedicated agent may have
+export enum EAgentIcon {
+  BakeryDining = "bakery_dining",
+  Sell = "sell",
+  FitnessCenter = "fitness_center",
+  Savings = "savings",
+  School = "school",
+  Pets = "pets",
+  MusicNote = "music_note",
+  Lightbulb = "lightbulb",
+  Code = "code",
+  Flight = "flight",
+  Science = "science",
+  LocalFlorist = "local_florist",
 }
 
 // the protocol of a connector the assistant added
@@ -126,6 +143,9 @@ export enum EEventType {
   ConversationCreated = "conversation.created",
   ConversationDeleteRequested = "conversation.delete.requested",
   ConversationDeleted = "conversation.deleted",
+  AgentCreateRequested = "agent.create.requested",
+  AgentUpdateRequested = "agent.update.requested",
+  AgentUpdated = "agent.updated",
   IdentityLinkRequested = "identity.link.requested",
   IdentityLinkStarted = "identity.link.started",
   IdentityLinkSettled = "identity.link.settled",

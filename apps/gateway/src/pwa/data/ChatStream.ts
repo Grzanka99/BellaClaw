@@ -1,9 +1,9 @@
 import type { TOption } from "@bellaclaw/shared";
 import { EAuthor, ESendState, type TCommandRun } from "../model/Message";
 import {
-  BELLA,
   chatIdOf,
   conversationOf,
+  isAssistantChat,
   type TChatState,
   toRun,
   withEntry,
@@ -23,10 +23,11 @@ const UNAUTHORIZED = 401;
 // failed reads are tried again while the stream runs. A `deleted` event drops the conversation; a
 // `reply` is dated by now. A `step` is kept until its conversation's typing ends or a `check`. A
 // `check` or `lists` event calls onListsChanged, so the lists are read again. A `check` reads the
-// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check` or
-// `research` event calls onResearchChanged, so the research run is read again; a `changed` of
-// BellaClaw's conversation calls onBellaChanged. A `check` or `server` event calls onServerChanged,
-// so the server is read again. Each `check` and `ping` is acked
+// command catalog and the contacts to mention, and a `contacts` event the contacts. A `check`, for
+// each chat with research (BellaClaw's and each bot's), or a `research` of one, calls
+// onResearchChanged with its key, so its research run is read again; a `changed` of one calls
+// onResearchChatChanged. A `check` or `server` event calls onServerChanged, so the server is read
+// again. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -36,8 +37,8 @@ export class ChatStream {
   readonly #firstRetryMs: number;
   readonly #maxRetryMs: number;
   readonly #onListsChanged: () => void;
-  readonly #onResearchChanged: () => void;
-  readonly #onBellaChanged: () => void;
+  readonly #onResearchChanged: (conversationKey: string) => void;
+  readonly #onResearchChatChanged: (conversationKey: string) => void;
   readonly #onServerChanged: () => void;
 
   constructor(options: {
@@ -48,8 +49,8 @@ export class ChatStream {
     firstRetryMs: number;
     maxRetryMs: number;
     onListsChanged: () => void;
-    onResearchChanged: () => void;
-    onBellaChanged: () => void;
+    onResearchChanged: (conversationKey: string) => void;
+    onResearchChatChanged: (conversationKey: string) => void;
     onServerChanged: () => void;
   }) {
     this.#api = options.api;
@@ -60,7 +61,7 @@ export class ChatStream {
     this.#maxRetryMs = options.maxRetryMs;
     this.#onListsChanged = options.onListsChanged;
     this.#onResearchChanged = options.onResearchChanged;
-    this.#onBellaChanged = options.onBellaChanged;
+    this.#onResearchChatChanged = options.onResearchChatChanged;
     this.#onServerChanged = options.onServerChanged;
   }
 
@@ -128,14 +129,23 @@ export class ChatStream {
       void this.#sync.refreshCommands();
       void this.#sync.refreshMentions();
       this.#onListsChanged();
-      this.#onResearchChanged();
+      const current = this.#state.value;
+
+      for (const conversation of current.conversations) {
+        if (isAssistantChat(current, conversation.conversationKey)) {
+          this.#onResearchChanged(conversation.conversationKey);
+        }
+      }
+
       this.#onServerChanged();
     } else if (type === "ping") {
       void this.#ack();
     } else if (type === "lists") {
       this.#onListsChanged();
     } else if (type === "research") {
-      this.#onResearchChanged();
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
+        this.#onResearchChanged(key);
+      }
     } else if (type === "server") {
       this.#onServerChanged();
     } else if (type === "contacts") {
@@ -143,8 +153,8 @@ export class ChatStream {
     } else if (type === "changed") {
       void this.#sync.refreshList();
 
-      if (key !== undefined && conversationOf(this.#state.value, key)?.kind === BELLA) {
-        this.#onBellaChanged();
+      if (key !== undefined && isAssistantChat(this.#state.value, key)) {
+        this.#onResearchChatChanged(key);
       }
     } else if (type === "typing" && key !== undefined) {
       this.#state.update((current) => {

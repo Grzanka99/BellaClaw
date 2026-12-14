@@ -35,18 +35,24 @@
   backdrop-filter: blur(24px);
 }
 
-.bellaclaw-top-bar .bellaclaw-avatar {
+.bellaclaw-top-bar .bot-avatar,
+.bot-top-bar .bot-avatar {
   width: 40px;
   height: 40px;
 }
 
-.bellaclaw-top-bar .bellaclaw-avatar .icon {
+.bellaclaw-top-bar .bot-avatar .icon,
+.bot-top-bar .bot-avatar .icon {
   font-size: 20px;
 }
 
 .bellaclaw-top-bar .top-bar-title {
   flex: none;
   max-width: 50%;
+  padding: 0 0 0 12px;
+}
+
+.bot-top-bar .top-bar-title {
   padding: 0 0 0 12px;
 }
 
@@ -1369,6 +1375,29 @@ button.bubble {
 
 .composer:has(.composer-input:focus) {
   padding-bottom: 8px;
+}
+
+/* behind it the conversation fades into the background from 48 px above it, solid over the last
+   16 %, as the drawer's list fades behind its floating buttons */
+.composer::before {
+  content: "";
+  position: absolute;
+  top: -48px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--background) 0%, transparent) 0%,
+    color-mix(in srgb, var(--background) 8%, transparent) 12%,
+    color-mix(in srgb, var(--background) 24%, transparent) 24%,
+    color-mix(in srgb, var(--background) 45%, transparent) 36%,
+    color-mix(in srgb, var(--background) 68%, transparent) 48%,
+    color-mix(in srgb, var(--background) 86%, transparent) 60%,
+    color-mix(in srgb, var(--background) 96%, transparent) 72%,
+    var(--background) 84%
+  );
 }
 
 /* a snackbar sits above an open chat's composer, as Android puts a chat's snackbars */

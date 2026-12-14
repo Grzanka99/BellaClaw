@@ -1,21 +1,33 @@
 import type { TOption } from "@bellaclaw/shared";
-import type { TSession } from "../model/Account";
-import { BELLACLAW_CHAT_ID, isNewChatId, type TChat } from "../model/Chat";
+import type { TAccountError, TSession } from "../model/Account";
+import {
+  BELLACLAW_CHAT_ID,
+  type EBotIcon,
+  isNewChatId,
+  type TBot,
+  type TChat,
+  type TCreateBotResult,
+} from "../model/Chat";
 import type { TCommandEntry } from "../model/Commands";
 import type { TMention } from "../model/Mentions";
 import type { TActivityStep, TImageCheck, TMessage, TPickedImage } from "../model/Message";
 import { EEffort, EModelRole, type TModelChoice } from "../model/Models";
 import type { TSettingsSnapshot } from "../model/Settings";
+import { failureOf } from "./AccountRepository";
 import { ChatImages } from "./ChatImages";
 import { ChatSends } from "./ChatSends";
 import {
-  BELLA,
+  AGENT,
   chatIdOf,
+  conversationOf,
   emptyChatState,
   iconOf,
+  isAssistantChat,
   keyOf,
   messagesOf,
+  PLAIN,
   type TChatState,
+  toBot,
   toMessage,
   withEntry,
   withoutEntry,
@@ -23,8 +35,11 @@ import {
 import { ChatStream } from "./ChatStream";
 import { ChatSync } from "./ChatSync";
 import type { SessionStore } from "./local/SessionStore";
+import { SConversationKeyBody, type TAgentSettingsBody } from "./remote/AgentBodies";
 import type { ApiClient } from "./remote/ApiClient";
-import type { TConversationBody } from "./remote/ChatBodies";
+import type { TApiResult } from "./remote/ApiResult";
+import { SConversationCreatedBody, type TConversationBody } from "./remote/ChatBodies";
+import { toModelBody } from "./SettingsMapping";
 import { derived, MutableState, type TState } from "./State";
 
 const FIRST_RETRY_MS = 1_000;
@@ -55,10 +70,11 @@ export type TChatRepositoryOptions = {
   foreground: TState<boolean>;
   // the stream's check and lists events: the lists are read again
   onListsChanged: () => void;
-  // the stream's check and research events: the research run is read again
-  onResearchChanged: () => void;
-  // a change of BellaClaw's conversation
-  onBellaChanged: () => void;
+  // the stream's check and the research events of BellaClaw's and the bots' chats: that chat's
+  // research run is read again
+  onResearchChanged: (conversationKey: string) => void;
+  // a change of BellaClaw's or a bot's conversation
+  onResearchChatChanged: (conversationKey: string) => void;
   // the stream's server events: the server is read again
   onServerChanged: () => void;
   // a dropped stream and a failed read are tried again after it, doubling to 30 s
@@ -72,6 +88,7 @@ export type TChatRepositoryOptions = {
 // the page's life; a chat with no picked model uses the model used last, else the settings'
 // provider and Main model, and has none while neither is known. A send outlives its screen.
 export class ChatRepository {
+  readonly #api: ApiClient;
   readonly #state = new MutableState<TChatState>(emptyChatState(0));
   readonly #sync: ChatSync;
   readonly #stream: ChatStream;
@@ -87,6 +104,9 @@ export class ChatRepository {
 
   // BellaClaw's chat, always there, then the plain chats, the latest active first
   readonly chats: TState<TChat[]>;
+
+  // the bots, oldest first
+  readonly bots: TState<TBot[]>;
 
   // the newest row of each chat that has one, by chat id
   readonly latestMessages: TState<Map<string, TMessage>>;
@@ -109,8 +129,12 @@ export class ChatRepository {
   // whether a chat's newest row turned into a reply after the first list this page read
   readonly hasNewReply: TState<boolean>;
 
+  // the keys of the chats with research, BellaClaw's and each bot's, as the list names them
+  readonly researchKeys: TState<ReadonlySet<string>>;
+
   constructor(options: TChatRepositoryOptions) {
     const retryMs = options.retryMs ?? FIRST_RETRY_MS;
+    this.#api = options.api;
     this.#sessionStore = options.sessionStore;
     this.#foreground = options.foreground;
     this.#settings = options.settings;
@@ -124,7 +148,7 @@ export class ChatRepository {
       maxRetryMs: MAX_RETRY_MS,
       onListsChanged: options.onListsChanged,
       onResearchChanged: options.onResearchChanged,
-      onBellaChanged: options.onBellaChanged,
+      onResearchChatChanged: options.onResearchChatChanged,
       onServerChanged: options.onServerChanged,
     });
     this.#images = new ChatImages(options.api, options.sessionStore);
@@ -178,6 +202,7 @@ export class ChatRepository {
       { kind: "bellaclaw", id: BELLACLAW_CHAT_ID },
       ...this.#plainChats(conversations.value),
     ]);
+    this.bots = derived([conversations], () => this.#bots(conversations.value));
     this.latestMessages = derived([this.#state], () => {
       const current = this.#state.value;
       const latest = new Map<string, TMessage>();
@@ -239,6 +264,23 @@ export class ChatRepository {
     this.isStreamOpen = derived([this.#state], () => this.#state.value.isStreamOpen);
     this.commands = derived([this.#state], () => this.#state.value.commands);
     this.mentions = derived([this.#state], () => this.#state.value.mentions);
+    this.researchKeys = derived([conversations], () => {
+      const current = this.#state.value;
+      const keys = new Set<string>();
+
+      for (const conversation of current.conversations) {
+        if (isAssistantChat(current, conversation.conversationKey)) {
+          keys.add(conversation.conversationKey);
+        }
+      }
+
+      return keys;
+    });
+  }
+
+  // the conversation key of chatId, once the list names it
+  conversationKey(chatId: string): TState<TOption<string>> {
+    return derived([this.#state], () => keyOf(this.#state.value, chatId));
   }
 
   // reads the list again; a failure keeps the one held and tries again while the stream runs
@@ -279,7 +321,9 @@ export class ChatRepository {
         id = createdChats.get(chatId) ?? chatId;
       }
 
-      const chat = this.#plainChats(conversations).find((candidate) => candidate.id === id);
+      const chat =
+        this.#plainChats(conversations).find((candidate) => candidate.id === id) ??
+        this.#bots(conversations).find((candidate) => candidate.id === id);
 
       if (id === chatId && isNewChatId(chatId)) {
         lookup = {
@@ -311,7 +355,10 @@ export class ChatRepository {
       const key = keyOf(this.#state.value, chatId);
 
       return (
-        key !== undefined && (chatId === BELLACLAW_CHAT_ID || this.#modelOf(key) !== undefined)
+        key !== undefined &&
+        (chatId === BELLACLAW_CHAT_ID ||
+          conversationOf(this.#state.value, key)?.kind === AGENT ||
+          this.#modelOf(key) !== undefined)
       );
     });
   }
@@ -471,6 +518,64 @@ export class ChatRepository {
     this.#forget(newChatId);
   }
 
+  // creates a bot and reads the list, so its chat is known once this answers
+  async createBot(
+    name: string,
+    icon: EBotIcon,
+    description: string,
+    instructions: string,
+    model: TModelChoice,
+  ): Promise<TCreateBotResult> {
+    const body: TAgentSettingsBody = {
+      name,
+      icon,
+      instructions,
+      description,
+      model: toModelBody(model),
+    };
+    const result = await this.#api.postSignedIn("/api/agents", body, SConversationCreatedBody);
+
+    if (result.kind !== "success") {
+      return { kind: "failed", error: failureOf(result) };
+    }
+
+    await this.#sync.refreshList();
+
+    return { kind: "created", chatId: result.value.conversationKey };
+  }
+
+  // stores every setting of bot and reads the list; undefined once done, else why not
+  async changeBot(bot: TBot): Promise<TOption<TAccountError>> {
+    const body: TAgentSettingsBody = {
+      name: bot.name,
+      icon: bot.icon,
+      instructions: bot.instructions,
+      description: bot.description,
+      model: toModelBody(bot.model),
+    };
+
+    return this.#afterChange(
+      await this.#api.putSignedIn(`/api/agents/${bot.id}`, body, SConversationKeyBody),
+    );
+  }
+
+  // deletes the bot chatId with its history and reads the list; undefined once done, else why not
+  async deleteBot(chatId: string): Promise<TOption<TAccountError>> {
+    return this.#afterChange(
+      await this.#api.deleteSignedIn(`/api/conversations/${chatId}`, SConversationKeyBody),
+    );
+  }
+
+  async #afterChange(result: TApiResult<unknown>): Promise<TOption<TAccountError>> {
+    if (result.kind !== "success") {
+      return failureOf(result);
+    }
+
+    await this.#sync.refreshList();
+
+    return undefined;
+  }
+
   #setModel(key: string, model: TModelChoice) {
     this.#local.update((local) => ({
       models: withEntry(local.models, key, model),
@@ -484,10 +589,20 @@ export class ChatRepository {
     this.#lastSeen.update((seen) => withoutEntry(seen, key));
   }
 
+  // the bots of list, oldest first
+  #bots(list: TConversationBody[]): TBot[] {
+    return list
+      .filter((conversation) => conversation.kind === AGENT)
+      .sort((left, right) => left.createdAt - right.createdAt)
+      .map((conversation) =>
+        toBot(conversation.conversationKey, conversation.title, conversation.agent),
+      );
+  }
+
   // the plain chats of list, in its order
   #plainChats(list: TConversationBody[]): TChat[] {
     return list
-      .filter((conversation) => conversation.kind !== BELLA)
+      .filter((conversation) => conversation.kind === PLAIN)
       .map((conversation) => ({
         kind: "plain",
         id: conversation.conversationKey,

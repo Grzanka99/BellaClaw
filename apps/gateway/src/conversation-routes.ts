@@ -1,6 +1,8 @@
 import type { THistoryCursor, TOwnedConversation } from "@bellaclaw/database";
 import {
   COMMAND_CATALOG,
+  SGatewayAgentCreate,
+  SGatewayAgentUpdate,
   SGatewayAppMessage,
   SGatewayListsUpdate,
   SGatewayModelUpdate,
@@ -41,7 +43,8 @@ const SHistoryQuery = z
   );
 
 // the routes of the signed-in account's data: its messages, facts, lists, research, mentions,
-// conversations and their media, its model and personality settings, and the server's update
+// conversations, agents and their media, its model and personality settings, and the server's
+// update
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -130,29 +133,31 @@ export function registerConversationRoutes(
     });
   });
 
-  // the latest research run of the account's Bella conversation
-  app.get("/api/research", requireSession, async (c) => {
-    const account = await internalApi.getAccount(c.var.account.publicId);
+  // the latest research run of the conversation
+  app.get("/api/conversations/:conversationKey/research", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
 
-    if ("error" in account) {
-      return apiFailed(c, account);
+    if (owned instanceof Response) {
+      return owned;
     }
 
     return c.json<TResearchResponse>({
-      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
+      run: (await reader.findResearch(conversationKey)) ?? null,
     });
   });
 
   // NOTE: the assistant cancels the run on the chat's lane and posts the notice; the answer is the
   // run read after it, as GET answers
-  app.post("/api/research/cancel", requireSession, async (c) => {
-    const account = await internalApi.getAccount(c.var.account.publicId);
+  app.post("/api/conversations/:conversationKey/research/cancel", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
 
-    if ("error" in account) {
-      return apiFailed(c, account);
+    if (owned instanceof Response) {
+      return owned;
     }
 
-    const result = await internalApi.cancelResearch(c.var.account.publicId);
+    const result = await internalApi.cancelResearch(c.var.account.publicId, conversationKey);
 
     if ("error" in result && result.status === 409) {
       return c.json<TApiError>({ error: result.error, code: "research-not-running" }, 409);
@@ -163,7 +168,7 @@ export function registerConversationRoutes(
     }
 
     return c.json<TResearchResponse>({
-      run: (await reader.findResearch(account.data.conversationKey)) ?? null,
+      run: (await reader.findResearch(conversationKey)) ?? null,
     });
   });
 
@@ -187,8 +192,42 @@ export function registerConversationRoutes(
     respond(c, await internalApi.createConversation(c.var.account.publicId)),
   );
 
-  // NOTE: only a plain chat is deleted; the assistant answers 404 for the Bella conversation, as
-  // for a conversation of another account
+  // a new agent of the signed-in account; the assistant checks its icon and model and builds its
+  // key
+  app.post("/api/agents", requireSession, async (c) => {
+    const body = await parseBody(c.req.raw, SGatewayAgentCreate);
+
+    if (!body.success) {
+      return c.json(invalidBody(body.error), 400);
+    }
+
+    return respond(c, await internalApi.createAgent(c.var.account.publicId, body.data));
+  });
+
+  // NOTE: only an agent is changed; the assistant answers 404 for any other conversation of the
+  // account, as for a conversation of another account
+  app.put("/api/agents/:conversationKey", requireSession, async (c) => {
+    const conversationKey = c.req.param("conversationKey");
+    const owned = await findConversation(c, conversationKey);
+
+    if (owned instanceof Response) {
+      return owned;
+    }
+
+    const body = await parseBody(c.req.raw, SGatewayAgentUpdate);
+
+    if (!body.success) {
+      return c.json(invalidBody(body.error), 400);
+    }
+
+    return respond(
+      c,
+      await internalApi.updateAgent(c.var.account.publicId, conversationKey, body.data),
+    );
+  });
+
+  // NOTE: only a plain chat or an agent is deleted; the assistant answers 404 for the Bella
+  // conversation, as for a conversation of another account
   app.delete("/api/conversations/:conversationKey", requireSession, async (c) => {
     const conversationKey = c.req.param("conversationKey");
     const owned = await findConversation(c, conversationKey);

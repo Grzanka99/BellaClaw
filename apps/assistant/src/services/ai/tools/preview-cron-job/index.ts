@@ -7,7 +7,7 @@ import { CronScheduler } from "../../../cron";
 import type { TCronJob, TJobContent } from "../../../cron/types";
 import type { TCronFiredPayload } from "../../../events/catalog";
 import { IdentityService } from "../../../identity";
-import { runCronJobAutomations } from "../../../scheduling/cron-automations";
+import { resolveDeliveryChat, runCronJobAutomations } from "../../../scheduling/cron-automations";
 import { EConfigKey } from "../../../settings/schema";
 import { runAutomationOperation } from "../automation-errors";
 import { absentIfBlank, parseAutomationNames } from "../cron-content";
@@ -120,8 +120,24 @@ export const previewCronJob = defineTool({
       };
     }
 
+    let target: TOption<string>;
+
+    if (base !== undefined) {
+      target = base.targetConversationKey ?? undefined;
+    } else if (
+      context.conversationKey !== undefined &&
+      IdentityService.instance.isAgentConversation(context.conversationKey)
+    ) {
+      target = context.conversationKey;
+    }
+
     // the conversation the job would run in and the channel it would be delivered on
-    const resolved = await IdentityService.instance.resolve(chatId);
+    let resolved = await IdentityService.instance.resolve(chatId);
+
+    if (resolved !== undefined) {
+      resolved = await resolveDeliveryChat(resolved, target);
+    }
+
     const result = await runCronJobAutomations(
       ctx,
       resolved?.conversationKey ?? chatId,

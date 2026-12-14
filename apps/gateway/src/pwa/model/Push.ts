@@ -2,11 +2,13 @@ import type { TOption } from "@bellaclaw/shared";
 import type { TAccountError } from "./Account";
 
 // A new message, as a push brings it, in conversation conversationKey. kind is the conversation's
-// kind as the list names it (`bella`, else a plain chat). text is the row's
-// text, cut short when the whole push would be over the server's push size limit
+// kind as the list names it (`bella`, `plain` or `agent`); title its title as the list has it, a
+// bot's name or a plain chat's title, undefined while there is none. text is the row's text, cut
+// short when the whole push would be over the server's push size limit
 export type TAppPush = {
   conversationKey: string;
   kind: string;
+  title?: string;
   text: string;
 };
 

@@ -192,9 +192,9 @@ async function findProviderProblem(provider: EAiProvider): Promise<TOption<strin
   return findAiLoginProblem(provider);
 }
 
-// A plain chat's model as the app chose it, checked against what the server offers: a provider of
-// its own that is usable now (its API key is set, its OAuth login is connected), a model that
-// provider lists, an effort the model supports
+// A plain chat's or an agent's model as the app chose it, checked against what the server offers: a
+// provider of its own that is usable now (its API key is set, its OAuth login is connected), a
+// model that provider lists, an effort the model supports
 export async function checkModelChoice(choice: TGatewayModelChoice): Promise<TModelChoice> {
   const provider = SAiProvider.safeParse(choice.provider);
 

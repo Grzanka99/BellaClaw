@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import one.scary.bellaclaw.ui.lists.ListsRoute
+import one.scary.bellaclaw.ui.settings.BotSettingsRoute
 import one.scary.bellaclaw.ui.settings.SettingsRoute
 import one.scary.bellaclaw.ui.settings.models.ModelsRoute
 import one.scary.bellaclaw.ui.settings.personality.PersonalityRoute
@@ -16,11 +17,11 @@ import one.scary.bellaclaw.ui.signin.LinkRoute
 
 /**
  * The app's graph while signed in. Home, the chat with the drawer underneath, is its start; [chatToOpen],
- * from a tapped notification, pops whatever is above Home, which puts that chat in front.
+ * from a tapped notification or [onOpenChat], pops whatever is above Home, which puts that chat in front.
  * A screen navigates only while its entry is resumed, so repeated taps during a transition push or pop once.
  */
 @Composable
-fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onChatOpened: () -> Unit) {
+fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (String) -> Unit, onChatOpened: () -> Unit) {
     val navController = rememberNavController()
     LaunchedEffect(chatToOpen) {
         if (chatToOpen != null) {
@@ -45,7 +46,12 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onChatOpened:
                 onChatOpened = onChatOpened,
                 onOpenSettings = { entry.ifResumed { navController.navigate(SettingsDestination) } },
                 onOpenList = { listId -> entry.ifResumed { navController.navigate(ListsDestination(listId)) } },
+                onNewBot = { entry.ifResumed { navController.navigate(BotSettingsDestination()) } },
+                onOpenBotSettings = { chatId -> entry.ifResumed { navController.navigate(BotSettingsDestination(chatId)) } },
             )
+        }
+        composable<BotSettingsDestination> { entry ->
+            BotSettingsRoute(onBack = { entry.onBack() }, onOpenChat = onOpenChat)
         }
         composable<ListsDestination> { entry ->
             ListsRoute(
