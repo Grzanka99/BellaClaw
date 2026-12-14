@@ -252,7 +252,7 @@ Conversations:
   command or the reply: the reply arrives only as the stream's `reply` event. `!app` sent
   from the app answers with a plain stored reply. An
   image that was not uploaded by this account to this conversation, or is named with another type,
-  answers 400 and nothing is sent.
+  and more than 10 images answer 400 and nothing is sent.
 - `GET /api/conversations/:conversationKey/research`: `{ run }`, the latest research run of the
   conversation, by its start, or `null` before any.
 - `POST /api/conversations/:conversationKey/research/cancel`: the assistant cancels the

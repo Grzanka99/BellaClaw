@@ -185,14 +185,14 @@ export type TGatewayMedia = z.infer<typeof SGatewayMedia>;
 // POST /internal/accounts/:accountId/conversations/:conversationKey/messages body: a message the
 // app sends. clientMessageId: the app's id of the message; a second send with the same id in the
 // same conversation is the same message. model: required for a plain chat, refused for the Bella
-// conversation, which runs on the account's settings. images: uploads to this conversation; a
-// message with images may have no text
+// conversation, which runs on the account's settings. images: at most 10 uploads to this
+// conversation; a message with images may have no text
 export const SGatewayAppMessage = z
   .object({
     clientMessageId: z.string().min(1).max(128),
     text: z.string(),
     model: SGatewayModelChoice.optional(),
-    images: z.array(SGatewayMedia).optional(),
+    images: z.array(SGatewayMedia).max(10).optional(),
   })
   .strict()
   .refine(
