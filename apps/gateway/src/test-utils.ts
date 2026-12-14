@@ -24,7 +24,7 @@ import {
   type TGatewayStreamEvent,
   type TOption,
 } from "@bellaclaw/shared";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { AccountStore } from "./account-store";
@@ -591,6 +591,9 @@ export async function createAssistantDatabase() {
   const dir = await mkdtemp(join(tmpdir(), "bellaclaw-gateway-history-"));
   const url = `file:${join(dir, "assistant.db")}`;
   const db = drizzle({ connection: { url } });
+  // no fsync: libsql runs each statement on the JS thread, so a commit waiting on a busy CI disk
+  // stalls every timer and await of the test
+  await db.run(sql`PRAGMA synchronous = OFF`);
   await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
 
   // rows as the assistant writes them; createdAt: epoch ms
