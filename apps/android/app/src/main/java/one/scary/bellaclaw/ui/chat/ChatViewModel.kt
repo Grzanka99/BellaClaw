@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -161,10 +162,17 @@ class ChatViewModel(
         if (key == null) flowOf(Research()) else researchRepository.research(key)
     }
 
-    /** The due reminders of the chat on screen, by first fire; none while its key is not known. */
+    /**
+     * The due reminders of the chat on screen, by first fire; none while its key is not known. One due or none
+     * closes the stack, so reminders due later show it folded.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     private val reminders = conversationKey.flatMapLatest { key ->
         remindersRepository.reminders.map { all -> all.filter { it.conversationKey == key } }
+    }.onEach { reminders ->
+        if (reminders.count { !it.isSnoozed } <= 1) {
+            local.update { it.copy(isRemindersOpen = false) }
+        }
     }
 
     /**

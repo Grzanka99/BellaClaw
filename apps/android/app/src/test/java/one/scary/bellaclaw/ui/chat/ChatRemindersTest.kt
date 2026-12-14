@@ -135,6 +135,14 @@ class ChatRemindersTest {
         viewModel.markReminderDone(1)
         assertFalse(viewModel.uiState.first { it.reminders.size == 1 }.isRemindersOpen)
         assertEquals(listOf("/api/reminders/2/snooze", "/api/reminders/1/done"), List(2) { gateway.reminderActions.take() })
+
+        gateway.reminders = remindersAnswer(
+            reminderAnswer(3, "Return the library books"),
+            reminderAnswer(4, "Water the plants"),
+            reminderAnswer(5, "Call the dentist"),
+        )
+        gateway.push("reminders", "{}")
+        assertFalse(viewModel.uiState.first { it.reminders.size == 3 }.isRemindersOpen)
     }
 
     @Test

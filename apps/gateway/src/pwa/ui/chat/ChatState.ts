@@ -414,6 +414,12 @@ export class ChatState {
       this.#typing.subscribe(onChange),
       this.#steps.subscribe(onChange),
       this.#messages.subscribe(onChange),
+      // one due reminder or none closes the stack, so reminders due later show it folded
+      this.#reminders.reminders.subscribe(() => {
+        if (this.#local.value.isRemindersOpen && this.uiState.value.reminders.length <= 1) {
+          this.#local.update((local) => ({ ...local, isRemindersOpen: false }));
+        }
+      }),
     ];
     onChange();
 

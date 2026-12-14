@@ -1881,6 +1881,13 @@ describe("ChatRemindersTest", () => {
     expect(
       chat.pwa.requests.some((request) => request.path === `/api/reminders/${first}/done`),
     ).toBe(true);
+
+    await writeReminder(chat, "Water the plants", { firstFiredAt: 5_000 });
+    await writeReminder(chat, "Call the dentist", { firstFiredAt: 6_000 });
+    chat.push({ type: "reminders" });
+    expect((await until(screen.uiState, (ui) => ui.reminders.length === 3)).isRemindersOpen).toBe(
+      false,
+    );
   });
 
   test("a send is followed past a snoozed row", async () => {
