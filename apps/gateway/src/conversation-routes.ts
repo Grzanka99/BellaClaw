@@ -20,6 +20,7 @@ import type {
   TListsResponse,
   TMediaUploadedResponse,
   TResearchResponse,
+  TServerResponse,
 } from "./api-types";
 import { buildFactGraph } from "./fact-graph";
 import {
@@ -42,7 +43,8 @@ const SHistoryQuery = z
   );
 
 // the routes of the signed-in account's data: its messages, facts, lists, research, mentions,
-// conversations, agents and their media, and its model and personality settings
+// conversations, agents and their media, its model and personality settings, and the server's
+// update
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -391,6 +393,17 @@ export function registerConversationRoutes(
 
   app.get("/api/models", requireSession, async (c) =>
     respond(c, await internalApi.getModels(c.var.account.publicId)),
+  );
+
+  // the running commit and the server's update; canUpdate false for an account that may not start it
+  app.get("/api/server", requireSession, async (c) =>
+    respond<TServerResponse>(c, await internalApi.getServer(c.var.account.publicId)),
+  );
+
+  // NOTE: the update's steps go to the server's update, never to a chat; 403 for an account that
+  // may not start it
+  app.post("/api/server/update", requireSession, async (c) =>
+    respond<TServerResponse>(c, await internalApi.startServerUpdate(c.var.account.publicId)),
   );
 
   app.get("/api/personality", requireSession, async (c) =>

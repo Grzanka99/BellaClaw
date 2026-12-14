@@ -1,6 +1,4 @@
-import { mkdir, rename } from "node:fs/promises";
-import { join } from "node:path";
-import { COMMAND_CATALOG, type TUpdateRequest, UPDATER_REQUEST_FILE } from "@bellaclaw/shared";
+import { COMMAND_CATALOG, writeUpdateRequest } from "@bellaclaw/shared";
 import { AuthorizationService } from "../authorization";
 import type { TCommand } from "./types";
 
@@ -29,12 +27,7 @@ export const updateCommand: TCommand = {
     }
 
     // the update's notices go to this chat only, as later steps of this run
-    const request: TUpdateRequest = { chatId: ownerKey, runId };
-    const temporary = join(directory, `.${UPDATER_REQUEST_FILE}.${crypto.randomUUID()}`);
-
-    await mkdir(directory, { recursive: true });
-    await Bun.write(temporary, JSON.stringify(request));
-    await rename(temporary, join(directory, UPDATER_REQUEST_FILE));
+    await writeUpdateRequest(directory, { source: "chat", chatId: ownerKey, runId });
     return { text: "Checking for an update.", state: "running", outcome: "checking" };
   },
 };

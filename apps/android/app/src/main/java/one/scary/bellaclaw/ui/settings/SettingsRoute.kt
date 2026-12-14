@@ -32,5 +32,6 @@ fun SettingsRoute(
         onSignOut = viewModel::signOut,
         onUpdate = viewModel::update,
         onRetryUpdate = viewModel::retryUpdate,
+        onUpdateServer = viewModel::updateServer,
     )
 }

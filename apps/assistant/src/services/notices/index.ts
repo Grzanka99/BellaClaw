@@ -19,6 +19,8 @@ const NO_DEAD_LETTER_NOTICE: ReadonlySet<string> = new Set([
   EEventType.EventDeadLettered,
   // a push, which gives up without a dead letter unless the process dies on its last attempt
   EEventType.ConversationChanged,
+  // a step of the app's run, which posts nothing into chats
+  EEventType.ServerUpdateStepped,
 ]);
 // the user's request succeeded before these consumers ran, so their failure has nothing to retry
 const NO_DEAD_LETTER_NOTICE_CONSUMERS: ReadonlySet<string> = new Set(["conversation-title"]);
@@ -169,6 +171,30 @@ export class Notices {
         continue;
       }
 
+      // a step of the app's run goes to its Server row, in no chat
+      if (notice.data.source === "app") {
+        const { runId, state, outcome } = notice.data;
+
+        await EventBus.instance.transact(async (_tx, emit) => {
+          emit({
+            type: EEventType.ServerUpdateStepped,
+            source: "notices",
+            key: "global",
+            trace: {
+              turnId: `update:${crypto.randomUUID()}`,
+              chatId: undefined,
+              platform: undefined,
+            },
+            payload: { runId, text: notice.data.text, state, outcome },
+            causationId: undefined,
+            dedupeKey: `updater-notice:${fileName}`,
+          });
+        });
+        await rm(path, { force: true });
+        continue;
+      }
+
+      const { command } = notice.data;
       const chatId = await IdentityService.instance.conversationKeyOf(notice.data.chatId);
 
       await EventBus.instance.transact(async (_tx, emit) => {
@@ -177,7 +203,7 @@ export class Notices {
           source: "notices",
           key: chatId,
           trace: { turnId: `update:${crypto.randomUUID()}`, chatId, platform: undefined },
-          payload: { chatId, text: notice.data.text, command: notice.data.command },
+          payload: { chatId, text: notice.data.text, command },
           causationId: undefined,
           dedupeKey: `updater-notice:${fileName}`,
         });

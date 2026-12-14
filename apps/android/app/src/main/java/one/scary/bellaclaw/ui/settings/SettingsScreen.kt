@@ -39,6 +39,7 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     onUpdate: () -> Unit,
     onRetryUpdate: () -> Unit,
+    onUpdateServer: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -95,6 +96,7 @@ fun SettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             AccountSection(state, onSignOut)
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            state.server?.let { ServerRow(it, onUpdateServer) }
             UpdateRow(state.versionName, state.update, onUpdate, onRetryUpdate)
         }
     }
@@ -123,6 +125,7 @@ private fun SettingsScreenPreview() {
             onSignOut = {},
             onUpdate = {},
             onRetryUpdate = {},
+            onUpdateServer = {},
         )
     }
 }

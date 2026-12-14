@@ -115,6 +115,7 @@ describe("commands consumer", () => {
     // the updater's notices come back as later steps of the same run
     expect(await readdir(join(directory, "updater"))).toEqual(["request.json"]);
     expect(await Bun.file(join(directory, "updater", "request.json")).json()).toEqual({
+      source: "chat",
       chatId: "discord:100",
       runId: runIds[1],
     });
@@ -194,6 +195,7 @@ describe("commands consumer", () => {
     }
 
     expect(await Bun.file(join(directory, "request.json")).json()).toEqual({
+      source: "chat",
       chatId: "discord:owner",
       runId: "run-1",
     });

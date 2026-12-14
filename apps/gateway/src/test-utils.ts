@@ -65,7 +65,9 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // getMentions answers one contact whose id names the account. getVapidPublicKey answers
 // state.vapidPublicKey, undefined (Web Push off) by default. researching: the conversations whose
 // research a cancel finds running, by conversation key, with the run id; a cancel takes the
-// conversation out without changing rows, and answers 409 research-not-running for any other
+// conversation out without changing rows, and answers 409 research-not-running for any other.
+// state.canUpdate: whether accounts may start the server's update; a start answers a running run,
+// a second the same run
 export function createFakeAssistant() {
   const personalities = new Map<string, TGatewayPersonality>();
   const defaultPersonality: TGatewayPersonality = {
@@ -81,11 +83,13 @@ export function createFakeAssistant() {
     activationCode: TOption<string>;
     failingPresenceReports: number;
     vapidPublicKey: TOption<string>;
+    canUpdate: boolean;
   } = {
     unreachableCalls: 0,
     activationCode: "open-sesame",
     failingPresenceReports: 0,
     vapidPublicKey: undefined,
+    canUpdate: true,
   };
   const codeChecks: string[] = [];
   const sends: { accountId: string; conversationKey: string; message: TGatewayAppMessage }[] = [];
@@ -345,6 +349,35 @@ export function createFakeAssistant() {
       researching.delete(conversationKey);
 
       return { data: { runId } };
+    },
+    getServer: async (accountId) => {
+      calls.push({ method: "getServer", accountId });
+
+      return { data: { canUpdate: state.canUpdate } };
+    },
+    startServerUpdate: async (accountId) => {
+      calls.push({ method: "startServerUpdate", accountId });
+
+      if (!state.canUpdate) {
+        return {
+          error: "Updating requires BELLACLAW_ACTIVATION_TOKEN and an activated account.",
+          status: 403,
+        };
+      }
+
+      return {
+        data: {
+          canUpdate: true,
+          commit: "abc1234",
+          update: {
+            runId: "run-1",
+            text: "Checking for an update.",
+            state: "running",
+            outcome: "checking",
+            updatedAt: 1,
+          },
+        },
+      };
     },
     openStream: async (signal) => {
       const body = new ReadableStream<Uint8Array>({

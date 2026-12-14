@@ -58,7 +58,8 @@ import one.scary.bellaclaw.model.isNewChatId
  * tried again after [retryMillis], doubling to 30 s. A send's image is read with [pickedImages];
  * history's images are kept in [imageCache] for the signed-in account only. The stream's `check` and `lists`
  * events call [onListsChanged]; its `check` and the `research` events of BellaClaw's and the bots' chats call
- * [onResearchChanged] with the chat's key; a `changed` of one of them calls [onResearchChatChanged].
+ * [onResearchChanged] with the chat's key; a `changed` of one of them calls [onResearchChatChanged]; a `server`
+ * event calls [onServerChanged].
  */
 class ChatRepository(
     private val api: ApiClient,
@@ -74,10 +75,11 @@ class ChatRepository(
     onListsChanged: () -> Unit,
     onResearchChanged: (conversationKey: String) -> Unit,
     onResearchChatChanged: (conversationKey: String) -> Unit,
+    onServerChanged: () -> Unit,
 ) {
     private val state = MutableStateFlow(ChatState())
     private val sync = ChatSync(api, state, scope, retryMillis, MAX_RETRY_MILLIS)
-    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onResearchChatChanged)
+    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onResearchChatChanged, onServerChanged)
     private val images = ChatImages(api, session, pickedImages, imageCache)
     private val sends = ChatSends(api, state, scope, sync, images, chatStore, clock) { key ->
         modelOf(key, chatStore.chats.value, settings.value)

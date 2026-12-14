@@ -45,7 +45,7 @@ export function BellaClawNavHost({
   hasPendingLink: boolean;
   chatToOpen: TOption<string>;
 }) {
-  const { accounts, settings, chats, lists, push } = container;
+  const { accounts, settings, chats, lists, push, server } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -91,7 +91,7 @@ export function BellaClawNavHost({
                 navigator.push(entry, {
                   id: newEntryId(),
                   name: "settings",
-                  state: new SettingsState(settings, accounts, push),
+                  state: new SettingsState(settings, accounts, push, server),
                 })
               }
               onOpenList={(listId) =>

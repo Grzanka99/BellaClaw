@@ -74,6 +74,8 @@ checkout at its host path. The assistant container gets neither.
 
 - `!update` in an activated chat checks and updates at once. It needs
   `BELLACLAW_ACTIVATION_TOKEN`.
+- The Update button in the Server row of the app's Settings does the same, for any account while
+  `BELLACLAW_ACTIVATION_TOKEN` is set. See [Gateway](gateway.md#the-app).
 - `BELLACLAW_AUTO_UPDATE=true` also checks every day at 04:00, container time.
 
 ### Requirements
@@ -121,14 +123,18 @@ in `apps/updater/updates/`. Each runs once per server. See
 ### Server Checkout
 
 The updater moves the server checkout, so it always holds the running commit. Tracked files edited
-by hand hold the update; the chat is told which files. Untracked files, such as `.env` and
+by hand hold the update; the chat or the app's Server row is told which files. Untracked files, such as `.env` and
 `.secrets/`, are left alone.
 
 ### Status and Outcomes
 
 Status lines go only to the chat that sent `!update`: the commits being installed, the build time,
 each update script, and the outcome with the downtime. In the app they are the steps of the
-command's card, which ends on the outcome. A scheduled update reports to no chat. The
+command's card, which ends on the outcome. A scheduled update reports to no chat.
+
+The lines of an update started by the app's Update button go to no chat. The assistant keeps the
+latest one in the database and the app's Server row shows it, so the outcome is there after the
+restart. A second press while that update runs starts nothing, unless it has been quiet for 30 minutes. The
 outcome of an installed update is in `podman logs bellaclaw-update-runner`, which stays until the
 next update. `podman logs bellaclaw-updater` holds the checks and anything that stopped before the
 runner started; it starts empty after each installed update, because the updater is replaced.

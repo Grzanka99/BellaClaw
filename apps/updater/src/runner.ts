@@ -25,7 +25,7 @@ import {
 // exits 0 once it handled the outcome; any other exit makes the updater restore.
 
 // updatesDir: the update scripts of the image; old, sha: the running and the new commit;
-// requester: the chat and run that hear of it, undefined for none
+// requester: who hears of it, undefined for none
 export type TRunnerOptions = {
   checkout: string;
   stateDir: string;
@@ -243,16 +243,22 @@ export async function runRunner(options: TRunnerOptions): Promise<void> {
 
 if (import.meta.main) {
   const stateDir = Bun.env.BELLACLAW_UPDATER_DIR;
-  const [old, sha, chatId, runId] = Bun.argv.slice(2);
+  const [old, sha, source, runId, chatId] = Bun.argv.slice(2);
 
   if (!stateDir || !old || !sha) {
-    throw new Error("Usage: BELLACLAW_UPDATER_DIR=<dir> runner.ts <old> <sha> [chatId runId]");
+    throw new Error(
+      "Usage: BELLACLAW_UPDATER_DIR=<dir> runner.ts <old> <sha> [app <runId> | chat <runId> <chatId>]",
+    );
   }
 
   let requester: TOption<TUpdateRequest>;
 
-  if (chatId !== undefined && runId !== undefined) {
-    requester = { chatId, runId };
+  if (source === "app" && runId !== undefined) {
+    requester = { source, runId };
+  }
+
+  if (source === "chat" && runId !== undefined && chatId !== undefined) {
+    requester = { source, runId, chatId };
   }
 
   await runRunner({

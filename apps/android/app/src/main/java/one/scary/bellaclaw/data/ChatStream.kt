@@ -26,7 +26,8 @@ import one.scary.bellaclaw.model.Message
  * A `check` or `lists` event calls [onListsChanged], so the lists are read again. A `check` reads the command catalog.
  * A `check` or `contacts` event reads the contacts to mention. A `check`, for each chat with research (BellaClaw's and
  * each bot's), or a `research` of one, calls [onResearchChanged] with its key, so its research run is read again; a
- * `changed` of one calls [onResearchChatChanged]. Each `check` and
+ * `changed` of one calls [onResearchChatChanged]. A `check` or `server` event calls
+ * [onServerChanged], so the server is read again. Each `check` and
  * `ping` is acked (`POST /api/stream/ack`): only a stream the phone acks holds the server's pushes back.
  */
 internal class ChatStream(
@@ -41,6 +42,7 @@ internal class ChatStream(
     private val onListsChanged: () -> Unit,
     private val onResearchChanged: (conversationKey: String) -> Unit,
     private val onResearchChatChanged: (conversationKey: String) -> Unit,
+    private val onServerChanged: () -> Unit,
 ) {
     /**
      * Keeps the stream open, reconnecting after a drop with a growing delay, until cancelled (background, a
@@ -99,12 +101,14 @@ internal class ChatStream(
                 onListsChanged()
                 val current = state.value
                 current.conversations.map { it.conversationKey }.filter(current::isAssistantChat).forEach(onResearchChanged)
+                onServerChanged()
             }
             "ping" -> scope.launch { ack() }
             "lists" -> onListsChanged()
             "research" -> if (key != null && state.value.isAssistantChat(key)) {
                 onResearchChanged(key)
             }
+            "server" -> onServerChanged()
             "contacts" -> scope.launch { sync.refreshMentions() }
             "changed" -> {
                 scope.launch { sync.refreshList() }

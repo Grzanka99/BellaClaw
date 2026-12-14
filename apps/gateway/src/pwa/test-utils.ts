@@ -2,8 +2,10 @@
 // as the PWA's page would send them from its own origin, with the browser's cookie jar.
 import { expect } from "bun:test";
 import type {
+  TCommandState,
   TGatewayModelState,
   TGatewayModelUpdate,
+  TGatewayServer,
   TGatewayServiceTier,
   TOption,
 } from "@bellaclaw/shared";
@@ -20,6 +22,7 @@ import { PushRepository } from "./data/push/PushRepository";
 import type { TPushSubscriptions, TSubscribeResult } from "./data/push/PushSubscriptions";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
+import { ServerRepository } from "./data/ServerRepository";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState, type TState } from "./data/State";
 import { EPushStep, type TPushSubscription } from "./model/Push";
@@ -154,6 +157,16 @@ export function modelAnswer(
   };
 }
 
+// GET /api/server as the Android app's tests answer it: on commit abc1234, the run's latest step
+// text in state
+export function serverAnswer(text: string, state: TCommandState): TGatewayServer {
+  return {
+    canUpdate: true,
+    commit: "abc1234",
+    update: { runId: "run-1", text, state, outcome: state, updatedAt: 1 },
+  };
+}
+
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
 // connection; failing: paths whose next request answers 503, once each; requests: every request
 // sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
@@ -260,6 +273,7 @@ export function createPwaTest(reader?: TChatReader) {
     const foreground = new MutableState(false);
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
+    const server = new ServerRepository(api, sessionStore);
     const chats = new ChatRepository({
       api,
       sessionStore,
@@ -268,6 +282,7 @@ export function createPwaTest(reader?: TChatReader) {
       onListsChanged: () => lists.refresh(),
       onResearchChanged: (key) => research.refresh(key),
       onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
+      onServerChanged: () => server.refresh(),
       retryMs: options.retryMs ?? 1,
     });
     const research = new ResearchRepository(
@@ -293,6 +308,7 @@ export function createPwaTest(reader?: TChatReader) {
       chats,
       lists,
       research,
+      server,
       foreground,
       now,
       push: pushRepository,

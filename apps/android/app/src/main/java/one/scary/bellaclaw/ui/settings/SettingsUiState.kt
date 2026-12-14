@@ -3,6 +3,7 @@ package one.scary.bellaclaw.ui.settings
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.AppUpdate
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.Server
 import one.scary.bellaclaw.model.ThemeMode
 
 /** The provider and the Main role's model name. */
@@ -19,4 +20,6 @@ data class SettingsUiState(
     val signOutError: AccountError? = null,
     val versionName: String = "",
     val update: AppUpdate = AppUpdate.Checking,
+    /** Null, and the row hidden, unless the account may update the server. */
+    val server: Server? = null,
 )

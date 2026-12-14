@@ -12,6 +12,7 @@ import { PushRepository } from "./data/push/PushRepository";
 import { BrowserPushSubscriptions } from "./data/push/PushSubscriptions";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient } from "./data/remote/ApiClient";
+import { ServerRepository } from "./data/ServerRepository";
 import { SettingsRepository } from "./data/SettingsRepository";
 import { MutableState } from "./data/State";
 import { AppState } from "./ui/AppState";
@@ -64,6 +65,7 @@ export function createAppContainer() {
     foreground.value = document.visibilityState === "visible";
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
+  const server = new ServerRepository(api, sessionStore);
   const chats = new ChatRepository({
     api,
     sessionStore,
@@ -72,6 +74,7 @@ export function createAppContainer() {
     onListsChanged: () => lists.refresh(),
     onResearchChanged: (key) => research.refresh(key),
     onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
+    onServerChanged: () => server.refresh(),
   });
   const research = new ResearchRepository(
     api,
@@ -105,6 +108,7 @@ export function createAppContainer() {
     chats,
     lists,
     research,
+    server,
     push,
     notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),
     install: new InstallState(installStore, isHomeScreenMissing()),

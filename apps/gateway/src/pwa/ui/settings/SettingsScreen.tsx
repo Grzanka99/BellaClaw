@@ -2,10 +2,11 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { EPushState } from "../../model/Push";
+import { EServerUpdateState, type TServer } from "../../model/Server";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 import { accountErrorText, pushErrorText } from "../components/AccountErrors";
-import { Spinner } from "../components/Buttons";
+import { Spinner, TonalButton } from "../components/Buttons";
 import { Icon } from "../components/Icon";
 import { THEME_MODE_LABELS } from "../components/Labels";
 import { Divider, ListItem, SectionHeader, SettingsRow } from "../components/ListItem";
@@ -32,8 +33,9 @@ type TSettingsScreenProps = {
   onOpenPersonality: () => void;
 };
 
-// The models and the personality, the theme and notifications rows and the account. On iPhone
-// outside the Home Screen, the Notifications row opens the Add to Home Screen steps
+// The models and the personality, the theme and notifications rows, the account and, when the
+// account may update it, the server. On iPhone outside the Home Screen, the Notifications row
+// opens the Add to Home Screen steps
 export function SettingsScreen({
   state,
   onBack,
@@ -104,6 +106,12 @@ export function SettingsScreen({
         />
         <Divider inset />
         <AccountSection ui={ui} onSignOut={() => state.signOut()} />
+        {ui.server !== undefined && (
+          <>
+            <Divider inset />
+            <ServerRow server={ui.server} onUpdate={() => state.updateServer()} />
+          </>
+        )}
       </div>
       {ui.isHomeScreenSheetShown && (
         <AddToHomeScreenSheet
@@ -146,5 +154,33 @@ function AccountSection({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: ()
         onClick={onSignOut}
       />
     </>
+  );
+}
+
+// The server's commit, its update's latest step, and the Update button, off while a run runs
+function ServerRow({ server, onUpdate }: { server: TServer; onUpdate: () => void }) {
+  let supporting: TOption<Child>;
+
+  if (server.update !== undefined) {
+    supporting = server.update.text;
+
+    if (server.update.state === EServerUpdateState.Failed) {
+      supporting = <span class="error-text">{server.update.text}</span>;
+    }
+  }
+
+  return (
+    <ListItem
+      headline={strings.server_version(server.commit)}
+      supporting={supporting}
+      leading={<Icon name="dns" />}
+      trailing={
+        <TonalButton
+          text={strings.server_update}
+          enabled={server.update?.state !== EServerUpdateState.Running}
+          onClick={onUpdate}
+        />
+      }
+    />
   );
 }

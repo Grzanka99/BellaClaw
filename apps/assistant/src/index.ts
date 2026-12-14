@@ -35,6 +35,7 @@ import { MessagingAdapter } from "./services/messaging";
 import { Notices } from "./services/notices";
 import { ResearchService } from "./services/research";
 import { ScheduledDelivery } from "./services/scheduling/delivery";
+import { ServerUpdate } from "./services/server-update";
 import { SettingsService } from "./services/settings";
 import { SignalSingleton } from "./services/signal";
 
@@ -75,6 +76,7 @@ async function init(): Promise<void> {
     ListsService.instance.setup();
     ContactsService.instance.setup();
     ResearchService.instance.setup();
+    ServerUpdate.instance.setup();
     setupAiAuth();
     setupMcpAuth();
     ConnectorService.instance.setup();

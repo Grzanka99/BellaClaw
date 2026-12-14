@@ -47,8 +47,8 @@ export async function readText(path: string): Promise<string> {
   return (await file.text()).trim();
 }
 
-// always logs; a notice file only for a requester, since no chat hears a scheduled update. state,
-// outcome: the step of the requester's !update run this line is
+// always logs; a notice file only for a requester, since no one hears a scheduled update. state,
+// outcome: the step of the requester's run this line is: its chat's !update run, or the app's
 export async function notify(
   stateDir: string,
   requester: TOption<TUpdateRequest>,
@@ -68,11 +68,22 @@ export async function notify(
 
   noticeCount += 1;
   await mkdir(dir, { recursive: true });
-  const notice: TUpdateNotice = {
-    chatId: requester.chatId,
+  let notice: TUpdateNotice = {
+    source: "app",
+    runId: requester.runId,
     text,
-    command: { runId: requester.runId, name: "update", state, outcome },
+    state,
+    outcome,
   };
+
+  if (requester.source === "chat") {
+    notice = {
+      source: "chat",
+      chatId: requester.chatId,
+      text,
+      command: { runId: requester.runId, name: "update", state, outcome },
+    };
+  }
 
   await Bun.write(join(dir, `${name}.tmp`), JSON.stringify(notice));
   await rename(join(dir, `${name}.tmp`), join(dir, `${name}.json`));

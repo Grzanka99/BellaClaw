@@ -108,6 +108,7 @@ describe("Notices", () => {
       await Bun.write(
         join(directory, "notices", "0002.json"),
         JSON.stringify({
+          source: "chat",
           chatId: "signal:+100",
           text: "Updated to abc1234",
           command: { runId: "run-1", name: "update", state: "done", outcome: "updated to abc1234" },
@@ -116,6 +117,7 @@ describe("Notices", () => {
       await Bun.write(
         join(directory, "notices", "0001.json"),
         JSON.stringify({
+          source: "chat",
           chatId: "signal:+100",
           text: "Updating to abc1234",
           command: {
@@ -129,6 +131,7 @@ describe("Notices", () => {
       await Bun.write(
         join(directory, "notices", "0003.json"),
         JSON.stringify({
+          source: "chat",
           chatId: "signal:+200",
           text: "Already up to date",
           command: { runId: "run-2", name: "update", state: "done", outcome: "already on abc1234" },

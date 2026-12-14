@@ -171,6 +171,30 @@ test("a change of an account's research reaches its phone's stream only", async 
   }
 });
 
+test("a change of the server's update reaches every account's stream", async () => {
+  const { sendApp, assistant, store, startFollowing } = createTestApp();
+  const alice = await registerApp(sendApp, store, "alice");
+  const bob = await registerApp(sendApp, store, "bob");
+  const stopFollowing = await startFollowing();
+
+  try {
+    const aliceApp = await openAppStream(sendApp, alice.token);
+    const bobApp = await openAppStream(sendApp, bob.token);
+    expect(await aliceApp.next(1)).toEqual([{ type: "check" }]);
+    expect(await bobApp.next(1)).toEqual([{ type: "check" }]);
+
+    assistant.push({ type: "server" });
+
+    expect(await aliceApp.next(1)).toEqual([{ type: "server" }]);
+    expect(await bobApp.next(1)).toEqual([{ type: "server" }]);
+
+    await aliceApp.close();
+    await bobApp.close();
+  } finally {
+    await stopFollowing();
+  }
+});
+
 test("a reply turn's tool call reaches the phone's stream as it starts and as it ends", async () => {
   const { sendApp, assistant, store, startFollowing } = createTestApp();
   const alice = await registerApp(sendApp, store, "alice");

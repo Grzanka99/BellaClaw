@@ -11,13 +11,18 @@ import org.junit.Assert.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import one.scary.bellaclaw.data.ServerRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.TestServer
 import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.data.errorAnswer
+import one.scary.bellaclaw.data.serverAnswer
 import one.scary.bellaclaw.data.local.SessionStore
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.Server
+import one.scary.bellaclaw.model.ServerUpdate
+import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.model.ThemeMode
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.collectIn
@@ -34,8 +39,11 @@ class SettingsViewModelTest {
     val gateway = TestServer()
 
     /** On [store] for both the account and its settings. */
-    private fun TestScope.viewModel(store: SessionStore, settings: SettingsRepository = gateway.settingsRepository(store, backgroundScope)) =
-        SettingsViewModel(settings, gateway.repository(store), updateRepository()).also { collectIn(it.uiState) }
+    private fun TestScope.viewModel(
+        store: SessionStore,
+        settings: SettingsRepository = gateway.settingsRepository(store, backgroundScope),
+        server: ServerRepository = gateway.serverRepository(store, backgroundScope),
+    ) = SettingsViewModel(settings, gateway.repository(store), updateRepository(), server).also { collectIn(it.uiState) }
 
     /** Up to date, its release on this test's server. */
     private fun TestScope.updateRepository(): UpdateRepository {
@@ -136,6 +144,41 @@ class SettingsViewModelTest {
 
         assertEquals("t0", store.session.value?.token)
         assertEquals(AccountError.Network, state.signOutError)
+    }
+
+    @Test
+    fun `shows the server's commit and its update's latest step`() = runTest {
+        gateway.route("GET", "/api/server", 200, serverAnswer(text = "Update failed: no network.", state = "failed"))
+
+        val server = checkNotNull(viewModel(gateway.signedInStore()).uiState.first { it.server != null }.server)
+
+        assertEquals(Server("abc1234", ServerUpdate("Update failed: no network.", ServerUpdateState.FAILED)), server)
+    }
+
+    @Test
+    fun `hides the server row when the account may not update`() = runTest {
+        val store = gateway.signedInStore()
+        val server = gateway.serverRepository(store, backgroundScope)
+        val viewModel = viewModel(store, server = server)
+        viewModel.uiState.first { it.server != null }
+
+        gateway.route("GET", "/api/server", 200, serverAnswer(canUpdate = false))
+        server.refresh()
+
+        viewModel.uiState.first { it.server == null }
+    }
+
+    @Test
+    fun `Update starts the server's update and shows the run, its button off while it runs`() = runTest {
+        gateway.route("POST", "/api/server/update", 200, serverAnswer(state = "running"))
+        val viewModel = viewModel(gateway.signedInStore())
+        assertNull(checkNotNull(viewModel.uiState.first { it.server != null }.server).update)
+
+        viewModel.updateServer()
+
+        val update = checkNotNull(viewModel.uiState.first { it.server?.update != null }.server?.update)
+        assertEquals(ServerUpdate("Checking for an update.", ServerUpdateState.RUNNING), update)
+        assertEquals("{}", checkNotNull(gateway.takeRequest("POST", "/api/server/update").body).utf8())
     }
 
     /** The New bot screen when [chatId] is null, else the bot's settings, on a fake gateway; Main on Kimi K3.1 Pro at its default effort. */

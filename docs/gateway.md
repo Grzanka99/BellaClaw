@@ -293,9 +293,10 @@ Live stream, while the app is in the foreground:
   reaches only a stream open when it is ready; the user asks again for one that was missed.
   `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
   fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
-  again; `research`: `conversationKey` of a conversation whose research run changed. A `ping`
-  event every 25 seconds keeps an idle stream open; the app, Android and the PWA alike, answers
-  it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
+  again; `research`: `conversationKey` of a conversation whose research run changed; `server`:
+  the server's update changed, sent to every account, and the app reads `GET /api/server` again.
+  A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA alike,
+  answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches
   history. The stream belongs to the session that opened it: once that session ends (logout, a
   new password, expiry) the stream closes at its next event or ping. An account holds four
   streams at most: a fifth ends its oldest.
@@ -344,6 +345,24 @@ Personality:
 
 A change of the model or the personality runs the same checks and provider verification as asking
 BellaClaw in chat.
+
+Server, for the Settings row that updates the server as `!update` does
+(see [Self-Update](deployment.md#self-update)):
+
+- `GET /api/server`: `{ canUpdate, commit?, update? }`. `canUpdate` is true when an activated chat
+  may send `!update`, which for an account means `BELLACLAW_ACTIVATION_TOKEN` is set; without it
+  the answer is `{ canUpdate: false }` and the app shows no row. `commit` is the running commit,
+  7 characters. `update` is the latest run the Update button
+  started, for the whole server, absent before the first: `{ runId, text, state, outcome,
+  updatedAt }`, `text` its latest step, `state` `running` until the run ends and then `done` or
+  `failed`, `outcome` the step in a few words, `updatedAt` epoch ms. It survives the restart the
+  update causes, so an app opened afterwards shows the outcome.
+- `POST /api/server/update`: starts an update and answers as `GET` does, its `update` the new run
+  at `Checking for an update.` (`running`, `checking`). While the button's run is `running`, it
+  starts nothing and answers that run, unless that run has been quiet for 30 minutes. Without the updater the run fails at once (`failed`,
+  `unavailable`). 403 when `canUpdate` is false.
+- The updater's steps of a button run go only to this row, never to a chat, and each one sends
+  `server` on the stream. A `!update` from a chat does not show here.
 
 ## The PWA
 

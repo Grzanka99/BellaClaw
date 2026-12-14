@@ -1,6 +1,6 @@
 import { createHmac, createPublicKey, randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { SCommandRun } from "./commands";
+import { SCommandRun, SCommandState } from "./commands";
 import type { TOption } from "./option";
 
 export const GATEWAY_LINK_TOKEN_TTL_MS = 10 * 60 * 1000;
@@ -270,6 +270,28 @@ export const SGatewayResearchCancelled = z.object({ runId: z.string() });
 
 export type TGatewayResearchCancelled = z.infer<typeof SGatewayResearchCancelled>;
 
+// GET /internal/accounts/:accountId/server and POST .../server/update response. canUpdate: the
+// account may see and start the server's update, as an activated chat may send !update; nothing else
+// is sent without it. commit: the running commit, short. update: the
+// latest run the app's Update button started, for the whole server, absent before the first: its
+// latest step's text, state (running until the run ends, then done or failed) and outcome,
+// updatedAt epoch ms
+export const SGatewayServer = z.object({
+  canUpdate: z.boolean(),
+  commit: z.string().optional(),
+  update: z
+    .object({
+      runId: z.string(),
+      text: z.string(),
+      state: SCommandState,
+      outcome: z.string(),
+      updatedAt: z.number().int(),
+    })
+    .optional(),
+});
+
+export type TGatewayServer = z.infer<typeof SGatewayServer>;
+
 // the id the edge made for an app session's device, a path segment
 export const SGatewayDeviceId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, "Invalid device id");
 
@@ -450,8 +472,8 @@ export type TGatewayActivationCheck = z.infer<typeof SGatewayActivationCheck>;
 // tool call of the reply turn started, completed or failed, stepId its tool call id, tool the
 // tool's name, startedAt epoch ms, durationMs once it ended, result once it ended, a short line of
 // what it found; lists: the account's lists changed, with no conversation; contacts: the account's
-// contacts changed, with no conversation; research: a research run of the conversation changed.
-// Nothing replays
+// contacts changed, with no conversation; research: a research run of the conversation changed;
+// server: the server's update changed, for every account, with no account id. Nothing replays
 const SGatewayStreamEventAccount = z.object({ accountId: z.string() });
 const SGatewayStreamEventBase = SGatewayStreamEventAccount.extend({ conversationKey: z.string() });
 
@@ -483,6 +505,7 @@ export const SGatewayStreamEvent = z.discriminatedUnion("type", [
   SGatewayStreamEventAccount.extend({ type: z.literal("lists") }).strict(),
   SGatewayStreamEventAccount.extend({ type: z.literal("contacts") }).strict(),
   SGatewayStreamEventBase.extend({ type: z.literal("research") }).strict(),
+  z.object({ type: z.literal("server") }).strict(),
 ]);
 
 export type TGatewayStreamEvent = z.infer<typeof SGatewayStreamEvent>;
@@ -600,6 +623,16 @@ export function gatewayAccountConversationResearchCancelPath(
   conversationKey: string,
 ): string {
   return `${gatewayAccountConversationPath(accountId, conversationKey)}/research/cancel`;
+}
+
+// GET /internal/accounts/:accountId/server: the running commit and the server's update
+export function gatewayAccountServerPath(accountId: string): string {
+  return `${gatewayAccountPath(accountId)}/server`;
+}
+
+// POST /internal/accounts/:accountId/server/update: starts the server's update, as !update does
+export function gatewayAccountServerUpdatePath(accountId: string): string {
+  return `${gatewayAccountServerPath(accountId)}/update`;
 }
 
 export function gatewayAccountMentionsPath(accountId: string): string {

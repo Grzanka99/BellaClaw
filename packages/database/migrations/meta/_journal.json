@@ -281,6 +281,13 @@
       "when": 1796942740843,
       "tag": "0039_job_target_conversation",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "6",
+      "when": 1797232132315,
+      "tag": "0040_server_update",
+      "breakpoints": true
     }
   ]
 }

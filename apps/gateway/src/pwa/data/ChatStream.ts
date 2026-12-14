@@ -26,7 +26,8 @@ const UNAUTHORIZED = 401;
 // command catalog and the contacts to mention, and a `contacts` event the contacts. A `check`, for
 // each chat with research (BellaClaw's and each bot's), or a `research` of one, calls
 // onResearchChanged with its key, so its research run is read again; a `changed` of one calls
-// onResearchChatChanged. Each `check` and `ping` is acked
+// onResearchChatChanged. A `check` or `server` event calls onServerChanged, so the server is read
+// again. Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -38,6 +39,7 @@ export class ChatStream {
   readonly #onListsChanged: () => void;
   readonly #onResearchChanged: (conversationKey: string) => void;
   readonly #onResearchChatChanged: (conversationKey: string) => void;
+  readonly #onServerChanged: () => void;
 
   constructor(options: {
     api: ApiClient;
@@ -49,6 +51,7 @@ export class ChatStream {
     onListsChanged: () => void;
     onResearchChanged: (conversationKey: string) => void;
     onResearchChatChanged: (conversationKey: string) => void;
+    onServerChanged: () => void;
   }) {
     this.#api = options.api;
     this.#state = options.state;
@@ -59,6 +62,7 @@ export class ChatStream {
     this.#onListsChanged = options.onListsChanged;
     this.#onResearchChanged = options.onResearchChanged;
     this.#onResearchChatChanged = options.onResearchChatChanged;
+    this.#onServerChanged = options.onServerChanged;
   }
 
   // Keeps the stream open, reconnecting after a drop with a growing delay, until signal aborts
@@ -132,6 +136,8 @@ export class ChatStream {
           this.#onResearchChanged(conversation.conversationKey);
         }
       }
+
+      this.#onServerChanged();
     } else if (type === "ping") {
       void this.#ack();
     } else if (type === "lists") {
@@ -140,6 +146,8 @@ export class ChatStream {
       if (key !== undefined && isAssistantChat(this.#state.value, key)) {
         this.#onResearchChanged(key);
       }
+    } else if (type === "server") {
+      this.#onServerChanged();
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {

@@ -75,6 +75,8 @@ export type TChatRepositoryOptions = {
   onResearchChanged: (conversationKey: string) => void;
   // a change of BellaClaw's or a bot's conversation
   onResearchChatChanged: (conversationKey: string) => void;
+  // the stream's server events: the server is read again
+  onServerChanged: () => void;
   // a dropped stream and a failed read are tried again after it, doubling to 30 s
   retryMs?: number;
 };
@@ -147,6 +149,7 @@ export class ChatRepository {
       onListsChanged: options.onListsChanged,
       onResearchChanged: options.onResearchChanged,
       onResearchChatChanged: options.onResearchChatChanged,
+      onServerChanged: options.onServerChanged,
     });
     this.#images = new ChatImages(options.api, options.sessionStore);
     this.#sends = new ChatSends({

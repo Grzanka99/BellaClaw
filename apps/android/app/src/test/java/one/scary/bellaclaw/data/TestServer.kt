@@ -123,6 +123,7 @@ class TestServer : ExternalResource() {
         onListsChanged: () -> Unit = {},
         onResearchChanged: (String) -> Unit = {},
         onResearchChatChanged: (String) -> Unit = {},
+        onServerChanged: () -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
         store.session,
@@ -136,6 +137,7 @@ class TestServer : ExternalResource() {
         onListsChanged = onListsChanged,
         onResearchChanged = onResearchChanged,
         onResearchChatChanged = onResearchChatChanged,
+        onServerChanged = onServerChanged,
     )
 
     /** The real lists repository on [store]'s session, shown at the times [now] ticks, [LISTS_NOW] unless the test passes its own. */
@@ -148,6 +150,14 @@ class TestServer : ExternalResource() {
     /** The real research repository on [store]'s session, reading the chats [researchKeys]. */
     fun researchRepository(store: SessionStore, scope: CoroutineScope, researchKeys: Flow<Set<String>> = flowOf(setOf(FakeGateway.BELLA_KEY))) =
         ResearchRepository(ApiClient(store), store.session, researchKeys, ChatStore(File(folder, "research-chats.json")), scope)
+
+    /** The real server repository on [store]'s session; `GET /api/server` answers [serverAnswer] unless a test routed it already. */
+    fun serverRepository(store: SessionStore, scope: CoroutineScope): ServerRepository {
+        if (!routes.containsKey("GET /api/server")) {
+            route("GET", "/api/server", 200, serverAnswer())
+        }
+        return ServerRepository(ApiClient(store), store.session, scope)
+    }
 
     fun answer(code: Int, body: String) {
         server.enqueue(MockResponse.Builder().code(code).body(body).build())
@@ -301,3 +311,14 @@ fun researchAnswer(
 fun researchStep(id: String, tool: String, detail: String, state: String): String =
     """{"stepId":"$id","tool":"$tool","label":"$tool","detail":"$detail","result":null,"state":"$state",""" +
         """"startedAt":${FakeGateway.CREATED_AT},"durationMs":null}"""
+
+/** A `GET /api/server` answer: on commit abc1234 with the run's latest step [text] in [state], no run when [state] is null; only `canUpdate` without [canUpdate]. */
+fun serverAnswer(canUpdate: Boolean = true, text: String = "Checking for an update.", state: String? = null): String {
+    if (!canUpdate) {
+        return """{"canUpdate":false}"""
+    }
+    if (state == null) {
+        return """{"canUpdate":true,"commit":"abc1234"}"""
+    }
+    return """{"canUpdate":true,"commit":"abc1234","update":{"runId":"run-1","text":"$text","state":"$state","outcome":"$state","updatedAt":1}}"""
+}
