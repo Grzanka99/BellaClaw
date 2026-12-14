@@ -1,6 +1,7 @@
 package one.scary.bellaclaw.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -12,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import one.scary.bellaclaw.model.ThemeMode
 
 private val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
+private val LocalStaticColors = staticCompositionLocalOf { LightColors }
 
 @Composable
 fun BellaClawTheme(
@@ -28,7 +30,8 @@ fun BellaClawTheme(
         else -> LightColors
     }
     val extraColors = if (dark) DarkExtraColors else LightExtraColors
-    CompositionLocalProvider(LocalExtraColors provides extraColors) {
+    val staticColors = if (dark) DarkColors else LightColors
+    CompositionLocalProvider(LocalExtraColors provides extraColors, LocalStaticColors provides staticColors) {
         MaterialTheme(colorScheme = colors, typography = BellaClawTypography, content = content)
     }
 }
@@ -46,4 +49,10 @@ object BellaClawThemeTokens {
         @Composable
         @ReadOnlyComposable
         get() = LocalExtraColors.current
+
+    /** The app's own scheme, light or dark, which Dynamic color does not replace. */
+    val staticColors: ColorScheme
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalStaticColors.current
 }

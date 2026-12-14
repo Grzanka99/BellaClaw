@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Reminder
 import one.scary.bellaclaw.ui.components.formatTime
+import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 
 private val CardShape = RoundedCornerShape(24.dp)
 
@@ -133,7 +134,8 @@ private fun ReminderCard(
     onSnooze: () -> Unit,
     onDone: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
+    // The design's urgent rose, whatever the wallpaper.
+    val colors = BellaClawThemeTokens.staticColors
     Surface(
         shape = CardShape,
         color = colors.tertiaryContainer,
