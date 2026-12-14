@@ -185,6 +185,8 @@ export function toCronJobResult(job: TCronJob, ownerKey: string) {
     finishedAt: job.finishedAt ?? undefined,
     finishedReason: job.finishedReason ?? undefined,
     timezone: job.timezone ?? undefined,
+    nagEveryMinutes: job.nagEveryMinutes ?? undefined,
+    title: job.title ?? undefined,
     reminderText,
     reminderPromptData,
     reminderFallbackText,

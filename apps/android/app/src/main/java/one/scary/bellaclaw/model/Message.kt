@@ -101,7 +101,8 @@ data class CommandRun(
  * A row of a conversation: a message or a display row (a command and its reply, a notice), drawn by its
  * [author]. A [SendState.FAILED] send has the server's [failure] text when it gave one.
  * An assistant reply has the [steps] that led to it, by start; a [scheduled] one is a delivery of a
- * scheduled job. A [finishedList] row is the card of a list the first time it finished. A row of a
+ * scheduled job. A [finishedList] row is the card of a list the first time it finished; a [doneReminder] row the done receipt
+ * of the nagging reminder of that title. A row of a
  * command's run has its [command]; a send from the app, and a confidential reply to one, its [clientMessageId].
  */
 data class Message(
@@ -116,6 +117,7 @@ data class Message(
     val steps: List<ActivityStep> = emptyList(),
     val scheduled: Boolean = false,
     val finishedList: FinishedList? = null,
+    val doneReminder: String? = null,
     val command: CommandRun? = null,
     val clientMessageId: String? = null,
 )

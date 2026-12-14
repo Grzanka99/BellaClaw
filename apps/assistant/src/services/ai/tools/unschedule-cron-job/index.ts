@@ -1,5 +1,5 @@
 import { EEventType } from "@bellaclaw/database";
-import { int, obj } from "@earendil-works/pi-schema";
+import { bool, int, obj, opt } from "@earendil-works/pi-schema";
 import { CronScheduler } from "../../../cron";
 import { fromCronJobRecord } from "../../../cron/types";
 import { runCronJobOperation } from "../cron-content";
@@ -9,9 +9,16 @@ import instructions from "./instructions.xml" with { type: "text" };
 export const unscheduleCronJob = defineTool({
   name: "unschedule-cron-job",
   label: "Delete cron job",
-  description: "Cancel a previously scheduled one-time or recurring cron job by id.",
+  description:
+    "Cancel a previously scheduled one-time or recurring cron job by id, or stop a nagging reminder whose action the user did, with done.",
   schema: obj({
     id: int({ minimum: 1, description: "Id of the cron job to cancel, from list-cron-jobs" }),
+    done: opt(
+      bool({
+        description:
+          "true when the user did the action of this nagging reminder: it stops with a done receipt in the chat; omit to cancel it without a receipt",
+      }),
+    ),
   }),
   instructions,
   mode: "sequential",
@@ -28,7 +35,7 @@ export const unscheduleCronJob = defineTool({
     return runCronJobOperation(ownerKey, async () => {
       const cancelled = await context.events.request(
         EEventType.CronJobCancelRequested,
-        { name: job.name, scope: job.scope, createdBy: job.createdBy },
+        { name: job.name, scope: job.scope, createdBy: job.createdBy, done: args.done },
         {
           outcome: EEventType.CronJobCancelled,
           step: undefined,

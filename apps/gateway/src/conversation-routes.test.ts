@@ -1,6 +1,9 @@
 import { expect, test } from "bun:test";
 import {
   appMediaTable,
+  cronEngineJobsTable,
+  ECronJobStatus,
+  ECronJobType,
   EResearchState,
   listMembersTable,
   memoriesTable,
@@ -903,6 +906,113 @@ test("the app's research cancel of a conversation goes to the assistant and answ
   } finally {
     await database.remove();
   }
+});
+
+test("the app reads its due nagging reminders by first fire, each with the chat it delivers to; never one not fired yet, stopped, plain or another account's; and needs a session", async () => {
+  const database = await createAssistantDatabase();
+
+  try {
+    const { sendApp, store } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const bob = await registerApp(sendApp, store, "bob");
+    const aliceKey = `account:${alice.publicId}`;
+    const agent = `agent:${alice.publicId}:kuk`;
+    await database.createAgent(agent, aliceKey, "Kuk");
+    // a one-time job as the scheduler stores it; firstFiredAt: null before its first fire
+    const job = (
+      name: string,
+      ownerKey: string,
+      firstFiredAt: Date | null,
+      fields: Partial<typeof cronEngineJobsTable.$inferInsert> = {},
+    ) => ({
+      name,
+      scope: ownerKey,
+      createdBy: ownerKey,
+      type: ECronJobType.OneTime,
+      contentKind: "text" as const,
+      contentBody: name,
+      nextRunAt: new Date(50_000),
+      createdAt: new Date(1_000),
+      status: ECronJobStatus.Active,
+      nagEveryMinutes: 120,
+      title: `Title ${name}`,
+      firstFiredAt,
+      ...fields,
+    });
+    const [later, earlier] = await database.db
+      .insert(cronEngineJobsTable)
+      .values([
+        job("later", aliceKey, new Date(9_000), { snoozed: true }),
+        job("earlier", aliceKey, new Date(2_000), { targetConversationKey: agent }),
+        job("unfired", aliceKey, null),
+        job("stopped", aliceKey, new Date(3_000), { status: ECronJobStatus.Completed }),
+        job("plain", aliceKey, new Date(3_000), { nagEveryMinutes: null }),
+        job("gone-agent", aliceKey, new Date(4_000), {
+          targetConversationKey: `agent:${alice.publicId}:gone`,
+        }),
+        job("bobs", `account:${bob.publicId}`, new Date(1_000)),
+      ])
+      .returning({ id: cronEngineJobsTable.id });
+    const read = async (token: string) => {
+      const response = await sendApp("GET", "/api/reminders", undefined, token);
+      return [response.status, await response.json()];
+    };
+
+    expect(await read(alice.token)).toEqual([
+      200,
+      {
+        reminders: [
+          {
+            id: earlier?.id,
+            conversationKey: agent,
+            title: "Title earlier",
+            nextRunAt: 50_000,
+            firstFiredAt: 2_000,
+            snoozed: false,
+          },
+          expect.objectContaining({
+            title: "Title gone-agent",
+            conversationKey: `bella:${alice.publicId}`,
+          }),
+          {
+            id: later?.id,
+            conversationKey: `bella:${alice.publicId}`,
+            title: "Title later",
+            nextRunAt: 50_000,
+            firstFiredAt: 9_000,
+            snoozed: true,
+          },
+        ],
+      },
+    ]);
+    expect(await read(bob.token)).toEqual([
+      200,
+      { reminders: [expect.objectContaining({ title: "Title bobs" })] },
+    ]);
+    expect((await read("wrong-token"))[0]).toBe(401);
+  } finally {
+    await database.remove();
+  }
+});
+
+test("the app's done and snooze of a reminder go to the assistant and answer the reminders read after them; an id the assistant does not find is 404, a malformed one 400, and both need a session", async () => {
+  const { sendApp, store, assistant } = createTestApp();
+  const alice = await registerApp(sendApp, store, "alice");
+  const act = async (path: string, token = alice.token) => {
+    const response = await sendApp("POST", path, undefined, token);
+    return [response.status, await response.json()];
+  };
+  assistant.dueReminders.add(7);
+
+  expect(await act("/api/reminders/7/done")).toEqual([200, { reminders: [] }]);
+  expect(await act("/api/reminders/7/snooze")).toEqual([200, { reminders: [] }]);
+  expect(assistant.calls).toContainEqual({ method: "completeReminder", accountId: alice.publicId });
+  expect(assistant.calls).toContainEqual({ method: "snoozeReminder", accountId: alice.publicId });
+  expect(await act("/api/reminders/8/done")).toEqual([404, { error: "Not found" }]);
+  expect(await act("/api/reminders/8/snooze")).toEqual([404, { error: "Not found" }]);
+  expect((await act("/api/reminders/x/done"))[0]).toBe(400);
+  expect((await act("/api/reminders/7/done", "wrong-token"))[0]).toBe(401);
+  expect((await act("/api/reminders/7/snooze", "wrong-token"))[0]).toBe(401);
 });
 
 test("the app reads the command catalog in palette order, and needs a session", async () => {

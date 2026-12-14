@@ -179,6 +179,7 @@ const SCronFired = z
     timezone: z.string().optional(),
     createdByName: z.string().optional(),
     targetConversationKey: z.string().optional(),
+    nagEveryMinutes: z.number().int().positive().optional(),
   })
   .strict();
 
@@ -206,6 +207,10 @@ const SCronJobRecord = z
     finishedReason: z.enum(ECronFinishedReason).optional(),
     timezone: z.string().optional(),
     targetConversationKey: z.string().optional(),
+    nagEveryMinutes: z.number().int().positive().optional(),
+    title: z.string().optional(),
+    firstFiredAt: z.number().int().optional(),
+    snoozed: z.boolean(),
   })
   .strict();
 
@@ -225,14 +230,31 @@ const SCronJobFields = {
 
 const SCronJobScheduleRequested = z.union([
   z.object({ ...SCronJobFields, pattern: z.string() }).strict(),
-  z.object({ ...SCronJobFields, fireAt: z.number().int() }).strict(),
+  z
+    .object({
+      ...SCronJobFields,
+      fireAt: z.number().int(),
+      nagEveryMinutes: z.number().int().positive().optional(),
+      title: z.string().optional(),
+    })
+    .strict(),
 ]);
 
 const SCronJobChanged = z.object({ job: SCronJobRecord }).strict();
 
+// done: the user did a nagging reminder's action, so it completes with a receipt instead of
+// being cancelled
 const SCronJobCancelRequested = z
-  .object({ name: z.string(), scope: z.string(), createdBy: z.string() })
+  .object({
+    name: z.string(),
+    scope: z.string(),
+    createdBy: z.string(),
+    done: z.boolean().optional(),
+  })
   .strict();
+
+// hides a due nagging reminder's card in the app until its next fire
+const SCronJobSnoozeRequested = z.object({ id: z.number().int(), scope: z.string() }).strict();
 
 const SCronAutomationDetached = z
   .object({
@@ -861,6 +883,8 @@ export type TEventPayloads = {
   [EEventType.CronJobScheduled]: z.infer<typeof SCronJobChanged>;
   [EEventType.CronJobCancelRequested]: z.infer<typeof SCronJobCancelRequested>;
   [EEventType.CronJobCancelled]: z.infer<typeof SCronJobChanged>;
+  [EEventType.CronJobSnoozeRequested]: z.infer<typeof SCronJobSnoozeRequested>;
+  [EEventType.CronJobSnoozed]: z.infer<typeof SCronJobChanged>;
   [EEventType.CronAutomationDetached]: z.infer<typeof SCronAutomationDetached>;
   [EEventType.AutomationDeleteRequested]: z.infer<typeof SAutomationDeleteRequested>;
   [EEventType.AutomationDeleted]: z.infer<typeof SAutomationDeleted>;
@@ -980,6 +1004,8 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.CronJobScheduled]: SCronJobChanged,
   [EEventType.CronJobCancelRequested]: SCronJobCancelRequested,
   [EEventType.CronJobCancelled]: SCronJobChanged,
+  [EEventType.CronJobSnoozeRequested]: SCronJobSnoozeRequested,
+  [EEventType.CronJobSnoozed]: SCronJobChanged,
   [EEventType.CronAutomationDetached]: SCronAutomationDetached,
   [EEventType.AutomationDeleteRequested]: SAutomationDeleteRequested,
   [EEventType.AutomationDeleted]: SAutomationDeleted,
@@ -1095,6 +1121,8 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.CronJobScheduled]: EEventKind.Event,
   [EEventType.CronJobCancelRequested]: EEventKind.Command,
   [EEventType.CronJobCancelled]: EEventKind.Event,
+  [EEventType.CronJobSnoozeRequested]: EEventKind.Command,
+  [EEventType.CronJobSnoozed]: EEventKind.Event,
   [EEventType.CronAutomationDetached]: EEventKind.Event,
   [EEventType.AutomationDeleteRequested]: EEventKind.Command,
   [EEventType.AutomationDeleted]: EEventKind.Event,

@@ -22,6 +22,8 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
+  gatewayAccountReminderDonePath,
+  gatewayAccountReminderSnoozePath,
   gatewayAccountServerPath,
   gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,
@@ -195,6 +197,17 @@ export type TInternalApi = {
     accountId: string,
     conversationKey: string,
   ): Promise<TInternalApiResult<TGatewayResearchCancelled>>;
+  // stops the account's due nagging reminder as done, with a receipt in its chat; 404 for an id
+  // that is no due reminder of the account
+  completeReminder(
+    accountId: string,
+    id: number,
+  ): Promise<TInternalApiResult<TGatewayPresenceAccepted>>;
+  // hides the account's due nagging reminder until its next fire; 404 as for completeReminder
+  snoozeReminder(
+    accountId: string,
+    id: number,
+  ): Promise<TInternalApiResult<TGatewayPresenceAccepted>>;
   // the running commit and the server's update, for an account that may start it
   getServer(accountId: string): Promise<TInternalApiResult<TGatewayServer>>;
   // starts the server's update, or answers the run still running; 403 for an account that may not
@@ -425,6 +438,20 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
         "POST",
         gatewayAccountConversationResearchCancelPath(accountId, conversationKey),
         SGatewayResearchCancelled,
+        undefined,
+      ),
+    completeReminder: (accountId, id) =>
+      call(
+        "POST",
+        gatewayAccountReminderDonePath(accountId, id),
+        SGatewayPresenceAccepted,
+        undefined,
+      ),
+    snoozeReminder: (accountId, id) =>
+      call(
+        "POST",
+        gatewayAccountReminderSnoozePath(accountId, id),
+        SGatewayPresenceAccepted,
         undefined,
       ),
     getServer: (accountId) =>

@@ -8,6 +8,7 @@ import {
   type TCommandRun,
   type TMessage,
 } from "../../model/Message";
+import type { TReminder } from "../../model/Reminder";
 import { dayOf } from "../components/TimeFormat";
 
 // One row of a reply's activity: a step, the pause before the next step when it lasted a second or
@@ -20,7 +21,8 @@ export type TActivityRow =
 // A reply or notice of a command's run: its rows when it listed any, else its text
 export type TCommandLine = { text: string; state: ECommandState; rows: TCommandRow[] };
 
-// One row of the conversation: a day label, a message, a reply's activity or a command's run.
+// One row of the conversation: a day label, a message, a reply's activity, a command's run or a
+// snoozed reminder.
 //
 // A day is keyed by its section's oldest message, since one date can head two sections; day is
 // the local midnight (epoch ms).
@@ -33,7 +35,9 @@ export type TCommandLine = { text: string; state: ECommandState; rows: TCommandR
 // sent, with the state and outcome of its newest row and one line per reply or notice. It is keyed
 // by the request's client message id when it has one, so a send's pending card stays the same
 // item once history has the run. A send that failed has sendState Failed, its failure text when
-// the server gave one, and retryId to send it again
+// the server gave one, and retryId to send it again.
+//
+// A snoozed reminder shows at the end of the chat, drawn from its state until its next fire
 export type TChatRow =
   | { kind: "day"; key: string; day: number }
   | { kind: "item"; key: string; message: TMessage }
@@ -49,7 +53,18 @@ export type TChatRow =
       sendState: ESendState;
       failure: TOption<string>;
       retryId: TOption<string>;
-    };
+    }
+  | { kind: "snoozed"; key: string; reminder: TReminder };
+
+// The key of the newest of the reader's sends still pending in rows (newest first): the row the
+// list follows, whatever rows end the chat below it
+export function pendingSendKey(rows: TChatRow[]): TOption<string> {
+  return rows.find(
+    (row) =>
+      (row.kind === "item" && row.message.sendState === ESendState.Pending) ||
+      (row.kind === "command" && row.sendState === ESendState.Pending),
+  )?.key;
+}
 
 // messages (oldest first) as list rows, newest first, with a day row above each day's messages and
 // an activity card above each reply that took steps, keyed by activityKeys for its first step's

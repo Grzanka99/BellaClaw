@@ -63,12 +63,12 @@ export function DrawerHost({
   onNewBot,
   onOpenBotSettings,
 }: TDrawerHostProps) {
-  const { chats, lists, research, settings, install, notificationAsk } = container;
+  const { chats, lists, research, reminders, settings, install, notificationAsk } = container;
   const host = useRef<HTMLDivElement>(null);
   const chatEntry = (chatId: string): TFrontChat => ({
     id: newEntryId(),
     chatId,
-    state: new ChatState({ chats, lists, research, settings, chatId }),
+    state: new ChatState({ chats, lists, research, reminders, settings, chatId }),
   });
   const [front, setFront] = useState<TFrontChat>(() => chatEntry(BELLACLAW_CHAT_ID));
   const [isOpen, setIsOpen] = useState(false);

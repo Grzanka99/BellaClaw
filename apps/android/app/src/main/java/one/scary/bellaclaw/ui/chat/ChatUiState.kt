@@ -14,6 +14,7 @@ import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
+import one.scary.bellaclaw.model.Reminder
 import one.scary.bellaclaw.model.SendState
 import one.scary.bellaclaw.model.TodoList
 import java.time.LocalDate
@@ -28,7 +29,7 @@ data class ChatUiState(
     val botPosition: Int = 0,
     /**
      * The conversation newest first, as the bottom-up list lays it out, with a day row above each day's
-     * messages, and first the live activity card while a reply is in progress.
+     * messages, the live activity card while a reply is in progress, and first a row for each snoozed reminder.
      */
     val rows: List<ChatRow> = emptyList(),
     val isStreamOpen: Boolean = false,
@@ -54,6 +55,10 @@ data class ChatUiState(
     val research: ResearchPillState? = null,
     /** Whether the research pill is unwrapped into its card. */
     val isResearchOpen: Boolean = false,
+    /** The chat's due reminders not snoozed, by first fire: the first one's card is pinned under the pills. */
+    val reminders: List<Reminder> = emptyList(),
+    /** Whether the reminders after the first show their cards too; only while there are two or more. */
+    val isRemindersOpen: Boolean = false,
     /** The command catalog, in BellaClaw's and a bot's chat; empty until read. */
     val commands: List<CommandEntry> = emptyList(),
     /** The contacts to mention, in BellaClaw's chat only; empty until read. */
@@ -63,7 +68,7 @@ data class ChatUiState(
         get() = isReadyToSend && !isCheckingAttachment && (draft.isNotBlank() || attachmentUri != null)
 }
 
-/** One row of the conversation: a day label, a message, a reply's activity or a command's run. */
+/** One row of the conversation: a day label, a message, a reply's activity, a command's run or a snoozed reminder. */
 sealed interface ChatRow {
     val key: String
 
@@ -74,6 +79,11 @@ sealed interface ChatRow {
 
     data class Item(val message: Message) : ChatRow {
         override val key: String = "message-${message.id}"
+    }
+
+    /** A snoozed reminder at the end of the chat, drawn from its state until its next fire. */
+    data class Snoozed(val reminder: Reminder) : ChatRow {
+        override val key: String = "reminder-${reminder.id}"
     }
 
     /**

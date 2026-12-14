@@ -49,6 +49,7 @@ class ChatListsTest {
             testServer.settingsRepository(scope = backgroundScope),
             lists,
             testServer.researchRepository(store, backgroundScope),
+            testServer.remindersRepository(store, backgroundScope),
             SavedStateHandle(),
             ZoneOffset.UTC,
             Duration.INFINITE,

@@ -7,6 +7,7 @@ import {
   SGatewayListsUpdate,
   SGatewayModelUpdate,
   SGatewayPersonalityUpdate,
+  type TGatewayPresenceAccepted,
   type TOption,
 } from "@bellaclaw/shared";
 import type { Context, Hono } from "hono";
@@ -19,10 +20,12 @@ import type {
   THistoryResponse,
   TListsResponse,
   TMediaUploadedResponse,
+  TRemindersResponse,
   TResearchResponse,
   TServerResponse,
 } from "./api-types";
 import { buildFactGraph } from "./fact-graph";
+import type { TInternalApiResult } from "./internal-api";
 import {
   apiFailed,
   createRequireSession,
@@ -42,9 +45,9 @@ const SHistoryQuery = z
     "Send after or before, not both",
   );
 
-// the routes of the signed-in account's data: its messages, facts, lists, research, mentions,
-// conversations, agents and their media, its model and personality settings, and the server's
-// update
+// the routes of the signed-in account's data: its messages, facts, lists, reminders, research,
+// mentions, conversations, agents and their media, its model and personality settings, and the
+// server's update
 export function registerConversationRoutes(
   app: Hono<TEnv>,
   { store, reader, internalApi }: TGatewayDependencies,
@@ -132,6 +135,49 @@ export function registerConversationRoutes(
       lists: await reader.listLists(account.data.ownerKey, Date.now()),
     });
   });
+
+  app.get("/api/reminders", requireSession, async (c) => {
+    const account = await internalApi.getAccount(c.var.account.publicId);
+
+    if ("error" in account) {
+      return apiFailed(c, account);
+    }
+
+    return c.json<TRemindersResponse>({ reminders: await reader.listReminders(account.data) });
+  });
+
+  // NOTE: the assistant stops or snoozes the reminder on the job's lane, and answers 404 for an id
+  // that is no due reminder of the account; the answer is the reminders read after it, as GET
+  // answers
+  for (const action of ["done", "snooze"]) {
+    app.post(`/api/reminders/:id/${action}`, requireSession, async (c) => {
+      const id = SMessageId.safeParse(c.req.param("id"));
+
+      if (!id.success) {
+        return c.json<TApiError>({ error: "Invalid reminder id" }, 400);
+      }
+
+      const account = await internalApi.getAccount(c.var.account.publicId);
+
+      if ("error" in account) {
+        return apiFailed(c, account);
+      }
+
+      let result: TInternalApiResult<TGatewayPresenceAccepted>;
+
+      if (action === "done") {
+        result = await internalApi.completeReminder(c.var.account.publicId, id.data);
+      } else {
+        result = await internalApi.snoozeReminder(c.var.account.publicId, id.data);
+      }
+
+      if ("error" in result) {
+        return apiFailed(c, result);
+      }
+
+      return c.json<TRemindersResponse>({ reminders: await reader.listReminders(account.data) });
+    });
+  }
 
   // the latest research run of the conversation
   app.get("/api/conversations/:conversationKey/research", requireSession, async (c) => {

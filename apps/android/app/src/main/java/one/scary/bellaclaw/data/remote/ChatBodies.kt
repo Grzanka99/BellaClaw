@@ -30,7 +30,8 @@ data class ConversationBody(
  * A row of history: a message or a display row. [author] is `user` or `assistant`; [createdAt] epoch ms.
  * An assistant row has the [steps] of its reply, by start, when there were any; [scheduled] marks a
  * delivery of a scheduled job, such as a reminder or an automation's output; [listFinished] marks the card
- * of a list the first time it finished. A row of a command's run has its [command].
+ * of a list the first time it finished; [reminderDone] marks the done receipt of a nagging reminder. A row of a
+ * command's run has its [command].
  */
 @Serializable
 data class HistoryRowBody(
@@ -43,6 +44,7 @@ data class HistoryRowBody(
     val steps: List<StepBody>? = null,
     val scheduled: Boolean,
     val listFinished: ListFinishedBody? = null,
+    val reminderDone: ReminderDoneBody? = null,
     val command: CommandBody? = null,
 )
 
@@ -90,6 +92,10 @@ data class StepBody(
 /** The card of a finished list: the list's [name] and its item count. */
 @Serializable
 data class ListFinishedBody(val name: String, val total: Int)
+
+/** The done receipt of a nagging reminder: its [title]. */
+@Serializable
+data class ReminderDoneBody(val title: String)
 
 /** [mediaId] is null for an image the server does not keep. */
 @Serializable

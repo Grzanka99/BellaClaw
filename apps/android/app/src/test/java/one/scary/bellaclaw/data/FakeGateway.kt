@@ -37,6 +37,7 @@ class FakeGateway : Dispatcher() {
         val steps: String?,
         val listFinished: String? = null,
         val command: String? = null,
+        val reminderDone: String? = null,
     )
 
     /** An agent's [agent] settings are JSON, as the list has them. */
@@ -105,6 +106,16 @@ class FakeGateway : Dispatcher() {
     @Volatile
     var lists: String = """{"lists":[]}"""
 
+    /** The answer of `GET /api/reminders` and of an accepted reminder action, as JSON. */
+    @Volatile
+    var reminders: String = """{"reminders":[]}"""
+
+    /** The reminder ids an action finds no longer due: it answers 404. */
+    val goneReminders: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    /** Paths of the reminder actions that arrived, in order. */
+    val reminderActions = LinkedBlockingQueue<String>()
+
     /** The answer of `GET /api/conversations/{BELLA_KEY}/research`, as JSON. */
     @Volatile
     var research: String = """{"run":null}"""
@@ -169,9 +180,10 @@ class FakeGateway : Dispatcher() {
         steps: String? = null,
         listFinished: String? = null,
         command: String? = null,
+        reminderDone: String? = null,
     ): Long {
         val conversation = conversation(key)
-        val row = Row(nextRowId++, author, text, CREATED_AT + nextRowId * 1000, clientMessageId, imageIds, steps, listFinished, command)
+        val row = Row(nextRowId++, author, text, CREATED_AT + nextRowId * 1000, clientMessageId, imageIds, steps, listFinished, command, reminderDone)
         conversation.rows.add(row)
         conversation.revision++
         if (conversation.kind == "plain") {
@@ -220,6 +232,11 @@ class FakeGateway : Dispatcher() {
             }
             request.url.encodedPath == "/api/logout" -> json("""{"ok":true}""")
             request.url.encodedPath == "/api/lists" -> json(lists)
+            request.url.encodedPath == "/api/reminders" -> json(reminders)
+            segments.size == 4 && segments[1] == "reminders" && request.method == "POST" -> {
+                reminderActions.put(request.url.encodedPath)
+                if (segments[2].toLong() in goneReminders) failure(404, errorAnswer("Not found")) else json(reminders)
+            }
             request.url.encodedPath == "/api/conversations/$BELLA_KEY/research" -> json(research)
             segments.size == 4 && segments[1] == "conversations" && segments[3] == "research" -> json(botResearch[segments[2]] ?: """{"run":null}""")
             request.url.encodedPath == "/api/commands" -> json(commands)
@@ -373,7 +390,7 @@ class FakeGateway : Dispatcher() {
     private fun Row.toJson() = buildJsonObject {
         put("id", id)
         put("author", author)
-        put("kind", if (listFinished == null && command == null) "message" else "display")
+        put("kind", if (listFinished == null && command == null && reminderDone == null) "message" else "display")
         put("channel", "app")
         put("text", text)
         put("createdAt", createdAt)
@@ -381,6 +398,7 @@ class FakeGateway : Dispatcher() {
         clientMessageId?.let { put("clientMessageId", it) }
         steps?.let { put("steps", Json.parseToJsonElement(it)) }
         listFinished?.let { put("listFinished", Json.parseToJsonElement(it)) }
+        reminderDone?.let { put("reminderDone", Json.parseToJsonElement(it)) }
         command?.let { put("command", Json.parseToJsonElement(it)) }
         if (imageIds.isNotEmpty()) {
             putJsonArray("images") {

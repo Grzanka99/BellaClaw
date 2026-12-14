@@ -398,7 +398,8 @@ export const SGatewayPresence = z.object({ accountIds: z.array(z.string().min(1)
 
 export type TGatewayPresence = z.infer<typeof SGatewayPresence>;
 
-// POST /internal/presence response
+// POST /internal/presence response, and that of POST
+// /internal/accounts/:accountId/reminders/:id/done and .../snooze
 export const SGatewayPresenceAccepted = z.object({ ok: z.literal(true) });
 
 export type TGatewayPresenceAccepted = z.infer<typeof SGatewayPresenceAccepted>;
@@ -473,7 +474,8 @@ export type TGatewayActivationCheck = z.infer<typeof SGatewayActivationCheck>;
 // tool's name, startedAt epoch ms, durationMs once it ended, result once it ended, a short line of
 // what it found; lists: the account's lists changed, with no conversation; contacts: the account's
 // contacts changed, with no conversation; research: a research run of the conversation changed;
-// server: the server's update changed, for every account, with no account id. Nothing replays
+// reminders: the account's due nagging reminders changed, with no conversation; server: the
+// server's update changed, for every account, with no account id. Nothing replays
 const SGatewayStreamEventAccount = z.object({ accountId: z.string() });
 const SGatewayStreamEventBase = SGatewayStreamEventAccount.extend({ conversationKey: z.string() });
 
@@ -505,6 +507,7 @@ export const SGatewayStreamEvent = z.discriminatedUnion("type", [
   SGatewayStreamEventAccount.extend({ type: z.literal("lists") }).strict(),
   SGatewayStreamEventAccount.extend({ type: z.literal("contacts") }).strict(),
   SGatewayStreamEventBase.extend({ type: z.literal("research") }).strict(),
+  SGatewayStreamEventAccount.extend({ type: z.literal("reminders") }).strict(),
   z.object({ type: z.literal("server") }).strict(),
 ]);
 
@@ -623,6 +626,18 @@ export function gatewayAccountConversationResearchCancelPath(
   conversationKey: string,
 ): string {
   return `${gatewayAccountConversationPath(accountId, conversationKey)}/research/cancel`;
+}
+
+// POST /internal/accounts/:accountId/reminders/:id/done: stops the account's due nagging reminder
+// as done, with a receipt in its chat
+export function gatewayAccountReminderDonePath(accountId: string, id: number): string {
+  return `${gatewayAccountPath(accountId)}/reminders/${id}/done`;
+}
+
+// POST /internal/accounts/:accountId/reminders/:id/snooze: hides the account's due nagging
+// reminder until its next fire
+export function gatewayAccountReminderSnoozePath(accountId: string, id: number): string {
+  return `${gatewayAccountPath(accountId)}/reminders/${id}/snooze`;
 }
 
 // GET /internal/accounts/:accountId/server: the running commit and the server's update

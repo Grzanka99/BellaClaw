@@ -25,8 +25,8 @@ export const SCommandBody = z.object({
 
 // A row of history: a message or a display row; createdAt epoch ms. An assistant row has the steps
 // of its reply, by start (startedAt epoch ms), when there were any; scheduled marks a delivery of a
-// scheduled job; listFinished marks the card of a list the first time it finished; a row of a
-// command's run has its command. An image without a mediaId is one the server does not keep
+// scheduled job; listFinished marks the card of a list the first time it finished; reminderDone
+// marks the done receipt of a nagging reminder; a row of a command's run has its command. An image without a mediaId is one the server does not keep
 export const SHistoryRowBody = z.object({
   id: z.number(),
   author: z.enum(["user", "assistant"]),
@@ -48,6 +48,7 @@ export const SHistoryRowBody = z.object({
     .optional(),
   scheduled: z.boolean(),
   listFinished: z.object({ name: z.string(), total: z.number() }).optional(),
+  reminderDone: z.object({ title: z.string() }).optional(),
   command: SCommandBody.optional(),
 });
 

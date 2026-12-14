@@ -26,6 +26,7 @@ import {
   type TGatewayMedia,
   type TGatewayMentions,
   type TGatewayMessageDeleted,
+  type TGatewayPresenceAccepted,
   type TGatewayResearchCancelled,
   type TGatewayVapidPublicKey,
   type TOption,
@@ -33,6 +34,7 @@ import {
 import { z } from "zod";
 import { AppChannel, imageTypeOf } from "../app";
 import { ContactsService } from "../contacts";
+import { CronScheduler } from "../cron";
 import { DatabaseConnector } from "../database";
 import { CommandRejectedError, EventBus } from "../events";
 import type { TModelChoice } from "../events/catalog";
@@ -587,6 +589,57 @@ export async function handleResearchCancel(
       error.errorCode === EResearchErrorCode.NotRunning
     ) {
       return errorResponse(error.message, 409, error.errorCode);
+    }
+
+    throw error;
+  }
+}
+
+// stops the account's due nagging reminder as done, with a receipt in its chat, or hides it until
+// its next fire, on the job's lane. 404 for an id that is no due nagging reminder of the account,
+// such as the old id of one an update replaced
+export async function handleReminderAction(
+  account: TAccountKeys,
+  id: number,
+  action: "done" | "snooze",
+): Promise<Response> {
+  const job = await CronScheduler.instance.get(id, account.ownerKey);
+
+  if (job === undefined || job.nagEveryMinutes === null || job.firstFiredAt === null) {
+    return errorResponse("Not found", 404, undefined);
+  }
+
+  try {
+    if (action === "done") {
+      await requestOutcome(
+        systemTrace(job.scope),
+        job.scope,
+        EEventType.CronJobCancelRequested,
+        { name: job.name, scope: job.scope, createdBy: job.createdBy, done: true },
+        EEventType.CronJobCancelled,
+        () => undefined,
+        COMMAND_TIMEOUT_MS,
+        "Stopping the reminder timed out",
+      );
+    } else {
+      await requestOutcome(
+        systemTrace(job.scope),
+        job.scope,
+        EEventType.CronJobSnoozeRequested,
+        { id: job.id, scope: job.scope },
+        EEventType.CronJobSnoozed,
+        () => undefined,
+        COMMAND_TIMEOUT_MS,
+        "Snoozing the reminder timed out",
+      );
+    }
+
+    const body: TGatewayPresenceAccepted = { ok: true };
+
+    return Response.json(body);
+  } catch (error) {
+    if (error instanceof CommandRejectedError && error.errorCode === "job-not-found") {
+      return errorResponse("Not found", 404, undefined);
     }
 
     throw error;

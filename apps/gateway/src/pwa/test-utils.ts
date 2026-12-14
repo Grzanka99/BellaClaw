@@ -20,6 +20,7 @@ import { SessionStore } from "./data/local/SessionStore";
 import { ThemeStore } from "./data/local/ThemeStore";
 import { PushRepository } from "./data/push/PushRepository";
 import type { TPushSubscriptions, TSubscribeResult } from "./data/push/PushSubscriptions";
+import { RemindersRepository } from "./data/RemindersRepository";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient, type TFetch } from "./data/remote/ApiClient";
 import { ServerRepository } from "./data/ServerRepository";
@@ -274,6 +275,7 @@ export function createPwaTest(reader?: TChatReader) {
     const now = new MutableState(options.now ?? Date.now());
     const lists = new ListsRepository(api, sessionStore, now);
     const server = new ServerRepository(api, sessionStore);
+    const reminders = new RemindersRepository(api, sessionStore);
     const chats = new ChatRepository({
       api,
       sessionStore,
@@ -283,6 +285,7 @@ export function createPwaTest(reader?: TChatReader) {
       onResearchChanged: (key) => research.refresh(key),
       onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
       onServerChanged: () => server.refresh(),
+      onRemindersChanged: () => reminders.refresh(),
       retryMs: options.retryMs ?? 1,
     });
     const research = new ResearchRepository(
@@ -308,6 +311,7 @@ export function createPwaTest(reader?: TChatReader) {
       chats,
       lists,
       research,
+      reminders,
       server,
       foreground,
       now,

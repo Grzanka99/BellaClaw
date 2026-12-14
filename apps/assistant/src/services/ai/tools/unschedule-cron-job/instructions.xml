@@ -3,7 +3,8 @@
   <purpose>
     Cancel a previously scheduled cron job so it no longer fires.
     Use this tool when the user explicitly asks to cancel or stop a scheduled reminder
-    or periodic task, whether it is one-time or recurring.
+    or periodic task, whether it is one-time or recurring, and when the user says the action
+    of a nagging reminder is done.
   </purpose>
 
   <tool>
@@ -15,12 +16,21 @@
   </tool>
 
   <usage_rules>
-    <rule>Always confirm with the user which job they want to cancel before calling this tool</rule>
+    <rule>Always confirm with the user which job they want to cancel before calling this tool, except for a nagging reminder whose action the user says is done</rule>
     <rule>Take the id from list-cron-jobs or from the result that scheduled the job</rule>
     <rule>The user may cancel their own jobs, jobs someone made for them (from), and jobs they made for a contact (recipient)</rule>
     <rule>Inform the user once the job has been successfully cancelled</rule>
     <rule>If no job has that id, inform the user that no matching job was found</rule>
   </usage_rules>
+
+  <nagging_rules>
+    <rule>A nagging reminder has nagEveryMinutes set; it fires again every interval until it is unscheduled</rule>
+    <rule>Unschedule a nagging reminder with done true as soon as the task says the user did its action: "paid", "done", "sent it", "zrobione"; that statement is the confirmation, and done leaves a done receipt in the chat</rule>
+    <rule>Unschedule a nagging reminder without done when the user drops it without doing the action: "forget that reminder", "I don't need it anymore"; it stops with no receipt</rule>
+    <rule>Leave a nagging reminder active when the user only acknowledges or defers it: "ok", "later", "thanks", "remind me later", or no answer; it fires again at its next interval</rule>
+    <rule>Take the id from the task, which comes from the reminder's scheduler notice; if no active job has that id, call list-cron-jobs and match the reminder by name</rule>
+    <rule>When several nagging reminders are active and the task does not say which action is done, return the question which one to Main</rule>
+  </nagging_rules>
 
   <examples>
     <example>
@@ -45,6 +55,15 @@
         <id>7</id>
       </toolCall>
       <reasoning>list-cron-jobs showed the study check-in job with id 7.</reasoning>
+    </example>
+
+    <example>
+      <context>Task says: "The user says they paid the electricity bill; stop the nagging reminder pay-electricity, job id 18"</context>
+      <toolCall>
+        <id>18</id>
+        <done>true</done>
+      </toolCall>
+      <reasoning>The user did the action of a nagging reminder, so it stops as done without asking again.</reasoning>
     </example>
   </examples>
 

@@ -1,6 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { ChatRepository } from "../../data/ChatRepository";
 import type { ListsRepository } from "../../data/ListsRepository";
+import type { RemindersRepository } from "../../data/RemindersRepository";
 import type { ResearchRepository } from "../../data/ResearchRepository";
 import type { SettingsRepository } from "../../data/SettingsRepository";
 import { derived, MutableState, type TState } from "../../data/State";
@@ -16,6 +17,7 @@ import {
   type TPickedImage,
 } from "../../model/Message";
 import type { EEffort, TChatProvider, TModelChoice } from "../../model/Models";
+import type { TReminder } from "../../model/Reminder";
 import { mapLoadable, type TLoadable } from "../../model/Settings";
 import type { TTodoList } from "../../model/TodoList";
 import { activityRows, chatRows, type TChatRow } from "./ChatRows";
@@ -28,12 +30,14 @@ const SETTLE_MS = 10_000;
 // kind is plain and title undefined while a plain chat waits for the list; a bot's title is its
 // name. botIcon: a bot's icon, undefined in any other chat. botPosition: a bot's place among the
 // bots, oldest first, which picks its avatar's colour. rows: the conversation
-// newest first, as the bottom-up list lays it out, with a day row above each day's messages, and
-// first the live activity card while a reply is in progress. viewedImage: the image open full
+// newest first, as the bottom-up list lays it out, with a day row above each day's messages, the
+// live activity card while a reply is in progress, and first a row for each snoozed reminder. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
 // account's lists for BellaClaw's pill, the one it shows first. research: the research pill of
 // BellaClaw's or a bot's chat, under BellaClaw's lists pill; undefined when there is none to show.
-// isResearchOpen: whether it is unwrapped into its card. attachment: the picked image;
+// isResearchOpen: whether it is unwrapped into its card. reminders: the chat's due reminders not
+// snoozed, by first fire: the first one's card is pinned under the pills; isRemindersOpen: whether
+// the reminders after the first show their cards too, only while there are two or more. attachment: the picked image;
 // attachmentRefusal: why the last picked image was not attached, until another is picked, it is
 // removed or a send goes. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
@@ -57,6 +61,8 @@ export type TChatUiState = {
   lists: TTodoList[];
   research: TOption<TResearchPillState>;
   isResearchOpen: boolean;
+  reminders: TReminder[];
+  isRemindersOpen: boolean;
   commands: TCommandEntry[];
   mentions: TMention[];
 };
@@ -64,7 +70,8 @@ export type TChatUiState = {
 // What only this screen knows: the draft, the picked image or why the last pick was refused, the
 // image open full screen, whether the picker is open and its selection as last set (the picker
 // shows it made valid for the model list), by row key, whether each command card the reader
-// tapped is folded, and the research run whose pill is unwrapped
+// tapped is folded, the research run whose pill is unwrapped, and whether the reader opened the
+// reminders' stack
 type TLocalState = {
   draft: string;
   attachment: TOption<TPickedImage>;
@@ -74,6 +81,7 @@ type TLocalState = {
   pickerSelection: TOption<TModelChoice>;
   cardFolds: ReadonlyMap<string, boolean>;
   openResearch: TOption<string>;
+  isRemindersOpen: boolean;
 };
 
 // selection made valid for the model list; undefined while the list is not loaded
@@ -192,6 +200,7 @@ export class ChatState {
   readonly #chats: ChatRepository;
   readonly #lists: ListsRepository;
   readonly #research: ResearchRepository;
+  readonly #reminders: RemindersRepository;
   // the conversation key of the chat on screen, once the list names it
   readonly #conversationKey: TState<TOption<string>>;
   readonly #settings: SettingsRepository;
@@ -214,6 +223,7 @@ export class ChatState {
     pickerSelection: undefined,
     cardFolds: new Map(),
     openResearch: undefined,
+    isRemindersOpen: false,
   });
 
   readonly uiState: TState<TChatUiState>;
@@ -224,13 +234,15 @@ export class ChatState {
     chats: ChatRepository;
     lists: ListsRepository;
     research: ResearchRepository;
+    reminders: RemindersRepository;
     settings: SettingsRepository;
     chatId: string;
   }) {
-    const { chats, lists, research, settings, chatId } = options;
+    const { chats, lists, research, reminders, settings, chatId } = options;
     this.#chats = chats;
     this.#lists = lists;
     this.#research = research;
+    this.#reminders = reminders;
     this.#settings = settings;
     this.#chatId = chatId;
     this.#messages = chats.messages(chatId);
@@ -280,6 +292,8 @@ export class ChatState {
         chats.isStreamOpen,
         lists.lists,
         chatResearch,
+        reminders.reminders,
+        this.#conversationKey,
         this.#local,
         canSend,
         settings.settings,
@@ -354,12 +368,22 @@ export class ChatState {
           mentions = chats.mentions.value;
         }
 
+        const key = this.#conversationKey.value;
+        const chatReminders = reminders.reminders.value.filter(
+          (reminder) => reminder.conversationKey === key,
+        );
+        const due = chatReminders.filter((reminder) => !reminder.isSnoozed);
+        const snoozed: TChatRow[] = chatReminders
+          .filter((reminder) => reminder.isSnoozed)
+          .reverse()
+          .map((reminder) => ({ kind: "snoozed", key: `reminder-${reminder.id}`, reminder }));
+
         return {
           kind,
           title,
           botIcon,
           botPosition,
-          rows,
+          rows: [...snoozed, ...rows],
           isStreamOpen: chats.isStreamOpen.value,
           draft: local.draft,
           attachment: local.attachment,
@@ -372,6 +396,8 @@ export class ChatState {
           lists: lists.lists.value ?? [],
           research: pill,
           isResearchOpen: pill !== undefined && pill.runId === local.openResearch,
+          reminders: due,
+          isRemindersOpen: local.isRemindersOpen && due.length > 1,
           commands,
           mentions,
         };
@@ -388,6 +414,12 @@ export class ChatState {
       this.#typing.subscribe(onChange),
       this.#steps.subscribe(onChange),
       this.#messages.subscribe(onChange),
+      // one due reminder or none closes the stack, so reminders due later show it folded
+      this.#reminders.reminders.subscribe(() => {
+        if (this.#local.value.isRemindersOpen && this.uiState.value.reminders.length <= 1) {
+          this.#local.update((local) => ({ ...local, isRemindersOpen: false }));
+        }
+      }),
     ];
     onChange();
 
@@ -450,6 +482,22 @@ export class ChatState {
         attachmentRefusal: undefined,
       }));
     }
+  }
+
+  // shows the cards of the reminders after the first, or folds them back under it
+  toggleReminders() {
+    const isRemindersOpen = !this.uiState.value.isRemindersOpen;
+    this.#local.update((local) => ({ ...local, isRemindersOpen }));
+  }
+
+  // marks the reminder id done: its repeats stop
+  markReminderDone(id: number) {
+    this.#reminders.done(id);
+  }
+
+  // hides the reminder id's card until its next fire
+  snoozeReminder(id: number) {
+    this.#reminders.snooze(id);
   }
 
   // sends the failed message messageId again

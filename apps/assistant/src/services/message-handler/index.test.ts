@@ -148,6 +148,7 @@ function mockConversationStore() {
         attachments: null,
         steps: null,
         listFinished: null,
+        reminderDone: null,
         command: null,
         researchRunId: null,
       }),
@@ -458,6 +459,7 @@ describe("MessageHandler", () => {
           attachments: null,
           steps: null,
           listFinished: null,
+          reminderDone: null,
           command: null,
           researchRunId: null,
         };

@@ -59,7 +59,7 @@ import one.scary.bellaclaw.model.isNewChatId
  * history's images are kept in [imageCache] for the signed-in account only. The stream's `check` and `lists`
  * events call [onListsChanged]; its `check` and the `research` events of BellaClaw's and the bots' chats call
  * [onResearchChanged] with the chat's key; a `changed` of one of them calls [onResearchChatChanged]; a `server`
- * event calls [onServerChanged].
+ * event calls [onServerChanged]; its `check` and `reminders` events call [onRemindersChanged].
  */
 class ChatRepository(
     private val api: ApiClient,
@@ -76,10 +76,11 @@ class ChatRepository(
     onResearchChanged: (conversationKey: String) -> Unit,
     onResearchChatChanged: (conversationKey: String) -> Unit,
     onServerChanged: () -> Unit,
+    onRemindersChanged: () -> Unit,
 ) {
     private val state = MutableStateFlow(ChatState())
     private val sync = ChatSync(api, state, scope, retryMillis, MAX_RETRY_MILLIS)
-    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onResearchChatChanged, onServerChanged)
+    private val stream = ChatStream(api, state, sync, scope, chatStore::forget, clock, retryMillis, MAX_RETRY_MILLIS, onListsChanged, onResearchChanged, onResearchChatChanged, onServerChanged, onRemindersChanged)
     private val images = ChatImages(api, session, pickedImages, imageCache)
     private val sends = ChatSends(api, state, scope, sync, images, chatStore, clock) { key ->
         modelOf(key, chatStore.chats.value, settings.value)

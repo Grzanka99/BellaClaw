@@ -16,6 +16,7 @@ import { MessageList } from "./MessageList";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { NotificationAskCard } from "./NotificationAskCard";
 import type { NotificationAskState } from "./NotificationAskState";
+import { ReminderStack } from "./ReminderCard";
 import { ResearchPill } from "./ResearchPill";
 
 type TChatScreenProps = {
@@ -33,7 +34,8 @@ type TChatScreenProps = {
 };
 
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
-// BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill and a research pill float; a
+// BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill, the due reminders' cards and
+// a research pill float; a
 // tap on the Done research pill scrolls to the answer. An image opens full screen, and Back
 // closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
 // stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
@@ -155,6 +157,13 @@ export function ChatScreen({
         <div class="chat-header-glass">{bar}</div>
         {askCard}
         {listPill}
+        <ReminderStack
+          reminders={ui.reminders}
+          isOpen={ui.isRemindersOpen}
+          onToggle={() => state.toggleReminders()}
+          onSnooze={(id) => state.snoozeReminder(id)}
+          onDone={(id) => state.markReminderDone(id)}
+        />
         <ResearchPill
           pill={ui.research}
           isOpen={ui.isResearchOpen}
@@ -193,6 +202,7 @@ export function ChatScreen({
         rows={ui.rows}
         onRetry={(messageId) => state.retry(messageId)}
         onToggleCard={(key) => state.toggleCard(key)}
+        onReminderDone={(id) => state.markReminderDone(id)}
         onLoadOlder={() => state.loadOlder()}
         loader={loader}
         onOpenImage={(image) => state.openImage(image)}

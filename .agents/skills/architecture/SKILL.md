@@ -119,10 +119,11 @@ bus.subscribe({
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
-- `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`. An HTTP request is on no lane: it publishes the
+- `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`, `cron`. An HTTP request is on no lane: it publishes the
   command (a settings update, a message delete, a plain chat's create, a plain chat's or an agent's delete, an agent's create or change, a link, a
   device's register or unregister, a list change on the owner's lane, a research cancel on the
-  Bella conversation's lane, a server update on `global`) and awaits the outcome
+  Bella conversation's lane, a server update on `global`, a reminder's done or snooze on the
+  job's scope) and awaits the outcome
   through live subscriptions. An app send publishes
   `message.received` (channel `app`, the client's message id as the dedupe key) and waits for
   nothing. Its stream (`/internal/stream`) forwards what `AppStream.listen` hears.
@@ -325,6 +326,13 @@ Active names are unique per (name, scope, createdBy). Its `createdByName` (the s
 delivered text with `<createdByName>: `; the stored content stays the sender's words. Cron rejects a
 task or automations on it. Cancel and update take a job id; the caller sees the
 jobs of its scope and the ones it created (`CronScheduler.get`, `list`).
+
+A nagging reminder is an own one-time job with `nagEveryMinutes` and a `title` that fires again
+every interval until it is stopped. Cron owns its schedule, its done
+(`cron.job.cancel.requested` with `done`) and its snooze (`cron.job.snooze.requested`).
+Conversation turns a done `cron.job.cancelled` into a `reminderDone` receipt row on the lane of
+the chat the job delivers to, as it does `list.finished`. App-stream sends `reminders` on a
+nagging fire and on each job fact of a fired nagging job.
 
 ## Adding a fact or command
 

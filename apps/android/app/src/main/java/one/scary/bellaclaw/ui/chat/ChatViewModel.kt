@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
+import one.scary.bellaclaw.data.RemindersRepository
 import one.scary.bellaclaw.data.ResearchRepository
 import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.model.ActivityStep
@@ -66,6 +69,7 @@ class ChatViewModel(
     private val settingsRepository: SettingsRepository,
     private val listsRepository: ListsRepository,
     private val researchRepository: ResearchRepository,
+    private val remindersRepository: RemindersRepository,
     private val savedStateHandle: SavedStateHandle,
     private val zone: ZoneId = ZoneId.systemDefault(),
     /** How long an ended turn waits for its reply. Tests pass [Duration.INFINITE]: their virtual clock skips ahead while they wait for the stream. */
@@ -76,7 +80,7 @@ class ChatViewModel(
      * whether a pick is being checked, the image open full screen, whether the picker is open and
      * its selection as last set; the picker shows it made valid for the model list. [cardFolds] holds,
      * by row key, whether each command card the reader tapped is folded. [openResearch] is the research run whose
-     * pill is unwrapped.
+     * pill is unwrapped. [isRemindersOpen]: the reader opened the reminders' stack.
      */
     private data class LocalState(
         val attachment: PickedImage? = null,
@@ -88,6 +92,7 @@ class ChatViewModel(
         val pickerSelection: ModelChoice? = null,
         val cardFolds: Map<String, Boolean> = emptyMap(),
         val openResearch: String? = null,
+        val isRemindersOpen: Boolean = false,
     )
 
     /** The composer's text, kept in [savedStateHandle] across process death. */
@@ -158,6 +163,19 @@ class ChatViewModel(
     }
 
     /**
+     * The due reminders of the chat on screen, by first fire; none while its key is not known. One due or none
+     * closes the stack, so reminders due later show it folded.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val reminders = conversationKey.flatMapLatest { key ->
+        remindersRepository.reminders.map { all -> all.filter { it.conversationKey == key } }
+    }.onEach { reminders ->
+        if (reminders.count { !it.isSnoozed } <= 1) {
+            local.update { it.copy(isRemindersOpen = false) }
+        }
+    }
+
+    /**
      * The turn of [chatId]: from typing on, or a step, to its reply, which typing off comes before. An ended
      * turn waits [settle] at most for another newest reply in [messages].
      */
@@ -186,12 +204,14 @@ class ChatViewModel(
         settingsRepository.settings,
         combine(
             chatRepository.dictationLanguage,
-            combine(listsRepository.lists, research, ::Pair),
+            combine(listsRepository.lists, research, reminders, ::Triple),
             combine(chatRepository.commands, chatRepository.mentions, ::Pair),
             ::Triple,
         ),
     ) { chat, draft, local, settings, (dictationLanguage, pills, catalogs) ->
-        val (lists, research) = pills
+        val (lists, research, reminders) = pills
+        val due = reminders.filter { !it.isSnoozed }
+        val snoozed = reminders.filter { it.isSnoozed }.reversed().map { ChatRow.Snoozed(it) }
         val pill = if (chat.kind == ChatKind.PLAIN) null else researchPill(research)
         val (commands, mentions) = catalogs
         val picker = if (local.isPickerOpen) {
@@ -209,7 +229,7 @@ class ChatViewModel(
             }
         }
         chat.copy(
-            rows = rows,
+            rows = snoozed + rows,
             draft = draft,
             attachmentUri = local.checkingUri ?: local.attachment?.uri,
             attachmentRefusal = local.attachmentRefusal,
@@ -220,6 +240,8 @@ class ChatViewModel(
             lists = lists.orEmpty(),
             research = pill,
             isResearchOpen = pill != null && pill.runId == local.openResearch,
+            reminders = due,
+            isRemindersOpen = local.isRemindersOpen && due.size > 1,
             commands = if (chat.kind == ChatKind.PLAIN) emptyList() else commands,
             mentions = if (chat.kind == ChatKind.BELLACLAW) mentions else emptyList(),
         )
@@ -298,6 +320,22 @@ class ChatViewModel(
     /** Hides the research run [runId]'s Done pill on this phone. */
     fun dismissResearch(runId: String) {
         conversationKey.value?.let { researchRepository.dismiss(it, runId) }
+    }
+
+    /** Shows the cards of the reminders after the first, or folds them back under it. */
+    fun toggleReminders() {
+        val isOpen = uiState.value.isRemindersOpen
+        local.update { it.copy(isRemindersOpen = !isOpen) }
+    }
+
+    /** Marks the reminder [id] done: its repeats stop. */
+    fun markReminderDone(id: Long) {
+        remindersRepository.done(id)
+    }
+
+    /** Hides the reminder [id]'s card until its next fire. */
+    fun snoozeReminder(id: Long) {
+        remindersRepository.snooze(id)
     }
 
     /** Sends the failed message [messageId] again. */
@@ -388,6 +426,7 @@ class ChatViewModel(
                     settingsRepository = container.settingsRepository,
                     listsRepository = container.listsRepository,
                     researchRepository = container.researchRepository,
+                    remindersRepository = container.remindersRepository,
                     savedStateHandle = savedStateHandle,
                 )
             }

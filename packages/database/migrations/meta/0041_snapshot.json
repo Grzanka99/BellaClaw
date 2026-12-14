@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "71b05dcc-1712-4e0b-84fa-788fcf785653",
-  "prevId": "54ac5a07-9890-4100-a276-e3896969c234",
+  "id": "3dde0a92-c061-424b-92cb-03796c173302",
+  "prevId": "71b05dcc-1712-4e0b-84fa-788fcf785653",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -873,6 +873,35 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "nagEveryMinutes": {
+          "name": "nagEveryMinutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "firstFiredAt": {
+          "name": "firstFiredAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "snoozed": {
+          "name": "snoozed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -1546,6 +1575,13 @@
         },
         "listFinished": {
           "name": "listFinished",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reminderDone": {
+          "name": "reminderDone",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

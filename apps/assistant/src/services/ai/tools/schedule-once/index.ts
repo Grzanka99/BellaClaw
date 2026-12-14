@@ -1,6 +1,6 @@
 import { EEventType } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
-import { arr, bool, obj, opt, type Static, str } from "@earendil-works/pi-schema";
+import { arr, bool, int, obj, opt, type Static, str } from "@earendil-works/pi-schema";
 import { AutomationService } from "../../../automation";
 import { fromCronJobRecord } from "../../../cron/types";
 import { IdentityService } from "../../../identity";
@@ -42,6 +42,19 @@ export const SScheduleOnceArgs = obj({
     }),
   ),
   overwrite: opt(bool({ description: "Replace an existing one-time job with the same name" })),
+  nagEveryMinutes: opt(
+    int({
+      minimum: 1,
+      description:
+        "Minutes between repeats of a nagging reminder: after fireAt it fires again every interval until it is unscheduled; omit for a reminder that fires once",
+    }),
+  ),
+  title: opt(
+    str({
+      description:
+        "Short title of a nagging reminder in the user's language, naming the action, such as 'Confirm your interview'; required with nagEveryMinutes",
+    }),
+  ),
   recipient: opt(
     str({
       description:
@@ -57,6 +70,8 @@ export function validateScheduleOnceArgs(args: Static<typeof SScheduleOnceArgs>,
     automations: parseAutomationNames(args.automations) ?? [],
     fireAt: parseLocalFireAt(args.fireAt, timezone),
     overwrite: args.overwrite,
+    nagEveryMinutes: args.nagEveryMinutes,
+    title: absentIfBlank(args.title),
   };
 }
 
@@ -71,6 +86,7 @@ export const scheduleOnce = defineTool({
   logSafe: [
     "fireAt",
     "overwrite",
+    "nagEveryMinutes",
     "type",
     ["pattern", "cronPattern"],
     "nextRunAt",

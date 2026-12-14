@@ -89,6 +89,13 @@ export class CronScheduler {
     });
     bus.subscribe({
       consumer: "cron",
+      type: EEventType.CronJobSnoozeRequested,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: COMMAND_BACKOFF_MS,
+      handler: (event, ctx) => this.handleSnoozeRequested(event, ctx),
+    });
+    bus.subscribe({
+      consumer: "cron",
       type: EEventType.AutomationDeleted,
       mode: ESubscriptionMode.Durable,
       backoffMs: COMMAND_BACKOFF_MS,
@@ -226,12 +233,12 @@ export class CronScheduler {
     event: TEvent<EEventType.CronJobCancelRequested>,
     ctx: TEventContext,
   ): Promise<void> {
-    const { name, scope, createdBy } = event.payload;
+    const { name, scope, createdBy, done } = event.payload;
     let cancelled: TCronJob;
 
     try {
       cancelled = await ctx.complete(async (tx, emit) => {
-        const job = await this.cancel(tx, name, scope, createdBy);
+        const job = await this.cancel(tx, name, scope, createdBy, done === true);
         emit(EEventType.CronJobCancelled, { job: toCronJobRecord(job) }, undefined, undefined);
         return job;
       });
@@ -245,6 +252,51 @@ export class CronScheduler {
     }
 
     this.stopTimer(cancelled.id);
+  }
+
+  // NOTE: snoozing changes no schedule: the timer stays, and the next fire clears it
+  private async handleSnoozeRequested(
+    event: TEvent<EEventType.CronJobSnoozeRequested>,
+    ctx: TEventContext,
+  ): Promise<void> {
+    const { id } = event.payload;
+
+    try {
+      await ctx.complete(async (tx, emit) => {
+        const row = await tx
+          .update(cronEngineJobsTable)
+          .set({ snoozed: true })
+          .where(
+            and(
+              eq(cronEngineJobsTable.id, id),
+              eq(cronEngineJobsTable.status, ECronJobStatus.Active),
+            ),
+          )
+          .returning()
+          .get();
+
+        if (!row) {
+          throw new CronSchedulerError(
+            "job-not-found",
+            "snooze",
+            `No due nagging reminder found with id: ${id}`,
+          );
+        }
+
+        emit(
+          EEventType.CronJobSnoozed,
+          { job: toCronJobRecord(this.toJob(row)) },
+          undefined,
+          undefined,
+        );
+      });
+    } catch (error) {
+      if (!(error instanceof CronSchedulerError)) {
+        throw error;
+      }
+
+      await this.reject(event.type, error, ctx);
+    }
   }
 
   private async handleAutomationDeleted(
@@ -334,6 +386,34 @@ export class CronScheduler {
       );
     }
 
+    let nagEveryMinutes: TOption<number>;
+    let title: TOption<string>;
+
+    if ("fireAt" in args) {
+      nagEveryMinutes = args.nagEveryMinutes;
+      title = args.title;
+    }
+
+    if (nagEveryMinutes !== undefined && title === undefined) {
+      throw new CronSchedulerError(
+        "nag-without-title",
+        "create",
+        "A nagging reminder needs a title: a few words in the user's language naming the action, such as 'Confirm your interview'",
+      );
+    }
+
+    if (
+      nagEveryMinutes !== undefined &&
+      (args.createdBy !== args.scope ||
+        (args.content.kind !== "text" && args.content.kind !== "generated"))
+    ) {
+      throw new CronSchedulerError(
+        "nag-not-own-reminder",
+        "create",
+        "nagEveryMinutes is only for the user's own reminder (reminderText or reminderPromptData), not for taskPrompt, automations or a reminder for another person",
+      );
+    }
+
     let storedAutomationIds: TOption<number[]>;
 
     if (automationIds.length > 0) {
@@ -398,10 +478,16 @@ export class CronScheduler {
       let createdByName = args.createdByName ?? null;
 
       let targetConversationKey = args.targetConversationKey ?? null;
+      // NOTE: an update replaces the row; a reminder already due stays due, and a snoozed one
+      // stays snoozed until its next fire
+      let firstFiredAt: Date | null = null;
+      let snoozed = false;
 
       if (existing) {
         createdByName = existing.createdByName;
         targetConversationKey = existing.targetConversationKey;
+        firstFiredAt = existing.firstFiredAt;
+        snoozed = existing.snoozed;
       }
 
       const rowValues = {
@@ -423,6 +509,10 @@ export class CronScheduler {
         timezone: effectiveTimezone ?? null,
         automationIds: storedAutomationIds ?? null,
         targetConversationKey,
+        nagEveryMinutes: nagEveryMinutes ?? null,
+        title: title ?? null,
+        firstFiredAt,
+        snoozed,
       };
 
       // NOTE: on the caller's transaction, so a failure after the claim rolls the claim back
@@ -486,17 +576,22 @@ export class CronScheduler {
     name: string,
     scope: string,
     createdBy: string,
+    done: boolean,
   ): Promise<TCronJob> {
     let cancelled: TOption<TCronJob>;
+    let status = ECronJobStatus.Cancelled;
+    let finishedReason = ECronFinishedReason.Unscheduled;
+
+    // NOTE: done completes a nagging reminder, which leaves a receipt in its chat
+    if (done) {
+      status = ECronJobStatus.Completed;
+      finishedReason = ECronFinishedReason.Done;
+    }
 
     try {
       const row = await tx
         .update(cronEngineJobsTable)
-        .set({
-          status: ECronJobStatus.Cancelled,
-          finishedAt: new Date(),
-          finishedReason: ECronFinishedReason.Unscheduled,
-        })
+        .set({ status, finishedAt: new Date(), finishedReason })
         .where(
           and(
             eq(cronEngineJobsTable.name, name),
@@ -837,6 +932,34 @@ export class CronScheduler {
           return job;
         }
 
+        // NOTE: a nagging job stays active and returns with its next run, which arms its timer
+        if (job.type === ECronJobType.OneTime && job.nagEveryMinutes !== null) {
+          const row = await tx
+            .update(cronEngineJobsTable)
+            .set({
+              nextRunAt: new Date(now.getTime() + job.nagEveryMinutes * 60_000),
+              lastRunAt: now,
+              firstFiredAt: job.firstFiredAt ?? now,
+              snoozed: false,
+            })
+            .where(
+              and(
+                eq(cronEngineJobsTable.id, job.id),
+                eq(cronEngineJobsTable.status, ECronJobStatus.Active),
+                eq(cronEngineJobsTable.nextRunAt, job.nextRunAt),
+              ),
+            )
+            .returning()
+            .get();
+
+          if (!row) {
+            return undefined;
+          }
+
+          emit(this.firedDraft(job, conversationKey));
+          return this.toJob(row);
+        }
+
         if (job.type === ECronJobType.OneTime) {
           const row = await tx
             .update(cronEngineJobsTable)
@@ -871,7 +994,9 @@ export class CronScheduler {
         return;
       }
 
-      if (firedJob.type === ECronJobType.OneTime) {
+      if (firedJob.type === ECronJobType.OneTime && firedJob.nagEveryMinutes !== null) {
+        this.startTimer(firedJob);
+      } else if (firedJob.type === ECronJobType.OneTime) {
         this.stopTimer(firedJob.id);
       }
 
@@ -909,6 +1034,7 @@ export class CronScheduler {
         timezone: job.timezone ?? this.timezone,
         createdByName: job.createdByName ?? undefined,
         targetConversationKey: job.targetConversationKey ?? undefined,
+        nagEveryMinutes: job.nagEveryMinutes ?? undefined,
       },
     };
   }

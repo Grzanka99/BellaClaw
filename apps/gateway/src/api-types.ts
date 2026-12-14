@@ -1,6 +1,6 @@
 // The JSON shapes of the gateway's HTTP API, for the browser. Types only: import with
 // `import type`, so no server code reaches the client bundle.
-import type { THistoryMessage, TListedConversation } from "@bellaclaw/database";
+import type { TDueReminder, THistoryMessage, TListedConversation } from "@bellaclaw/database";
 import type {
   TCommandRun,
   TGatewayCommands,
@@ -19,7 +19,9 @@ import type {
 // sent; createdAt: epoch ms; images: a user message's images, absent when it has none, each
 // downloadable by its mediaId or a placeholder without one; steps: a reply's tool calls by start,
 // absent when its turn used no tools, startedAt epoch ms; listFinished: on a finished list's card
-// only (an assistant display row, createdAt when it finished), the list's name and item count
+// only (an assistant display row, createdAt when it finished), the list's name and item count;
+// reminderDone: on a nagging reminder's done receipt only (an assistant display row on the app
+// channel, createdAt when it was marked done), the reminder's title
 export type { THistoryImage, THistoryMessage, THistoryStep } from "@bellaclaw/database";
 // POST /api/conversations/:conversationKey/messages body and answer; model: a plain chat's model;
 // images: what uploads to the conversation answered
@@ -148,7 +150,8 @@ export type TMentionsResponse = TGatewayMentions;
 // ended, result once it ended, a short line of what it found; lists: the account's lists changed,
 // read them again; contacts: the account's contacts changed, read GET /api/mentions again;
 // research: a research run of the conversation changed, read
-// GET /api/conversations/:conversationKey/research again; server: the server's update changed,
+// GET /api/conversations/:conversationKey/research again; reminders: the account's due nagging
+// reminders changed, read GET /api/reminders again; server: the server's update changed,
 // sent to every account, read GET /api/server again; ping: sent every 25 s, which an app answers,
 // as it answers a check, with POST /api/stream/ack. A client that missed a delete finds the chat
 // gone from the list
@@ -180,6 +183,7 @@ export type TAppStreamEvent =
   | { type: "lists" }
   | { type: "contacts" }
   | { type: "research"; conversationKey: string }
+  | { type: "reminders" }
   | { type: "server" };
 
 // GET /api/server answer, and POST /api/server/update answer after the start. canUpdate: the
@@ -211,6 +215,14 @@ export type { TGatewayListsUpdate, TListOperation, TListSnapshot } from "@bellac
 // that have not ended, oldest first. A change naming a list or an item the account does not hold
 // answers 404 and changes nothing; an invalid one 400
 export type TListsResponse = { lists: TListSnapshot[] };
+
+// GET /api/reminders answer, and POST /api/reminders/:id/done and POST /api/reminders/:id/snooze
+// answers after the action: the account's nagging reminders from their first fire until they
+// stop, by first fire. id: the job's id, which an update of the reminder replaces; conversationKey:
+// the chat it delivers to, whose screen shows it; title: the model's short title, for the card,
+// the snoozed row and the receipt; nextRunAt, firstFiredAt: epoch ms; snoozed: the card is hidden
+// until the next fire, which clears it. An id that is no due reminder of the account answers 404
+export type TRemindersResponse = { reminders: TDueReminder[] };
 
 // GET /api/conversations/:conversationKey/research answer, and
 // POST /api/conversations/:conversationKey/research/cancel answer after the cancel: the latest

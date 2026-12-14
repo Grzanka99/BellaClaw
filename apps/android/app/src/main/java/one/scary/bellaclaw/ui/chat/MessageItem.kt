@@ -41,6 +41,7 @@ import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.SendState
 import one.scary.bellaclaw.ui.components.formatTime
+import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 import one.scary.bellaclaw.ui.components.MessageText
 
 private val BubbleShape = RoundedCornerShape(20.dp)
@@ -64,6 +65,10 @@ fun MessageItem(
     }
     message.finishedList?.let { list ->
         FinishedListCard(list, message, modifier)
+        return
+    }
+    message.doneReminder?.let { title ->
+        DoneReminderCard(title, message, modifier)
         return
     }
     if (message.author != Author.USER) {
@@ -225,7 +230,31 @@ private fun FinishedListCard(list: FinishedList, message: Message, modifier: Mod
     }
 }
 
+/** A nagging reminder marked done: its title, when, and that its repeats stopped. */
+@Composable
+private fun DoneReminderCard(title: String, message: Message, modifier: Modifier) {
+    val extra = BellaClawThemeTokens.extraColors
+    Surface(
+        shape = ReceiptShape,
+        color = extra.doneContainer,
+        contentColor = extra.onDoneContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
+            Icon(imageVector = Icons.Outlined.TaskAlt, contentDescription = null)
+            Column(modifier = Modifier.padding(start = 12.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text(
+                    text = stringResource(R.string.reminder_done_text, formatTime(message.sentAt)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+    }
+}
+
 private val CardShape = RoundedCornerShape(24.dp)
+private val ReceiptShape = RoundedCornerShape(20.dp)
 
 /** The longest first line a scheduled card shows as its title. */
 private const val TITLE_MAX_CHARS = 60

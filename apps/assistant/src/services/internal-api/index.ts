@@ -23,6 +23,8 @@ import {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
+  gatewayAccountReminderDonePath,
+  gatewayAccountReminderSnoozePath,
   gatewayAccountServerPath,
   gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,
@@ -54,6 +56,7 @@ import {
   handleMediaUpload,
   handleMentions,
   handleMessageDelete,
+  handleReminderAction,
   handleResearchCancel,
   handleVapidPublicKey,
 } from "./app-routes";
@@ -101,6 +104,8 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "devices", deviceId],
   // ["", "internal", "accounts", accountId, "lists"],
   // ["", "internal", "accounts", accountId, "mentions"],
+  // ["", "internal", "accounts", accountId, "reminders", id, "done"] or
+  // ["", "internal", "accounts", accountId, "reminders", id, "snooze"],
   // ["", "internal", "accounts", accountId, "server"],
   // ["", "internal", "accounts", accountId, "server", "update"], ["", "internal", "presence"],
   // ["", "internal", "push", "vapid-public-key"]
@@ -192,6 +197,17 @@ export async function handleInternalApiRequest(
     key.length > 0 &&
     itemKey.length > 0 &&
     pathname === gatewayAccountConversationResearchCancelPath(key, itemKey);
+  const reminderId = Number(segments[5]);
+  const reminderDoneRoute =
+    request.method === "POST" &&
+    key.length > 0 &&
+    Number.isSafeInteger(reminderId) &&
+    pathname === gatewayAccountReminderDonePath(key, reminderId);
+  const reminderSnoozeRoute =
+    request.method === "POST" &&
+    key.length > 0 &&
+    Number.isSafeInteger(reminderId) &&
+    pathname === gatewayAccountReminderSnoozePath(key, reminderId);
   const serverRoute =
     request.method === "GET" && key.length > 0 && pathname === gatewayAccountServerPath(key);
   const serverUpdateRoute =
@@ -221,6 +237,8 @@ export async function handleInternalApiRequest(
     !listsRoute &&
     !mentionsRoute &&
     !researchCancelRoute &&
+    !reminderDoneRoute &&
+    !reminderSnoozeRoute &&
     !serverRoute &&
     !serverUpdateRoute
   ) {
@@ -317,6 +335,14 @@ export async function handleInternalApiRequest(
 
     if (mentionsRoute) {
       return await handleMentions(account);
+    }
+
+    if (reminderDoneRoute) {
+      return await handleReminderAction(account, reminderId, "done");
+    }
+
+    if (reminderSnoozeRoute) {
+      return await handleReminderAction(account, reminderId, "snooze");
     }
 
     if (serverRoute) {

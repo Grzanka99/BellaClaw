@@ -66,6 +66,8 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // state.vapidPublicKey, undefined (Web Push off) by default. researching: the conversations whose
 // research a cancel finds running, by conversation key, with the run id; a cancel takes the
 // conversation out without changing rows, and answers 409 research-not-running for any other.
+// dueReminders: the reminder ids a done or a snooze finds due; either answers without changing
+// rows, and 404 for any other id.
 // state.canUpdate: whether accounts may start the server's update; a start answers a running run,
 // a second the same run
 export function createFakeAssistant() {
@@ -108,6 +110,7 @@ export function createFakeAssistant() {
   const presence: string[][] = [];
   const listUpdates: { accountId: string; update: TGatewayListsUpdate }[] = [];
   const researching = new Map<string, string>();
+  const dueReminders = new Set<number>();
   const encoder = new TextEncoder();
 
   function reachable(): boolean {
@@ -350,6 +353,24 @@ export function createFakeAssistant() {
 
       return { data: { runId } };
     },
+    completeReminder: async (accountId, id) => {
+      calls.push({ method: "completeReminder", accountId });
+
+      if (!dueReminders.has(id)) {
+        return { error: "Not found", status: 404 };
+      }
+
+      return { data: { ok: true } };
+    },
+    snoozeReminder: async (accountId, id) => {
+      calls.push({ method: "snoozeReminder", accountId });
+
+      if (!dueReminders.has(id)) {
+        return { error: "Not found", status: 404 };
+      }
+
+      return { data: { ok: true } };
+    },
     getServer: async (accountId) => {
       calls.push({ method: "getServer", accountId });
 
@@ -411,6 +432,7 @@ export function createFakeAssistant() {
     presence,
     listUpdates,
     researching,
+    dueReminders,
     push(event: TGatewayStreamEvent) {
       streams.at(-1)?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
     },
@@ -467,6 +489,11 @@ export function createTestApp(
         reads.push(conversationKey);
 
         return undefined;
+      },
+      listReminders: async (account) => {
+        reads.push(account.ownerKey);
+
+        return [];
       },
     },
     internalApi: assistant.internalApi,

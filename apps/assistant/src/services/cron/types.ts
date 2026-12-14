@@ -32,7 +32,11 @@ type TCreateJobArgs = {
 };
 
 export type TCreateRecurringArgs = TCreateJobArgs & { pattern: string };
-export type TCreateOnceArgs = TCreateJobArgs & { fireAt: Date };
+export type TCreateOnceArgs = TCreateJobArgs & {
+  fireAt: Date;
+  nagEveryMinutes?: number;
+  title?: string;
+};
 
 export type TCronSchedulerErrorCode =
   | "job-already-exists"
@@ -43,14 +47,20 @@ export type TCronSchedulerErrorCode =
   | "cancel-failed"
   | "automations-without-task"
   | "missing-automations"
-  | "delegated-not-reminder";
+  | "delegated-not-reminder"
+  | "nag-not-own-reminder"
+  | "nag-without-title";
 
 /** A scheduler failure with a stable code; the message is safe to show the model. */
 export class CronSchedulerError extends Error {
   public readonly code: TCronSchedulerErrorCode;
-  public readonly operation: "create" | "cancel";
+  public readonly operation: "create" | "cancel" | "snooze";
 
-  constructor(code: TCronSchedulerErrorCode, operation: "create" | "cancel", message: string) {
+  constructor(
+    code: TCronSchedulerErrorCode,
+    operation: "create" | "cancel" | "snooze",
+    message: string,
+  ) {
     super(message);
     this.code = code;
     this.operation = operation;
@@ -80,12 +90,17 @@ export function toCronJobRecord(job: TCronJob): TCronJobRecord {
     finishedReason: job.finishedReason ?? undefined,
     timezone: job.timezone ?? undefined,
     targetConversationKey: job.targetConversationKey ?? undefined,
+    nagEveryMinutes: job.nagEveryMinutes ?? undefined,
+    title: job.title ?? undefined,
+    firstFiredAt: job.firstFiredAt?.getTime(),
+    snoozed: job.snoozed,
   };
 }
 
 export function fromCronJobRecord(record: TCronJobRecord): TCronJob {
   let lastRunAt: Date | null = null;
   let finishedAt: Date | null = null;
+  let firstFiredAt: Date | null = null;
 
   if (record.lastRunAt !== undefined) {
     lastRunAt = new Date(record.lastRunAt);
@@ -93,6 +108,10 @@ export function fromCronJobRecord(record: TCronJobRecord): TCronJob {
 
   if (record.finishedAt !== undefined) {
     finishedAt = new Date(record.finishedAt);
+  }
+
+  if (record.firstFiredAt !== undefined) {
+    firstFiredAt = new Date(record.firstFiredAt);
   }
 
   return {
@@ -106,5 +125,8 @@ export function fromCronJobRecord(record: TCronJobRecord): TCronJob {
     finishedReason: record.finishedReason ?? null,
     timezone: record.timezone ?? null,
     targetConversationKey: record.targetConversationKey ?? null,
+    nagEveryMinutes: record.nagEveryMinutes ?? null,
+    title: record.title ?? null,
+    firstFiredAt,
   };
 }

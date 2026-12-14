@@ -330,6 +330,8 @@ export class ScheduledDelivery {
       }
     } else if (job.content.kind === "automations") {
       notice = `scheduled job "${job.name}" ran at ${firedAt}. The next assistant message is the text output of its automations, sent as written.`;
+    } else if (job.nagEveryMinutes !== undefined) {
+      notice = `nagging reminder "${job.name}" (job id ${job.jobId}) fired at ${firedAt}. It stays active and fires again every ${job.nagEveryMinutes} minutes until it is unscheduled. The next assistant message is its delivery.`;
     }
 
     messages.push(createCronMessage(job, memoryPrefix, text, notice));

@@ -81,8 +81,8 @@ export type TFinishedList = { name: string; total: number };
 // drawn by its author. sentAt: epoch ms; text is empty for a message of images only. A failed send
 // has the server's failure text when it gave one. An assistant
 // reply has the steps that led to it, by start; a scheduled one is a delivery of a scheduled job. A
-// finishedList row is the card of a list the first time it finished. A row of a command's run has
-// its command; a send from the app, and a confidential reply to one, its clientMessageId
+// finishedList row is the card of a list the first time it finished; a doneReminder row the done
+// receipt of the nagging reminder of that title. A row of a command's run has its command; a send from the app, and a confidential reply to one, its clientMessageId
 export type TMessage = {
   id: string;
   chatId: string;
@@ -95,6 +95,7 @@ export type TMessage = {
   steps: TActivityStep[];
   scheduled: boolean;
   finishedList: TOption<TFinishedList>;
+  doneReminder: TOption<string>;
   command: TOption<TCommandRun>;
   clientMessageId: TOption<string>;
 };

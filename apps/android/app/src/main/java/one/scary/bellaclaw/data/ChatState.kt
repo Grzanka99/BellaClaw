@@ -182,6 +182,7 @@ internal fun HistoryRowBody.toMessage(chatId: String) = Message(
     steps = steps.orEmpty().map { ActivityStep(it.tool, it.label, it.detail, Instant.ofEpochMilli(it.startedAt), it.durationMs, it.failed) },
     scheduled = scheduled,
     finishedList = listFinished?.let { FinishedList(it.name, it.total) },
+    doneReminder = reminderDone?.title,
     command = command?.toRun(),
     clientMessageId = clientMessageId,
 )
