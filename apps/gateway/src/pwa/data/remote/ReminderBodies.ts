@@ -1,13 +1,12 @@
 // Answer bodies of the gateway's reminder routes, checked as they arrive.
 import { z } from "zod";
 
-// nextRunAt, firstFiredAt: epoch ms
+// nextRunAt: epoch ms
 export const SReminderBody = z.object({
   id: z.number(),
   conversationKey: z.string(),
   title: z.string(),
   nextRunAt: z.number(),
-  firstFiredAt: z.number(),
   snoozed: z.boolean(),
 });
 

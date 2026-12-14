@@ -295,16 +295,15 @@ fun listAnswer(id: String, name: String, items: List<Pair<String, Pair<String, B
 
 fun listsAnswer(vararg lists: String) = """{"lists":[${lists.joinToString(",")}]}"""
 
-/** A reminder of `GET /api/reminders` in [conversationKey], first fired at [firstFiredAt] and next at [nextRunAt], epoch ms. */
+/** A reminder of `GET /api/reminders` in [conversationKey], next fired at [nextRunAt], epoch ms. */
 fun reminderAnswer(
     id: Long,
     title: String,
     conversationKey: String = FakeGateway.BELLA_KEY,
     snoozed: Boolean = false,
-    firstFiredAt: Long = FakeGateway.CREATED_AT,
     nextRunAt: Long = FakeGateway.CREATED_AT + 7_200_000,
 ): String =
-    """{"id":$id,"conversationKey":"$conversationKey","title":"$title","nextRunAt":$nextRunAt,"firstFiredAt":$firstFiredAt,"snoozed":$snoozed}"""
+    """{"id":$id,"conversationKey":"$conversationKey","title":"$title","nextRunAt":$nextRunAt,"snoozed":$snoozed}"""
 
 fun remindersAnswer(vararg reminders: String) = """{"reminders":[${reminders.joinToString(",")}]}"""
 

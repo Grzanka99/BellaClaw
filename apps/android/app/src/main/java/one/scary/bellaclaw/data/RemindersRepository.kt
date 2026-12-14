@@ -82,6 +82,6 @@ class RemindersRepository(
     }
 
     private fun RemindersBody.reminders() = reminders.map {
-        Reminder(it.id, it.conversationKey, it.title, Instant.ofEpochMilli(it.nextRunAt), Instant.ofEpochMilli(it.firstFiredAt), it.snoozed)
+        Reminder(it.id, it.conversationKey, it.title, Instant.ofEpochMilli(it.nextRunAt), it.snoozed)
     }
 }

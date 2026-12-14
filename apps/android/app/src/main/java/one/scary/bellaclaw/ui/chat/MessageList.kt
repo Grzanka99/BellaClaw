@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.MessageImage
-import one.scary.bellaclaw.model.SendState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -79,16 +78,19 @@ fun MessageList(
         }
     }
     val atBottom by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 } }
-    val bottom = rows.firstOrNull()
-    val bottomKey = bottom?.key
+    val bottomKey = rows.firstOrNull()?.key
     // Read while composing the new bottom item, so it reflects the layout from before that item.
-    // A card opened by a tap leaves the list off the bottom, so the reader's own send follows regardless.
-    val follow = remember(bottomKey) {
-        atBottom || (bottom is ChatRow.Item && bottom.message.sendState == SendState.PENDING) ||
-            (bottom is ChatRow.Command && bottom.sendState == SendState.PENDING)
-    }
+    val follow = remember(bottomKey) { atBottom }
     LaunchedEffect(bottomKey) {
         if (follow) {
+            listState.scrollToItem(0)
+        }
+    }
+    // A card opened by a tap leaves the list off the bottom, so the reader's own send follows regardless, also when a
+    // snoozed reminder's row ends the chat below it.
+    val pendingKey = pendingSendKey(rows)
+    LaunchedEffect(pendingKey) {
+        if (pendingKey != null) {
             listState.scrollToItem(0)
         }
     }

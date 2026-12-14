@@ -12,6 +12,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToLong
 
+/** The key of the newest of the reader's sends still pending in [rows] (newest first): the row the list follows, whatever rows end the chat below it. */
+fun pendingSendKey(rows: List<ChatRow>): String? = rows.firstOrNull {
+    (it is ChatRow.Item && it.message.sendState == SendState.PENDING) || (it is ChatRow.Command && it.sendState == SendState.PENDING)
+}?.key
+
 /**
  * [messages] (oldest first) as list rows, newest first, with a [ChatRow.Day] above each day's messages in [zone]
  * and a [ChatRow.Activity] above each reply that took steps, keyed by [activityKeys] for its first step's start

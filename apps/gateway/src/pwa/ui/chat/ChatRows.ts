@@ -56,6 +56,16 @@ export type TChatRow =
     }
   | { kind: "snoozed"; key: string; reminder: TReminder };
 
+// The key of the newest of the reader's sends still pending in rows (newest first): the row the
+// list follows, whatever rows end the chat below it
+export function pendingSendKey(rows: TChatRow[]): TOption<string> {
+  return rows.find(
+    (row) =>
+      (row.kind === "item" && row.message.sendState === ESendState.Pending) ||
+      (row.kind === "command" && row.sendState === ESendState.Pending),
+  )?.key;
+}
+
 // messages (oldest first) as list rows, newest first, with a day row above each day's messages and
 // an activity card above each reply that took steps, keyed by activityKeys for its first step's
 // start when it has one there. The rows of a command's run are one command card where its first

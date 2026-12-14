@@ -34,7 +34,7 @@ import {
 import { EEffort, type TChatProvider, type TModelChoice } from "../../model/Models";
 import { createPwaTest, modelAnswer, PASSWORD } from "../../test-utils";
 import { HomeState } from "../home/HomeState";
-import { chatRows, type TActivityRow } from "./ChatRows";
+import { chatRows, pendingSendKey, type TActivityRow } from "./ChatRows";
 import { ChatState, type TChatUiState } from "./ChatState";
 import type { TModelPickerState } from "./ModelPickerSheet";
 
@@ -1817,25 +1817,6 @@ describe("ChatRemindersTest", () => {
     expect(state.reminders).toEqual([]);
   });
 
-  test("done shows the reminders read after it", async () => {
-    const chat = await signedIn();
-    const first = await writeReminder(chat, "Confirm your interview", { firstFiredAt: 2_000 });
-    const second = await writeReminder(chat, "Pay the electricity bill", { firstFiredAt: 3_000 });
-    const screen = chat.screen(BELLACLAW_CHAT_ID);
-    chat.push({ type: "reminders" });
-    await until(screen.uiState, (ui) => ui.reminders.length === 2);
-    chat.pwa.gateway.assistant.dueReminders.add(first);
-    await stop(chat, first);
-
-    screen.markReminderDone(first);
-
-    const state = await until(screen.uiState, (ui) => ui.reminders.length === 1);
-    expect(state.reminders.map((reminder) => reminder.id)).toEqual([second]);
-    expect(
-      chat.pwa.requests.some((request) => request.path === `/api/reminders/${first}/done`),
-    ).toBe(true);
-  });
-
   test("an action on a reminder no longer due reads them again", async () => {
     const chat = await signedIn();
     const old = await writeReminder(chat, "Confirm your interview");
@@ -1897,6 +1878,26 @@ describe("ChatRemindersTest", () => {
     expect((await until(screen.uiState, (ui) => ui.reminders.length === 1)).isRemindersOpen).toBe(
       false,
     );
+    expect(
+      chat.pwa.requests.some((request) => request.path === `/api/reminders/${first}/done`),
+    ).toBe(true);
+  });
+
+  test("a send is followed past a snoozed row", async () => {
+    const chat = await signedIn();
+    await writeReminder(chat, "Confirm your interview", { snoozed: true });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+    await until(screen.uiState, (ui) => ui.rows[0]?.kind === "snoozed" && ui.isStreamOpen);
+
+    screen.onDraftChange("Replied to the email");
+    screen.send();
+
+    const state = await until(screen.uiState, (ui) =>
+      messages(ui).some((message) => message.sendState === ESendState.Pending),
+    );
+    expect(state.rows[0]?.kind).toBe("snoozed");
+    expect(pendingSendKey(state.rows)).toBe(state.rows.find((row) => row.kind === "item")?.key);
   });
 
   test("a done receipt row carries its title", async () => {

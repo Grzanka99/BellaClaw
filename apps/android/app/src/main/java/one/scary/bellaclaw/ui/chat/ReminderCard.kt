@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
@@ -41,6 +43,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -61,7 +64,8 @@ private val CollapseEasing = CubicBezierEasing(0.35f, 0f, 0.45f, 1f)
 /**
  * The chat's due [reminders] pinned under the pills: the first one's card, and while [isOpen] a card for each of the
  * others below it. With more than one, "+N" on the first card shows or folds the others with [onToggle]. Each card
- * snoozes its reminder with [onSnooze] and marks it done with [onDone].
+ * snoozes its reminder with [onSnooze] and marks it done with [onDone]. The first card stays put; the others end
+ * above the screen's bottom [bottomCover] px (the composer and what follows the stack) and scroll within.
  */
 @Composable
 fun ReminderStack(
@@ -70,32 +74,50 @@ fun ReminderStack(
     onToggle: () -> Unit,
     onSnooze: (Long) -> Unit,
     onDone: (Long) -> Unit,
+    bottomCover: () -> Int,
     modifier: Modifier = Modifier,
 ) {
-    if (reminders.isEmpty()) {
-        return
-    }
+    val first = reminders.firstOrNull() ?: return
     val slide = with(LocalDensity.current) { SLIDE.roundToPx() }
     Column(modifier = modifier) {
-        reminders.forEachIndexed { index, reminder ->
-            key(reminder.id) {
-                AnimatedVisibility(
-                    visible = index == 0 || isOpen,
-                    enter = expandVertically(tween(MOVE_MILLIS, easing = ExpandEasing), expandFrom = Alignment.Top) +
-                        fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_IN_DELAY_MILLIS, easing = LinearEasing)) +
-                        slideInVertically(tween(SLIDE_IN_MILLIS, easing = ExpandEasing)) { -slide },
-                    exit = shrinkVertically(tween(MOVE_MILLIS, easing = CollapseEasing), shrinkTowards = Alignment.Top) +
-                        fadeOut(tween(FADE_OUT_MILLIS, delayMillis = FADE_OUT_DELAY_MILLIS, easing = LinearEasing)) +
-                        slideOutVertically(tween(MOVE_MILLIS, easing = CollapseEasing)) { -slide },
-                ) {
-                    ReminderCard(
-                        reminder = reminder,
-                        others = if (index == 0) reminders.size - 1 else 0,
-                        isOpen = isOpen,
-                        onToggle = onToggle,
-                        onSnooze = { onSnooze(reminder.id) },
-                        onDone = { onDone(reminder.id) },
-                    )
+        ReminderCard(
+            reminder = first,
+            others = reminders.size - 1,
+            isOpen = isOpen,
+            onToggle = onToggle,
+            onSnooze = { onSnooze(first.id) },
+            onDone = { onDone(first.id) },
+        )
+        Column(
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    // The stack starts below the bars, so the room below the first card reaches the screen's bottom.
+                    val room = (constraints.maxHeight - bottomCover() - COVER_GAP.roundToPx()).coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .verticalScroll(rememberScrollState()),
+        ) {
+            reminders.drop(1).forEach { reminder ->
+                key(reminder.id) {
+                    AnimatedVisibility(
+                        visible = isOpen,
+                        enter = expandVertically(tween(MOVE_MILLIS, easing = ExpandEasing), expandFrom = Alignment.Top) +
+                            fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_IN_DELAY_MILLIS, easing = LinearEasing)) +
+                            slideInVertically(tween(SLIDE_IN_MILLIS, easing = ExpandEasing)) { -slide },
+                        exit = shrinkVertically(tween(MOVE_MILLIS, easing = CollapseEasing), shrinkTowards = Alignment.Top) +
+                            fadeOut(tween(FADE_OUT_MILLIS, delayMillis = FADE_OUT_DELAY_MILLIS, easing = LinearEasing)) +
+                            slideOutVertically(tween(MOVE_MILLIS, easing = CollapseEasing)) { -slide },
+                    ) {
+                        ReminderCard(
+                            reminder = reminder,
+                            others = 0,
+                            isOpen = isOpen,
+                            onToggle = onToggle,
+                            onSnooze = { onSnooze(reminder.id) },
+                            onDone = { onDone(reminder.id) },
+                        )
+                    }
                 }
             }
         }
@@ -206,6 +228,7 @@ fun SnoozedReminderRow(reminder: Reminder, onDone: (Long) -> Unit, modifier: Mod
 private val TitleStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
 
 private val SLIDE = 6.dp
+private val COVER_GAP = 8.dp
 private const val MOVE_MILLIS = 260
 private const val SLIDE_IN_MILLIS = 240
 private const val FADE_IN_MILLIS = 140

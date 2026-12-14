@@ -3,10 +3,10 @@ import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { useEffect, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import type { TMention } from "../../model/Mentions";
-import { ESendState, type TMessageImage } from "../../model/Message";
+import type { TMessageImage } from "../../model/Message";
 import { formatDay } from "../components/TimeFormat";
 import { ActivityCard } from "./ActivitySteps";
-import type { TChatRow } from "./ChatRows";
+import { pendingSendKey, type TChatRow } from "./ChatRows";
 import { CommandCard } from "./CommandCard";
 import type { TImageLoader } from "./MessageImages";
 import { MessageItem } from "./MessageItem";
@@ -85,11 +85,7 @@ export function MessageList({
   view.loadOlder = onLoadOlder;
   const ordered = [...rows].reverse();
   const oldestKey = ordered[0]?.key;
-  const pendingKey = rows.find(
-    (row) =>
-      (row.kind === "item" && row.message.sendState === ESendState.Pending) ||
-      (row.kind === "command" && row.sendState === ESendState.Pending),
-  )?.key;
+  const pendingKey = pendingSendKey(rows);
 
   if (view.firstKeys === undefined && rows.length > 0) {
     view.firstKeys = new Set(rows.map((row) => row.key));

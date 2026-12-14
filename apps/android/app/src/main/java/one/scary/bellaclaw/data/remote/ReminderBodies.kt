@@ -8,13 +8,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class RemindersBody(val reminders: List<ReminderBody>)
 
-/** [nextRunAt], [firstFiredAt]: epoch ms. */
+/** [nextRunAt]: epoch ms. */
 @Serializable
 data class ReminderBody(
     val id: Long,
     val conversationKey: String,
     val title: String,
     val nextRunAt: Long,
-    val firstFiredAt: Long,
     val snoozed: Boolean,
 )

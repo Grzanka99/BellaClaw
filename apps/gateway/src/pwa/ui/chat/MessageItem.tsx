@@ -55,7 +55,7 @@ export function MessageItem({
       <div class="done-reminder-card">
         <Icon name="task_alt" />
         <span class="done-reminder-text">
-          <span class="done-reminder-title">{message.doneReminder}</span>
+          <span class="finished-list-title">{message.doneReminder}</span>
           <span>{strings.reminder_done_text(formatTime(message.sentAt))}</span>
         </span>
       </div>

@@ -80,7 +80,6 @@ export class RemindersRepository {
         conversationKey: reminder.conversationKey,
         title: reminder.title,
         nextRunAt: reminder.nextRunAt,
-        firstFiredAt: reminder.firstFiredAt,
         isSnoozed: reminder.snoozed,
       })),
     }));

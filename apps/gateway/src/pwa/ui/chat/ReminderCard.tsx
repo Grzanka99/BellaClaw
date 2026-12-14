@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx/dom */
+import type { Child } from "hono/jsx";
 import type { TReminder } from "../../model/Reminder";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
@@ -6,7 +7,8 @@ import { formatTime } from "../components/TimeFormat";
 
 // The chat's due reminders pinned under the pills: the first one's card, and while isOpen a card
 // for each of the others below it. With more than one, "+N" on the first card shows or folds the
-// others with onToggle. Each card snoozes its reminder with onSnooze and marks it done with onDone
+// others with onToggle. Each card snoozes its reminder with onSnooze and marks it done with onDone.
+// The first card stays put; the others end above the composer and scroll within
 export function ReminderStack({
   reminders,
   isOpen,
@@ -20,66 +22,86 @@ export function ReminderStack({
   onSnooze: (id: number) => void;
   onDone: (id: number) => void;
 }) {
-  if (reminders.length === 0) {
+  const [first, ...others] = reminders;
+
+  if (first === undefined) {
     return null;
+  }
+
+  let lead = <Icon name="alarm" />;
+
+  if (others.length > 0) {
+    let label = strings.reminders_show;
+
+    if (isOpen) {
+      label = strings.reminders_collapse;
+    }
+
+    lead = (
+      <button
+        class="reminder-toggle"
+        type="button"
+        aria-expanded={String(isOpen)}
+        aria-label={label}
+        onClick={onToggle}
+      >
+        <span>{strings.reminders_more(others.length)}</span>
+        <Icon name="expand_more" />
+      </button>
+    );
+  }
+
+  let classes = "reminder-slot";
+
+  if (!isOpen) {
+    classes += " folded";
   }
 
   return (
     <div class="reminder-stack">
-      {reminders.map((reminder, index) => {
-        const isShown = index === 0 || isOpen;
-        let classes = "reminder-slot";
-
-        if (!isShown) {
-          classes += " folded";
-        }
-
-        let lead = <Icon name="alarm" />;
-
-        if (index === 0 && reminders.length > 1) {
-          let label = strings.reminders_show;
-
-          if (isOpen) {
-            label = strings.reminders_collapse;
-          }
-
-          lead = (
-            <button
-              class="reminder-toggle"
-              type="button"
-              aria-expanded={String(isOpen)}
-              aria-label={label}
-              onClick={onToggle}
-            >
-              <span>{strings.reminders_more(reminders.length - 1)}</span>
-              <Icon name="expand_more" />
-            </button>
-          );
-        }
-
-        return (
-          <div key={reminder.id} class={classes} inert={!isShown}>
+      <ReminderCard reminder={first} lead={lead} onSnooze={onSnooze} onDone={onDone} />
+      <div class="reminder-more">
+        {others.map((reminder) => (
+          <div key={reminder.id} class={classes} inert={!isOpen}>
             <div>
-              <div class="reminder-card">
-                <div class="reminder-head">
-                  {lead}
-                  <span>{reminder.title}</span>
-                </div>
-                <div class="reminder-actions">
-                  <button
-                    class="reminder-snooze"
-                    type="button"
-                    onClick={() => onSnooze(reminder.id)}
-                  >
-                    {strings.reminder_snooze}
-                  </button>
-                  <FinishButton title={reminder.title} onDone={() => onDone(reminder.id)} />
-                </div>
-              </div>
+              <ReminderCard
+                reminder={reminder}
+                lead={<Icon name="alarm" />}
+                onSnooze={onSnooze}
+                onDone={onDone}
+              />
             </div>
           </div>
-        );
-      })}
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// One reminder's card: lead and its title, Snooze and the checkmark
+function ReminderCard({
+  reminder,
+  lead,
+  onSnooze,
+  onDone,
+}: {
+  reminder: TReminder;
+  lead: Child;
+  onSnooze: (id: number) => void;
+  onDone: (id: number) => void;
+}) {
+  return (
+    <div class="reminder-card">
+      <div class="reminder-head">
+        {lead}
+        <span>{reminder.title}</span>
+      </div>
+      <div class="reminder-actions">
+        <button class="reminder-snooze" type="button" onClick={() => onSnooze(reminder.id)}>
+          {strings.reminder_snooze}
+        </button>
+        <FinishButton title={reminder.title} onDone={() => onDone(reminder.id)} />
+      </div>
     </div>
   );
 }
@@ -88,7 +110,7 @@ export function ReminderStack({
 function FinishButton({ title, onDone }: { title: string; onDone: () => void }) {
   return (
     <button
-      class="reminder-finish"
+      class="icon-button reminder-finish"
       type="button"
       aria-label={strings.reminder_mark_done(title)}
       onClick={onDone}

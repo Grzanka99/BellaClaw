@@ -75,8 +75,9 @@ fun ChatScreen(
     val hazeState = rememberHazeState()
     // The message the Done research pill was tapped to show, until the list scrolled to it.
     var jumpTo by remember { mutableStateOf<String?>(null) }
-    // The open research card keeps above the composer.
+    // The open research card keeps above the composer, and the reminders' stack above the research pill too.
     var composerHeight by remember { mutableIntStateOf(0) }
+    var researchHeight by remember { mutableIntStateOf(0) }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -106,17 +107,20 @@ fun ChatScreen(
                         onToggle = onToggleReminders,
                         onSnooze = onSnoozeReminder,
                         onDone = onReminderDone,
+                        bottomCover = { composerHeight + researchHeight },
                     )
-                    ResearchPill(
-                        pill = state.research,
-                        isOpen = state.isResearchOpen,
-                        hazeState = hazeState,
-                        onToggle = onToggleResearch,
-                        onCancel = onCancelResearch,
-                        onDismiss = onDismissResearch,
-                        onOpenAnswer = { jumpTo = it },
-                        bottomCover = { composerHeight },
-                    )
+                    Box(modifier = Modifier.onSizeChanged { researchHeight = it.height }) {
+                        ResearchPill(
+                            pill = state.research,
+                            isOpen = state.isResearchOpen,
+                            hazeState = hazeState,
+                            onToggle = onToggleResearch,
+                            onCancel = onCancelResearch,
+                            onDismiss = onDismissResearch,
+                            onOpenAnswer = { jumpTo = it },
+                            bottomCover = { composerHeight },
+                        )
+                    }
                 }
             } else {
                 PlainChatTopBar(

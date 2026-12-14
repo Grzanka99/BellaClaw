@@ -11,6 +11,7 @@ import one.scary.bellaclaw.data.TestServer
 import one.scary.bellaclaw.data.reminderAnswer
 import one.scary.bellaclaw.data.remindersAnswer
 import one.scary.bellaclaw.model.BELLACLAW_CHAT_ID
+import one.scary.bellaclaw.model.SendState
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.collectIn
 import org.junit.Assert.assertEquals
@@ -88,19 +89,6 @@ class ChatRemindersTest {
     }
 
     @Test
-    fun doneShowsTheRemindersReadAfterIt() = runTest {
-        gateway.reminders = remindersAnswer(reminderAnswer(1, "Confirm your interview"), reminderAnswer(2, "Pay the electricity bill"))
-        val viewModel = viewModel()
-        viewModel.uiState.first { it.reminders.size == 2 }
-        gateway.reminders = remindersAnswer(reminderAnswer(2, "Pay the electricity bill"))
-
-        viewModel.markReminderDone(1)
-
-        assertEquals(listOf(2L), viewModel.uiState.first { it.reminders.size == 1 }.reminders.map { it.id })
-        assertEquals("/api/reminders/1/done", gateway.reminderActions.take())
-    }
-
-    @Test
     fun anActionOnAReminderNoLongerDueReadsThemAgain() = runTest {
         gateway.reminders = remindersAnswer(reminderAnswer(1, "Confirm your interview"))
         val viewModel = viewModel()
@@ -146,6 +134,21 @@ class ChatRemindersTest {
         gateway.reminders = remindersAnswer(reminderAnswer(3, "Return the library books"))
         viewModel.markReminderDone(1)
         assertFalse(viewModel.uiState.first { it.reminders.size == 1 }.isRemindersOpen)
+        assertEquals(listOf("/api/reminders/2/snooze", "/api/reminders/1/done"), List(2) { gateway.reminderActions.take() })
+    }
+
+    @Test
+    fun aSendIsFollowedPastASnoozedRow() = runTest {
+        gateway.reminders = remindersAnswer(reminderAnswer(1, "Confirm your interview", snoozed = true))
+        val viewModel = viewModel()
+        viewModel.uiState.first { it.rows.firstOrNull() is ChatRow.Snoozed && it.isStreamOpen }
+
+        viewModel.onDraftChange("Replied to the email")
+        viewModel.send()
+
+        val state = viewModel.uiState.first { state -> state.rows.any { it is ChatRow.Item && it.message.sendState == SendState.PENDING } }
+        assertTrue(state.rows.first() is ChatRow.Snoozed)
+        assertEquals(state.rows.filterIsInstance<ChatRow.Item>().first().key, pendingSendKey(state.rows))
     }
 
     @Test
