@@ -3,8 +3,10 @@ import {
   findLatestResearch,
   findOwnedConversation,
   listConversations,
+  listDueReminders,
   listHistory,
   listLists,
+  type TDueReminder,
   type THistoryCursor,
   type THistoryMessage,
   type TListedConversation,
@@ -40,6 +42,8 @@ export type TChatReader = {
   listLists(ownerKey: string, now: number): Promise<TListSnapshot[]>;
   // the conversation's latest research run, by its start
   findResearch(conversationKey: string): Promise<TOption<TResearchRunView>>;
+  // the account's due nagging reminders, by first fire
+  listReminders(account: { conversationKey: string; ownerKey: string }): Promise<TDueReminder[]>;
 };
 
 // NOTE: the assistant's database. The gateway only reads it; writes go through the internal API.
@@ -60,6 +64,8 @@ export function createChatReader(url: string, authToken: string): TChatReader {
 
       return lists.filter((list) => list.expiresAt === null || list.expiresAt > now);
     },
+
+    listReminders: (account) => listDueReminders(db, account),
 
     async findResearch(conversationKey) {
       const latest = await findLatestResearch(db, conversationKey);

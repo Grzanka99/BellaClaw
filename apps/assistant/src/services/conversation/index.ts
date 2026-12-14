@@ -846,6 +846,25 @@ export class ConversationStore {
     return row.id;
   }
 
+  // A nagging reminder's done receipt, of the app only: a display row whose text is the fallback
+  // for readers other than the app, which draws the receipt from reminderDone. doneAt: epoch ms.
+  public async saveReminderDone(
+    db: TDatabaseHandle,
+    chatId: string,
+    title: string,
+    doneAt: number,
+  ): Promise<void> {
+    await db.insert(memoriesTable).values({
+      chatId,
+      channel: EMessagePlatform.App,
+      kind: "display",
+      author: ERole.Assistant,
+      message: `${title} · done`,
+      reminderDone: JSON.stringify({ title }),
+      createdAt: new Date(doneAt),
+    });
+  }
+
   // Deletes one transcript message. An assistant reply takes the tool rows of its turn with it:
   // the chat's tool rows after the transcript message before it, so no tool call or result stays
   // in the replay without its reply. Display rows stay.

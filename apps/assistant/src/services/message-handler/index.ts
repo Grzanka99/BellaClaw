@@ -1,6 +1,7 @@
 import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
 import {
   EConversationKind,
+  ECronFinishedReason,
   EEventType,
   IMAGE_MARKER,
   type THistoryStep,
@@ -155,6 +156,16 @@ export class MessageHandler {
       mode: ESubscriptionMode.Durable,
       backoffMs: [1_000, 5_000, 30_000],
       handler: (event, ctx) => this.saveListFinished(event, ctx),
+    });
+    // NOTE: a nagging reminder marked done is a receipt in the chat it delivers to, of the app
+    // only: it is sent to no channel and pushed to no device. An address's own reminder has no app
+    // and gets none
+    bus.subscribe({
+      consumer: "conversation",
+      type: EEventType.CronJobCancelled,
+      mode: ESubscriptionMode.Durable,
+      backoffMs: [1_000, 5_000, 30_000],
+      handler: (event, ctx) => this.saveReminderDone(event, ctx),
     });
     // NOTE: the barrier of a link. It passes the address's lane, behind the address's running or
     // queued turn, then the account's Bella conversation's lane, behind that side's running turn,
@@ -597,6 +608,45 @@ export class MessageHandler {
         finishedAt,
       );
       await this.changed(tx, emit, conversationKey, ownerKey, false, undefined, messageId);
+    });
+  }
+
+  private async saveReminderDone(
+    event: TEvent<EEventType.CronJobCancelled>,
+    ctx: TEventContext,
+  ): Promise<void> {
+    const { scope, title, finishedReason, finishedAt, targetConversationKey } = event.payload.job;
+
+    if (
+      finishedReason !== ECronFinishedReason.Done ||
+      title === undefined ||
+      finishedAt === undefined ||
+      IdentityService.instance.accountIdOf(scope) === undefined
+    ) {
+      return;
+    }
+
+    // the chat the reminder delivers to: its agent's while that agent is listed, else the owner's
+    let conversationKey = await IdentityService.instance.conversationKeyOf(scope);
+
+    if (
+      targetConversationKey !== undefined &&
+      (await this.conversations.findAgent(targetConversationKey)) !== undefined
+    ) {
+      conversationKey = targetConversationKey;
+    }
+
+    // written on the conversation's lane only, so the row orders with its turns
+    if (conversationKey !== event.key) {
+      await ctx.complete(async (_tx, emit) => {
+        emit(EEventType.CronJobCancelled, event.payload, undefined, conversationKey);
+      });
+      return;
+    }
+
+    await ctx.complete(async (tx, emit) => {
+      await this.conversations.saveReminderDone(tx, conversationKey, title, finishedAt);
+      await this.changed(tx, emit, conversationKey, scope, false, undefined, undefined);
     });
   }
 

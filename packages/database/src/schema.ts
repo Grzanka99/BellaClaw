@@ -88,6 +88,8 @@ export const memoriesTable = sqliteTable(
     steps: text("steps"),
     // a list-finished card's list name and item count as JSON, on its display row only
     listFinished: text("listFinished"),
+    // a nagging reminder's done receipt, its title as JSON, on its display row only
+    reminderDone: text("reminderDone"),
     // a command run as JSON (SCommandRun), on the request row and each reply or notice row of the
     // run; the request row's has no rows
     command: text("command"),
@@ -366,6 +368,15 @@ export const cronEngineJobsTable = sqliteTable(
     // the agent's chat the job was set in, which it delivers to while the agent is listed; null
     // delivers to the owner's chat
     targetConversationKey: text("targetConversationKey"),
+    // a one-time job with an interval stays active after it fires and fires again every interval
+    // until it is cancelled; null fires once
+    nagEveryMinutes: integer("nagEveryMinutes"),
+    // a nagging reminder's short title, which the app shows on its card and its done receipt
+    title: text("title"),
+    // a nagging reminder's first fire; from it until the job stops the app shows it as due
+    firstFiredAt: integer("firstFiredAt", { mode: "timestamp_ms" }),
+    // the app hid a due reminder's card until its next fire, which clears it
+    snoozed: integer("snoozed", { mode: "boolean" }).notNull().default(false),
   },
   (table) => [
     uniqueIndex("cron_engine_jobs_name_scope_created_by_unique")

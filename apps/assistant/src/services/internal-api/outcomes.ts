@@ -20,6 +20,8 @@ type TOutcomeType =
   | EEventType.AppDeviceUnregistered
   | EEventType.ListsChanged
   | EEventType.ResearchChanged
+  | EEventType.CronJobCancelled
+  | EEventType.CronJobSnoozed
   | EEventType.ServerUpdateChanged;
 
 const OUTCOME_TYPES: TOutcomeType[] = [
@@ -33,6 +35,8 @@ const OUTCOME_TYPES: TOutcomeType[] = [
   EEventType.AppDeviceUnregistered,
   EEventType.ListsChanged,
   EEventType.ResearchChanged,
+  EEventType.CronJobCancelled,
+  EEventType.CronJobSnoozed,
   EEventType.ServerUpdateChanged,
 ];
 

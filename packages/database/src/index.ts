@@ -15,6 +15,7 @@ export {
 export * from "./enums";
 export { findLists, listAccessibleBy, listLists } from "./lists";
 export { DRIZZLE_TEST_CONFIG_PATH, MIGRATIONS_FOLDER } from "./paths";
+export { listDueReminders, type TDueReminder } from "./reminders";
 export {
   findLatestResearch,
   findRunningResearch,

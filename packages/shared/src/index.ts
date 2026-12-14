@@ -55,6 +55,8 @@ export {
   gatewayAccountModelsPath,
   gatewayAccountPath,
   gatewayAccountPersonalityPath,
+  gatewayAccountReminderDonePath,
+  gatewayAccountReminderSnoozePath,
   gatewayAccountServerPath,
   gatewayAccountServerUpdatePath,
   gatewayChatLinkPath,

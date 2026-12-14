@@ -102,6 +102,8 @@ const ALLOWED: Record<string, string> = {
   "internal-api -> messaging/chat-key": "pure functions",
   "internal-api -> contacts": "ContactsService.list read: the account's contacts as mentions",
   "internal-api -> server-update": "ServerUpdate.latest read: the server's update for the app",
+  "internal-api -> cron":
+    "CronScheduler.get read: the due reminder an app action names, which prepares its command",
   "connectors -> ai/llm": "driver helper",
   "connectors -> identity": "IdentityService.resolve for a connection's trace, a cached read model",
   "memory -> ai/llm": "driver",
@@ -186,6 +188,7 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "lists",
     "research",
     "server-update",
+    "cron",
   ],
 };
 

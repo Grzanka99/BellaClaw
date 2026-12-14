@@ -18,6 +18,8 @@ export enum ECronFinishedReason {
   Fired = "fired",
   Unscheduled = "unscheduled",
   Overwritten = "overwritten",
+  // a nagging reminder the user marked done
+  Done = "done",
 }
 
 // bella: an account's Bella conversation, or the chat of an unlinked address; plain: a plain chat
@@ -89,6 +91,8 @@ export enum EEventType {
   CronJobScheduled = "cron.job.scheduled",
   CronJobCancelRequested = "cron.job.cancel.requested",
   CronJobCancelled = "cron.job.cancelled",
+  CronJobSnoozeRequested = "cron.job.snooze.requested",
+  CronJobSnoozed = "cron.job.snoozed",
   CronAutomationDetached = "cron.automation.detached",
   AutomationDeleteRequested = "automation.delete.requested",
   AutomationDeleted = "automation.deleted",

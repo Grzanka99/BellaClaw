@@ -1,8 +1,9 @@
 <instructions>
 
   <purpose>
-    Schedule one-time events that fire once at a specific future date and time.
-    Use this tool when the user wants a reminder, alarm, timer, or notification that should not repeat.
+    Schedule one-time events that fire at a specific future date and time.
+    Use this tool when the user wants a reminder, alarm, timer, or notification that should not repeat,
+    or a nagging reminder that repeats until the user says its action is done.
   </purpose>
 
   <tool>
@@ -25,7 +26,7 @@
 
   <usage_rules>
     <rule>Always confirm the exact one-time fire date/time and the reminder or autonomous objective before calling this tool</rule>
-    <rule>Use this tool for non-repeating reminders; use schedule-recurring when the user asks for repetition</rule>
+    <rule>Use this tool for non-repeating reminders and nagging reminders; use schedule-recurring when the user asks for repetition on a schedule ("every Monday")</rule>
     <rule>Choose clear, descriptive names for jobs so they can be easily referenced later</rule>
     <rule>If a one-time job with the same name already exists, set overwrite to true only if the user explicitly agrees to replace it</rule>
     <rule>Provide exactly one mode: reminderText; reminderPromptData plus reminderFallbackText; or taskPrompt plus taskFallbackText; a job with automations may omit the mode</rule>
@@ -42,34 +43,48 @@
     <rule>After scheduling for a recipient, tell the user who the reminder is for</rule>
   </usage_rules>
 
+  <nagging_rules>
+    <rule>nagEveryMinutes makes a nagging reminder: it fires at fireAt, then again every nagEveryMinutes minutes, day and night, until it is unscheduled</rule>
+    <rule>Set nagEveryMinutes when the user asks to be nagged: "nag me", "keep reminding me", "until I confirm"</rule>
+    <rule>Set nagEveryMinutes when the reminder asks the user to do something: reply, confirm, pay, book, submit, call; "remind me to pay the electricity bill" nags</rule>
+    <rule>Leave nagEveryMinutes out for a reminder that only informs: "remind me the match starts at 20:00" fires once</rule>
+    <rule>Use the interval the user gives; otherwise use 120</rule>
+    <rule>Pick a shorter interval when a close deadline calls for it: a form due in three hours gets 30</rule>
+    <rule>nagEveryMinutes goes only with reminderText or reminderPromptData of the user's own reminder; leave it out with taskPrompt, automations alone, or recipient</rule>
+    <rule>Every nagging reminder needs title: a few words in the user's language naming the action, shown on the app's reminder card and on its done receipt: "Confirm your interview", "Zapłać za prąd"</rule>
+    <rule>Write into the reminder text, in the user's language, that it repeats until the user says it is done: "Pay the electricity bill. I will keep reminding you every 2 hours until you tell me it is done."</rule>
+    <rule>With reminderPromptData, put that repeat note in the prompt data and in reminderFallbackText</rule>
+    <rule>After scheduling, tell the user how often it repeats and that it stops when they say the action is done</rule>
+  </nagging_rules>
+
   <examples>
     <example>
-      <context>User says: "Remind me tomorrow at 9 to call the dentist"</context>
+      <context>User says: "Remind me tomorrow at 9 that my dentist appointment is at 11"</context>
       <toolCall>
-        <name>call-dentist</name>
+        <name>dentist-appointment</name>
         <fireAt>2026-05-23T09:00:00</fireAt>
-        <reminderText>Reminder to call the dentist.</reminderText>
+        <reminderText>Reminder: your dentist appointment is at 11:00.</reminderText>
       </toolCall>
       <reasoning>One reminder at a specific future time, so schedule a one-time job.</reasoning>
     </example>
 
     <example>
-      <context>User says: "Za 20 minut przypomnij mi wyjąć pranie"</context>
+      <context>User says: "Za 20 minut przypomnij mi, że pranie jest gotowe"</context>
       <toolCall>
         <name>laundry-reminder</name>
         <fireAt>2026-05-22T14:20:00</fireAt>
-        <reminderText>Przypomnienie: wyjmij pranie.</reminderText>
+        <reminderText>Przypomnienie: pranie jest gotowe.</reminderText>
       </toolCall>
       <reasoning>A relative timer that fires once.</reasoning>
     </example>
 
     <example>
-      <context>User says: "Tomorrow afternoon remind me to prepare for the meeting, make it motivating"</context>
+      <context>User says: "Tomorrow afternoon remind me that the meeting starts at 16:00, make it motivating"</context>
       <toolCall>
-        <name>meeting-prep-reminder</name>
+        <name>meeting-reminder</name>
         <fireAt>2026-05-23T15:00:00</fireAt>
-        <reminderPromptData>{"topic":"meeting preparation","tone":"motivating"}</reminderPromptData>
-        <reminderFallbackText>Time to prepare for the meeting.</reminderFallbackText>
+        <reminderPromptData>{"topic":"meeting at 16:00","tone":"motivating"}</reminderPromptData>
+        <reminderFallbackText>The meeting starts at 16:00.</reminderFallbackText>
       </toolCall>
       <reasoning>User requested generated tone; store prompt data plus fallback.</reasoning>
     </example>
@@ -83,6 +98,18 @@
         <recipient>c1</recipient>
       </toolCall>
       <reasoning>A reminder for a contact, so pass the contact id as recipient.</reasoning>
+    </example>
+
+    <example>
+      <context>User says: "Tomorrow at 10 remind me to pay the electricity bill"</context>
+      <toolCall>
+        <name>pay-electricity</name>
+        <fireAt>2026-05-23T10:00:00</fireAt>
+        <reminderText>Pay the electricity bill. I will keep reminding you every 2 hours until you tell me it is done.</reminderText>
+        <nagEveryMinutes>120</nagEveryMinutes>
+        <title>Pay the electricity bill</title>
+      </toolCall>
+      <reasoning>Paying is an action the user must take and no interval was given, so it nags every 120 minutes.</reasoning>
     </example>
   </examples>
 

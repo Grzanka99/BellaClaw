@@ -21,6 +21,7 @@
     <rule>When the delegated request identifies the job and the change, call this tool without asking for confirmation</rule>
     <rule>Use pattern only for existing recurring reminders</rule>
     <rule>Use fireAt only for existing one-time reminders</rule>
+    <rule>To change a nagging reminder's interval or title, unschedule it and schedule it again</rule>
     <rule>Provide fireAt as local wall-clock time in the configured timezone, formatted YYYY-MM-DDTHH:mm:ss, with no Z or offset; the server resolves daylight saving time</rule>
     <rule>Never set fireAt in the past</rule>
     <rule>For a content-only update, send only id and the new content fields; omit pattern and fireAt</rule>

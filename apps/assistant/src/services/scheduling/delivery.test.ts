@@ -384,6 +384,44 @@ describe("ScheduledDelivery", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  test("a nagging reminder's notice names its job id and interval", async () => {
+    const save = mock(async () => undefined);
+    Object.assign(MessageHandler.instance, {
+      conversations: { saveDeliveredMessage: save, raiseRevision: mock(async () => 1) },
+    });
+    MessagingAdapter.instance.registerTransport({
+      platform: EMessagePlatform.Signal,
+      sendText: mock(async () => undefined),
+      fetchAttachment: async () => new Uint8Array(),
+      deleteAttachment: async () => undefined,
+    });
+
+    await fire(
+      cron({
+        jobId: 42,
+        name: "pay-rent",
+        jobType: ECronJobType.OneTime,
+        pattern: undefined,
+        content: { kind: "text", text: "Pay the rent." },
+        nagEveryMinutes: 120,
+      }),
+    );
+    await EventBus.instance.idle();
+
+    expect(save).toHaveBeenCalledWith(
+      expect.anything(),
+      "signal:+100",
+      EMessagePlatform.Signal,
+      "Pay the rent.",
+      "[CRON REMINDER pay-rent]: Pay the rent.",
+      expect.stringMatching(
+        /nagging reminder "pay-rent" \(job id 42\) fired at .*fires again every 120 minutes until it is unscheduled/,
+      ),
+      expect.any(Number),
+      undefined,
+    );
+  });
+
   test("retries a reminder whose first attempt failed", async () => {
     const { sendText } = setupAutomationDelivery();
     const resolve = spyOn(IdentityService.instance, "resolve");

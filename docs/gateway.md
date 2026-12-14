@@ -221,7 +221,10 @@ Conversations:
   `Zakupy · 7/7 finished` for other readers; the app draws the card from `listFinished`. A list of
   the account gets it in the Bella conversation the first time a change (Bella's or the app's)
   leaves it with items, every one done, never again for that list, and it is sent to no other
-  channel. Without a cursor, the newest
+  channel. A nagging reminder's done receipt is an assistant display row on the `app` channel with
+  `reminderDone: { title }` (absent on every other row), `createdAt` when it was marked done, and a
+  plain `text` such as `Confirm your interview · done`; the app draws the receipt from
+  `reminderDone`. Without a cursor, the newest
   50 rows; `before=<id>`
   pages older rows, `nextBefore` names the next older page; `after=<id>` returns the rows after the
   newest one the app has, `nextAfter` names the next page. A client synced at or above
@@ -256,6 +259,19 @@ Conversations:
   conversation's running research run on its lane and posts a notice in the chat; answers
   `{ run }` read after it, as the read answers. With no run running it answers
   `409 { error, code: "research-not-running" }`.
+- `GET /api/reminders`: `{ reminders }`, the account's due nagging reminders, by first fire. A
+  nagging reminder fires again every interval until it is stopped; it is due from its first fire
+  until then, and not listed before. Each is `{ id, conversationKey, title, nextRunAt,
+  firstFiredAt, snoozed }`: `id` the job's id, `conversationKey` the chat it delivers to (its
+  agent's chat while that agent is listed, else the Bella conversation), `title` its short title,
+  `nextRunAt` and `firstFiredAt` epoch ms, and `snoozed` true while its card is hidden until the
+  next fire.
+- `POST /api/reminders/:id/done`: stops the reminder, leaves its done receipt in its chat, and
+  answers `{ reminders }` read after it, as the read answers.
+- `POST /api/reminders/:id/snooze`: hides the reminder's card until its next fire, which clears
+  it; the schedule stays. Answers `{ reminders }` read after it. An update of a reminder in chat
+  replaces its id, so an action names an id from the latest read; any id that is no due reminder
+  of the account answers `404 { "error": "Not found" }`, for done and snooze alike.
 - `GET /api/models`: every provider a plain chat's or an agent's `model` may name, in the assistant's order, as
   `{ providers: [{ id, usable, reason?, models: [{ id, name, supportedEfforts }] }] }`. A provider
   that cannot be used now is listed with its models, `usable: false` and `reason`, the error a send
@@ -293,7 +309,9 @@ Live stream, while the app is in the foreground:
   reaches only a stream open when it is ready; the user asks again for one that was missed.
   `step`: `conversationKey` and a tool call of the running reply turn as it starts, completes or
   fails; `lists` and `contacts`: the account's lists or contacts changed, and the app reads them
-  again; `research`: `conversationKey` of a conversation whose research run changed; `server`:
+  again; `research`: `conversationKey` of a conversation whose research run changed;
+  `reminders`: the account's due reminders changed (one fired, was snoozed or stopped, or was
+  replaced by an update), and the app reads them again; `server`:
   the server's update changed, sent to every account, and the app reads `GET /api/server` again.
   A `ping` event every 25 seconds keeps an idle stream open; the app, Android and the PWA alike,
   answers it, and the opening `check`, with `POST /api/stream/ack`. After a `changed` the app fetches

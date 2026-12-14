@@ -185,6 +185,8 @@ export const updateCronJob = defineTool({
           scope: existing.scope,
           createdBy: existing.createdBy,
           fireAt: fireAt.getTime(),
+          nagEveryMinutes: existing.nagEveryMinutes ?? undefined,
+          title: existing.title ?? undefined,
           content,
           automationIds,
           overwrite: true,

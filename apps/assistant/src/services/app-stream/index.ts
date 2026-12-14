@@ -8,11 +8,11 @@ import { EMessagePlatform } from "../messaging/types";
 
 type TAppStreamListener = (event: TGatewayStreamEvent) => void;
 
-// NOTE: the app's live stream: nudges, typing, steps, list, contact, research and server update
-// changes and confidential replies for the edge, which fans them out per account. Live only: a
-// stream that was not open misses nothing it can get back, because the app compares revisions and
-// reads its lists, mentions, research and server on every connect, and a confidential reply is
-// never stored. Only account conversations reach it
+// NOTE: the app's live stream: nudges, typing, steps, list, contact, research, reminder and server
+// update changes and confidential replies for the edge, which fans them out per account. Live
+// only: a stream that was not open misses nothing it can get back, because the app compares
+// revisions and reads its lists, mentions, research, reminders and server on every connect, and a
+// confidential reply is never stored. Only account conversations reach it
 export class AppStream {
   private static _instance: TOption<AppStream>;
   // the open streams of the edge
@@ -85,6 +85,46 @@ export class AppStream {
         this.send(ownerKey, (accountId) => ({ type: "research", accountId, conversationKey }));
       },
     });
+
+    // the account's due nagging reminders changed: one fired, was snoozed, stopped, or was replaced
+    // by an update with a new id. Open clients read them again
+    bus.subscribe({
+      consumer: "app-stream",
+      type: EEventType.CronFired,
+      mode: ESubscriptionMode.Live,
+      backoffMs: [],
+      handler: async (event) => {
+        if (event.payload.nagEveryMinutes === undefined) {
+          return;
+        }
+
+        this.send(event.payload.scope, (accountId) => ({ type: "reminders", accountId }));
+      },
+    });
+
+    const reminderJobEvents: (
+      | EEventType.CronJobScheduled
+      | EEventType.CronJobCancelled
+      | EEventType.CronJobSnoozed
+    )[] = [EEventType.CronJobScheduled, EEventType.CronJobCancelled, EEventType.CronJobSnoozed];
+
+    for (const type of reminderJobEvents) {
+      bus.subscribe({
+        consumer: "app-stream",
+        type,
+        mode: ESubscriptionMode.Live,
+        backoffMs: [],
+        handler: async (event) => {
+          const { job } = event.payload;
+
+          if (job.nagEveryMinutes === undefined || job.firstFiredAt === undefined) {
+            return;
+          }
+
+          this.send(job.scope, (accountId) => ({ type: "reminders", accountId }));
+        },
+      });
+    }
 
     // the server's update changed, for every account: open clients read it again, and the server
     // answers only an account that may see it

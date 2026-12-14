@@ -61,13 +61,19 @@ const SStoredListFinished = z.object({ name: z.string(), total: z.number().int()
 
 export type THistoryListFinished = z.infer<typeof SStoredListFinished>;
 
+// NOTE: a nagging reminder's done receipt as the assistant stores it
+const SStoredReminderDone = z.object({ title: z.string() });
+
+export type THistoryReminderDone = z.infer<typeof SStoredReminderDone>;
+
 // text: of a user message with images, what the user typed, without the stored image markers;
 // createdAt: epoch ms; clientMessageId: the id the sending client gave an inbound message;
 // images: those of a user message, in order, none when it has no image; steps: the tool calls of
 // a reply's turn, by start, none when the turn used no tools; scheduled: a delivery of a scheduled
 // job, such as a reminder or an automation's output; listFinished: on a finished list's card only,
-// the list's name and its item count; command: on the request row and each reply or notice row of a
-// command run, the run; researchRunId: on a research run's answer only, the run
+// the list's name and its item count; reminderDone: on a nagging reminder's done receipt only, its
+// title; command: on the request row and each reply or notice row of a command run, the run;
+// researchRunId: on a research run's answer only, the run
 export type THistoryMessage = {
   id: number;
   author: "user" | "assistant";
@@ -80,6 +86,7 @@ export type THistoryMessage = {
   steps: TOption<THistoryStep[]>;
   scheduled: boolean;
   listFinished: TOption<THistoryListFinished>;
+  reminderDone: TOption<THistoryReminderDone>;
   command: TOption<TCommandRun>;
   researchRunId: TOption<string>;
 };
@@ -287,6 +294,7 @@ export async function listHistory(
       attachments: memoriesTable.attachments,
       steps: memoriesTable.steps,
       listFinished: memoriesTable.listFinished,
+      reminderDone: memoriesTable.reminderDone,
       command: memoriesTable.command,
       researchRunId: memoriesTable.researchRunId,
       createdAt: memoriesTable.createdAt,
@@ -382,6 +390,16 @@ export async function listHistory(
         }
       }
 
+      let reminderDone: TOption<THistoryReminderDone>;
+
+      if (row.reminderDone !== null) {
+        const stored = SStoredReminderDone.safeParse(JSON.parse(row.reminderDone));
+
+        if (stored.success) {
+          reminderDone = stored.data;
+        }
+      }
+
       let command: TOption<TCommandRun>;
 
       if (row.command !== null) {
@@ -404,6 +422,7 @@ export async function listHistory(
         steps,
         scheduled: row.scheduled === 1,
         listFinished,
+        reminderDone,
         command,
         researchRunId: row.researchRunId ?? undefined,
       });
