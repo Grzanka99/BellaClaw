@@ -128,6 +128,9 @@ fun ChatRoute(
         onToggleResearch = viewModel::toggleResearch,
         onCancelResearch = viewModel::cancelResearch,
         onDismissResearch = viewModel::dismissResearch,
+        onToggleReminders = viewModel::toggleReminders,
+        onSnoozeReminder = viewModel::snoozeReminder,
+        onReminderDone = viewModel::markReminderDone,
     )
 }
 

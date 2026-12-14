@@ -10,6 +10,7 @@ import kotlinx.coroutines.sync.Mutex
 import one.scary.bellaclaw.data.AccountRepository
 import one.scary.bellaclaw.data.ChatRepository
 import one.scary.bellaclaw.data.ListsRepository
+import one.scary.bellaclaw.data.RemindersRepository
 import one.scary.bellaclaw.data.ResearchRepository
 import one.scary.bellaclaw.data.ServerRepository
 import one.scary.bellaclaw.data.SettingsRepository
@@ -46,6 +47,7 @@ class AppContainer(context: Context) {
     private val chatStore = ChatStore(File(context.filesDir, "chats.json"))
     val listsRepository = ListsRepository(apiClient, sessionStore.session, chatStore, applicationScope)
     val serverRepository = ServerRepository(apiClient, sessionStore.session, applicationScope)
+    val remindersRepository = RemindersRepository(apiClient, sessionStore.session, applicationScope)
     val chatRepository = ChatRepository(
         api = apiClient,
         session = sessionStore.session,
@@ -59,6 +61,7 @@ class AppContainer(context: Context) {
         onResearchChanged = { researchRepository.refresh(it) },
         onResearchChatChanged = { researchRepository.refreshMissingAnswer(it) },
         onServerChanged = serverRepository::refresh,
+        onRemindersChanged = remindersRepository::refresh,
     )
     val researchRepository: ResearchRepository = ResearchRepository(apiClient, sessionStore.session, chatRepository.researchKeys, chatStore, applicationScope)
     val updateRepository = UpdateRepository(BuildConfig.VERSION_CODE, applicationScope, { apk, size -> installApk(context, apk, size) })

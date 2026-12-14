@@ -124,6 +124,7 @@ class TestServer : ExternalResource() {
         onResearchChanged: (String) -> Unit = {},
         onResearchChatChanged: (String) -> Unit = {},
         onServerChanged: () -> Unit = {},
+        onRemindersChanged: () -> Unit = {},
     ) = ChatRepository(
         ApiClient(store),
         store.session,
@@ -138,6 +139,7 @@ class TestServer : ExternalResource() {
         onResearchChanged = onResearchChanged,
         onResearchChatChanged = onResearchChatChanged,
         onServerChanged = onServerChanged,
+        onRemindersChanged = onRemindersChanged,
     )
 
     /** The real lists repository on [store]'s session, shown at the times [now] ticks, [LISTS_NOW] unless the test passes its own. */
@@ -150,6 +152,9 @@ class TestServer : ExternalResource() {
     /** The real research repository on [store]'s session, reading the chats [researchKeys]. */
     fun researchRepository(store: SessionStore, scope: CoroutineScope, researchKeys: Flow<Set<String>> = flowOf(setOf(FakeGateway.BELLA_KEY))) =
         ResearchRepository(ApiClient(store), store.session, researchKeys, ChatStore(File(folder, "research-chats.json")), scope)
+
+    /** The real reminders repository on [store]'s session. */
+    fun remindersRepository(store: SessionStore, scope: CoroutineScope) = RemindersRepository(ApiClient(store), store.session, scope)
 
     /** The real server repository on [store]'s session; `GET /api/server` answers [serverAnswer] unless a test routed it already. */
     fun serverRepository(store: SessionStore, scope: CoroutineScope): ServerRepository {
@@ -289,6 +294,19 @@ fun listAnswer(id: String, name: String, items: List<Pair<String, Pair<String, B
 }
 
 fun listsAnswer(vararg lists: String) = """{"lists":[${lists.joinToString(",")}]}"""
+
+/** A reminder of `GET /api/reminders` in [conversationKey], first fired at [firstFiredAt] and next at [nextRunAt], epoch ms. */
+fun reminderAnswer(
+    id: Long,
+    title: String,
+    conversationKey: String = FakeGateway.BELLA_KEY,
+    snoozed: Boolean = false,
+    firstFiredAt: Long = FakeGateway.CREATED_AT,
+    nextRunAt: Long = FakeGateway.CREATED_AT + 7_200_000,
+): String =
+    """{"id":$id,"conversationKey":"$conversationKey","title":"$title","nextRunAt":$nextRunAt,"firstFiredAt":$firstFiredAt,"snoozed":$snoozed}"""
+
+fun remindersAnswer(vararg reminders: String) = """{"reminders":[${reminders.joinToString(",")}]}"""
 
 /**
  * A `GET /api/conversations/{key}/research` answer: run [id] about EU AI Act fines in [state], started at [FakeGateway.CREATED_AT], its

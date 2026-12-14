@@ -248,6 +248,7 @@ function sendMessage(send: TPendingSend, chatId: string, commands: TCommandEntry
     steps: [],
     scheduled: false,
     finishedList: undefined,
+    doneReminder: undefined,
     command,
     clientMessageId: send.clientMessageId,
   };
@@ -282,6 +283,7 @@ export function toMessage(row: THistoryRowBody, chatId: string): TMessage {
     steps: (row.steps ?? []).map((step) => ({ ...step })),
     scheduled: row.scheduled,
     finishedList: row.listFinished,
+    doneReminder: row.reminderDone?.title,
     command,
     clientMessageId: row.clientMessageId,
   };

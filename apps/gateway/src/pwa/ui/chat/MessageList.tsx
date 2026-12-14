@@ -10,6 +10,7 @@ import type { TChatRow } from "./ChatRows";
 import { CommandCard } from "./CommandCard";
 import type { TImageLoader } from "./MessageImages";
 import { MessageItem } from "./MessageItem";
+import { SnoozedReminderRow } from "./ReminderCard";
 
 // within this many pixels of the end the list counts as at the bottom
 const BOTTOM_SLACK = 2;
@@ -18,6 +19,7 @@ type TMessageListProps = {
   rows: TChatRow[];
   onRetry: (messageId: string) => void;
   onToggleCard: (key: string) => void;
+  onReminderDone: (id: number) => void;
   onLoadOlder: () => void;
   loader: TImageLoader;
   onOpenImage: (image: TMessageImage) => void;
@@ -49,14 +51,15 @@ type TView = {
 // reader sends something. A card opened or
 // closed by a tap keeps its header in place and moves the rows below it, which leaves the bottom.
 // New rows fade in. Reaching the oldest row asks for older ones with onLoadOlder; a tapped image
-// opens with onOpenImage; a tapped command card folds or unfolds with onToggleCard; a tapped failed
-// send retries with onRetry. The list growing shorter, as when the keyboard opens, keeps its bottom
+// opens with onOpenImage; a tapped command card folds or unfolds with onToggleCard; a snoozed
+// reminder's checkmark marks it done with onReminderDone; a tapped failed send retries with onRetry. The list growing shorter, as when the keyboard opens, keeps its bottom
 // row in view. A message id in jumpTo scrolls that message's top to just below the top bars, then
 // onJumped runs
 export function MessageList({
   rows,
   onRetry,
   onToggleCard,
+  onReminderDone,
   onLoadOlder,
   loader,
   onOpenImage,
@@ -290,6 +293,8 @@ export function MessageList({
                 onTap={leaveBottom}
               />
             );
+          } else if (row.kind === "snoozed") {
+            item = <SnoozedReminderRow reminder={row.reminder} onDone={onReminderDone} />;
           } else {
             item = (
               <CommandCard

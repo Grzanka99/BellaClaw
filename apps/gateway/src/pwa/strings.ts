@@ -241,6 +241,13 @@ const en = {
   bot_delete_text: `Its chat and history are deleted for good. Its reminders keep running and arrive in BellaClaw's chat.`,
   list_finished_title: (p1: string, p2: number) => `${p1} · ${p2}/${p2}`,
   list_finished_text: (p1: string) => `Finished ${p1}`,
+  reminder_snooze: `Snooze`,
+  reminder_mark_done: (p1: string) => `Mark ${p1} as done`,
+  reminder_next: (p1: string) => `Next reminder at ${p1}`,
+  reminder_done_text: (p1: string) => `Done at ${p1} · Reminders stopped`,
+  reminders_more: (p1: number) => `+${p1}`,
+  reminders_show: `Show waiting reminders`,
+  reminders_collapse: `Collapse reminders`,
 };
 
 const pl: typeof en = {
@@ -520,6 +527,13 @@ const pl: typeof en = {
   bot_delete_text: `Jego czat i historia zostaną usunięte na zawsze. Przypomnienia działają dalej i trafiają do czatu BellaClaw.`,
   list_finished_title: (p1: string, p2: number) => `${p1} · ${p2}/${p2}`,
   list_finished_text: (p1: string) => `Ukończono o ${p1}`,
+  reminder_snooze: `Odłóż`,
+  reminder_mark_done: (p1: string) => `Oznacz „${p1}” jako zrobione`,
+  reminder_next: (p1: string) => `Następne przypomnienie o ${p1}`,
+  reminder_done_text: (p1: string) => `Zrobione o ${p1} · Przypomnienia zatrzymane`,
+  reminders_more: (p1: number) => `+${p1}`,
+  reminders_show: `Pokaż czekające przypomnienia`,
+  reminders_collapse: `Zwiń przypomnienia`,
 };
 
 let selectedLanguage: "en" | "pl" = "en";

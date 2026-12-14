@@ -347,6 +347,56 @@
   line-height: 20px;
 }
 
+/* a nagging reminder marked done */
+.done-reminder-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 20px;
+  background: var(--done-container);
+  color: var(--on-done-container);
+}
+
+.done-reminder-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.done-reminder-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+}
+
+/* a snoozed reminder at the end of the chat, until its next fire */
+.snoozed-reminder {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+}
+
+.snoozed-reminder-title {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.snoozed-reminder-next {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
 /* ---------- Folding card: a chip that opens to full width ---------- */
 .folding-card {
   align-self: flex-start;
@@ -1780,6 +1830,133 @@ button.bubble {
   border-color: transparent;
   background: var(--secondary-container);
   color: var(--on-secondary-container);
+}
+
+/* ---------- Due reminders: pinned under the pills; the first card stays, the others unfold ---------- */
+.reminder-slot {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reminder-slot > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.reminder-slot.folded {
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 260ms cubic-bezier(0.35, 0, 0.45, 1);
+}
+
+.reminder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 4px calc(8px + env(safe-area-inset-right)) 4px calc(8px + env(safe-area-inset-left));
+  padding: 12px 16px;
+  border-radius: 24px;
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+  transition:
+    opacity 140ms linear 35ms,
+    transform 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* the fade waits, or the collapse looks instant */
+.reminder-slot.folded .reminder-card {
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 150ms linear 80ms,
+    transform 260ms cubic-bezier(0.35, 0, 0.45, 1);
+}
+
+.reminder-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.reminder-head > .icon {
+  font-size: 20px;
+}
+
+/* 28 of the row, 48 of touch */
+.reminder-toggle {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 62px;
+  height: 36px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+.reminder-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.reminder-toggle .icon {
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.reminder-toggle[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+.reminder-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.reminder-snooze {
+  flex: 1;
+  min-height: 48px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--on-tertiary-container);
+  color: var(--tertiary-container);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.reminder-finish {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-slot,
+  .reminder-card,
+  .reminder-toggle .icon {
+    transition: none;
+  }
 }
 
 /* ---------- The ask to turn notifications on, under the bar ---------- */

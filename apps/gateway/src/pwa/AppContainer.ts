@@ -10,6 +10,7 @@ import { ThemeStore } from "./data/local/ThemeStore";
 import { SOpenChatMessage } from "./data/push/PushNotifications";
 import { PushRepository } from "./data/push/PushRepository";
 import { BrowserPushSubscriptions } from "./data/push/PushSubscriptions";
+import { RemindersRepository } from "./data/RemindersRepository";
 import { ResearchRepository } from "./data/ResearchRepository";
 import { ApiClient } from "./data/remote/ApiClient";
 import { ServerRepository } from "./data/ServerRepository";
@@ -66,6 +67,7 @@ export function createAppContainer() {
   });
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
   const server = new ServerRepository(api, sessionStore);
+  const reminders = new RemindersRepository(api, sessionStore);
   const chats = new ChatRepository({
     api,
     sessionStore,
@@ -75,6 +77,7 @@ export function createAppContainer() {
     onResearchChanged: (key) => research.refresh(key),
     onResearchChatChanged: (key) => research.refreshMissingAnswer(key),
     onServerChanged: () => server.refresh(),
+    onRemindersChanged: () => reminders.refresh(),
   });
   const research = new ResearchRepository(
     api,
@@ -108,6 +111,7 @@ export function createAppContainer() {
     chats,
     lists,
     research,
+    reminders,
     server,
     push,
     notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),

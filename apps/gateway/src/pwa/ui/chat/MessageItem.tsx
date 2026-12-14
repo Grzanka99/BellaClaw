@@ -50,6 +50,18 @@ export function MessageItem({
     );
   }
 
+  if (message.doneReminder !== undefined) {
+    return (
+      <div class="done-reminder-card">
+        <Icon name="task_alt" />
+        <span class="done-reminder-text">
+          <span class="done-reminder-title">{message.doneReminder}</span>
+          <span>{strings.reminder_done_text(formatTime(message.sentAt))}</span>
+        </span>
+      </div>
+    );
+  }
+
   if (message.author !== EAuthor.User) {
     return (
       <div class="reply">

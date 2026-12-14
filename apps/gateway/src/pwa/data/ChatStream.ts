@@ -27,7 +27,8 @@ const UNAUTHORIZED = 401;
 // each chat with research (BellaClaw's and each bot's), or a `research` of one, calls
 // onResearchChanged with its key, so its research run is read again; a `changed` of one calls
 // onResearchChatChanged. A `check` or `server` event calls onServerChanged, so the server is read
-// again. Each `check` and `ping` is acked
+// again. A `check` or `reminders` event calls onRemindersChanged, so the reminders are read again.
+// Each `check` and `ping` is acked
 // (`POST /api/stream/ack`): only a stream the page acks holds the server's pushes back
 export class ChatStream {
   readonly #api: ApiClient;
@@ -40,6 +41,7 @@ export class ChatStream {
   readonly #onResearchChanged: (conversationKey: string) => void;
   readonly #onResearchChatChanged: (conversationKey: string) => void;
   readonly #onServerChanged: () => void;
+  readonly #onRemindersChanged: () => void;
 
   constructor(options: {
     api: ApiClient;
@@ -52,6 +54,7 @@ export class ChatStream {
     onResearchChanged: (conversationKey: string) => void;
     onResearchChatChanged: (conversationKey: string) => void;
     onServerChanged: () => void;
+    onRemindersChanged: () => void;
   }) {
     this.#api = options.api;
     this.#state = options.state;
@@ -63,6 +66,7 @@ export class ChatStream {
     this.#onResearchChanged = options.onResearchChanged;
     this.#onResearchChatChanged = options.onResearchChatChanged;
     this.#onServerChanged = options.onServerChanged;
+    this.#onRemindersChanged = options.onRemindersChanged;
   }
 
   // Keeps the stream open, reconnecting after a drop with a growing delay, until signal aborts
@@ -138,6 +142,7 @@ export class ChatStream {
       }
 
       this.#onServerChanged();
+      this.#onRemindersChanged();
     } else if (type === "ping") {
       void this.#ack();
     } else if (type === "lists") {
@@ -148,6 +153,8 @@ export class ChatStream {
       }
     } else if (type === "server") {
       this.#onServerChanged();
+    } else if (type === "reminders") {
+      this.#onRemindersChanged();
     } else if (type === "contacts") {
       void this.#sync.refreshMentions();
     } else if (type === "changed") {
@@ -234,6 +241,7 @@ export class ChatStream {
           steps: [],
           scheduled: false,
           finishedList: undefined,
+          doneReminder: undefined,
           command,
           clientMessageId: event.clientMessageId,
         };

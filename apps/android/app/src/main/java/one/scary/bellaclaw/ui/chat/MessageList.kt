@@ -43,7 +43,8 @@ import java.time.format.FormatStyle
  * A new bottom item scrolls into view when the reader was at the bottom or it is their own send;
  * otherwise the list stays put.
  * Reaching the oldest row asks for older ones with [onLoadOlder]; a failed send retries on [onRetry];
- * a tapped image opens with [onOpenImage]; a tapped command card folds or unfolds with [onToggleCard].
+ * a tapped image opens with [onOpenImage]; a tapped command card folds or unfolds with [onToggleCard]; a snoozed
+ * reminder's checkmark marks it done with [onReminderDone].
  * The user's own messages show their [mentions] in bold.
  * [insets] keep the first and last rows clear of the bars the list scrolls under. A message id in [jumpTo] scrolls
  * that message's top to just below the top bars, then [onJumped] runs.
@@ -53,6 +54,7 @@ fun MessageList(
     rows: List<ChatRow>,
     onRetry: (String) -> Unit,
     onToggleCard: (String) -> Unit,
+    onReminderDone: (Long) -> Unit,
     onLoadOlder: () -> Unit,
     imageLoader: MessageImageLoader,
     onOpenImage: (MessageImage) -> Unit,
@@ -126,6 +128,7 @@ fun MessageList(
                 is ChatRow.Item -> MessageItem(row.message, onRetry, imageLoader, onOpenImage, mentions, animated)
                 is ChatRow.Activity -> ActivityCard(row.rows, row.seconds, row.isLive, { listState.dispatchRawDelta(it) }, animated)
                 is ChatRow.Command -> CommandCard(row, { onToggleCard(row.key) }, onRetry, { listState.dispatchRawDelta(it) }, animated)
+                is ChatRow.Snoozed -> SnoozedReminderRow(row.reminder, onReminderDone, animated)
             }
         }
     }

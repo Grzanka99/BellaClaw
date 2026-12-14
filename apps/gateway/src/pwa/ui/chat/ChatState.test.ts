@@ -2,7 +2,10 @@ import { afterEach, describe, expect, test } from "bun:test";
 import {
   appMediaTable,
   conversationsTable,
+  cronEngineJobsTable,
   EAgentIcon,
+  ECronJobStatus,
+  ECronJobType,
   EResearchState,
   listItemsTable,
   listsTable,
@@ -181,6 +184,7 @@ async function signedIn(
       steps?: unknown;
       command?: unknown;
       listFinished?: unknown;
+      reminderDone?: unknown;
       attachments?: unknown;
       clientMessageId?: string;
     } = {},
@@ -249,6 +253,7 @@ async function signedIn(
       chats: app.chats,
       lists: app.lists,
       research: app.research,
+      reminders: app.reminders,
       settings: app.settings,
       chatId,
     });
@@ -668,6 +673,7 @@ describe("ChatViewModelTest", () => {
       chats: app.chats,
       lists: app.lists,
       research: app.research,
+      reminders: app.reminders,
       settings: app.settings,
       chatId,
     });
@@ -1170,6 +1176,7 @@ describe("ChatViewModelTest", () => {
       chats: app.chats,
       lists: app.lists,
       research: app.research,
+      reminders: app.reminders,
       settings: app.settings,
       chatId: BELLACLAW_CHAT_ID,
     });
@@ -1427,6 +1434,7 @@ describe("ChatViewModelTest", () => {
       steps: [],
       scheduled: false,
       finishedList: undefined,
+      doneReminder: undefined,
       command: undefined,
       clientMessageId: undefined,
       sendState: ESendState.Stored,
@@ -1733,6 +1741,175 @@ describe("ChatResearchTest", () => {
     expect((await until(screen.uiState, (ui) => ui.research?.runId === "r2")).isResearchOpen).toBe(
       false,
     );
+  });
+});
+
+describe("ChatRemindersTest", () => {
+  // a nagging reminder of ada's titled title, as the scheduler stores it once it fired at
+  // firstFiredAt (epoch ms), delivering to key, her Bella conversation by default; answers its id
+  async function writeReminder(
+    chat: Awaited<ReturnType<typeof signedIn>>,
+    title: string,
+    fields: { key?: string; snoozed?: boolean; firstFiredAt?: number; nextRunAt?: number } = {},
+  ) {
+    const [row] = await chat.database.db
+      .insert(cronEngineJobsTable)
+      .values({
+        name: title,
+        scope: chat.owner,
+        createdBy: chat.owner,
+        type: ECronJobType.OneTime,
+        contentKind: "text",
+        contentBody: title,
+        nextRunAt: new Date(fields.nextRunAt ?? 7_200_000),
+        createdAt: new Date(1_000),
+        status: ECronJobStatus.Active,
+        nagEveryMinutes: 120,
+        title,
+        firstFiredAt: new Date(fields.firstFiredAt ?? 2_000),
+        snoozed: fields.snoozed ?? false,
+        targetConversationKey: fields.key,
+      })
+      .returning({ id: cronEngineJobsTable.id });
+
+    return row?.id ?? 0;
+  }
+
+  // the reminder id stopped, as a done or a cancel leaves it
+  async function stop(chat: Awaited<ReturnType<typeof signedIn>>, id: number) {
+    await chat.database.db
+      .update(cronEngineJobsTable)
+      .set({ status: ECronJobStatus.Completed })
+      .where(eq(cronEngineJobsTable.id, id));
+  }
+
+  test("the card shows the chat's due reminders by first fire", async () => {
+    const chat = await signedIn();
+    const agent = `agent:${chat.accountId}:kuk`;
+    await chat.database.createAgent(agent, chat.owner, "Kuk");
+    await writeReminder(chat, "Return the library books", { firstFiredAt: 4_000 });
+    await writeReminder(chat, "Water the plants", { key: agent, firstFiredAt: 1_000 });
+    await writeReminder(chat, "Pay the electricity bill", { snoozed: true, firstFiredAt: 1_500 });
+    await writeReminder(chat, "Confirm your interview", { firstFiredAt: 2_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+
+    const state = await until(screen.uiState, (ui) => ui.reminders.length === 2);
+
+    expect(state.reminders.map((reminder) => reminder.title)).toEqual([
+      "Confirm your interview",
+      "Return the library books",
+    ]);
+  });
+
+  test("a snoozed reminder is a row at the end of the chat", async () => {
+    const chat = await signedIn();
+    await chat.addRow(chat.bella, "assistant", "Reply to the interview email by noon.");
+    await writeReminder(chat, "Confirm your interview", { snoozed: true, nextRunAt: 3_600_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+
+    const state = await until(screen.uiState, (ui) => ui.rows[0]?.kind === "snoozed");
+
+    const row = state.rows[0];
+    expect(row?.kind === "snoozed" && row.reminder.title).toBe("Confirm your interview");
+    expect(row?.kind === "snoozed" && row.reminder.nextRunAt).toBe(3_600_000);
+    expect(state.reminders).toEqual([]);
+  });
+
+  test("done shows the reminders read after it", async () => {
+    const chat = await signedIn();
+    const first = await writeReminder(chat, "Confirm your interview", { firstFiredAt: 2_000 });
+    const second = await writeReminder(chat, "Pay the electricity bill", { firstFiredAt: 3_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+    await until(screen.uiState, (ui) => ui.reminders.length === 2);
+    chat.pwa.gateway.assistant.dueReminders.add(first);
+    await stop(chat, first);
+
+    screen.markReminderDone(first);
+
+    const state = await until(screen.uiState, (ui) => ui.reminders.length === 1);
+    expect(state.reminders.map((reminder) => reminder.id)).toEqual([second]);
+    expect(
+      chat.pwa.requests.some((request) => request.path === `/api/reminders/${first}/done`),
+    ).toBe(true);
+  });
+
+  test("an action on a reminder no longer due reads them again", async () => {
+    const chat = await signedIn();
+    const old = await writeReminder(chat, "Confirm your interview");
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+    await until(screen.uiState, (ui) => ui.reminders.length === 1);
+    await stop(chat, old);
+    const replaced = await writeReminder(chat, "Confirm your interview by noon");
+
+    screen.snoozeReminder(old);
+
+    const state = await until(screen.uiState, (ui) => ui.reminders[0]?.id === replaced);
+    expect(state.reminders.map((reminder) => reminder.id)).toEqual([replaced]);
+    expect(
+      chat.pwa.requests.some((request) => request.path === `/api/reminders/${old}/snooze`),
+    ).toBe(true);
+  });
+
+  test("the stream has the reminders read again", async () => {
+    const chat = await signedIn();
+    await writeReminder(chat, "Confirm your interview", { firstFiredAt: 2_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+    await until(screen.uiState, (ui) => ui.reminders.length === 1);
+
+    await writeReminder(chat, "Pay the electricity bill", { firstFiredAt: 3_000 });
+    chat.push({ type: "reminders" });
+
+    expect((await until(screen.uiState, (ui) => ui.reminders.length === 2)).reminders.length).toBe(
+      2,
+    );
+  });
+
+  test("the stack stays open after an action and closes with one left", async () => {
+    const chat = await signedIn();
+    const first = await writeReminder(chat, "Confirm your interview", { firstFiredAt: 2_000 });
+    const second = await writeReminder(chat, "Pay the electricity bill", { firstFiredAt: 3_000 });
+    await writeReminder(chat, "Return the library books", { firstFiredAt: 4_000 });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+    await until(screen.uiState, (ui) => ui.reminders.length === 3);
+    chat.pwa.gateway.assistant.dueReminders.add(first);
+    chat.pwa.gateway.assistant.dueReminders.add(second);
+
+    screen.toggleReminders();
+    expect((await until(screen.uiState, (ui) => ui.isRemindersOpen)).isRemindersOpen).toBe(true);
+
+    await chat.database.db
+      .update(cronEngineJobsTable)
+      .set({ snoozed: true })
+      .where(eq(cronEngineJobsTable.id, second));
+    screen.snoozeReminder(second);
+    expect((await until(screen.uiState, (ui) => ui.reminders.length === 2)).isRemindersOpen).toBe(
+      true,
+    );
+
+    await stop(chat, first);
+    screen.markReminderDone(first);
+    expect((await until(screen.uiState, (ui) => ui.reminders.length === 1)).isRemindersOpen).toBe(
+      false,
+    );
+  });
+
+  test("a done receipt row carries its title", async () => {
+    const chat = await signedIn();
+    await chat.addRow(chat.bella, "assistant", "Confirm your interview · done", {
+      reminderDone: { title: "Confirm your interview" },
+    });
+    const screen = chat.screen(BELLACLAW_CHAT_ID);
+    chat.push({ type: "reminders" });
+
+    const state = await until(screen.uiState, (ui) => messages(ui).length === 1);
+
+    expect(messages(state)[0]?.doneReminder).toBe("Confirm your interview");
   });
 });
 

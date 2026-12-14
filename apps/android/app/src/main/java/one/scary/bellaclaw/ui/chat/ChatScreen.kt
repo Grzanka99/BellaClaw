@@ -65,6 +65,9 @@ fun ChatScreen(
     onToggleResearch: () -> Unit,
     onCancelResearch: () -> Unit,
     onDismissResearch: (String) -> Unit,
+    onToggleReminders: () -> Unit,
+    onSnoozeReminder: (Long) -> Unit,
+    onReminderDone: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isBellaClaw = state.kind == ChatKind.BELLACLAW
@@ -97,6 +100,13 @@ fun ChatScreen(
                     if (isBellaClaw) {
                         ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
                     }
+                    ReminderStack(
+                        reminders = state.reminders,
+                        isOpen = state.isRemindersOpen,
+                        onToggle = onToggleReminders,
+                        onSnooze = onSnoozeReminder,
+                        onDone = onReminderDone,
+                    )
                     ResearchPill(
                         pill = state.research,
                         isOpen = state.isResearchOpen,
@@ -146,6 +156,7 @@ fun ChatScreen(
                 rows = state.rows,
                 onRetry = onRetry,
                 onToggleCard = onToggleCard,
+                onReminderDone = onReminderDone,
                 onLoadOlder = onLoadOlder,
                 imageLoader = imageLoader,
                 onOpenImage = onOpenImage,
@@ -235,6 +246,9 @@ private fun BellaClawChatPreview() {
             onToggleResearch = {},
             onCancelResearch = {},
             onDismissResearch = {},
+            onToggleReminders = {},
+            onSnoozeReminder = {},
+            onReminderDone = {},
         )
     }
 }
@@ -278,6 +292,9 @@ private fun PlainChatPreview() {
             onToggleResearch = {},
             onCancelResearch = {},
             onDismissResearch = {},
+            onToggleReminders = {},
+            onSnoozeReminder = {},
+            onReminderDone = {},
         )
     }
 }
