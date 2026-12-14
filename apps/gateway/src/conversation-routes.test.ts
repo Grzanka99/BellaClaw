@@ -295,6 +295,11 @@ test("the app creates a plain chat, lists it, sends with a model, reads the repl
     ]);
     const badEffort = { ...message, model: { ...model, effort: "loud" } };
     expect((await sendApp("POST", path, badEffort, alice.token)).status).toBe(400);
+    const images = Array.from({ length: 11 }, (_, index) => ({
+      id: `media-${index}`,
+      mimeType: "image/png",
+    }));
+    expect((await sendApp("POST", path, { ...message, images }, alice.token)).status).toBe(400);
 
     // the assistant stores the turn and its reply
     await database.insertRow(chat, "user", "message", "Hello", "m-1");

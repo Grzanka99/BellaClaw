@@ -1,7 +1,9 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -55,8 +58,8 @@ import one.scary.bellaclaw.model.ImageRefusal
 import one.scary.bellaclaw.model.Mention
 
 /**
- * The message box: attach button, text, the picked image or why it was refused above them, and the send
- * button. An empty box has a mic ([onDictate]) instead of send; while [dictation] listens, the box
+ * The message box: attach button, text, the picked images in a row that scrolls sideways and why the last pick
+ * was refused above them, and the send button. An empty box has a mic ([onDictate]) instead of send; while [dictation] listens, the box
  * becomes [DictationBar]. Its box floats over the conversation as frosted glass from [hazeState].
  * A draft starting with "!" offers the [commands] palette, and a recognised command its usage and choices.
  * An "@" starting a word offers the matching [mentions]; a known mention shows in the primary colour.
@@ -67,12 +70,12 @@ fun Composer(
     commands: List<CommandEntry>,
     mentions: List<Mention>,
     placeholder: String,
-    attachmentUri: String?,
+    attachmentUris: List<String>,
     attachmentRefusal: ImageRefusal?,
     canSend: Boolean,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
-    onRemoveAttachment: () -> Unit,
+    onRemoveAttachment: (Int) -> Unit,
     onSend: () -> Unit,
     thumbnailLoader: ThumbnailLoader,
     dictation: Dictation,
@@ -109,7 +112,7 @@ fun Composer(
             focusAfterDictation = false
         }
     }
-    val isEmpty = draft.isEmpty() && attachmentUri == null
+    val isEmpty = draft.isEmpty() && attachmentUris.isEmpty()
     val command = commandComposerState(draft, commands)
     val primary = MaterialTheme.colorScheme.primary
     val commandWord = remember(primary) { CommandWordTransformation(primary) }
@@ -156,14 +159,24 @@ fun Composer(
                     mentionPicker?.let { picker ->
                         MentionPicker(picker = picker, onPick = { mention -> onDraftChange(pickMention(draft, picker, mention)) })
                     }
-                    attachmentUri?.let { uri ->
-                        AttachmentPreview(uri = uri, loader = thumbnailLoader, onRemove = onRemoveAttachment)
+                    if (attachmentUris.isNotEmpty()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 12.dp, top = 12.dp, end = 12.dp),
+                        ) {
+                            attachmentUris.forEachIndexed { index, uri ->
+                                AttachmentPreview(uri = uri, loader = thumbnailLoader, onRemove = { onRemoveAttachment(index) })
+                            }
+                        }
                     }
                     attachmentRefusal?.let { reason ->
                         Text(
                             text = when (reason) {
                                 ImageRefusal.TOO_LARGE -> stringResource(R.string.error_image_too_large)
                                 ImageRefusal.UNSUPPORTED_TYPE -> stringResource(R.string.error_image_type)
+                                ImageRefusal.TOO_MANY -> stringResource(R.string.error_image_count)
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.error,
@@ -247,7 +260,7 @@ private val BoxShape = RoundedCornerShape(28.dp)
 
 @Composable
 private fun AttachmentPreview(uri: String, loader: ThumbnailLoader, onRemove: () -> Unit) {
-    Box(modifier = Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp)) {
+    Box {
         ImageThumbnail(
             uri = uri,
             loader = loader,

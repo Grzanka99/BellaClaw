@@ -30,15 +30,16 @@ export const AGENT = "agent";
 export type THistory = { rows: THistoryRowBody[]; revision: number; nextBefore: TOption<number> };
 
 // A message sent from this page: Pending until its post is answered, then Stored once accepted or
-// Failed; a retry sends it again with the same clientMessageId. Its image shows from the picked
-// file; uploaded is the upload's answer, so a retry does not upload it again. sentAt: epoch ms
+// Failed; a retry sends it again with the same clientMessageId. Its images show from the picked
+// files, in pick order; uploaded holds the answers of the first ones uploaded, so a retry uploads
+// only the rest. sentAt: epoch ms
 export type TPendingSend = {
   clientMessageId: string;
   text: string;
   model: TOption<TModelChoice>;
   sentAt: number;
-  image: TOption<TPickedImage>;
-  uploaded: TOption<TMediaBody>;
+  images: TPickedImage[];
+  uploaded: TMediaBody[];
   state: ESendState;
   failure: TOption<string>;
 };
@@ -230,11 +231,11 @@ function sendMessage(send: TPendingSend, chatId: string, commands: TCommandEntry
     };
   }
 
-  let images: TMessage["images"] = [];
-
-  if (send.image !== undefined) {
-    images = [{ mediaId: undefined, mimeType: send.image.mimeType, local: send.image.file }];
-  }
+  const images: TMessage["images"] = send.images.map((image) => ({
+    mediaId: undefined,
+    mimeType: image.mimeType,
+    local: image.file,
+  }));
 
   return {
     id: send.clientMessageId,

@@ -118,15 +118,16 @@ internal data class History(
 /**
  * A message sent from this phone: [SendState.PENDING] until its post is answered, then
  * [SendState.STORED] once accepted or [SendState.FAILED]; a retry sends it again with the same [clientMessageId].
- * Its [image] shows from the picked file; [uploaded] is the upload's answer, so a retry does not upload it again.
+ * Its [images] show from the picked files, in pick order; [uploaded] holds the answers of the first ones uploaded, so a
+ * retry uploads only the rest.
  */
 internal data class PendingSend(
     val clientMessageId: String,
     val text: String,
     val model: ModelChoice?,
     val sentAt: Instant,
-    val image: PickedImage?,
-    val uploaded: MediaBody? = null,
+    val images: List<PickedImage>,
+    val uploaded: List<MediaBody> = emptyList(),
     val state: SendState = SendState.PENDING,
     val failure: String? = null,
 ) {
@@ -145,7 +146,7 @@ internal data class PendingSend(
             Author.USER,
             text,
             sentAt,
-            images = listOfNotNull(image?.let { MessageImage(null, it.mimeType, localUri = it.uri) }),
+            images = images.map { MessageImage(null, it.mimeType, localUri = it.uri) },
             sendState = state,
             failure = failure,
             command = command,

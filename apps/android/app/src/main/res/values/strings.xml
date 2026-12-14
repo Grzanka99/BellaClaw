@@ -26,6 +26,7 @@
     <string name="attached_image">Attached image</string>
     <string name="error_image_too_large">Images can be up to 5 MB.</string>
     <string name="error_image_type">Only JPEG, PNG, WebP and GIF images can be sent.</string>
+    <string name="error_image_count">A message can have up to 10 images.</string>
     <string name="action_dictate">Dictate</string>
     <string name="action_finish_dictation">Finish dictating</string>
     <string name="dictation_listening">Listening…</string>

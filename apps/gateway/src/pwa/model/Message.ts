@@ -20,10 +20,15 @@ export type TMessageImage = { mediaId: TOption<string>; mimeType: string; local:
 // An image picked on this page that the server takes: its file and type
 export type TPickedImage = { file: Blob; mimeType: string };
 
-// Why a picked image is refused on the page, before any upload
+// the most images one message takes from this page
+export const MAX_PICKED_IMAGES = 10;
+
+// Why a picked image is refused on the page, before any upload; TooMany: it came past
+// MAX_PICKED_IMAGES
 export enum EImageRefusal {
   TooLarge = "tooLarge",
   UnsupportedType = "unsupportedType",
+  TooMany = "tooMany",
 }
 
 // A picked image checked against the server's limits

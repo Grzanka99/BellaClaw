@@ -227,8 +227,8 @@ class ChatRepository(
         return images.file(key, mediaId)
     }
 
-    /** Shows [text] and [image] at once as pending and sends them; see [ChatSends.send]. */
-    fun send(chatId: String, text: String, image: PickedImage?): Boolean = sends.send(chatId, text, image)
+    /** Shows [text] and [images] at once as pending and sends them; see [ChatSends.send]. */
+    fun send(chatId: String, text: String, images: List<PickedImage>): Boolean = sends.send(chatId, text, images)
 
     /** Sends the failed message [messageId] again; see [ChatSends.retry]. */
     fun retry(chatId: String, messageId: String) = sends.retry(chatId, messageId)

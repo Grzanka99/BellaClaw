@@ -741,15 +741,15 @@ describe("ChatViewModelTest", () => {
     await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
     const file = new Blob([PHOTO], { type: "image/jpeg" });
 
-    chat.onAttach(file);
-    await until(chat.uiState, (ui) => ui.attachment?.file === file && ui.canSend);
+    chat.onAttach([file]);
+    await until(chat.uiState, (ui) => ui.attachments[0]?.file === file && ui.canSend);
     chat.send();
 
     const shown = await until(chat.uiState, (ui) => messages(ui).length === 1);
     expect(messages(shown)[0]?.images).toEqual([
       { mediaId: undefined, mimeType: "image/jpeg", local: file },
     ]);
-    expect(shown.attachment).toBeUndefined();
+    expect(shown.attachments).toEqual([]);
     const body = await sent(1);
     const upload = pwa.gateway.assistant.uploads[0];
     expect(upload?.mimeType).toBe("image/jpeg");
@@ -788,8 +788,8 @@ describe("ChatViewModelTest", () => {
     };
     const chat = screen(BELLACLAW_CHAT_ID);
     await until(chat.uiState, (ui) => ui.isReadyToSend);
-    chat.onAttach(new Blob([PHOTO], { type: "image/png" }));
-    await until(chat.uiState, (ui) => ui.attachment !== undefined && ui.canSend);
+    chat.onAttach([new Blob([PHOTO], { type: "image/png" })]);
+    await until(chat.uiState, (ui) => ui.attachments.length === 1 && ui.canSend);
     chat.send();
 
     const failed = await until(
@@ -825,23 +825,144 @@ describe("ChatViewModelTest", () => {
     const { screen } = await signedIn();
     const chat = screen(BELLACLAW_CHAT_ID);
     const ok = new Blob([PHOTO], { type: "image/webp" });
-    chat.onAttach(ok);
-    await until(chat.uiState, (ui) => ui.attachment?.file === ok);
+    chat.onAttach([ok]);
+    await until(chat.uiState, (ui) => ui.attachments[0]?.file === ok);
 
-    chat.onAttach(new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/jpeg" }));
+    chat.onAttach([new Blob([new Uint8Array(5 * 1024 * 1024 + 1)], { type: "image/jpeg" })]);
 
     const tooLarge = await until(
       chat.uiState,
       (ui) => ui.attachmentRefusal === EImageRefusal.TooLarge,
     );
-    expect(tooLarge.attachment?.file).toBe(ok);
-    chat.onAttach(new Blob([PHOTO], { type: "image/heic" }));
+    expect(tooLarge.attachments.length).toBe(1);
+    expect(tooLarge.attachments[0]?.file).toBe(ok);
+    chat.onAttach([new Blob([PHOTO], { type: "image/heic" })]);
     await until(chat.uiState, (ui) => ui.attachmentRefusal === EImageRefusal.UnsupportedType);
-    chat.onRemoveAttachment();
+    chat.onRemoveAttachment(0);
     await until(
       chat.uiState,
-      (ui) => ui.attachment === undefined && ui.attachmentRefusal === undefined,
+      (ui) => ui.attachments.length === 0 && ui.attachmentRefusal === undefined,
     );
+  });
+
+  test("several picked images attach in pick order, a second pick adds to them, and a removed one leaves the others", async () => {
+    const { screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+
+    chat.onAttach([
+      new Blob([PHOTO], { type: "image/jpeg" }),
+      new Blob([PHOTO], { type: "image/png" }),
+    ]);
+    await until(chat.uiState, (ui) => ui.attachments.length === 2);
+    chat.onAttach([new Blob([PHOTO], { type: "image/webp" })]);
+
+    const added = await until(chat.uiState, (ui) => ui.attachments.length === 3);
+    expect(added.attachments.map((image) => image.mimeType)).toEqual([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ]);
+    chat.onRemoveAttachment(1);
+    const removed = await until(chat.uiState, (ui) => ui.attachments.length === 2);
+    expect(removed.attachments.map((image) => image.mimeType)).toEqual([
+      "image/jpeg",
+      "image/webp",
+    ]);
+  });
+
+  test("a refused file in a pick leaves the others attached, and an 11th image is dropped with the limit refusal", async () => {
+    const { screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+
+    chat.onAttach([
+      new Blob([PHOTO], { type: "image/jpeg" }),
+      new Blob([PHOTO], { type: "image/heic" }),
+      new Blob([PHOTO], { type: "image/png" }),
+    ]);
+
+    const refused = await until(
+      chat.uiState,
+      (ui) => ui.attachmentRefusal === EImageRefusal.UnsupportedType,
+    );
+    expect(refused.attachments.map((image) => image.mimeType)).toEqual(["image/jpeg", "image/png"]);
+    chat.onAttach(Array.from({ length: 9 }, () => new Blob([PHOTO], { type: "image/gif" })));
+    const full = await until(chat.uiState, (ui) => ui.attachmentRefusal === EImageRefusal.TooMany);
+    expect(full.attachments.length).toBe(10);
+  });
+
+  test("several images send in pick order, uploaded one after another, then posted in one message", async () => {
+    const { pwa, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend);
+    chat.onDraftChange("Look");
+    chat.onAttach([
+      new Blob([PHOTO], { type: "image/jpeg" }),
+      new Blob([PHOTO], { type: "image/png" }),
+      new Blob([PHOTO], { type: "image/webp" }),
+    ]);
+    await until(chat.uiState, (ui) => ui.attachments.length === 3 && ui.canSend);
+
+    chat.send();
+
+    const shown = await until(chat.uiState, (ui) => messages(ui).length === 1);
+    expect(messages(shown)[0]?.images.map((image) => image.mimeType)).toEqual([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ]);
+    const body = await sent(1);
+    expect(pwa.gateway.assistant.uploads.map((upload) => upload.mimeType)).toEqual([
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ]);
+    expect(body.text).toBe("Look");
+    expect(body.images).toEqual([
+      { id: "media-1", mimeType: "image/jpeg" },
+      { id: "media-2", mimeType: "image/png" },
+      { id: "media-3", mimeType: "image/webp" },
+    ]);
+  });
+
+  test("a retry after a failed upload uploads only the images not yet uploaded", async () => {
+    const { pwa, sent, screen } = await signedIn();
+    const assistant = pwa.gateway.assistant;
+    const upload = assistant.internalApi.uploadMedia;
+    let calls = 0;
+    // the second upload fails once
+    assistant.internalApi.uploadMedia = async (...args) => {
+      calls += 1;
+
+      if (calls === 2) {
+        return { error: "Unavailable", status: 502 };
+      }
+
+      return upload(...args);
+    };
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend);
+    chat.onAttach([
+      new Blob([PHOTO], { type: "image/jpeg" }),
+      new Blob([PHOTO], { type: "image/png" }),
+    ]);
+    await until(chat.uiState, (ui) => ui.attachments.length === 2 && ui.canSend);
+    chat.send();
+
+    const failed = await until(
+      chat.uiState,
+      (ui) => messages(ui)[0]?.sendState === ESendState.Failed,
+    );
+    expect(assistant.uploads.length).toBe(1);
+    const id = messages(failed)[0]?.id ?? "";
+    chat.retry(id);
+
+    const body = await sent(1);
+    expect(assistant.uploads.map((image) => image.mimeType)).toEqual(["image/jpeg", "image/png"]);
+    expect(body.clientMessageId).toBe(id);
+    expect(body.images).toEqual([
+      { id: "media-1", mimeType: "image/jpeg" },
+      { id: "media-2", mimeType: "image/png" },
+    ]);
   });
 
   test("a send shows pending, then the stored row and the reply the stream announces", async () => {

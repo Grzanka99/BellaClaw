@@ -8,7 +8,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +42,7 @@ import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.ImageCheck
 import one.scary.bellaclaw.model.ImageRefusal
 import one.scary.bellaclaw.model.Loadable
+import one.scary.bellaclaw.model.MAX_PICKED_IMAGES
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.ModelChoice
@@ -76,17 +76,16 @@ class ChatViewModel(
     private val settle: Duration = 10.seconds,
 ) : ViewModel() {
     /**
-     * What only this screen knows besides the draft: the picked image or why the last pick was refused,
-     * whether a pick is being checked, the image open full screen, whether the picker is open and
+     * What only this screen knows besides the draft: the picked images and why the last pick was refused,
+     * the image open full screen, whether the picker is open and
      * its selection as last set; the picker shows it made valid for the model list. [cardFolds] holds,
      * by row key, whether each command card the reader tapped is folded. [openResearch] is the research run whose
      * pill is unwrapped. [isRemindersOpen]: the reader opened the reminders' stack.
      */
     private data class LocalState(
-        val attachment: PickedImage? = null,
+        /** In pick order; one being checked shows meanwhile so it can be removed. */
+        val attachments: List<Attachment> = emptyList(),
         val attachmentRefusal: ImageRefusal? = null,
-        /** The picked image being checked, shown meanwhile so it can be removed. */
-        val checkingUri: String? = null,
         val viewedImage: MessageImage? = null,
         val isPickerOpen: Boolean = false,
         val pickerSelection: ModelChoice? = null,
@@ -95,14 +94,14 @@ class ChatViewModel(
         val isRemindersOpen: Boolean = false,
     )
 
+    /** A picked image at [uri]; [image] is null while it is checked. */
+    private data class Attachment(val uri: String, val image: PickedImage? = null)
+
     /** The composer's text, kept in [savedStateHandle] across process death. */
     private val draft = savedStateHandle.getMutableStateFlow(DRAFT_KEY, "")
     /** The chat on screen: a new chat's temporary id until the chat is created, then its real id. */
     val chatId = savedStateHandle.getStateFlow(CHAT_ID_KEY, chatId)
     private val local = MutableStateFlow(LocalState())
-
-    /** The check of the latest pick, cancelled when another pick replaces it or the image is removed. */
-    private var attachmentCheck: Job? = null
 
     init {
         if (chatId != BELLACLAW_CHAT_ID) {
@@ -231,9 +230,9 @@ class ChatViewModel(
         chat.copy(
             rows = snoozed + rows,
             draft = draft,
-            attachmentUri = local.checkingUri ?: local.attachment?.uri,
+            attachmentUris = local.attachments.map { it.uri },
             attachmentRefusal = local.attachmentRefusal,
-            isCheckingAttachment = local.checkingUri != null,
+            isCheckingAttachment = local.attachments.any { it.image == null },
             viewedImage = local.viewedImage,
             picker = picker,
             dictationLanguage = dictationLanguage,
@@ -256,37 +255,54 @@ class ChatViewModel(
     }
 
     /**
-     * Attaches the picked image at [uri] if the server takes it; otherwise keeps what was attached and says why
-     * not. Nothing is sent while it is checked.
+     * Attaches the picked images at [uris] the server takes after those attached, up to [MAX_PICKED_IMAGES]; the
+     * ones past it are dropped. Says why the last one not attached was not. Nothing is sent while one is checked.
      */
-    fun onAttach(uri: String) {
-        attachmentCheck?.cancel()
-        local.update { it.copy(checkingUri = uri) }
-        attachmentCheck = viewModelScope.launch {
-            when (val check = chatRepository.checkImage(uri)) {
-                is ImageCheck.Ready -> local.update {
-                    it.copy(attachment = check.image, attachmentRefusal = null, checkingUri = null)
+    fun onAttach(uris: List<String>) {
+        val kept = uris.take(MAX_PICKED_IMAGES - local.value.attachments.size)
+        val tooMany = if (kept.size < uris.size) ImageRefusal.TOO_MANY else null
+        local.update { state -> state.copy(attachments = state.attachments + kept.map { Attachment(it) }, attachmentRefusal = tooMany) }
+        viewModelScope.launch {
+            kept.forEach { uri ->
+                val check = chatRepository.checkImage(uri)
+                local.update { state ->
+                    // A removed image's check is dropped.
+                    val index = state.attachments.indexOfFirst { it.uri == uri && it.image == null }
+                    if (index < 0) {
+                        state
+                    } else {
+                        when (check) {
+                            is ImageCheck.Ready -> state.copy(
+                                attachments = state.attachments.toMutableList().apply { set(index, Attachment(uri, check.image)) },
+                            )
+                            is ImageCheck.Refused -> state.copy(
+                                attachments = state.attachments.filterIndexed { position, _ -> position != index },
+                                attachmentRefusal = tooMany ?: check.reason,
+                            )
+                        }
+                    }
                 }
-                is ImageCheck.Refused -> local.update { it.copy(attachmentRefusal = check.reason, checkingUri = null) }
             }
         }
     }
 
-    fun onRemoveAttachment() {
-        attachmentCheck?.cancel()
-        local.update { it.copy(attachment = null, attachmentRefusal = null, checkingUri = null) }
+    /** Removes the picked image at [index], checked or not. */
+    fun onRemoveAttachment(index: Int) {
+        local.update { state ->
+            state.copy(attachments = state.attachments.filterIndexed { position, _ -> position != index }, attachmentRefusal = null)
+        }
     }
 
-    /** Sends the draft's text and the attached image; one of them is enough. */
+    /** Sends the draft's text and the attached images; one of them is enough. */
     fun send() {
         val text = draft.value
-        val image = local.value.attachment
-        if (local.value.checkingUri != null || (text.isBlank() && image == null)) {
+        val attachments = local.value.attachments
+        if (attachments.any { it.image == null } || (text.isBlank() && attachments.isEmpty())) {
             return
         }
-        if (chatRepository.send(chatId.value, text.trim(), image)) {
+        if (chatRepository.send(chatId.value, text.trim(), attachments.mapNotNull { it.image })) {
             draft.value = ""
-            local.update { it.copy(attachment = null, attachmentRefusal = null) }
+            local.update { it.copy(attachments = emptyList(), attachmentRefusal = null) }
         }
     }
 

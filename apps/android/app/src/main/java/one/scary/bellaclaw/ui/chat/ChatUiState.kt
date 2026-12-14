@@ -34,8 +34,9 @@ data class ChatUiState(
     val rows: List<ChatRow> = emptyList(),
     val isStreamOpen: Boolean = false,
     val draft: String = "",
-    val attachmentUri: String? = null,
-    /** Why the last picked image was not attached, until another is picked, it is removed or a send goes. */
+    /** The picked images in pick order, those being checked too. */
+    val attachmentUris: List<String> = emptyList(),
+    /** Why the last picked image was not attached, until another pick, a remove or a send. */
     val attachmentRefusal: ImageRefusal? = null,
     /** Whether a picked image is being checked; nothing can be sent meanwhile. */
     val isCheckingAttachment: Boolean = false,
@@ -65,7 +66,7 @@ data class ChatUiState(
     val mentions: List<Mention> = emptyList(),
 ) {
     val canSend: Boolean
-        get() = isReadyToSend && !isCheckingAttachment && (draft.isNotBlank() || attachmentUri != null)
+        get() = isReadyToSend && !isCheckingAttachment && (draft.isNotBlank() || attachmentUris.isNotEmpty())
 }
 
 /** One row of the conversation: a day label, a message, a reply's activity, a command's run or a snoozed reminder. */

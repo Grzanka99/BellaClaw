@@ -10,7 +10,8 @@ import type { TCommandEntry } from "../../model/Commands";
 import type { TMention } from "../../model/Mentions";
 import {
   EAuthor,
-  type EImageRefusal,
+  EImageRefusal,
+  MAX_PICKED_IMAGES,
   type TActivityStep,
   type TMessage,
   type TMessageImage,
@@ -37,9 +38,9 @@ const SETTLE_MS = 10_000;
 // BellaClaw's or a bot's chat, under BellaClaw's lists pill; undefined when there is none to show.
 // isResearchOpen: whether it is unwrapped into its card. reminders: the chat's due reminders not
 // snoozed, by first fire: the first one's card is pinned under the pills; isRemindersOpen: whether
-// the reminders after the first show their cards too, only while there are two or more. attachment: the picked image;
-// attachmentRefusal: why the last picked image was not attached, until another is picked, it is
-// removed or a send goes. picker: the open model picker; only plain chats have one.
+// the reminders after the first show their cards too, only while there are two or more. attachments: the picked images, in pick order;
+// attachmentRefusal: why the last picked image was not attached, until another pick, a remove or a
+// send. picker: the open model picker; only plain chats have one.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
 // nothing can be sent. commands: the command catalog, in BellaClaw's and a bot's chat; mentions: the
 // contacts to mention, in BellaClaw's chat only; both empty until read
@@ -51,7 +52,7 @@ export type TChatUiState = {
   rows: TChatRow[];
   isStreamOpen: boolean;
   draft: string;
-  attachment: TOption<TPickedImage>;
+  attachments: TPickedImage[];
   attachmentRefusal: TOption<EImageRefusal>;
   viewedImage: TOption<TMessageImage>;
   picker: TOption<TModelPickerState>;
@@ -67,14 +68,14 @@ export type TChatUiState = {
   mentions: TMention[];
 };
 
-// What only this screen knows: the draft, the picked image or why the last pick was refused, the
+// What only this screen knows: the draft, the picked images and why the last pick was refused, the
 // image open full screen, whether the picker is open and its selection as last set (the picker
 // shows it made valid for the model list), by row key, whether each command card the reader
 // tapped is folded, the research run whose pill is unwrapped, and whether the reader opened the
 // reminders' stack
 type TLocalState = {
   draft: string;
-  attachment: TOption<TPickedImage>;
+  attachments: TPickedImage[];
   attachmentRefusal: TOption<EImageRefusal>;
   viewedImage: TOption<TMessageImage>;
   isPickerOpen: boolean;
@@ -216,7 +217,7 @@ export class ChatState {
   #settle: TOption<ReturnType<typeof setTimeout>>;
   readonly #local = new MutableState<TLocalState>({
     draft: "",
-    attachment: undefined,
+    attachments: [],
     attachmentRefusal: undefined,
     viewedImage: undefined,
     isPickerOpen: false,
@@ -386,13 +387,13 @@ export class ChatState {
           rows: [...snoozed, ...rows],
           isStreamOpen: chats.isStreamOpen.value,
           draft: local.draft,
-          attachment: local.attachment,
+          attachments: local.attachments,
           attachmentRefusal: local.attachmentRefusal,
           viewedImage: local.viewedImage,
           picker,
           isMissing: chat.kind === "missing",
           isReadyToSend: canSend.value,
-          canSend: canSend.value && (local.draft.trim() !== "" || local.attachment !== undefined),
+          canSend: canSend.value && (local.draft.trim() !== "" || local.attachments.length > 0),
           lists: lists.lists.value ?? [],
           research: pill,
           isResearchOpen: pill !== undefined && pill.runId === local.openResearch,
@@ -442,43 +443,52 @@ export class ChatState {
     this.#local.update((local) => ({ ...local, draft: text }));
   }
 
-  // attaches the picked file if the server takes it; otherwise keeps what was attached and says
-  // why not
-  onAttach(file: Blob) {
-    const check = this.#chats.checkImage(file);
+  // attaches the picked files the server takes after those attached, up to MAX_PICKED_IMAGES; the
+  // files past it are dropped. Says why the last file not attached was not
+  onAttach(files: Blob[]) {
+    const attachments = [...this.#local.value.attachments];
+    const kept = files.slice(0, MAX_PICKED_IMAGES - attachments.length);
+    let refusal: TOption<EImageRefusal>;
 
-    if (check.kind === "ready") {
-      this.#local.update((local) => ({
-        ...local,
-        attachment: check.image,
-        attachmentRefusal: undefined,
-      }));
-    } else {
-      this.#local.update((local) => ({ ...local, attachmentRefusal: check.reason }));
+    for (const file of kept) {
+      const check = this.#chats.checkImage(file);
+
+      if (check.kind === "ready") {
+        attachments.push(check.image);
+      } else {
+        refusal = check.reason;
+      }
     }
+
+    if (kept.length < files.length) {
+      refusal = EImageRefusal.TooMany;
+    }
+
+    this.#local.update((local) => ({ ...local, attachments, attachmentRefusal: refusal }));
   }
 
-  onRemoveAttachment() {
+  // removes the attached image at index
+  onRemoveAttachment(index: number) {
     this.#local.update((local) => ({
       ...local,
-      attachment: undefined,
+      attachments: local.attachments.filter((_, position) => position !== index),
       attachmentRefusal: undefined,
     }));
   }
 
-  // sends the draft's text and the attached image; one of them is enough
+  // sends the draft's text and the attached images; one of them is enough
   send() {
-    const { draft, attachment } = this.#local.value;
+    const { draft, attachments } = this.#local.value;
 
-    if (draft.trim() === "" && attachment === undefined) {
+    if (draft.trim() === "" && attachments.length === 0) {
       return;
     }
 
-    if (this.#chats.send(this.#chatId, draft.trim(), attachment)) {
+    if (this.#chats.send(this.#chatId, draft.trim(), attachments)) {
       this.#local.update((local) => ({
         ...local,
         draft: "",
-        attachment: undefined,
+        attachments: [],
         attachmentRefusal: undefined,
       }));
     }
