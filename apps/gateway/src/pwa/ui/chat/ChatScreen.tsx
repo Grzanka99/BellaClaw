@@ -216,12 +216,12 @@ export function ChatScreen({
           commands={ui.commands}
           mentions={ui.mentions}
           placeholder={placeholder}
-          attachment={ui.attachment}
+          attachments={ui.attachments}
           attachmentRefusal={ui.attachmentRefusal}
           canSend={ui.canSend}
           onDraftChange={(text) => state.onDraftChange(text)}
-          onAttach={(file) => state.onAttach(file)}
-          onRemoveAttachment={() => state.onRemoveAttachment()}
+          onAttach={(files) => state.onAttach(files)}
+          onRemoveAttachment={(index) => state.onRemoveAttachment(index)}
           onSend={() => state.send()}
         />
       </div>

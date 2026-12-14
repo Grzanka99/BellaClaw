@@ -47,7 +47,7 @@ fun ChatScreen(
     onOpenBotSettings: () -> Unit,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
-    onRemoveAttachment: () -> Unit,
+    onRemoveAttachment: (Int) -> Unit,
     onSend: () -> Unit,
     onOpenModelPicker: () -> Unit,
     onRetry: (String) -> Unit,
@@ -140,7 +140,7 @@ fun ChatScreen(
                     ChatKind.BOT -> stringResource(R.string.composer_hint_bot, state.title.orEmpty())
                     ChatKind.PLAIN -> stringResource(R.string.composer_hint_chat)
                 },
-                attachmentUri = state.attachmentUri,
+                attachmentUris = state.attachmentUris,
                 attachmentRefusal = state.attachmentRefusal,
                 canSend = state.canSend,
                 onDraftChange = onDraftChange,

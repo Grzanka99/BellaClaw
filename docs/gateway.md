@@ -540,12 +540,14 @@ BellaClaw.
 ### Writing in a Chat
 
 The PWA writes as the Android app does: the composer, the `!` commands palette, `@` mentions of the
-account's contacts, one image per message, New chat in the drawer, and a plain chat's model picker.
+account's contacts, up to 10 images per message, New chat in the drawer, and a plain chat's model
+picker.
 
-- A picked image comes from a plain file input that accepts JPEG, PNG, WebP and GIF. The page
-  refuses another type or one over 5 MB before any request, shows the picked image from a `blob:`
-  URL revoked when it goes, and uploads its bytes with `fetch` to
-  `POST /api/conversations/:key/media`, never a form post. The upload's bytes stay in memory, so
+- Picked images come from a plain file input that accepts several JPEG, PNG, WebP and GIF files.
+  The page refuses another type or one over 5 MB before any request, and drops those past 10 for
+  the message. It shows each picked image from a `blob:` URL revoked when it goes, and uploads the
+  bytes with `fetch` to `POST /api/conversations/:key/media`, one after another in pick order,
+  never a form post. The upload's bytes stay in memory, so
   the stored row shows without a download.
 - A send shows at once as Sending…, then Not sent with the server's text for a 400, 413 or 415. A
   tap sends it again with the same client message id; an image already uploaded is not uploaded

@@ -150,13 +150,13 @@ class ChatViewModelTest {
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
 
-        viewModel.onAttach("content://picked/1")
-        viewModel.uiState.first { it.attachmentUri == "content://picked/1" && it.canSend }
+        viewModel.onAttach(listOf("content://picked/1"))
+        viewModel.uiState.first { it.attachmentUris == listOf("content://picked/1") && it.canSend }
         viewModel.send()
 
         val shown = viewModel.uiState.first { it.messages().size == 1 }
         assertEquals(listOf(MessageImage(null, "image/jpeg", "content://picked/1")), shown.messages().single().images)
-        assertNull(shown.attachmentUri)
+        assertEquals(emptyList<String>(), shown.attachmentUris)
         val (type, bytes) = takeUpload()
         assertEquals("image/jpeg", type)
         assertArrayEquals(photo, bytes)
@@ -179,8 +179,8 @@ class ChatViewModelTest {
         gateway.uploadFailures.put(413 to errorAnswer("The image is over 5 MB"))
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend }
-        viewModel.onAttach("content://picked/1")
-        viewModel.uiState.first { it.attachmentUri != null && it.canSend }
+        viewModel.onAttach(listOf("content://picked/1"))
+        viewModel.uiState.first { it.attachmentUris.size == 1 && it.canSend }
         viewModel.send()
 
         val failed = viewModel.uiState.first { it.messages().singleOrNull()?.sendState == SendState.FAILED }.messages().single()
@@ -208,19 +208,104 @@ class ChatViewModelTest {
         testServer.pickedImages.sizeUnknown += "content://picked/unsized"
         testServer.pickedImages.files["content://picked/heic"] = "image/heic" to photo
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
-        viewModel.onAttach("content://picked/ok")
-        viewModel.uiState.first { it.attachmentUri == "content://picked/ok" }
+        viewModel.onAttach(listOf("content://picked/ok"))
+        viewModel.uiState.first { it.attachmentUris == listOf("content://picked/ok") && !it.isCheckingAttachment }
 
-        viewModel.onAttach("content://picked/big")
+        viewModel.onAttach(listOf("content://picked/big"))
 
         val tooLarge = viewModel.uiState.first { it.attachmentRefusal == ImageRefusal.TOO_LARGE }
-        assertEquals("content://picked/ok", tooLarge.attachmentUri)
-        viewModel.onAttach("content://picked/heic")
+        assertEquals(listOf("content://picked/ok"), tooLarge.attachmentUris)
+        viewModel.onAttach(listOf("content://picked/heic"))
         viewModel.uiState.first { it.attachmentRefusal == ImageRefusal.UNSUPPORTED_TYPE }
-        viewModel.onAttach("content://picked/unsized")
+        viewModel.onAttach(listOf("content://picked/unsized"))
         viewModel.uiState.first { it.attachmentRefusal == ImageRefusal.TOO_LARGE }
-        viewModel.onRemoveAttachment()
-        viewModel.uiState.first { it.attachmentUri == null && it.attachmentRefusal == null }
+        viewModel.onRemoveAttachment(0)
+        viewModel.uiState.first { it.attachmentUris.isEmpty() && it.attachmentRefusal == null }
+    }
+
+    @Test
+    fun `several picked images attach in pick order, a second pick adds to them, and a removed one leaves the others`() = runTest {
+        testServer.pickedImages.files["content://picked/1"] = "image/jpeg" to photo
+        testServer.pickedImages.files["content://picked/2"] = "image/png" to photo
+        testServer.pickedImages.files["content://picked/3"] = "image/webp" to photo
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+
+        viewModel.onAttach(listOf("content://picked/1", "content://picked/2"))
+        viewModel.uiState.first { it.attachmentUris.size == 2 && !it.isCheckingAttachment }
+        viewModel.onAttach(listOf("content://picked/3"))
+
+        val added = viewModel.uiState.first { it.attachmentUris.size == 3 && !it.isCheckingAttachment }
+        assertEquals(listOf("content://picked/1", "content://picked/2", "content://picked/3"), added.attachmentUris)
+        viewModel.onRemoveAttachment(1)
+        val removed = viewModel.uiState.first { it.attachmentUris.size == 2 }
+        assertEquals(listOf("content://picked/1", "content://picked/3"), removed.attachmentUris)
+    }
+
+    @Test
+    fun `a refused file in a pick leaves the others attached, and an 11th image is dropped with the limit refusal`() = runTest {
+        (1..11).forEach { testServer.pickedImages.files["content://picked/$it"] = "image/jpeg" to photo }
+        testServer.pickedImages.files["content://picked/heic"] = "image/heic" to photo
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+
+        viewModel.onAttach(listOf("content://picked/1", "content://picked/heic", "content://picked/2"))
+
+        val refused = viewModel.uiState.first { it.attachmentRefusal == ImageRefusal.UNSUPPORTED_TYPE && !it.isCheckingAttachment }
+        assertEquals(listOf("content://picked/1", "content://picked/2"), refused.attachmentUris)
+        viewModel.onAttach((3..11).map { "content://picked/$it" })
+        val full = viewModel.uiState.first { it.attachmentRefusal == ImageRefusal.TOO_MANY && !it.isCheckingAttachment }
+        assertEquals((1..10).map { "content://picked/$it" }, full.attachmentUris)
+    }
+
+    @Test
+    fun `several images send in pick order, uploaded one after another, then posted in one message`() = runTest {
+        testServer.pickedImages.files["content://picked/1"] = "image/jpeg" to photo
+        testServer.pickedImages.files["content://picked/2"] = "image/png" to photo
+        testServer.pickedImages.files["content://picked/3"] = "image/webp" to photo
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+        viewModel.uiState.first { it.isReadyToSend }
+        viewModel.onDraftChange("Look")
+        viewModel.onAttach(listOf("content://picked/1", "content://picked/2", "content://picked/3"))
+        viewModel.uiState.first { it.attachmentUris.size == 3 && it.canSend }
+
+        viewModel.send()
+
+        val shown = viewModel.uiState.first { it.messages().size == 1 }
+        assertEquals(listOf("image/jpeg", "image/png", "image/webp"), shown.messages().single().images.map { it.mimeType })
+        assertEquals(listOf("image/jpeg", "image/png", "image/webp"), List(3) { takeUpload().first })
+        val body = takeSend()
+        assertEquals("Look", body.getValue("text").jsonPrimitive.content)
+        assertEquals(
+            """[{"id":"media-1","mimeType":"image/jpeg"},{"id":"media-2","mimeType":"image/png"},{"id":"media-3","mimeType":"image/webp"}]""",
+            body.getValue("images").toString(),
+        )
+    }
+
+    @Test
+    fun `a retry after a failed upload uploads only the images not yet uploaded`() = runTest {
+        testServer.pickedImages.files["content://picked/1"] = "image/jpeg" to photo
+        testServer.pickedImages.files["content://picked/2"] = "image/png" to photo
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+        viewModel.uiState.first { it.isReadyToSend }
+        viewModel.onAttach(listOf("content://picked/1", "content://picked/2"))
+        viewModel.uiState.first { it.attachmentUris.size == 2 && it.canSend }
+        // The second file can no longer be read, so its upload fails.
+        val second = checkNotNull(testServer.pickedImages.files.remove("content://picked/2"))
+        viewModel.send()
+
+        val failed = viewModel.uiState.first { it.messages().singleOrNull()?.sendState == SendState.FAILED }.messages().single()
+        assertEquals("image/jpeg", takeUpload().first)
+        assertTrue(gateway.uploads.isEmpty())
+        testServer.pickedImages.files["content://picked/2"] = second
+        viewModel.retry(failed.id)
+
+        val body = takeSend()
+        assertEquals("image/png", takeUpload().first)
+        assertTrue(gateway.uploads.isEmpty())
+        assertEquals(failed.id, body.clientMessageId())
+        assertEquals(
+            """[{"id":"media-1","mimeType":"image/jpeg"},{"id":"media-2","mimeType":"image/png"}]""",
+            body.getValue("images").toString(),
+        )
     }
 
     @Test
@@ -232,14 +317,14 @@ class ChatViewModelTest {
         val opening = CompletableDeferred<Unit>()
         testServer.pickedImages.opening = opening
 
-        viewModel.onAttach("content://picked/1")
+        viewModel.onAttach(listOf("content://picked/1"))
 
         viewModel.uiState.first { it.isCheckingAttachment && !it.canSend }
-        viewModel.onRemoveAttachment()
+        viewModel.onRemoveAttachment(0)
         viewModel.uiState.first { !it.isCheckingAttachment && it.canSend }
         opening.complete(Unit)
-        viewModel.onAttach("content://picked/1")
-        viewModel.uiState.first { it.attachmentUri == "content://picked/1" && it.canSend }
+        viewModel.onAttach(listOf("content://picked/1"))
+        viewModel.uiState.first { it.attachmentUris == listOf("content://picked/1") && it.canSend }
     }
 
     @Test

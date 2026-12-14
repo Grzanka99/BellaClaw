@@ -32,10 +32,14 @@ data class PickedImage(
     val mimeType: String,
 )
 
-/** Why a picked image is refused on the phone, before any upload. */
+/** The most images one message takes from this phone. */
+const val MAX_PICKED_IMAGES = 10
+
+/** Why a picked image is refused on the phone, before any upload; [TOO_MANY]: it came past [MAX_PICKED_IMAGES]. */
 enum class ImageRefusal {
     TOO_LARGE,
     UNSUPPORTED_TYPE,
+    TOO_MANY,
 }
 
 /** A picked image checked against the server's limits. */

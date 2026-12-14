@@ -36,7 +36,7 @@ export type TChatSendsOptions = {
 };
 
 // ChatRepository's sends: shows each at once as pending in state, creates a new chat with sync
-// first, uploads its image with images and posts it. A send outlives the screen that made it
+// first, uploads its images with images and posts it. A send outlives the screen that made it
 export class ChatSends {
   readonly #api: ApiClient;
   readonly #state: MutableState<TChatState>;
@@ -59,12 +59,12 @@ export class ChatSends {
     this.#forget = options.forget;
   }
 
-  // Shows text and image at once as pending and sends them with a fresh client message id, the
-  // image uploaded first; a plain chat's send, unlike BellaClaw's or a bot's, names its model, which
-  // stays the chat's pick and becomes the model used last. Accepted, it shows as sent until
+  // Shows text and images at once as pending and sends them with a fresh client message id, the
+  // images uploaded first, one after another in pick order; a plain chat's send, unlike BellaClaw's
+  // or a bot's, names its model, which stays the chat's pick and becomes the model used last. Accepted, it shows as sent until
   // history's row with that id replaces it. False, and nothing sent, while the chat's conversation
   // is not known, or a plain chat has no model
-  send(chatId: string, text: string, image: TOption<TPickedImage>): boolean {
+  send(chatId: string, text: string, images: TPickedImage[]): boolean {
     const current = this.#state.value;
     const generation = current.generation;
     const key = keyOf(current, chatId);
@@ -88,8 +88,8 @@ export class ChatSends {
       text,
       model,
       sentAt: Date.now(),
-      image,
-      uploaded: undefined,
+      images,
+      uploaded: [],
       state: ESendState.Pending,
       failure: undefined,
     };
@@ -142,7 +142,7 @@ export class ChatSends {
     void this.#post(current.generation, key, message);
   }
 
-  // Creates the chat if sendKey is a new chat's id, uploads message's image if it has not been,
+  // Creates the chat if sendKey is a new chat's id, uploads message's images not uploaded yet,
   // then posts it; no request starts once the session of generation has ended. A conversation's
   // sends wait for the one before, so a text sent after a photo arrives after it
   #post(generation: number, sendKey: string, message: TPendingSend): Promise<void> {
@@ -174,15 +174,19 @@ export class ChatSends {
 
       let uploaded = message.uploaded;
 
-      if (message.image !== undefined && uploaded === undefined) {
-        const result = await this.#images.upload(key, message.image);
+      for (const image of message.images.slice(uploaded.length)) {
+        if (this.#state.value.generation !== generation) {
+          return;
+        }
+
+        const result = await this.#images.upload(key, image);
 
         if (result.kind !== "success") {
           this.#markFailed(key, id, result);
           return;
         }
 
-        const value = result.value;
+        const value = [...uploaded, result.value];
         uploaded = value;
         this.#changePending(key, id, (send) => ({ ...send, uploaded: value }));
       }
@@ -197,8 +201,8 @@ export class ChatSends {
         body.model = toModelBody(message.model);
       }
 
-      if (uploaded !== undefined) {
-        body.images = [uploaded];
+      if (uploaded.length > 0) {
+        body.images = uploaded;
       }
 
       const result = await this.#api.postSignedIn(messagesPath(key), body, SSentBody);

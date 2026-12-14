@@ -501,9 +501,9 @@ export class ChatRepository {
     return this.#images.check(file);
   }
 
-  // shows text and image at once as pending and sends them; see ChatSends.send
-  send(chatId: string, text: string, image: TOption<TPickedImage>): boolean {
-    return this.#sends.send(chatId, text, image);
+  // shows text and images at once as pending and sends them; see ChatSends.send
+  send(chatId: string, text: string, images: TPickedImage[]): boolean {
+    return this.#sends.send(chatId, text, images);
   }
 
   // sends the failed message messageId again; see ChatSends.retry

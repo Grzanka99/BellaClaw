@@ -1600,11 +1600,22 @@ button.bubble {
   color: color-mix(in srgb, var(--on-surface) 38%, transparent);
 }
 
-/* the picked image, and why the last pick was refused */
+/* the picked images, in a row that scrolls sideways, and why the last pick was refused */
+.composer-attachments {
+  display: flex;
+  gap: 8px;
+  padding: 12px 12px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.composer-attachments::-webkit-scrollbar {
+  display: none;
+}
+
 .composer-attachment {
   position: relative;
-  align-self: flex-start;
-  margin: 12px 12px 0;
+  flex: none;
 }
 
 .attachment-image {

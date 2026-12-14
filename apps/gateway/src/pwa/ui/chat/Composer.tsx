@@ -23,6 +23,7 @@ const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif";
 const REFUSALS: Record<EImageRefusal, string> = {
   [EImageRefusal.TooLarge]: strings.error_image_too_large,
   [EImageRefusal.UnsupportedType]: strings.error_image_type,
+  [EImageRefusal.TooMany]: strings.error_image_count,
 };
 
 type TComposerProps = {
@@ -30,17 +31,17 @@ type TComposerProps = {
   commands: TCommandEntry[];
   mentions: TMention[];
   placeholder: string;
-  attachment: TOption<TPickedImage>;
+  attachments: TPickedImage[];
   attachmentRefusal: TOption<EImageRefusal>;
   canSend: boolean;
   onDraftChange: (text: string) => void;
-  onAttach: (file: Blob) => void;
-  onRemoveAttachment: () => void;
+  onAttach: (files: Blob[]) => void;
+  onRemoveAttachment: (index: number) => void;
   onSend: () => void;
 };
 
-// The message box: attach button, text, the picked image or why it was refused above them, and the
-// send button, which an empty box leaves out. Its box floats over the conversation as frosted
+// The message box: attach button, text, the picked images in a row that scrolls sideways and why
+// the last pick was refused above them, and the send button, which an empty box leaves out. Its box floats over the conversation as frosted
 // glass. A draft starting with "!" offers the commands palette, and a recognised command its usage
 // and choices. An "@" starting a word offers the matching mentions; a known mention shows in the
 // primary colour. The field grows to five lines, then scrolls
@@ -49,7 +50,7 @@ export function Composer({
   commands,
   mentions,
   placeholder,
-  attachment,
+  attachments,
   attachmentRefusal,
   canSend,
   onDraftChange,
@@ -63,7 +64,7 @@ export function Composer({
   // the text last typed: a draft put in from outside (a pick, a cleared box after sending) gets the
   // cursor at its end
   const [typed] = useState({ text: draft });
-  const isEmpty = draft === "" && attachment === undefined;
+  const isEmpty = draft === "" && attachments.length === 0;
   const command = commandComposerState(draft, commands);
   const mentionPicker = mentionPickerState(draft, mentions);
   let marked: Child[];
@@ -130,8 +131,12 @@ export function Composer({
               onPick={(mention) => onDraftChange(pickMention(draft, mentionPicker, mention))}
             />
           )}
-          {attachment !== undefined && (
-            <AttachmentPreview image={attachment} onRemove={onRemoveAttachment} />
+          {attachments.length > 0 && (
+            <div class="composer-attachments">
+              {attachments.map((image, index) => (
+                <AttachmentPreview image={image} onRemove={() => onRemoveAttachment(index)} />
+              ))}
+            </div>
           )}
           {attachmentRefusal !== undefined && (
             <p class="composer-refusal">{REFUSALS[attachmentRefusal]}</p>
@@ -198,18 +203,19 @@ export function Composer({
         class="composer-picker"
         type="file"
         accept={IMAGE_TYPES}
+        multiple={true}
         tabIndex={-1}
         aria-hidden="true"
         onChange={(event: Event) => {
           const input = event.currentTarget;
 
           if (input instanceof HTMLInputElement) {
-            const file = input.files?.[0];
+            const files = Array.from(input.files ?? []);
             // the same file can be picked again
             input.value = "";
 
-            if (file !== undefined) {
-              onAttach(file);
+            if (files.length > 0) {
+              onAttach(files);
             }
           }
         }}

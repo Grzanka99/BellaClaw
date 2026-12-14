@@ -22,7 +22,7 @@ import one.scary.bellaclaw.model.isNewChatId
 
 /**
  * [ChatRepository]'s sends: shows each at once as pending in [state], creates a new chat with [sync] first,
- * uploads its image with [images] and posts it in [scope]. [modelOf] gives a plain chat's model by
+ * uploads its images with [images] and posts it in [scope]. [modelOf] gives a plain chat's model by
  * conversation key; [chatStore] keeps it as the chat's pick.
  */
 internal class ChatSends(
@@ -39,12 +39,12 @@ internal class ChatSends(
     private val sendLocks = ConcurrentHashMap<String, Mutex>()
 
     /**
-     * Shows [text] and [image] at once as pending and sends them with a fresh client message id, the image
-     * uploaded first; a plain chat's send, unlike BellaClaw's or a bot's,
+     * Shows [text] and [images] at once as pending and sends them with a fresh client message id, the images
+     * uploaded first, one after another in pick order; a plain chat's send, unlike BellaClaw's or a bot's,
      * names its model, which stays the chat's pick and becomes the model used last. Accepted, it shows as sent until history's row with that id replaces it. False,
      * and nothing sent, while the chat's conversation is not known, or a plain chat has no model.
      */
-    fun send(chatId: String, text: String, image: PickedImage?): Boolean {
+    fun send(chatId: String, text: String, images: List<PickedImage>): Boolean {
         val generation = state.value.generation
         val key = state.value.keyOf(chatId) ?: return false
         val model = if (chatId == BELLACLAW_CHAT_ID || state.value.conversation(key)?.kind == ChatState.AGENT) {
@@ -52,7 +52,7 @@ internal class ChatSends(
         } else {
             modelOf(key) ?: return false
         }
-        val message = PendingSend(UUID.randomUUID().toString(), text, model, clock.instant(), image)
+        val message = PendingSend(UUID.randomUUID().toString(), text, model, clock.instant(), images)
         state.update { current ->
             // A new chat created meanwhile holds its sends under its key.
             val queueKey = current.createdChats[key] ?: key
@@ -76,7 +76,7 @@ internal class ChatSends(
     }
 
     /**
-     * Creates the chat if [sendKey] is a new chat's id, uploads [message]'s image if it has not been, then
+     * Creates the chat if [sendKey] is a new chat's id, uploads [message]'s images not uploaded yet, then
      * posts it; no request starts once the session of [generation] has ended. A conversation's sends wait for
      * the one before, so a text sent after a photo arrives after it.
      */
@@ -93,11 +93,14 @@ internal class ChatSends(
             return@withLock markFailed(sendKey, message.clientMessageId, null)
         }
         var uploaded = message.uploaded
-        if (message.image != null && uploaded == null) {
-            when (val result = images.upload(key, message.image)) {
+        for (image in message.images.drop(uploaded.size)) {
+            if (state.value.generation != generation) {
+                return@withLock
+            }
+            when (val result = images.upload(key, image)) {
                 is ApiResult.Success -> {
-                    uploaded = result.value
-                    changePending(key, message.clientMessageId) { it.copy(uploaded = result.value) }
+                    uploaded = uploaded + result.value
+                    changePending(key, message.clientMessageId) { it.copy(uploaded = uploaded) }
                 }
                 is ApiResult.ApiError -> return@withLock markFailed(key, message.clientMessageId, result)
                 ApiResult.NetworkFailure -> return@withLock markFailed(key, message.clientMessageId, null)
@@ -107,7 +110,7 @@ internal class ChatSends(
             return@withLock
         }
         val model = message.model?.toBody()
-        val body = SendBody(message.clientMessageId, message.text, model, uploaded?.let { listOf(it) })
+        val body = SendBody(message.clientMessageId, message.text, model, uploaded.ifEmpty { null })
         when (val result = api.postSignedIn<SendBody, EmptyBody>(messagesPath(key), body)) {
             is ApiResult.Success -> changePending(key, message.clientMessageId) { it.copy(state = SendState.STORED) }
             is ApiResult.ApiError -> markFailed(key, message.clientMessageId, result)

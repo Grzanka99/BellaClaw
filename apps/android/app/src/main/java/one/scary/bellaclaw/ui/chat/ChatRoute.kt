@@ -23,6 +23,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.MAX_PICKED_IMAGES
 
 /** [onOpenMenu] opens the drawer. [onOpenList] opens a list's screen, [onOpenBotSettings] a bot's settings. [onChatMissing] runs when no chat has this screen's id, e.g. a restored screen of a chat the app no longer has. */
 @Composable
@@ -39,9 +40,9 @@ fun ChatRoute(
             onChatMissing()
         }
     }
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            viewModel.onAttach(uri.toString())
+    val pickImages = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICKED_IMAGES)) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.onAttach(uris.map { it.toString() })
         }
     }
     val context = LocalContext.current
@@ -96,7 +97,7 @@ fun ChatRoute(
         onOpenBotSettings = { onOpenBotSettings(viewModel.chatId.value) },
         onDraftChange = viewModel::onDraftChange,
         onAttach = {
-            pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
         onRemoveAttachment = viewModel::onRemoveAttachment,
         onSend = viewModel::send,

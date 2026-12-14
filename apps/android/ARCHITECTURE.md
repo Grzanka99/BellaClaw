@@ -28,7 +28,7 @@ No domain/use-case layer: add one only for logic that two ViewModels share.
 Each screen has one file per concern:
 
 - `XUiState.kt`: an immutable `data class`, with defaults that render an empty screen.
-- `XViewModel.kt`: exposes exactly one `StateFlow<XUiState>` (`stateIn(viewModelScope, WhileSubscribed(5_000), …)`) and takes events as functions. It owns screen-only state in private `MutableStateFlow`s combined with repository flows. Text drafts (the composer, the personality) live in `SavedStateHandle.getMutableStateFlow` so they survive process death (the composer draft comes back only for a chat that still exists after the restart, or a new chat not yet created); open sheets, editors and a picked image do not. It has a `Factory` in its companion.
+- `XViewModel.kt`: exposes exactly one `StateFlow<XUiState>` (`stateIn(viewModelScope, WhileSubscribed(5_000), …)`) and takes events as functions. It owns screen-only state in private `MutableStateFlow`s combined with repository flows. Text drafts (the composer, the personality) live in `SavedStateHandle.getMutableStateFlow` so they survive process death (the composer draft comes back only for a chat that still exists after the restart, or a new chat not yet created); open sheets, editors and picked images do not. It has a `Factory` in its companion.
 - `XRoute.kt`: obtains the ViewModel (`viewModel(factory = XViewModel.Factory)`), collects state with `collectAsStateWithLifecycle`, and wires events. Platform calls (pickers, intents) live here.
 - `XScreen.kt`: the stateless content composable `XScreen(state, event lambdas…)`, plus its `@Preview`s.
 - Sheets, rows and bars of one feature go in their own files in that feature's package, and so do pure
@@ -301,15 +301,16 @@ Everything it holds is one immutable `ChatState` in a `MutableStateFlow`, change
   no longer allows stays on the chat until Done stores another, and picking another model keeps the
   effort when it can. It lists only the providers usable now, one at a time behind a provider select
   that opens on the selection's provider; choosing a provider there picks nothing.
-- **Images.** The composer's attach button opens Android's photo picker (images only, no permission).
-  A picked image is checked on the phone (`ChatImages.check`: JPEG, PNG, WebP or GIF, 5 MB at most, by
+- **Images.** The composer's attach button opens Android's photo picker (images only, several at once, no
+  permission). Each picked image is checked on the phone (`ChatImages.check`: JPEG, PNG, WebP or GIF, 5 MB at most, by
   the picker's type and size; a file whose size is not reported is read up to one byte past 5 MB to tell);
-  a refused one is not attached and the composer says why. While a pick is checked the composer shows
-  it with Remove and Send is off; a newer pick or a removal cancels the check, so its result never
-  lands. One image per message, with or without text. A conversation's sends go out one at a time, in
-  the order they were sent (`sendLocks`), so a text sent after a photo arrives after it. Its send shows at once with the picked file (`MessageImage.localUri`),
-  uploads it (`POST …/media`, the bytes as the body, read up to one byte past 5 MB), then posts the
-  upload's answer in `images`, unless the session the send started in has ended (its `generation`
+  a refused one is not attached and the composer says why. A pick adds to the images attached, up to 10
+  per message (`MAX_PICKED_IMAGES`); the ones past it are dropped and the composer says so. While an image
+  is checked the composer shows it with Remove and Send is off; a removed image's check result never
+  lands. Up to 10 images per message, with or without text. A conversation's sends go out one at a time, in
+  the order they were sent (`sendLocks`), so a text sent after a photo arrives after it. Its send shows at once with the picked files (`MessageImage.localUri`),
+  uploads them one after another in pick order (`POST …/media`, the bytes as the body, read up to one byte past 5 MB), then posts the
+  uploads' answers in `images`, in the same order, unless the session the send started in has ended (its `generation`
   changed), when the send is dropped; a failed upload, or a file that can no longer be read or has
   grown past 5 MB, marks the send `FAILED` (the server's text for a `400`, `413` or `415`), and a retry
   uploads only what did not upload yet. A message's image with a `mediaId` comes from `imageFile`:
