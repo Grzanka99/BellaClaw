@@ -117,6 +117,8 @@ bus.subscribe({
   account is being linked, bounded from the fire's time like a held message
 - `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`, `email`
 - `ai-auth` → `settings`
+- `email-task` → `email`, `calendar`, `memory`, `cron`, `lists`: a mail's task run, its sends and
+  the commands of the specialists it delegates to
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
 - `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`, `cron`. An HTTP request is on no lane: it publishes the
@@ -147,7 +149,7 @@ A call across services is allowed only when it changes no state:
   device to pick the main channel, Notices adds those accounts to a global notice's audience, and
   the internal API lists an account's devices to unregister each.
 - Drivers: `LlmClient`, `EmbeddingClient`, `aiModels`, the Discord and Signal clients, `GoogleCalendarClient`.
-- The stateless engine: `AgentHarness.runMain`, `runPlain`, `runScheduledTask`,
+- The stateless engine: `AgentHarness.runMain`, `runPlain`, `runScheduledTask`, `runEmailTask`,
   `compactConversation`.
 - Live state an event cannot carry: `ConnectorService.open`, `ConnectorRunRegistry`, `AppStream.listen`
   (the gateway's open streams), `AppStream.step` (a reply turn's tool calls as they run, which
@@ -339,6 +341,22 @@ same bytes to the Sent folder unless the provider filed them, best effort. The A
 `email.aiFooter`. `email.contact.update.requested` saves or deletes one address and answers
 `email.contacts.changed`, or `email-contact-not-found`. A plain chat refuses a command marked `carriesSecret`
 (`!email-auth`, `!connector-auth`) with a confidential answer.
+Once the bus has started (`EmailService.startWatching`), each `connected` mailbox has one watcher
+(`email/watcher.ts`): a long-lived IMAP connection to INBOX, opened read-only, that catches up
+from the cursor on every connect and on each new mail, and reconnects after a backoff. The live
+consumer `email-watch` restarts a mailbox's watcher on `email.mailbox.changed` and stops a dropped
+one's on `identity.link.moved`. A refused login sets the status `login_failed` (the mail tools
+refuse it as `mailbox-not-connected`), emits `email.mailbox.changed` and one notice to send
+`!email-auth` again. A mail is the owner's when its one From address is one of the owner's, a
+DKIM signature of that domain or a parent verifies (`mailauth`, checked by the watcher itself),
+Bella's address is in To or Cc, and Auto-Submitted is absent or `no`. For the owner's mail the
+watcher emits `email.task.received` (the mail's location only, dedupe key
+`mailboxId:uidValidity:uid`, on the owner's lane) in the transaction that moves the cursor; a mail
+claiming an owner address that fails the check gets the owner a notice instead; any other mail
+only moves the cursor. The durable consumer `email-task` reads the mail and its images, saves the
+checkpoint `email.task.started`, runs `EAgentName.EmailTask` with the images as bytes, delivers its
+text to the owner's main chat as `delivery.ready` with the mail's reference in `modelText`, then
+marks the mail read. A redelivery after the checkpoint sends the interrupted notice instead.
 
 A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
 contact's `targetOwnerKey` scope with `createdBy` the sender; an own job has `createdBy` = `scope`.

@@ -8,6 +8,8 @@ import type {
   SearchObject,
 } from "imapflow";
 import { formatWebContent } from "../../lib/web";
+import type { TImageBytes } from "../ai/agent-harness/types";
+import { SUPPORTED_IMAGE_TYPES } from "../messaging/types";
 import { imapClient, type TMailboxLogin } from "./login";
 
 // the stable codes of a mail tool's failure
@@ -67,6 +69,10 @@ export type TMail = TMailSummary & {
   attachments: TMailAttachment[];
 };
 
+// a mail the owner sent as a task, with its images of SUPPORTED_IMAGE_TYPES, read for the run and
+// stored nowhere
+export type TTaskMail = TMail & { images: TImageBytes[] };
+
 // the parts of a mail's body structure a reader needs: the inline text/plain and text/html parts,
 // in order, and everything else that is a file
 type TMailParts = {
@@ -92,7 +98,7 @@ function notFound(reference: string): MailError {
   );
 }
 
-function addressesOf(list: TOption<MessageAddressObject[]>): TMailAddress[] {
+export function addressesOf(list: TOption<MessageAddressObject[]>): TMailAddress[] {
   const addresses: TMailAddress[] = [];
 
   for (const { name, address } of list ?? []) {
@@ -181,15 +187,16 @@ function referencesOf(headers: TOption<Buffer>): string[] {
   return line.match(/<[^>]+>/g) ?? [];
 }
 
-// a text part, decoded to UTF-8; a single-part mail's body is part 1
-async function downloadText(imap: ImapFlow, uid: number, node: MessageStructureObject) {
+// a body part's bytes, its transfer encoding decoded and a text part converted to UTF-8; a
+// single-part mail's body is part 1
+async function downloadPart(imap: ImapFlow, uid: number, node: MessageStructureObject) {
   const { content } = await imap.download(String(uid), node.part ?? "1", { uid: true });
 
   if (content === undefined) {
-    return "";
+    return Buffer.alloc(0);
   }
 
-  return Buffer.concat(await content.toArray()).toString("utf8");
+  return Buffer.concat(await content.toArray());
 }
 
 // one IMAP connection for the work, logged out afterwards and closed on a failure
@@ -325,13 +332,13 @@ export function searchMail(
   });
 }
 
-// the mail a reference names, read without marking it read. Fails with MAIL_NOT_FOUND when the
-// reference is of another mailbox, or its folder, UIDVALIDITY or mail is gone
-export async function readMail(
-  login: TMailboxLogin,
+// the mail a reference names, in the open connection, and its parts. Fails with MAIL_NOT_FOUND
+// when the reference is of another mailbox, or its folder, UIDVALIDITY or mail is gone
+async function fetchMail(
+  imap: ImapFlow,
   mailboxId: string,
   reference: string,
-): Promise<TMail> {
+): Promise<{ mail: TMail; uid: number; parts: TMailParts }> {
   const segments = reference.split(":");
   const uid = Number(segments.at(-1));
   const uidValidity = segments.at(-2);
@@ -342,50 +349,90 @@ export async function readMail(
     throw notFound(reference);
   }
 
+  const opened = await openFolder(imap, folder);
+
+  if (opened === undefined || String(opened.uidValidity) !== uidValidity) {
+    throw notFound(reference);
+  }
+
+  const message = await imap.fetchOne(
+    String(uid),
+    { ...SUMMARY_QUERY, bodyStructure: true, headers: ["references"] },
+    { uid: true },
+  );
+
+  if (message === false) {
+    throw notFound(reference);
+  }
+
+  const parts: TMailParts = { plain: [], html: [], attachments: [] };
+
+  if (message.bodyStructure !== undefined) {
+    collectParts(message.bodyStructure, parts);
+  }
+
+  const texts: string[] = [];
+
+  for (const node of parts.plain) {
+    texts.push((await downloadPart(imap, uid, node)).toString("utf8"));
+  }
+
+  if (texts.length === 0) {
+    for (const node of parts.html) {
+      const html = (await downloadPart(imap, uid, node)).toString("utf8");
+      texts.push(await formatWebContent({ html, format: "markdown" }));
+    }
+  }
+
+  const mail: TMail = {
+    ...summaryOf(mailboxId, opened, message),
+    cc: addressesOf(message.envelope?.cc),
+    replyTo: addressesOf(message.envelope?.replyTo),
+    messageId: message.envelope?.messageId,
+    references: referencesOf(message.headers),
+    text: texts.join("\n\n"),
+    attachments: parts.attachments.map(attachmentOf),
+  };
+
+  return { mail, uid, parts };
+}
+
+// the mail a reference names, read without marking it read. Fails with MAIL_NOT_FOUND when the
+// reference is of another mailbox, or its folder, UIDVALIDITY or mail is gone
+export function readMail(login: TMailboxLogin, mailboxId: string, reference: string) {
+  return withImap(login, async (imap) => (await fetchMail(imap, mailboxId, reference)).mail);
+}
+
+// the mail a reference names with the bytes of its images, read without marking it read
+export function readTaskMail(
+  login: TMailboxLogin,
+  mailboxId: string,
+  reference: string,
+): Promise<TTaskMail> {
   return withImap(login, async (imap) => {
-    const opened = await openFolder(imap, folder);
+    const { mail, uid, parts } = await fetchMail(imap, mailboxId, reference);
+    const images: TImageBytes[] = [];
 
-    if (opened === undefined || String(opened.uidValidity) !== uidValidity) {
-      throw notFound(reference);
-    }
-
-    const message = await imap.fetchOne(
-      String(uid),
-      { ...SUMMARY_QUERY, bodyStructure: true, headers: ["references"] },
-      { uid: true },
-    );
-
-    if (message === false) {
-      throw notFound(reference);
-    }
-
-    const parts: TMailParts = { plain: [], html: [], attachments: [] };
-
-    if (message.bodyStructure !== undefined) {
-      collectParts(message.bodyStructure, parts);
-    }
-
-    const texts: string[] = [];
-
-    for (const node of parts.plain) {
-      texts.push(await downloadText(imap, uid, node));
-    }
-
-    if (texts.length === 0) {
-      for (const node of parts.html) {
-        const html = await downloadText(imap, uid, node);
-        texts.push(await formatWebContent({ html, format: "markdown" }));
+    for (const node of parts.attachments) {
+      if (SUPPORTED_IMAGE_TYPES.includes(node.type)) {
+        images.push({ mimeType: node.type, data: await downloadPart(imap, uid, node) });
       }
     }
 
-    return {
-      ...summaryOf(mailboxId, opened, message),
-      cc: addressesOf(message.envelope?.cc),
-      replyTo: addressesOf(message.envelope?.replyTo),
-      messageId: message.envelope?.messageId,
-      references: referencesOf(message.headers),
-      text: texts.join("\n\n"),
-      attachments: parts.attachments.map(attachmentOf),
-    };
+    return { ...mail, images };
+  });
+}
+
+// marks the mail read, in its folder opened for writing; nothing when the folder's UIDVALIDITY
+// changed, so the UID names another mail
+export function markRead(login: TMailboxLogin, folder: string, uidValidity: number, uid: number) {
+  return withImap(login, async (imap) => {
+    const opened = await imap.mailboxOpen(folder);
+
+    if (Number(opened.uidValidity) !== uidValidity) {
+      return;
+    }
+
+    await imap.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true });
   });
 }

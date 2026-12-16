@@ -61,10 +61,12 @@ export enum EConnectorStatus {
 }
 
 // awaiting_password: set up, no password saved yet; connected: the password is saved and its last
-// login over IMAP and SMTP worked
+// login over IMAP and SMTP worked; login_failed: the inbox watcher's login with the saved password
+// was refused, so nothing connects until the password is sent again
 export enum EMailboxStatus {
   AwaitingPassword = "awaiting_password",
   Connected = "connected",
+  LoginFailed = "login_failed",
 }
 
 // running until the run ends: completed with an answer, cut short with an answer its tool budget,
@@ -187,6 +189,8 @@ export enum EEventType {
   EmailSent = "email.sent",
   EmailContactUpdateRequested = "email.contact.update.requested",
   EmailContactsChanged = "email.contacts.changed",
+  EmailTaskReceived = "email.task.received",
+  EmailTaskStarted = "email.task.started",
   ResearchStartRequested = "research.start.requested",
   ResearchStarted = "research.started",
   ResearchRunStarted = "research.run.started",

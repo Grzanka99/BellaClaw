@@ -22,6 +22,15 @@ mock.module("../services/app", () => ({
   AppChannel: { instance: { setup: () => undefined } },
   imageTypeOf: () => undefined,
 }));
+mock.module("../services/email", () => ({
+  EmailService: {
+    instance: {
+      setup: () => undefined,
+      startWatching: async () => undefined,
+      stopWatching: async () => undefined,
+    },
+  },
+}));
 mock.module("../services/message-handler", () => ({
   MessageHandler: { instance: { setup: () => undefined } },
 }));

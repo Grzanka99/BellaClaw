@@ -153,6 +153,25 @@ export class AgentHarness {
     });
   }
 
+  // the task of a mail the owner sent to Bella; imageBytes: the mail's images
+  public async runEmailTask(
+    args: Omit<
+      TAgentRunArgs,
+      "name" | "parentToolCallId" | "onStep" | "steering" | "conversation" | "images"
+    >,
+  ): Promise<TAgentRunResult> {
+    return this.run({
+      ...args,
+      name: EAgentName.EmailTask,
+      parentToolCallId: undefined,
+      onStep: undefined,
+      steering: undefined,
+      conversation: undefined,
+      images: undefined,
+      delegationCount: undefined,
+    });
+  }
+
   // a background research run; onStep reports its steps and signal cancels it
   public async runResearch(
     args: Omit<TAgentRunArgs, "name" | "parentToolCallId">,
@@ -274,9 +293,14 @@ export class AgentHarness {
       const conversation = await this.withImages(args.conversation, modelConfig.model, args);
       messages = structuredClone(conversationMessages(conversation));
     }
-    const promptImages = await Promise.all(
-      (args.images?.refs ?? []).map((ref) => this.resolveImage(ref, modelConfig.model, args)),
-    );
+    // NOTE: the images given as bytes come first: the transcript below replaces the last blocks
+    // of the prompt with the references of the chat's images
+    const promptImages = await Promise.all([
+      ...(args.imageBytes ?? []).map(({ mimeType, data }) =>
+        this.imageBlock(mimeType, async () => data, modelConfig.model, args),
+      ),
+      ...(args.images?.refs ?? []).map((ref) => this.resolveImage(ref, modelConfig.model, args)),
+    ]);
     // the steered messages, by the message the agent got
     const steered = new Map<AgentMessage, TSteeredMessage>();
     const agent = new Agent({
@@ -769,20 +793,33 @@ export class AgentHarness {
     model: Model<Api>,
     args: TAgentRunArgs,
   ): Promise<ImageContent | TextContent> {
+    const images = args.images;
+
+    if (images === undefined) {
+      return this.imageBlock(ref.mimeType, undefined, model, args);
+    }
+
+    return this.imageBlock(ref.mimeType, () => images.fetch(ref, MAX_IMAGE_BYTES), model, args);
+  }
+
+  // an image as the model takes it, or the note that replaces it; load: its bytes, undefined
+  // when larger than MAX_IMAGE_BYTES; no load: it cannot be fetched
+  private async imageBlock(
+    mimeType: string,
+    load: TOption<() => Promise<TOption<Uint8Array>>>,
+    model: Model<Api>,
+    args: TAgentRunArgs,
+  ): Promise<ImageContent | TextContent> {
     let block: ImageContent | TextContent = { type: "text", text: FETCH_FAILED_NOTE };
     if (!model.input.includes("image")) {
       block = { type: "text", text: NO_VISION_NOTE };
-    } else if (args.images !== undefined) {
+    } else if (load !== undefined) {
       try {
-        const data = await args.images.fetch(ref, MAX_IMAGE_BYTES);
-        if (data === undefined) {
+        const data = await load();
+        if (data === undefined || data.byteLength > MAX_IMAGE_BYTES) {
           block = { type: "text", text: TOO_LARGE_NOTE };
         } else {
-          block = {
-            type: "image",
-            data: Buffer.from(data).toString("base64"),
-            mimeType: ref.mimeType,
-          };
+          block = { type: "image", data: Buffer.from(data).toString("base64"), mimeType };
         }
       } catch (error) {
         this.logger.warning(`resolveImage: fetch failed: ${String(error)}`);
@@ -801,8 +838,8 @@ export class AgentHarness {
       component: "agent-harness",
       level,
       model: model.id,
-      summary: `[Image ${ref.mimeType}] ${outcome}`,
-      metadata: { agentName: args.name, mimeType: ref.mimeType },
+      summary: `[Image ${mimeType}] ${outcome}`,
+      metadata: { agentName: args.name, mimeType },
     });
     return block;
   }
@@ -892,7 +929,10 @@ export class AgentHarness {
       }
     }
 
-    if (args.name === EAgentName.Email && args.ownerKey !== undefined) {
+    if (
+      (args.name === EAgentName.Email || args.name === EAgentName.EmailTask) &&
+      args.ownerKey !== undefined
+    ) {
       const mailbox = await EmailService.instance.mailbox(args.ownerKey);
       let state = "No mailbox is set up.";
 
@@ -1064,14 +1104,17 @@ export class AgentHarness {
           }
 
           let images: TAgentRunArgs["images"];
+          let imageBytes: TAgentRunArgs["imageBytes"];
           if (AGENTS[target].purpose === EModelPurpose.SpecialistAccurate) {
             images = args.images;
+            imageBytes = args.imageBytes;
           }
 
           const result = await this.run({
             ...args,
             name: target,
             images,
+            imageBytes,
             prompt: `Original user message:\n${args.prompt}\n\nDelegated task:\n${parsedParameters.task}`,
             conversation: undefined,
             parentToolCallId: toolCallId,

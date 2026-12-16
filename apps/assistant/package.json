@@ -30,6 +30,7 @@
     "drizzle-orm": "^0.45.2",
     "entities": "^7.0.1",
     "imapflow": "2.12.2",
+    "mailauth": "8.2.0",
     "nodemailer": "10.6.3",
     "quickjs-emscripten-core": "^0.32.0",
     "rrule": "2.8.1",
