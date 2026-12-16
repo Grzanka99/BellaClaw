@@ -39,22 +39,19 @@ import { failedTaskNotice, interruptedTaskNotice, taskDelivery, taskPrompt } fro
 import { MailboxWatcher } from "./watcher";
 
 export {
-  EMAIL_CONTACT_NOT_FOUND,
-  FOLDER_NOT_FOUND,
-  MAIL_NOT_FOUND,
+  formatAddresses,
   MAILBOX_NOT_CONNECTED,
   MailError,
   SEND_UNCERTAIN,
-  type TMail,
   type TMailAddress,
   type TMailPage,
   type TMailSummary,
 } from "./mail";
 
-export type TMailbox = typeof mailboxesTable.$inferSelect;
+type TMailbox = typeof mailboxesTable.$inferSelect;
 
 // an entry of the owner's address book for mail
-export type TEmailContact = { name: string; address: string };
+type TEmailContact = { name: string; address: string };
 
 // the line the send consumer appends to a mail while email.aiFooter is on
 export const AI_FOOTER = "This email was written by an AI assistant.";

@@ -1,17 +1,5 @@
 import type { TDeliveryTranscript } from "../events/catalog";
-import type { TMailAddress, TTaskMail } from "./mail";
-
-function formatAddresses(addresses: TMailAddress[]): string {
-  return addresses
-    .map(({ name, address }) => {
-      if (name === undefined) {
-        return address;
-      }
-
-      return `${name} <${address}>`;
-    })
-    .join(", ");
-}
+import { formatAddresses, type TTaskMail } from "./mail";
 
 // how the owner recognises the mail in the chat: its subject and when it was sent
 function nameOf(mail: TTaskMail): string {
@@ -68,10 +56,13 @@ export function taskDelivery(
   };
 }
 
+// a run can act before its result is lost, so a retry may do an action twice
+const CHECK_BEFORE_RETRY = "Some actions may already be done. Check before sending it again.";
+
 export function interruptedTaskNotice(mail: TTaskMail): string {
-  return `I was restarted while doing the task from your mail ${nameOf(mail)}, so its result is lost. Some actions may already be done. Check before sending it again.`;
+  return `I was restarted while doing the task from your mail ${nameOf(mail)}, so its result is lost. ${CHECK_BEFORE_RETRY}`;
 }
 
 export function failedTaskNotice(mail: TTaskMail): string {
-  return `The task from your mail ${nameOf(mail)} failed. Send the mail again to retry.`;
+  return `The task from your mail ${nameOf(mail)} failed. ${CHECK_BEFORE_RETRY}`;
 }

@@ -467,6 +467,15 @@ describe("email", () => {
     expect(await specialistPrompt(chatId)).toContain('"status":"connected"');
   });
 
+  test("a login to a mailbox with no owner address asks for the owner's addresses", async () => {
+    fakeMailServers(undefined, undefined);
+    await setUp({ ...settings, ownerAddresses: [] });
+
+    expect(await send("!email-auth correct horse")).toBe(
+      "Logged in to bella@example.com over IMAP and SMTP and saved the password. Tell me which addresses you will write from, so I can take your mail as tasks.",
+    );
+  });
+
   test("a wrong password or a missing mailbox saves nothing and says why", async () => {
     fakeMailServers(new Error("Authentication failed"), undefined);
 
