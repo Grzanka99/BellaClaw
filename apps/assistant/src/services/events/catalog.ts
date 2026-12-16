@@ -1322,7 +1322,6 @@ export const EVENT_SCRUBBED: ReadonlySet<EEventType> = new Set([
   EEventType.MessageAuthorized,
   EEventType.McpAuthTokenSaveRequested,
   EEventType.EmailAuthSaveRequested,
-  EEventType.EmailAuthSaveRequested,
   EEventType.EmailSendRequested,
   EEventType.AppDeviceRegisterRequested,
   EEventType.TestSecret,

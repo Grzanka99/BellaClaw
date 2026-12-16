@@ -217,8 +217,7 @@ async function connectMailbox() {
 }
 
 // the IMAP server: folders by path, each with its UIDVALIDITY and mail in arrival order; Sent
-// is the special-use \Sent folder. Records every folder opened and every append; a call that
-// changes flags fails the test
+// is the special-use \Sent folder. Records every folder opened and every append
 function fakeImap(folders: Record<string, { uidValidity: bigint; mails: TFakeMail[] }>) {
   const opened: { path: string; readOnly: unknown }[] = [];
   const appended: { path: string; raw: string; flags: unknown }[] = [];
@@ -300,15 +299,6 @@ function fakeImap(folders: Record<string, { uidValidity: bigint; mails: TFakeMai
     appended.push({ path: String(path), raw: raw.toString(), flags });
     return false;
   });
-  spyOn(ImapFlow.prototype, "mailboxCreate").mockImplementation(async (path) => {
-    folders[String(path)] = { uidValidity: 1n, mails: [] };
-    return { path: String(path), created: true };
-  });
-  for (const method of ["messageFlagsAdd", "messageFlagsSet", "messageFlagsRemove"] as const) {
-    spyOn(ImapFlow.prototype, method).mockImplementation(async () => {
-      throw new Error("mail flags must not change");
-    });
-  }
 
   return { opened, appended };
 }

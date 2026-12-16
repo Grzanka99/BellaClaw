@@ -9,6 +9,9 @@ const SMTPS_PORT = 465;
 // the connection (DNS, TCP and TLS), greeting and idle-socket limits of every client, so the IMAP
 // and SMTP checks together end well inside the 60 seconds !email-auth waits for its command
 const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 5_000, socketTimeout: 10_000 };
+// the idle-socket limit of the IMAP connections the mail tools open: a search in a large folder
+// can keep the server silent longer than the login check allows
+const MAIL_SOCKET_TIMEOUT = 60_000;
 
 export type TMailboxLogin = Pick<
   typeof mailboxesTable.$inferSelect,
@@ -27,7 +30,7 @@ export function messageOf(error: unknown): string {
 }
 
 // an IMAP client of the mailbox, over TLS only: implicit on 993, required STARTTLS elsewhere
-export function imapClient(login: TMailboxLogin): ImapFlow {
+export function imapClient(login: TMailboxLogin, socketTimeout = MAIL_SOCKET_TIMEOUT): ImapFlow {
   const secure = login.imapPort === IMAPS_PORT;
   const imap = new ImapFlow({
     host: login.imapHost,
@@ -37,6 +40,7 @@ export function imapClient(login: TMailboxLogin): ImapFlow {
     auth: { user: login.user, pass: login.password },
     logger: false,
     ...TIMEOUTS,
+    socketTimeout,
   });
   // an error after connect() is emitted; the pending command fails with it as well
   imap.on("error", (error) => logger.warning(`IMAP connection error: ${messageOf(error)}`));
@@ -58,7 +62,7 @@ export function smtpOptions(login: TMailboxLogin) {
 // logs in over IMAP and SMTP, over TLS only, and reads the inbox's UIDVALIDITY and UIDNEXT.
 // Throws an error that says which login failed and why
 export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
-  const imap = imapClient(login);
+  const imap = imapClient(login, TIMEOUTS.socketTimeout);
   let status: StatusObject | false;
 
   try {

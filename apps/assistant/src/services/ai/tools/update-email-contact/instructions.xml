@@ -2,8 +2,7 @@
 
   <purpose>
     Keep your address book for mail: save a person's name and email address, or delete one.
-    These are people you write to, listed in email_contacts; they are separate from the user's
-    contacts in the app.
+    These are people you write to, listed in email_contacts.
   </purpose>
 
   <tool>
@@ -16,7 +15,6 @@
   </tool>
 
   <usage_rules>
-    <rule>Save or delete only when the user asks for it</rule>
     <rule>Store the name as the user calls the person</rule>
   </usage_rules>
 

@@ -2,7 +2,7 @@
 
   <purpose>
     Find mail in one folder of your mailbox by sender, recipient, subject, words, arrival date or
-    unread state. Searching leaves every mail unread.
+    unread state.
   </purpose>
 
   <tool>
@@ -19,7 +19,6 @@
   <usage_rules>
     <rule>Search with one or two distinctive fields, a surname or an address part; widen the search when it finds nothing</rule>
     <rule>Search the Sent folder for mail you sent, and other folders the user names</rule>
-    <rule>When read-email or reply-email answers mail-not-found, search again by the sender or the subject and use the new reference</rule>
   </usage_rules>
 
   <examples>
