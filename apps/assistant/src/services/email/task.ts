@@ -25,7 +25,8 @@ function nameOf(mail: TTaskMail): string {
 }
 
 // the task run's prompt: the whole mail, its headers and its text, the attachments listed; its
-// images go to the run as image input
+// images go to the run as image input. A mail that is one attachment is listed by size only: its
+// name and type come from top-level headers no signature covers
 export function taskPrompt(mail: TTaskMail): string {
   const lines = [
     `The user sent you this mail. Its reference is ${mail.reference}.`,
@@ -39,9 +40,13 @@ export function taskPrompt(mail: TTaskMail): string {
   ];
 
   if (mail.attachments.length > 0) {
-    const attachments = mail.attachments.map(
-      ({ name, type, size }) => `${name ?? "(unnamed)"} (${type}, ${size ?? "?"} bytes)`,
-    );
+    const attachments = mail.attachments.map(({ name, type, size }) => {
+      if (mail.rootAttachment) {
+        return `an unnamed file (${size ?? "?"} bytes)`;
+      }
+
+      return `${name ?? "(unnamed)"} (${type}, ${size ?? "?"} bytes)`;
+    });
     lines.push(`Attachments: ${attachments.join(", ")}`);
   }
 
