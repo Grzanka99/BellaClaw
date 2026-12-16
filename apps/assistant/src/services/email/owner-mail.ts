@@ -11,14 +11,12 @@ export type TCandidateMail = {
   // To and Cc as the IMAP server parsed them
   to: TMailAddress[];
   cc: TMailAddress[];
-  // the raw Auto-Submitted header lines, as the IMAP server returned them
-  headers: TOption<Buffer>;
   // the whole message as it arrived
   source: Buffer;
 };
 
 // true when an Auto-Submitted field says anything but "no": an out-of-office answer, a bounce
-function isAutoSubmitted(headers: TOption<Buffer>): boolean {
+export function isAutoSubmitted(headers: TOption<Buffer>): boolean {
   const unfolded = (headers?.toString("utf8") ?? "").replace(/\r?\n[ \t]+/g, " ");
 
   for (const [, value] of unfolded.matchAll(/^auto-submitted:(.*)$/gim)) {
@@ -35,8 +33,8 @@ function isAutoSubmitted(headers: TOption<Buffer>): boolean {
 /**
  * Why a mail whose From names one of the owner's addresses is not the owner's, or undefined when
  * it is: its one From address is the owner's, a DKIM signature of that address's domain or a
- * parent of it verifies, Bella's address is in To or Cc, and it was not sent automatically. The
- * reason names nothing the sender wrote, since a forger writes all of it.
+ * parent of it verifies, and Bella's address is in To or Cc. The reason names nothing the sender
+ * wrote, since a forger writes all of it.
  */
 export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<string>> {
   const owners = mail.ownerAddresses.map((address) => address.toLowerCase());
@@ -80,10 +78,6 @@ export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<st
 
   if (![...mail.to, ...mail.cc].some(({ address }) => address.toLowerCase() === bella)) {
     return `it was not addressed to ${mail.address} in To or Cc`;
-  }
-
-  if (isAutoSubmitted(mail.headers)) {
-    return "it was sent automatically, as an out-of-office answer is";
   }
 
   return undefined;

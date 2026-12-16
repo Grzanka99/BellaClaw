@@ -391,15 +391,16 @@ describe("mail from the owner", () => {
     expect(runEmailTask).not.toHaveBeenCalled();
   });
 
-  test("an out-of-office answer is not a task", async () => {
-    fakeImap([await ownerMail(42, { autoSubmitted: "auto-replied" })]);
+  test("the owner's out-of-office answer produces nothing and stays unread", async () => {
+    const imap = fakeImap([await ownerMail(42, { autoSubmitted: "auto-replied" })]);
 
     await EmailService.instance.startWatching();
     await caughtUpTo(42);
 
-    expect(await notices()).toEqual([
-      "A mail from jan@home.example to my mailbox was not taken as a task: it was sent automatically, as an out-of-office answer is.",
-    ]);
+    expect(await notices()).toEqual([]);
+    expect(await rowsOf(EEventType.EmailTaskReceived)).toEqual([]);
+    expect(imap.downloaded).toEqual([]);
+    expect(imap.flagged).toEqual([]);
     expect(runEmailTask).not.toHaveBeenCalled();
   });
 
