@@ -31,6 +31,19 @@ export class MailError extends Error {
 
 export type TMailAddress = { name?: string; address: string };
 
+// "Name <address>", or the address alone
+export function formatAddresses(addresses: TMailAddress[]): string {
+  return addresses
+    .map(({ name, address }) => {
+      if (name === undefined) {
+        return address;
+      }
+
+      return `${name} <${address}>`;
+    })
+    .join(", ");
+}
+
 // one mail of a list or a search; reference: mailboxId:folder:uidValidity:uid
 export type TMailSummary = {
   reference: string;

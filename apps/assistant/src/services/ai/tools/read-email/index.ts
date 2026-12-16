@@ -1,7 +1,7 @@
 import { obj, str } from "@earendil-works/pi-schema";
-import { EmailService } from "../../../email";
+import { EmailService, formatAddresses } from "../../../email";
 import { defineTool, requireChatId } from "../define-tool";
-import { formatAddresses, runEmailOperation } from "../email-tools";
+import { runEmailOperation } from "../email-tools";
 import instructions from "./instructions.xml" with { type: "text" };
 
 export const SReadEmailArgs = obj({

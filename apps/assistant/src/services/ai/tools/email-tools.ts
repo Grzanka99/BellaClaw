@@ -1,8 +1,8 @@
 import { EEventType } from "@bellaclaw/database";
 import {
+  formatAddresses,
   MailError,
   SEND_UNCERTAIN,
-  type TMailAddress,
   type TMailPage,
   type TMailSummary,
 } from "../../email";
@@ -30,19 +30,6 @@ export async function runEmailOperation<T>(operation: () => Promise<T>): Promise
 
     throw error;
   }
-}
-
-// "Name <address>", or the address alone
-export function formatAddresses(addresses: TMailAddress[]): string {
-  return addresses
-    .map(({ name, address }) => {
-      if (name === undefined) {
-        return address;
-      }
-
-      return `${name} <${address}>`;
-    })
-    .join(", ");
 }
 
 function formatSummary(mail: TMailSummary) {

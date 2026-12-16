@@ -26,8 +26,16 @@ export const emailAuthCommand: TCommand = {
         },
       );
 
+      let confidential = `Logged in to ${changed.payload.mailbox.address} over IMAP and SMTP and saved the password.`;
+
+      // with no owner address no mail passes as the owner's, so none becomes a task
+      if (changed.payload.mailbox.ownerAddresses.length === 0) {
+        confidential +=
+          " Tell me which addresses you will write from, so I can take your mail as tasks.";
+      }
+
       return {
-        confidential: `Logged in to ${changed.payload.mailbox.address} over IMAP and SMTP and saved the password.`,
+        confidential,
         state: "done",
         outcome: "password saved",
       };
