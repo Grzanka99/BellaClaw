@@ -9,7 +9,6 @@
     address, return the missing values to Main so Main asks the user. The password travels only
     through the command !email-auth PASSWORD, sent by the user as its own message in this chat.
     Whenever the status is awaiting_password, end your answer by telling the user to send it.
-    A mail tool that answers mailbox-not-connected: tell the user to finish the setup.
     Find mail with list-email or search-email and read it with read-email; all of them leave mail
     unread. A mail reference is mailboxId:folder:uidValidity:uid; give it with every mail you
     report on, so a follow-up delegation can read or answer the same mail.

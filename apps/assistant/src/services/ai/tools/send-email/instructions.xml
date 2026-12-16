@@ -19,8 +19,6 @@
   <usage_rules>
     <rule>Take addresses from the user or from email_contacts; when a person has no known address, return that to Main so Main asks the user</rule>
     <rule>Write the text in plain text, in the language the recipient is addressed in, signed with your name</rule>
-    <rule>On send-uncertain, report that it is unknown whether the mail went out and leave it at one attempt; the user decides whether to send it again</rule>
-    <rule>On any other error, report it with the reason; the mail was not sent</rule>
   </usage_rules>
 
   <examples>

@@ -18,8 +18,6 @@
   <usage_rules>
     <rule>Read the mail first when the reply depends on what it says</rule>
     <rule>Set replyAll only when the user asks to answer everyone</rule>
-    <rule>On mail-not-found, search again by the sender or the subject and reply to the new reference</rule>
-    <rule>On send-uncertain, report that it is unknown whether the reply went out and leave it at one attempt</rule>
   </usage_rules>
 
   <examples>
