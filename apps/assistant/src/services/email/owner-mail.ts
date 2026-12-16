@@ -1,3 +1,4 @@
+import { promises as dns } from "node:dns";
 import { logger, type TOption } from "@bellaclaw/shared";
 import { dkimVerify } from "mailauth";
 import { parseHeaders } from "mailauth/lib/tools.js";
@@ -50,7 +51,13 @@ export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<st
   let verified: Awaited<ReturnType<typeof dkimVerify>>;
 
   try {
-    verified = await dkimVerify(mail.source);
+    verified = await dkimVerify(mail.source, {
+      // NOTE: Bun returns each character-string of a TXT record as a record of its own, so a 2048-bit
+      // key published as two strings reaches mailauth, which reads only the first record, cut in
+      // half. Every Bun DNS API does this, so all strings for the key name are joined: a key name has
+      // one record, and a name with several makes a text that is no key, which refuses the mail
+      resolver: async (name) => [[(await dns.resolveTxt(name)).flat().join("")]],
+    });
   } catch (error) {
     logger.warning(`DKIM verification failed: ${messageOf(error)}`);
     return "its DKIM signature could not be checked";

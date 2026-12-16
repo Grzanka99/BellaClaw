@@ -289,10 +289,11 @@ beforeEach(async () => {
       createdAt: now,
       updatedAt: now,
     });
-  // the DNS of home.example publishes the owner's key, and nothing else resolves
-  spyOn(dns, "resolve").mockImplementation((async (name: string) => {
+  // the DNS of home.example publishes the owner's key as one record of two strings, which Bun
+  // returns as two records, and nothing else resolves
+  spyOn(dns, "resolveTxt").mockImplementation((async (name: string) => {
     if (name === "s1._domainkey.home.example") {
-      return [[keyRecord]];
+      return [[keyRecord.slice(0, 255)], [keyRecord.slice(255)]];
     }
 
     throw Object.assign(new Error(`queryTxt ENOTFOUND ${name}`), { code: "ENOTFOUND" });
