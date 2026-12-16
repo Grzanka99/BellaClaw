@@ -1,5 +1,6 @@
 import { logger, type TOption } from "@bellaclaw/shared";
 import { dkimVerify } from "mailauth";
+import { parseHeaders } from "mailauth/lib/tools.js";
 import { messageOf } from "./login";
 import type { TMailAddress } from "./mail";
 
@@ -30,11 +31,18 @@ export function isAutoSubmitted(headers: TOption<Buffer>): boolean {
   return false;
 }
 
+// the header fields Bella reads from a task mail: who sent it, to whom, its subject, where to answer
+const READ_FIELDS = ["from", "to", "cc", "subject", "reply-to"];
+
 /**
  * Why a mail whose From names one of the owner's addresses is not the owner's, or undefined when
- * it is: its one From address is the owner's, a DKIM signature of that address's domain or a
- * parent of it verifies, and Bella's address is in To or Cc. The reason names nothing the sender
- * wrote, since a forger writes all of it.
+ * it is: its one From address is the owner's; one DKIM signature of that address's domain or a
+ * parent of it verifies and covers everything Bella reads, the whole body (no l= limit) and each of
+ * From, To, Cc, Subject and Reply-To, which appears at most once in the header block and, when
+ * present, is in that signature's h= list; and Bella's address is in To or Cc. A pass vouches only
+ * for what the signature lists, so text or a field added to a mail the owner once sent anybody
+ * would otherwise pass.
+ * The reason names nothing the sender wrote, since a forger writes all of it.
  */
 export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<string>> {
   const owners = mail.ownerAddresses.map((address) => address.toLowerCase());
@@ -64,7 +72,9 @@ export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<st
     return signer !== undefined && (signer === domain || domain.endsWith(`.${signer}`));
   });
 
-  if (!own.some(({ status }) => status.result === "pass")) {
+  const passing = own.filter(({ status }) => status.result === "pass");
+
+  if (passing.length === 0) {
     const [failed] = own;
 
     if (failed === undefined) {
@@ -72,6 +82,28 @@ export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<st
     }
 
     return `its DKIM signature of ${failed.signingDomain} did not verify (${failed.status.result})`;
+  }
+
+  const whole = passing.filter(({ canonBodyLengthLimited }) => canonBodyLengthLimited === false);
+
+  if (whole.length === 0) {
+    return `its DKIM signature of ${domain} covers only part of its body, so the rest may have been added by anyone`;
+  }
+
+  // NOTE: counted in the header block mailauth verified, which may differ from what the IMAP server reports
+  const text = mail.source.toString("binary");
+  const { parsed } = parseHeaders(Buffer.from(text.slice(0, text.search(/\n\r?\n|$/)), "binary"));
+  const present = READ_FIELDS.filter((field) => parsed.some(({ key }) => key === field));
+  const covered = whole.some(({ signingHeaders }) => {
+    const signed = (signingHeaders?.keys ?? "").split(":").map((key) => key.trim().toLowerCase());
+    return present.every((field) => signed.includes(field));
+  });
+
+  if (
+    !covered ||
+    READ_FIELDS.some((field) => parsed.filter(({ key }) => key === field).length > 1)
+  ) {
+    return "one of its From, To, Cc, Subject and Reply-To fields appears more than once or is not covered by its DKIM signature, so it may have been added by anyone";
   }
 
   const bella = mail.address.toLowerCase();
