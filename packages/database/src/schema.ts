@@ -20,6 +20,7 @@ import type {
   ECronJobStatus,
   ECronJobType,
   EEventType,
+  EMailboxStatus,
   EResearchState,
 } from "./enums";
 
@@ -259,6 +260,27 @@ export const contactLinkCodesTable = sqliteTable("contact_link_codes", {
   ownerKey: text("ownerKey").notNull(),
   name: text("name").notNull(),
   expiresAt: integer("expiresAt", { mode: "timestamp_ms" }).notNull(),
+});
+
+// Bella's own mailbox of an owner, one per owner key. id: new whenever a host, port or user
+// changes, and the key of its password in the credentials file; address: Bella's address;
+// ownerAddresses: the owner's own addresses; user: the login of both IMAP and SMTP; uidValidity,
+// lastUid: the inbox cursor, set by the first login, null until then
+export const mailboxesTable = sqliteTable("mailboxes", {
+  id: text("id").primaryKey(),
+  ownerKey: text("ownerKey").notNull().unique(),
+  address: text("address").notNull(),
+  ownerAddresses: text("ownerAddresses", { mode: "json" }).$type<string[]>().notNull(),
+  imapHost: text("imapHost").notNull(),
+  imapPort: integer("imapPort").notNull(),
+  smtpHost: text("smtpHost").notNull(),
+  smtpPort: integer("smtpPort").notNull(),
+  user: text("user").notNull(),
+  status: text("status").$type<EMailboxStatus>().notNull(),
+  uidValidity: integer("uidValidity"),
+  lastUid: integer("lastUid"),
+  createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
 
 // a tool call of a research run, as the agent harness reports it. startedAt: epoch ms; durationMs:

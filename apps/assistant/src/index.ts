@@ -20,6 +20,7 @@ import {
 import { ContactsService } from "./services/contacts";
 import { CronScheduler } from "./services/cron";
 import { DiscordSingleton } from "./services/discord";
+import { EmailService } from "./services/email";
 import { EventBus } from "./services/events";
 import { IdentityService } from "./services/identity";
 import {
@@ -75,6 +76,7 @@ async function init(): Promise<void> {
     SettingsService.instance.setup();
     ListsService.instance.setup();
     ContactsService.instance.setup();
+    EmailService.instance.setup();
     ResearchService.instance.setup();
     ServerUpdate.instance.setup();
     setupAiAuth();

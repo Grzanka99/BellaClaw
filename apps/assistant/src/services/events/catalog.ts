@@ -9,6 +9,7 @@ import {
   ECronJobStatus,
   ECronJobType,
   EEventType,
+  EMailboxStatus,
 } from "@bellaclaw/database";
 import {
   SCommandRun,
@@ -783,6 +784,39 @@ const SContactsChanged = z
   })
   .strict();
 
+// Bella's mailbox for the owner: her address, the owner's own addresses, and where she logs in;
+// user: the login of both IMAP and SMTP
+const SMailboxSettings = {
+  address: z.email(),
+  ownerAddresses: z.array(z.email()),
+  imapHost: z.string().min(1),
+  imapPort: z.int().min(1).max(65_535),
+  smtpHost: z.string().min(1),
+  smtpPort: z.int().min(1).max(65_535),
+  user: z.string().min(1),
+};
+
+const SEmailMailboxSetRequested = z.object({ ownerKey: z.string(), ...SMailboxSettings }).strict();
+
+// the password of the owner's mailbox, saved only once it logs in over IMAP and SMTP
+const SEmailAuthSaveRequested = z.object({ ownerKey: z.string(), password: z.string() }).strict();
+
+// the owner's mailbox after a change, without its password or cursor; dates as epoch ms
+const SEmailMailboxChanged = z
+  .object({
+    ownerKey: z.string(),
+    mailbox: z
+      .object({
+        id: z.string(),
+        ...SMailboxSettings,
+        status: z.enum(EMailboxStatus),
+        createdAt: z.number().int(),
+        updatedAt: z.number().int(),
+      })
+      .strict(),
+  })
+  .strict();
+
 // a background research run for the chat; topic: what it is about, in a few words; task: what to
 // find out
 const SResearchStartRequested = z
@@ -968,6 +1002,9 @@ export type TEventPayloads = {
   [EEventType.ContactLinkRequested]: z.infer<typeof SContactLinkRequested>;
   [EEventType.ContactUpdateRequested]: z.infer<typeof SContactUpdateRequested>;
   [EEventType.ContactsChanged]: z.infer<typeof SContactsChanged>;
+  [EEventType.EmailMailboxSetRequested]: z.infer<typeof SEmailMailboxSetRequested>;
+  [EEventType.EmailAuthSaveRequested]: z.infer<typeof SEmailAuthSaveRequested>;
+  [EEventType.EmailMailboxChanged]: z.infer<typeof SEmailMailboxChanged>;
   [EEventType.ResearchStartRequested]: z.infer<typeof SResearchStartRequested>;
   [EEventType.ResearchStarted]: z.infer<typeof SResearchStarted>;
   [EEventType.ResearchRunStarted]: z.infer<typeof SResearchRunStarted>;
@@ -1087,6 +1124,9 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.ContactLinkRequested]: SContactLinkRequested,
   [EEventType.ContactUpdateRequested]: SContactUpdateRequested,
   [EEventType.ContactsChanged]: SContactsChanged,
+  [EEventType.EmailMailboxSetRequested]: SEmailMailboxSetRequested,
+  [EEventType.EmailAuthSaveRequested]: SEmailAuthSaveRequested,
+  [EEventType.EmailMailboxChanged]: SEmailMailboxChanged,
   [EEventType.ResearchStartRequested]: SResearchStartRequested,
   [EEventType.ResearchStarted]: SResearchStarted,
   [EEventType.ResearchRunStarted]: SResearchRunStarted,
@@ -1204,6 +1244,9 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.ContactLinkRequested]: EEventKind.Command,
   [EEventType.ContactUpdateRequested]: EEventKind.Command,
   [EEventType.ContactsChanged]: EEventKind.Event,
+  [EEventType.EmailMailboxSetRequested]: EEventKind.Command,
+  [EEventType.EmailAuthSaveRequested]: EEventKind.Command,
+  [EEventType.EmailMailboxChanged]: EEventKind.Event,
   [EEventType.ResearchStartRequested]: EEventKind.Command,
   [EEventType.ResearchStarted]: EEventKind.Event,
   [EEventType.ResearchRunStarted]: EEventKind.Event,
@@ -1225,6 +1268,7 @@ export const EVENT_SCRUBBED: ReadonlySet<EEventType> = new Set([
   EEventType.MessageReceived,
   EEventType.MessageAuthorized,
   EEventType.McpAuthTokenSaveRequested,
+  EEventType.EmailAuthSaveRequested,
   EEventType.AppDeviceRegisterRequested,
   EEventType.TestSecret,
 ]);

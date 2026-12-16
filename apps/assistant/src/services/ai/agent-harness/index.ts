@@ -46,6 +46,7 @@ import {
   SAttachmentBlock,
   type TConversation,
 } from "../../conversation/types";
+import { EmailService } from "../../email";
 import { IdentityService } from "../../identity";
 import { Memory } from "../../memory";
 import type { TAttachmentRef } from "../../messaging/types";
@@ -915,6 +916,28 @@ export class AgentHarness {
           `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one. @Name in a message is the exact name of a contact.\n${JSON.stringify(listed)}\n</contacts>`,
         );
       }
+    }
+
+    if (args.name === EAgentName.Email && args.ownerKey !== undefined) {
+      const mailbox = await EmailService.instance.mailbox(args.ownerKey);
+      let state = "No mailbox is set up.";
+
+      if (mailbox !== undefined) {
+        const { address, ownerAddresses, imapHost, imapPort, smtpHost, smtpPort, user, status } =
+          mailbox;
+        state = JSON.stringify({
+          address,
+          ownerAddresses,
+          imapHost,
+          imapPort,
+          smtpHost,
+          smtpPort,
+          user,
+          status,
+        });
+      }
+
+      parts.push(`<mailbox>\n${state}\n</mailbox>`);
     }
 
     const bots = (await this.listBots(args)).map(({ name, description }) => ({

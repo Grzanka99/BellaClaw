@@ -108,14 +108,14 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`, `email`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
   its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane;
   a turn's create-assistant and update-assistant waiting on the agents' own consumer,
   `conversation-agent`
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
-- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`
+- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`, `email`
 - `ai-auth` → `settings`
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
@@ -199,7 +199,7 @@ Table owners: `memories`, `conversation_summaries`, `conversations` → Conversa
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·
 `message_authorizations` → Authorization · `identity_links` → Identity · `app_media`,
 `app_devices` → App channel · `lists`, `list_items`, `list_members` → Lists · `connectors` → Connectors · `contacts`,
-`contact_link_codes` → Contacts · `server_update` → ServerUpdate ·
+`contact_link_codes` → Contacts · `mailboxes` → Email · `server_update` → ServerUpdate ·
 `events`, `event_deliveries` → EventBus.
 
 Every change of a transcript (`memories`), and a plain chat's title, raises the conversation's
@@ -318,6 +318,17 @@ is the generator's consent); `contact.update.requested` (update-contact) with `c
 Rejections: `link-code-invalid`, `link-code-own`, `contact-name-taken`, `contact-not-found`. On
 `identity.link.quiet` it moves the address's contacts, the contacts pointing at it and its codes to
 the account. AgentHarness puts `ContactsService.list` into the prompts of Main, Scheduling and Lists.
+
+Email owns Bella's own mailbox of each owner: one `mailboxes` row per owner key, its password in
+`.secrets/email-credentials.json` keyed by the row's id. Its durable consumer `email` answers, on
+the owner's lane, `email.mailbox.set.requested` (the set-up-email tool) and
+`email.auth.save.requested` (`!email-auth`, in `EVENT_SCRUBBED`) with `email.mailbox.changed`. A
+new host, port or user is a new row id: the password is deleted and the inbox cursor cleared. A
+password is saved only after it logs in over IMAP and SMTP, over TLS only; the first login sets the
+cursor to UIDNEXT - 1. Rejections: `email-not-set-up`, `email-login-failed`. On
+`identity.link.quiet` the address's row moves to an account that has none, id kept; otherwise it
+is dropped with its password. A plain chat refuses a command marked `carriesSecret`
+(`!email-auth`, `!connector-auth`) with a confidential answer.
 
 A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
 contact's `targetOwnerKey` scope with `createdBy` the sender; an own job has `createdBy` = `scope`.

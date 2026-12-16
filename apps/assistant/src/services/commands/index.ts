@@ -9,6 +9,7 @@ import { appCommand } from "./app";
 import { calendarAddReadCommand, calendarAddWriteCommand } from "./calendar-add";
 import { connectorCommand } from "./connector";
 import { connectorAuthCommand } from "./connector-auth";
+import { emailAuthCommand } from "./email-auth";
 import { linkCommand } from "./link";
 import { mcpPromptCommand, mcpPromptsCommand } from "./mcp-prompts";
 import { stopCommand } from "./stop";
@@ -22,6 +23,7 @@ const REGISTERED_COMMANDS: TCommand[] = [
   connectorAuthCommand,
   mcpPromptsCommand,
   mcpPromptCommand,
+  emailAuthCommand,
   aiAuthCommand,
   stopCommand,
   updateCommand,
@@ -35,14 +37,8 @@ export function formatCommandList(): string {
   ).join("\n");
 }
 
-export async function runCommand(
-  chatId: string,
-  address: TChatAddress,
-  content: string,
-  ctx: TEventContext,
-  runId: string,
-  conversationKey: string,
-): Promise<TOption<{ name: string; result: TCommandResult }>> {
+// the registered command a message names, with the text after its name
+function findCommand(content: string): TOption<{ command: TCommand; args: string }> {
   const trimmed = content.trim();
 
   if (!trimmed.startsWith(COMMAND_PREFIX)) {
@@ -69,9 +65,26 @@ export async function runCommand(
     return undefined;
   }
 
+  return { command, args };
+}
+
+export async function runCommand(
+  chatId: string,
+  address: TChatAddress,
+  content: string,
+  ctx: TEventContext,
+  runId: string,
+  conversationKey: string,
+): Promise<TOption<{ name: string; result: TCommandResult }>> {
+  const found = findCommand(content);
+
+  if (found === undefined) {
+    return undefined;
+  }
+
   return {
-    name: command.entry.name,
-    result: await command.handler(chatId, args, ctx, address, runId, conversationKey),
+    name: found.command.entry.name,
+    result: await found.command.handler(chatId, found.args, ctx, address, runId, conversationKey),
   };
 }
 
@@ -107,7 +120,8 @@ export class Commands {
     let ran: TOption<{ name: string; result: TCommandResult }>;
 
     // NOTE: commands act for the owner: its calendars, credentials and logins; activation is
-    // per address. A plain chat has none: its "!" messages are text for the model
+    // per address. A plain chat has none: its "!" messages are text for the model, except a
+    // command that carries a secret, which it refuses so the secret never reaches the model
     if (origin.kind !== EConversationKind.Plain) {
       ran = await runCommand(
         origin.ownerKey,
@@ -117,6 +131,19 @@ export class Commands {
         event.id,
         origin.conversationKey,
       );
+    } else {
+      const command = findCommand(content)?.command;
+
+      if (command?.carriesSecret === true) {
+        ran = {
+          name: command.entry.name,
+          result: {
+            confidential: `${COMMAND_PREFIX}${command.entry.name} carries a secret, so it works only in Bella's chat. Send it there; nothing was saved.`,
+            state: "failed",
+            outcome: "only in Bella's chat",
+          },
+        };
+      }
     }
 
     await ctx.complete(async (_tx, emit) => {

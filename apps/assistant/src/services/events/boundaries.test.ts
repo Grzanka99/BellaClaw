@@ -13,6 +13,7 @@ import { ConnectorService } from "../connectors";
 import { setupMcpAuth } from "../connectors/mcp/auth";
 import { ContactsService } from "../contacts";
 import { CronScheduler } from "../cron";
+import { EmailService } from "../email";
 import { IdentityService } from "../identity";
 import { setupInternalApi } from "../internal-api";
 import { ListsService } from "../lists";
@@ -47,6 +48,7 @@ const ALLOWED: Record<string, string> = {
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
+  "ai -> email": "EmailService.mailbox read: the owner's mailbox in the Email specialist's prompt",
   "ai -> connectors": "ConnectorService.open: live sockets; listStored reads",
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
@@ -169,12 +171,15 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "research",
     // create-assistant and update-assistant, inside a chat turn
     "conversation-agent",
+    // set-up-email, inside a chat turn
+    "email",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked
   scheduling: ["automations", "memory", "identity"],
   // !stop cancels the chat's research run when no turn is running
-  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts", "research"],
+  // !email-auth saves the mailbox's password
+  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts", "research", "email"],
   "ai-auth": ["settings"],
   // a message held while its address or account is being linked
   authorization: ["identity"],
@@ -344,6 +349,7 @@ describe("boundaries", () => {
       SettingsService.instance.setup();
       ListsService.instance.setup();
       ContactsService.instance.setup();
+      EmailService.instance.setup();
       ResearchService.instance.setup();
       ServerUpdate.instance.setup();
       setupAiAuth();
@@ -381,6 +387,7 @@ describe("boundaries", () => {
         "SettingsService.setup",
         "ListsService.setup",
         "ContactsService.setup",
+        "EmailService.setup",
         "ResearchService.setup",
         "ServerUpdate.setup",
         "setupAiAuth",
