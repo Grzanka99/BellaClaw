@@ -477,7 +477,13 @@ describe("email", () => {
   });
 
   test("a wrong password or a missing mailbox saves nothing and says why", async () => {
-    fakeMailServers(new Error("Authentication failed"), undefined);
+    fakeMailServers(
+      Object.assign(new Error("Command failed"), {
+        authenticationFailed: true,
+        responseText: "[AUTHENTICATIONFAILED] Invalid credentials",
+      }),
+      undefined,
+    );
 
     expect(await send("!email-auth hunter2")).toBe(
       "The password was not saved: No mailbox is set up yet",
@@ -485,7 +491,7 @@ describe("email", () => {
 
     await setUp(settings);
     expect(await send("!email-auth hunter2")).toBe(
-      "The password was not saved: IMAP login to mail.example.com:993 failed: Authentication failed",
+      "The password was not saved: IMAP server mail.example.com:993 refused the login: the password or login name is probably wrong. The server said: [AUTHENTICATIONFAILED] Invalid credentials",
     );
     expect(await storedPasswords()).toEqual({});
     expect(await mailboxes()).toEqual([
@@ -498,11 +504,17 @@ describe("email", () => {
   });
 
   test("an SMTP login that fails saves nothing either", async () => {
-    fakeMailServers(undefined, new Error("Invalid login: 535 Authentication failed"));
+    fakeMailServers(
+      undefined,
+      Object.assign(new Error("Invalid login: 535 Authentication failed"), {
+        code: "EAUTH",
+        response: "535 Authentication failed",
+      }),
+    );
     await setUp(settings);
 
     expect(await send("!email-auth hunter2")).toBe(
-      "The password was not saved: SMTP login to mail.example.com:465 failed: Invalid login: 535 Authentication failed",
+      "The password was not saved: SMTP server mail.example.com:465 refused the login: the password or login name is probably wrong. The server said: 535 Authentication failed",
     );
     expect(await storedPasswords()).toEqual({});
   });
@@ -527,7 +539,23 @@ describe("email", () => {
       }),
     ]);
     expect(Object.keys(await storedPasswords())).toEqual([first?.id ?? ""]);
-    expect(await noticeTexts()).toHaveLength(1);
+    expect((await noticeTexts()).at(-1)).toBe(
+      "My mailbox address is now bella@example.org. I take mail from jan@home.example, jan@work.example as your tasks. If you did not ask for this, tell me in chat.",
+    );
+    expect(await noticeTexts()).toHaveLength(2);
+
+    // a request that changes nothing sends nothing; an emptied owner list is named
+    await setUp({
+      ...settings,
+      address: "bella@example.org",
+      ownerAddresses: ["jan@home.example", "jan@work.example"],
+    });
+    expect(await noticeTexts()).toHaveLength(2);
+    await setUp({ ...settings, address: "bella@example.org", ownerAddresses: [] });
+    expect((await noticeTexts()).at(-1)).toBe(
+      "My mailbox address is now bella@example.org. I take no mail as your tasks. If you did not ask for this, tell me in chat.",
+    );
+    expect(await noticeTexts()).toHaveLength(3);
 
     expect(
       await setUp({ ...settings, imapHost: "imap.example.net", imapPort: 143, smtpPort: 587 }),
@@ -541,7 +569,7 @@ describe("email", () => {
     expect((await noticeTexts()).at(-1)).toBe(
       "My mailbox bella@example.com is now set to IMAP imap.example.net:143 and SMTP mail.example.com:587, login bella@example.com. Send !email-auth PASSWORD to connect it. If you do not recognise these servers, send nothing.",
     );
-    expect(await noticeTexts()).toHaveLength(2);
+    expect(await noticeTexts()).toHaveLength(4);
 
     // the new ports log in over STARTTLS, which must succeed
     await send("!email-auth hunter2");
