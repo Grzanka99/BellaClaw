@@ -304,11 +304,8 @@ function fakeImap(folders: Record<string, { uidValidity: bigint; mails: TFakeMai
 }
 
 // what the SMTP server answers a send that it took for every recipient but the refused ones
-function sendInfo(envelope: { to: string[] }, refused: string[]) {
-  return {
-    accepted: envelope.to.filter((address) => !refused.includes(address)),
-    rejected: refused,
-  } as never;
+function sendInfo(refused: string[]) {
+  return { rejected: refused } as never;
 }
 
 // the SMTP server; failure: an error its send ends with; refused: recipients it does not take.
@@ -325,7 +322,7 @@ function fakeSmtp(failure: TOption<Error>, refused: string[] = []) {
     }
 
     sent.push({ envelope: envelope as never, raw: raw.toString() });
-    done(null, sendInfo(envelope as never, refused));
+    done(null, sendInfo(refused));
   });
   spyOn(SMTPConnection.prototype, "quit").mockReturnValue(undefined);
   spyOn(SMTPConnection.prototype, "close").mockReturnValue(undefined);
@@ -733,7 +730,7 @@ describe("mail in chat", () => {
       const messageId = /^Message-ID: (.*)$/m.exec(raw.toString())?.[1]?.trim();
       folders.Sent.mails.push({ ...newsletter, uid: 1, envelope: { messageId } });
       smtp.push({ envelope: envelope as never, raw: raw.toString() });
-      done(null, sendInfo(envelope as never, []));
+      done(null, sendInfo([]));
     });
 
     await call(sendEmail, { to: ["anna@example.com"], subject: "Hi", text: "Hello." });

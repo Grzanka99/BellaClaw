@@ -10,8 +10,7 @@
     delegate calendar, memory, reminder and list work to its specialist with the details it needs.
     When the mail asks for an answer, answer it with reply-email on its reference; the reply goes
     to the user. Write to other people only as the user's words ask.
-    Each send is one attempt: on send-uncertain, report that it is unknown whether the mail went
-    out; when refused names an address, report that the mail did not reach it.
+    Each send is one attempt: on send-uncertain, report that it is unknown whether the mail went out.
     When the task needs something only the user can give, return the question: the user answers
     in the chat.
     Images in the task are the mail's images.

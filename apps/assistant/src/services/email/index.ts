@@ -33,7 +33,7 @@ import {
   type TMailQuery,
   type TTaskMail,
 } from "./mail";
-import { ownerMailRefusal } from "./owner-mail";
+import { isAutoSubmitted, ownerMailRefusal } from "./owner-mail";
 import { composeMail, saveSentCopy, sendMail } from "./send";
 import { failedTaskNotice, interruptedTaskNotice, taskDelivery, taskPrompt } from "./task";
 import { MailboxWatcher } from "./watcher";
@@ -543,7 +543,7 @@ export class EmailService {
 
   // decides whose one new mail is and moves the cursor past it: the owner's becomes
   // email.task.received; one claiming the owner's address and failing the check sends the owner a
-  // notice; any other leaves no trace. False when the mailbox changed meanwhile, and nothing moved
+  // notice; any other, an automatic answer among them, leaves no trace. False when the mailbox changed meanwhile, and nothing moved
   private async take(
     mailbox: TMailbox,
     uidValidity: number,
@@ -559,7 +559,8 @@ export class EmailService {
     let refusal: TOption<string>;
     let conversationKey: TOption<string>;
 
-    if (claimed !== undefined) {
+    // NOTE: an automatic answer, such as the owner's out-of-office one, is no one's
+    if (claimed !== undefined && !isAutoSubmitted(message.headers)) {
       const fetched = await imap.fetchOne(String(message.uid), { source: true }, { uid: true });
 
       // NOTE: a mail deleted since the list was read is no one's
@@ -569,7 +570,6 @@ export class EmailService {
           ownerAddresses: mailbox.ownerAddresses,
           to: addressesOf(message.envelope?.to),
           cc: addressesOf(message.envelope?.cc),
-          headers: message.headers,
           source: fetched.source,
         });
         isTask = refusal === undefined;
