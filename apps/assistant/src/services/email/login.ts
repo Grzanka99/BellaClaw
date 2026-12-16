@@ -6,6 +6,9 @@ import nodemailer from "nodemailer";
 // the implicit-TLS ports; on any other port the connection must upgrade with STARTTLS
 const IMAPS_PORT = 993;
 const SMTPS_PORT = 465;
+// the connection (DNS, TCP and TLS), greeting and idle-socket limits of both clients, so the IMAP
+// and SMTP checks together end well inside the 60 seconds !email-auth waits for its command
+const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 5_000, socketTimeout: 10_000 };
 
 export type TMailboxLogin = Pick<
   typeof mailboxesTable.$inferSelect,
@@ -35,6 +38,7 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
     doSTARTTLS: !imapSecure,
     auth,
     logger: false,
+    ...TIMEOUTS,
   });
   // an error after connect() is emitted; the pending command fails with it as well
   imap.on("error", (error) => logger.warning(`IMAP connection error: ${messageOf(error)}`));
@@ -64,6 +68,7 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
     requireTLS: true,
     forceAuth: true,
     auth,
+    ...TIMEOUTS,
   });
 
   try {
