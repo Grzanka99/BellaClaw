@@ -12,7 +12,7 @@
     <description>
       Updates one or more of: timezone, language, assistantName,
       preferredReplyLength, aiProvider, aiModel, aiModelPurpose, aiReasoningEffort,
-      aiServiceTier, resetAiModel, or resetAiReasoningEffort. At least one field must be provided. Only the listed fields are accepted.
+      aiServiceTier, resetAiModel, resetAiReasoningEffort, or emailAiFooter. At least one field must be provided. Only the listed fields are accepted.
     </description>
   </tool>
 
@@ -28,6 +28,7 @@
     - aiServiceTier — priority (fast mode), flex (cheaper, slower), or default (clears the tier). Only models with supportsServiceTier accept it.
     - resetAiModel — true resets the selected purpose's model, effort, and service tier to the provider registry default.
     - resetAiReasoningEffort — true keeps the selected model and resets its reasoning effort.
+    - emailAiFooter — true adds a line saying an AI assistant wrote it to every mail you send; false leaves it out. On by default.
   </field_mapping>
 
   <usage_rules>

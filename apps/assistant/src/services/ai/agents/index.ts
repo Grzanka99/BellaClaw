@@ -20,14 +20,19 @@ import { listCalendarEvents } from "../tools/list-calendar-events";
 import { listCalendars } from "../tools/list-calendars";
 import { listConnectors } from "../tools/list-connectors";
 import { listCronJobs } from "../tools/list-cron-jobs";
+import { listEmail } from "../tools/list-email";
 import { listLists } from "../tools/list-lists";
 import { previewCronJob } from "../tools/preview-cron-job";
+import { readEmail } from "../tools/read-email";
 import { rememberMemory } from "../tools/remember-memory";
 import { removeConnector } from "../tools/remove-connector";
 import { removeReadonlyCalendar } from "../tools/remove-readonly-calendar";
+import { replyEmail } from "../tools/reply-email";
 import { scheduleOnce } from "../tools/schedule-once";
 import { scheduleRecurring } from "../tools/schedule-recurring";
+import { searchEmail } from "../tools/search-email";
 import { searchMemory } from "../tools/search-memory";
+import { sendEmail } from "../tools/send-email";
 import { setUpEmail } from "../tools/set-up-email";
 import { startResearch } from "../tools/start-research";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
@@ -36,6 +41,7 @@ import { updateCalendarEvent } from "../tools/update-calendar-event";
 import { updateConnector } from "../tools/update-connector";
 import { updateContact } from "../tools/update-contact";
 import { updateCronJob } from "../tools/update-cron-job";
+import { updateEmailContact } from "../tools/update-email-contact";
 import { updateLists } from "../tools/update-lists";
 import { updateSettings } from "../tools/update-settings";
 import { webFetch } from "../tools/web-fetch";
@@ -133,18 +139,27 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
       mode: "sequential",
     },
   },
-  // NOTE: your own mailbox; only Main delegates to it. The owner's mailbox is in its prompt
+  // NOTE: your own mailbox; only Main delegates to it. The owner's mailbox and email contacts are
+  // in its prompt
   [EAgentName.Email]: {
     purpose: EModelPurpose.SpecialistAccurate,
     maxIterations: 12,
     base: true,
     instructions: emailInstructions,
-    tools: [setUpEmail],
+    tools: [
+      listEmail,
+      searchEmail,
+      readEmail,
+      sendEmail,
+      replyEmail,
+      updateEmailContact,
+      setUpEmail,
+    ],
     delegates: [],
     connectors: false,
     delegation: {
       description:
-        "Required for your own mailbox: setting it up, changing its server, login or addresses, or whether it is set up. Pass the user's own words, with every host, port, login and address exactly as the user gave them; never a password.",
+        "Required for all mail work in your own mailbox: checking, finding and reading mail, sending a new mail to anyone, replying to a mail, your address book for mail, and setting the mailbox up or changing it. Pass the user's own words with every name, address, host and port exactly as given, the text or gist of a mail to send, and any mail reference from earlier in the conversation; never a password.",
       mode: "sequential",
     },
   },

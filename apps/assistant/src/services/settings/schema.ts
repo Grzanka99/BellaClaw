@@ -16,6 +16,8 @@ export enum EConfigKey {
   // when "false" and AiPlainChatsPersona is empty. The Bella conversation keeps Bella's persona
   AiPlainChatsUseBellaPersona = "ai.plainChats.useBellaPersona",
   AiPlainChatsPersona = "ai.plainChats.persona",
+  // "true": every mail Bella sends ends with a line saying an AI assistant wrote it
+  EmailAiFooter = "email.aiFooter",
 }
 
 export type TConfigRecord = { [key in EConfigKey]: string };
@@ -31,6 +33,7 @@ export const DefaultConfigRecord: TConfigRecord = {
   [EConfigKey.AiInstructionsPreferredReplyLength]: "1-3 sentences",
   [EConfigKey.AiPlainChatsUseBellaPersona]: "true",
   [EConfigKey.AiPlainChatsPersona]: "",
+  [EConfigKey.EmailAiFooter]: "true",
 };
 
 const SNonEmptyString = z.string().trim().min(1);
@@ -57,6 +60,7 @@ export const ConfigValidators: { [key in EConfigKey]: z.ZodType<string> } = {
   [EConfigKey.AiInstructionsPreferredReplyLength]: SNonEmptyString,
   [EConfigKey.AiPlainChatsUseBellaPersona]: z.enum(["true", "false"]),
   [EConfigKey.AiPlainChatsPersona]: z.string().trim(),
+  [EConfigKey.EmailAiFooter]: z.enum(["true", "false"]),
 };
 
 const KNOWN_CONFIG_KEYS = new Set<string>(Object.values(EConfigKey));

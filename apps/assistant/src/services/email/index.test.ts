@@ -2,24 +2,39 @@ import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EEventType, EMailboxStatus, eventsTable, mailboxesTable } from "@bellaclaw/database";
+import { Readable } from "node:stream";
+import {
+  EEventType,
+  EMailboxStatus,
+  emailContactsTable,
+  eventsTable,
+  mailboxesTable,
+} from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
-import { ImapFlow } from "imapflow";
+import { ImapFlow, type MessageStructureObject } from "imapflow";
 import nodemailer from "nodemailer";
+import SMTPConnection from "nodemailer/lib/smtp-connection";
 import { AgentHarness } from "../ai/agent-harness";
 import type { TAgentRunArgs } from "../ai/agent-harness/types";
 import { EAgentName } from "../ai/agents";
+import type { TTool } from "../ai/tools/define-tool";
+import { listEmail } from "../ai/tools/list-email";
+import { readEmail } from "../ai/tools/read-email";
+import { replyEmail } from "../ai/tools/reply-email";
+import { sendEmail } from "../ai/tools/send-email";
 import { setUpEmail } from "../ai/tools/set-up-email";
+import { updateEmailContact } from "../ai/tools/update-email-contact";
 import { Commands } from "../commands";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
-import { EventBus } from "../events";
+import { CommandTimeoutError, EventBus, type TEventRequester } from "../events";
 import { testEventRequester, testMessageOrigin } from "../events/test-utils";
 import { EIdentityLinkOwner } from "../identity/schema";
 import { EMessagePlatform } from "../messaging/types";
-import { DefaultConfigRecord } from "../settings/schema";
-import { EmailService } from ".";
+import { SettingsService } from "../settings";
+import { DefaultConfigRecord, EConfigKey } from "../settings/schema";
+import { AI_FOOTER, EmailService } from ".";
 
 const chatId = "signal:+100";
 const trace = { turnId: "test:email", chatId, platform: EMessagePlatform.Signal };
@@ -74,15 +89,20 @@ function fakeMailServers(imapError: TOption<Error>, smtpError: TOption<Error>) {
   return { imapOptions, smtpOptions };
 }
 
-// set-up-email as the model calls it, for the owner
-async function setUp(args: Record<string, unknown>) {
-  const result = await setUpEmail
+// a tool as the model calls it, for the owner; an error the model sees comes back as
+// { error, errorCode }
+async function call(
+  tool: TTool,
+  args: Record<string, unknown>,
+  events: TEventRequester = testEventRequester,
+) {
+  const result = await tool
     .createAgentTool({
       conversationKey: chatId,
       ownerKey: chatId,
       settings: DefaultConfigRecord,
       trace,
-      events: testEventRequester,
+      events,
       verifySettings: mock(async () => undefined),
       runScheduledTask: mock(async () => {
         throw new Error("not used");
@@ -90,7 +110,18 @@ async function setUp(args: Record<string, unknown>) {
     })
     .execute("call", args);
   await EventBus.instance.idle();
+
+  if (result.isError === true) {
+    const [content] = result.content;
+    return { error: content?.type === "text" && content.text, ...(result.details as object) };
+  }
+
   return result.details;
+}
+
+// set-up-email as the model calls it, for the owner
+function setUp(args: Record<string, unknown>) {
+  return call(setUpEmail, args);
 }
 
 // a chat message through the commands consumer; returns its reply's text
@@ -157,6 +188,195 @@ function specialistPrompt(ownerKey: string) {
   });
 }
 
+// a mail on the fake IMAP server; parts: the decoded text of each body part by part number
+type TFakeMail = {
+  uid: number;
+  seen: boolean;
+  envelope: Record<string, unknown>;
+  bodyStructure: MessageStructureObject;
+  parts: Record<string, string>;
+  references?: string;
+};
+
+// a connected mailbox m1 of the owner, its password saved
+async function connectMailbox() {
+  const now = new Date();
+  await database()
+    .insert(mailboxesTable)
+    .values({
+      id: "m1",
+      ownerKey: chatId,
+      ...settings,
+      status: EMailboxStatus.Connected,
+      uidValidity: 7,
+      lastUid: 41,
+      createdAt: now,
+      updatedAt: now,
+    });
+  await Bun.write(credentialsPath, JSON.stringify({ m1: "hunter2" }));
+}
+
+// the IMAP server: folders by path, each with its UIDVALIDITY and mail in arrival order; Sent
+// is the special-use \Sent folder. Records every folder opened and every append; a call that
+// changes flags fails the test
+function fakeImap(folders: Record<string, { uidValidity: bigint; mails: TFakeMail[] }>) {
+  const opened: { path: string; readOnly: unknown }[] = [];
+  const appended: { path: string; raw: string; flags: unknown }[] = [];
+  let current = "";
+  const mailsOf = () => folders[current]?.mails ?? [];
+  const fetched = (mail: TFakeMail, seq: number) => ({
+    seq,
+    uid: mail.uid,
+    envelope: mail.envelope,
+    flags: new Set(mail.seen ? ["\\Seen"] : []),
+    bodyStructure: mail.bodyStructure,
+    headers: Buffer.from(`References: ${mail.references ?? ""}\r\n`),
+  });
+
+  spyOn(ImapFlow.prototype, "connect").mockResolvedValue(undefined);
+  spyOn(ImapFlow.prototype, "logout").mockResolvedValue(undefined);
+  spyOn(ImapFlow.prototype, "close").mockReturnValue(undefined);
+  spyOn(ImapFlow.prototype, "list").mockImplementation(async () =>
+    Object.keys(folders).map(
+      (path) => ({ path, name: path, specialUse: path === "Sent" ? "\\Sent" : undefined }) as never,
+    ),
+  );
+  spyOn(ImapFlow.prototype, "mailboxOpen").mockImplementation(async (path, options) => {
+    current = String(path);
+    opened.push({ path: current, readOnly: options?.readOnly });
+    const folder = folders[current];
+    return {
+      path: current,
+      uidValidity: folder?.uidValidity,
+      exists: folder?.mails.length,
+    } as never;
+  });
+  spyOn(ImapFlow.prototype, "fetchAll").mockImplementation(async (range, _query, options) => {
+    const mails = mailsOf();
+
+    if (options?.uid === true) {
+      const uids = range as number[];
+      return mails.flatMap((mail, index) =>
+        uids.includes(mail.uid) ? [fetched(mail, index + 1)] : [],
+      );
+    }
+
+    const [first, last] = String(range).split(":").map(Number);
+    return mails
+      .slice((first ?? 1) - 1, last)
+      .map((mail, index) => fetched(mail, (first ?? 1) + index));
+  });
+  spyOn(ImapFlow.prototype, "fetchOne").mockImplementation(async (uid) => {
+    const index = mailsOf().findIndex((mail) => mail.uid === Number(uid));
+    const mail = mailsOf()[index];
+
+    if (mail === undefined) {
+      return false;
+    }
+
+    return fetched(mail, index + 1) as never;
+  });
+  spyOn(ImapFlow.prototype, "download").mockImplementation(async (uid, part) => {
+    const mail = mailsOf().find((entry) => entry.uid === Number(uid));
+    return {
+      meta: {},
+      content: Readable.from([Buffer.from(mail?.parts[part ?? ""] ?? "")]),
+    } as never;
+  });
+  spyOn(ImapFlow.prototype, "search").mockImplementation(async (query) => {
+    const messageId = (query.header as TOption<Record<string, string>>)?.["message-id"];
+
+    return mailsOf()
+      .filter((mail) => {
+        if (messageId !== undefined) {
+          return mail.envelope.messageId === messageId;
+        }
+
+        return JSON.stringify(mail.envelope.from).includes(String(query.from ?? ""));
+      })
+      .map((mail) => mail.uid);
+  });
+  spyOn(ImapFlow.prototype, "append").mockImplementation(async (path, raw, flags) => {
+    appended.push({ path: String(path), raw: raw.toString(), flags });
+    return false;
+  });
+  spyOn(ImapFlow.prototype, "mailboxCreate").mockImplementation(async (path) => {
+    folders[String(path)] = { uidValidity: 1n, mails: [] };
+    return { path: String(path), created: true };
+  });
+  for (const method of ["messageFlagsAdd", "messageFlagsSet", "messageFlagsRemove"] as const) {
+    spyOn(ImapFlow.prototype, method).mockImplementation(async () => {
+      throw new Error("mail flags must not change");
+    });
+  }
+
+  return { opened, appended };
+}
+
+// the SMTP server; failure: an error its send ends with. Records each send's envelope and bytes
+function fakeSmtp(failure: TOption<Error>) {
+  const sent: { envelope: { from: string; to: string[] }; raw: string }[] = [];
+
+  spyOn(SMTPConnection.prototype, "connect").mockImplementation((done) => done?.());
+  spyOn(SMTPConnection.prototype, "login").mockImplementation((_auth, done) => done(null, true));
+  spyOn(SMTPConnection.prototype, "send").mockImplementation((envelope, raw, done) => {
+    if (failure !== undefined) {
+      done(failure, undefined as never);
+      return;
+    }
+
+    sent.push({ envelope: envelope as never, raw: raw.toString() });
+    done(null, undefined as never);
+  });
+  spyOn(SMTPConnection.prototype, "quit").mockReturnValue(undefined);
+  spyOn(SMTPConnection.prototype, "close").mockReturnValue(undefined);
+
+  return sent;
+}
+
+const textPart = (part: string) => ({ part, type: "text/plain", parameters: { charset: "utf-8" } });
+
+// Jan's mail to Bella and Anna, copied to Piotr: a text body and a photo
+const janMail: TFakeMail = {
+  uid: 41,
+  seen: false,
+  envelope: {
+    date: new Date("2026-12-15T09:30:00Z"),
+    subject: "Friday",
+    messageId: "<jan-1@home.example>",
+    from: [{ name: "Jan", address: "jan@home.example" }],
+    to: [{ address: "bella@example.com" }, { name: "Anna", address: "anna@example.com" }],
+    cc: [{ address: "piotr@example.com" }],
+  },
+  bodyStructure: {
+    type: "multipart/mixed",
+    childNodes: [
+      textPart("1"),
+      {
+        part: "2",
+        type: "image/jpeg",
+        encoding: "base64",
+        size: 4000,
+        disposition: "inline",
+        dispositionParameters: { filename: "photo.jpg" },
+      },
+    ],
+  },
+  parts: { "1": "Does Friday work?" },
+  references: "<thread-0@home.example>",
+};
+
+// a newsletter with an HTML body only, already read
+const newsletter: TFakeMail = {
+  uid: 42,
+  seen: true,
+  envelope: { subject: "News", from: [{ address: "news@shop.example" }] },
+  bodyStructure: { type: "text/html", parameters: { charset: "utf-8" } },
+  parts: {
+    "1": "<html><body><h1>Sale</h1><p>Everything <b>half</b> price</p><script>x()</script></body></html>",
+  },
+};
+
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "bellaclaw-email-"));
   credentialsPath = join(directory, "email-credentials.json");
@@ -164,11 +384,13 @@ beforeEach(async () => {
   Bun.env.BELLACLAW_EMAIL_CREDENTIALS_PATH = credentialsPath;
   await resetEventTables();
   await database().delete(mailboxesTable);
+  await database().delete(emailContactsTable);
   Object.assign(EventBus, { _instance: undefined });
   Object.assign(Commands, { _instance: undefined });
   Object.assign(EmailService, { _instance: undefined });
   Commands.instance.setup();
   EmailService.instance.setup();
+  Object.assign(EmailService.instance, { sentCopyDelayMs: 0 });
   await EventBus.instance.start();
 });
 
@@ -177,6 +399,7 @@ afterEach(async () => {
   await EventBus.instance.stop();
   mock.restore();
   await database().delete(mailboxesTable);
+  await database().delete(emailContactsTable);
   if (previousCredentialsPath === undefined) {
     delete Bun.env.BELLACLAW_EMAIL_CREDENTIALS_PATH;
   } else {
@@ -360,6 +583,33 @@ describe("email", () => {
       ]);
     });
 
+    test("moves the address's email contacts, merged by address", async () => {
+      const now = new Date();
+      const contact = (id: string, ownerKey: string, name: string, address: string) => ({
+        id,
+        ownerKey,
+        name,
+        address,
+        createdAt: now,
+        updatedAt: now,
+      });
+      await database()
+        .insert(emailContactsTable)
+        .values([
+          contact("c1", chatId, "Anna from Signal", "anna@example.com"),
+          contact("c2", chatId, "Jan", "jan@home.example"),
+          contact("c3", ownerKey, "Anna", "anna@example.com"),
+        ]);
+
+      await link();
+
+      expect(await EmailService.instance.contacts(ownerKey)).toEqual([
+        { name: "Anna", address: "anna@example.com" },
+        { name: "Jan", address: "jan@home.example" },
+      ]);
+      expect(await EmailService.instance.contacts(chatId)).toEqual([]);
+    });
+
     test("keeps the account's own mailbox and drops the address's with its password", async () => {
       await store("m1", chatId);
       await store("m2", ownerKey);
@@ -370,5 +620,220 @@ describe("email", () => {
       expect(await mailboxes()).toEqual([expect.objectContaining({ id: "m2", ownerKey })]);
       expect(await storedPasswords()).toEqual({ m2: "swordfish" });
     });
+  });
+});
+
+describe("mail in chat", () => {
+  test("lists and reads mail, text and attachments, and leaves it unread", async () => {
+    await connectMailbox();
+    const imap = fakeImap({ INBOX: { uidValidity: 9n, mails: [janMail, newsletter] } });
+
+    expect(await call(listEmail, {})).toEqual({
+      folder: "INBOX",
+      total: 2,
+      page: 1,
+      mails: [
+        {
+          reference: "m1:INBOX:9:42",
+          from: "news@shop.example",
+          to: "",
+          date: undefined,
+          subject: "News",
+          unread: false,
+        },
+        {
+          reference: "m1:INBOX:9:41",
+          from: "Jan <jan@home.example>",
+          to: "bella@example.com, Anna <anna@example.com>",
+          date: "2026-12-15T09:30:00.000Z",
+          subject: "Friday",
+          unread: true,
+        },
+      ],
+    });
+    expect(await call(readEmail, { reference: "m1:INBOX:9:41" })).toEqual({
+      reference: "m1:INBOX:9:41",
+      from: "Jan <jan@home.example>",
+      to: "bella@example.com, Anna <anna@example.com>",
+      cc: "piotr@example.com",
+      date: "2026-12-15T09:30:00.000Z",
+      subject: "Friday",
+      unread: true,
+      text: "Does Friday work?",
+      attachments: [{ name: "photo.jpg", type: "image/jpeg", size: 3000 }],
+    });
+    // an HTML-only mail reads as Markdown, without its scripts
+    expect(await call(readEmail, { reference: "m1:INBOX:9:42" })).toMatchObject({
+      text: "Sale\n====\n\nEverything **half** price",
+      attachments: [],
+    });
+    expect(imap.opened.map(({ readOnly }) => readOnly)).toEqual([true, true, true]);
+  });
+
+  test("a reference that no longer resolves answers not found", async () => {
+    await connectMailbox();
+    fakeImap({ INBOX: { uidValidity: 10n, mails: [janMail] } });
+
+    for (const reference of ["m1:INBOX:9:41", "m1:INBOX:10:99", "m0:INBOX:10:41", "m1:Old:10:41"]) {
+      expect(await call(readEmail, { reference })).toMatchObject({
+        errorCode: "mail-not-found",
+        error: expect.stringContaining("Search again"),
+      });
+    }
+  });
+
+  test("sends from Bella's address with the AI footer and saves the Sent copy", async () => {
+    await connectMailbox();
+    const imap = fakeImap({
+      INBOX: { uidValidity: 9n, mails: [] },
+      Sent: { uidValidity: 3n, mails: [] },
+    });
+    const smtp = fakeSmtp(undefined);
+
+    const result = await call(sendEmail, {
+      to: ["anna@example.com"],
+      cc: ["piotr@example.com"],
+      subject: "Meeting",
+      text: "It moves to 3 pm.",
+    });
+
+    expect(result).toMatchObject({ sent: true, to: "anna@example.com", cc: "piotr@example.com" });
+    expect(smtp).toHaveLength(1);
+    const [mail] = smtp;
+    expect(mail?.envelope).toEqual({
+      from: "bella@example.com",
+      to: ["anna@example.com", "piotr@example.com"],
+    });
+    expect(mail?.raw).toContain("From: Bellatrix <bella@example.com>");
+    expect(mail?.raw).toContain("Subject: Meeting");
+    expect(mail?.raw).toContain(`It moves to 3 pm.\r\n\r\n-- \r\n${AI_FOOTER}`);
+    expect((await rowsOf(EEventType.EmailSent)).map((row) => row.payload)).toEqual([
+      {
+        ownerKey: chatId,
+        messageId: (result as { messageId: string }).messageId,
+        recipients: ["anna@example.com", "piotr@example.com"],
+      },
+    ]);
+    // the text leaves the log once the send is answered
+    expect((await rowsOf(EEventType.EmailSendRequested)).map((row) => row.payload)).toEqual([null]);
+    expect(imap.appended).toEqual([{ path: "Sent", raw: mail?.raw ?? "", flags: ["\\Seen"] }]);
+  });
+
+  test("leaves the footer out when it is off, and the Sent copy when the provider saved one", async () => {
+    await connectMailbox();
+    spyOn(SettingsService.instance, "getAll").mockResolvedValue({
+      ...DefaultConfigRecord,
+      [EConfigKey.EmailAiFooter]: "false",
+    });
+    const folders = { Sent: { uidValidity: 3n, mails: [] as TFakeMail[] } };
+    const imap = fakeImap(folders);
+    const smtp = fakeSmtp(undefined);
+    // the provider files what its SMTP server sends
+    spyOn(SMTPConnection.prototype, "send").mockImplementation((envelope, raw, done) => {
+      const messageId = /^Message-ID: (.*)$/m.exec(raw.toString())?.[1]?.trim();
+      folders.Sent.mails.push({ ...newsletter, uid: 1, envelope: { messageId } });
+      smtp.push({ envelope: envelope as never, raw: raw.toString() });
+      done(null, undefined as never);
+    });
+
+    await call(sendEmail, { to: ["anna@example.com"], subject: "Hi", text: "Hello." });
+
+    expect(smtp[0]?.raw).not.toContain(AI_FOOTER);
+    expect(imap.appended).toEqual([]);
+  });
+
+  test("a reply threads under the mail and goes to its sender, or to everyone", async () => {
+    await connectMailbox();
+    fakeImap({
+      INBOX: { uidValidity: 9n, mails: [janMail] },
+      Sent: { uidValidity: 3n, mails: [] },
+    });
+    const smtp = fakeSmtp(undefined);
+
+    await call(replyEmail, { reference: "m1:INBOX:9:41", text: "Friday works." });
+    await call(replyEmail, { reference: "m1:INBOX:9:41", text: "Friday works.", replyAll: true });
+
+    const [reply, replyAll] = smtp;
+    expect(reply?.envelope.to).toEqual(["jan@home.example"]);
+    expect(reply?.raw).toContain("To: Jan <jan@home.example>");
+    expect(reply?.raw).toContain("Subject: Re: Friday");
+    expect(reply?.raw).toContain("In-Reply-To: <jan-1@home.example>");
+    expect(reply?.raw).toContain("References: <thread-0@home.example> <jan-1@home.example>");
+    expect(replyAll?.envelope.to).toEqual([
+      "jan@home.example",
+      "anna@example.com",
+      "piotr@example.com",
+    ]);
+    expect(replyAll?.raw).toContain("Cc: Anna <anna@example.com>, piotr@example.com");
+  });
+
+  test("a refused send fails; a broken or unanswered one may have gone out", async () => {
+    await connectMailbox();
+    const imap = fakeImap({ Sent: { uidValidity: 3n, mails: [] } });
+    const refused = Object.assign(new Error("Message failed: 550 mailbox unavailable"), {
+      responseCode: 550,
+      command: "DATA",
+    });
+    fakeSmtp(refused);
+    const args = { to: ["anna@example.com"], subject: "Hi", text: "Hello." };
+
+    expect(await call(sendEmail, args)).toMatchObject({
+      errorCode: "failed",
+      error: expect.stringContaining("550 mailbox unavailable"),
+    });
+
+    mock.restore();
+    fakeImap({ Sent: { uidValidity: 3n, mails: [] } });
+    fakeSmtp(Object.assign(new Error("Connection closed unexpectedly"), { command: "CONN" }));
+    expect(await call(sendEmail, args)).toMatchObject({ errorCode: "send-uncertain" });
+
+    const timedOut: TEventRequester = {
+      request: async () => {
+        throw new CommandTimeoutError("timed out");
+      },
+      waitFor: testEventRequester.waitFor,
+    };
+    expect(await call(sendEmail, args, timedOut)).toMatchObject({ errorCode: "send-uncertain" });
+    expect(imap.appended).toEqual([]);
+  });
+
+  test("saves, renames and deletes email contacts, which the specialist sees", async () => {
+    expect(await specialistPrompt(chatId)).toContain(
+      "<email_contacts>\nNo email contacts are saved.\n</email_contacts>",
+    );
+
+    await call(updateEmailContact, { action: "save", name: "Anna", address: "anna@example.com" });
+    expect(
+      await call(updateEmailContact, {
+        action: "save",
+        name: "Anna Nowak",
+        address: "Anna@Example.com",
+      }),
+    ).toEqual({ contacts: [{ name: "Anna Nowak", address: "anna@example.com" }] });
+    expect(await specialistPrompt(chatId)).toContain(
+      '<email_contacts>\n[{"name":"Anna Nowak","address":"anna@example.com"}]\n</email_contacts>',
+    );
+
+    expect(
+      await call(updateEmailContact, { action: "delete", address: "jan@home.example" }),
+    ).toMatchObject({ errorCode: "email-contact-not-found" });
+    expect(
+      await call(updateEmailContact, { action: "delete", address: "anna@example.com" }),
+    ).toEqual({ contacts: [] });
+  });
+
+  test("a mail tool before the mailbox is connected asks to finish setup", async () => {
+    const notConnected = {
+      errorCode: "mailbox-not-connected",
+      error: expect.stringContaining("!email-auth"),
+    };
+
+    expect(await call(listEmail, {})).toMatchObject(notConnected);
+
+    await setUp(settings);
+    expect(await call(readEmail, { reference: "m1:INBOX:9:41" })).toMatchObject(notConnected);
+    expect(
+      await call(sendEmail, { to: ["anna@example.com"], subject: "Hi", text: "Hello." }),
+    ).toMatchObject(notConnected);
   });
 });

@@ -1,0 +1,35 @@
+<instructions>
+
+  <purpose>
+    List the mail of one folder of your mailbox, newest first, to see what arrived or what you
+    sent. Listing leaves every mail unread.
+  </purpose>
+
+  <tool>
+    <name>list-email</name>
+    <description>
+      Takes folder (default INBOX), page (1 is the newest mail) and pageSize (default 20).
+      Returns folder, total (every mail in the folder), page and mails, each with reference,
+      from, to, date (UTC), subject and unread. Pass a reference to read-email or reply-email.
+      An unknown folder fails with the list of folders; pick the right one from it and call again.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>For mail you sent, list the Sent folder; when its name is unknown, call with folder "Sent" and take the name the error lists</rule>
+    <rule>To find a particular mail by sender, subject, words or date, use search-email</rule>
+    <rule>When total is larger than what the page shows and the request needs older mail, ask for the next page</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "anything new in my inbox?"</context>
+      <toolCall>{}</toolCall>
+    </example>
+    <example>
+      <context>Delegation: "what did I send last?"</context>
+      <toolCall>{ "folder": "Sent", "pageSize": 5 }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

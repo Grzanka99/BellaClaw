@@ -199,7 +199,7 @@ Table owners: `memories`, `conversation_summaries`, `conversations` → Conversa
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·
 `message_authorizations` → Authorization · `identity_links` → Identity · `app_media`,
 `app_devices` → App channel · `lists`, `list_items`, `list_members` → Lists · `connectors` → Connectors · `contacts`,
-`contact_link_codes` → Contacts · `mailboxes` → Email · `server_update` → ServerUpdate ·
+`contact_link_codes` → Contacts · `mailboxes`, `email_contacts` → Email · `server_update` → ServerUpdate ·
 `events`, `event_deliveries` → EventBus.
 
 Every change of a transcript (`memories`), and a plain chat's title, raises the conversation's
@@ -327,7 +327,17 @@ new host, port or user is a new row id: the password is deleted and the inbox cu
 password is saved only after it logs in over IMAP and SMTP, over TLS only; the first login sets the
 cursor to UIDNEXT - 1. On
 `identity.link.quiet` the address's row moves to an account that has none, id kept; otherwise it
-is dropped with its password. A plain chat refuses a command marked `carriesSecret`
+is dropped with its password. The address's `email_contacts` move too, merged by address (the
+account's entry wins).
+The Email specialist's tools read mail through `EmailService.listMail`, `searchMail` and
+`readMail`: one IMAP connection per call, folders opened read-only, so nothing is marked read. A
+mail reference is `mailboxId:folder:uidValidity:uid`; one that no longer resolves is
+`mail-not-found`. `email.send.requested` (in `EVENT_SCRUBBED`) is sent once over SMTP and answers
+`email.sent`, or `command.rejected` with `send-uncertain` when the connection broke after the send
+began; a request that times out is `send-uncertain` too. After the answer the handler appends the
+same bytes to the Sent folder unless the provider filed them, best effort. The AI footer follows
+`email.aiFooter`. `email.contact.update.requested` saves or deletes one address and answers
+`email.contacts.changed`, or `email-contact-not-found`. A plain chat refuses a command marked `carriesSecret`
 (`!email-auth`, `!connector-auth`) with a confidential answer.
 
 A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
