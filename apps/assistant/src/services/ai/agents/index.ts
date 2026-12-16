@@ -52,6 +52,7 @@ import calendarInstructions from "./calendar.xml" with { type: "text" };
 import connectorInstructions from "./connector.xml" with { type: "text" };
 import connectorManagerInstructions from "./connector-manager.xml" with { type: "text" };
 import emailInstructions from "./email.xml" with { type: "text" };
+import emailTaskInstructions from "./email-task.xml" with { type: "text" };
 import listsInstructions from "./lists.xml" with { type: "text" };
 import mainInstructions from "./main.xml" with { type: "text" };
 import memoryInstructions from "./memory.xml" with { type: "text" };
@@ -65,6 +66,7 @@ export enum EAgentName {
   Automations = "automations",
   Calendar = "calendar",
   Email = "email",
+  EmailTask = "email-task",
   Lists = "lists",
   Main = "main",
   Connector = "connector",
@@ -162,6 +164,18 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
         "Required for all mail work in your own mailbox: checking, finding and reading mail, sending a new mail to anyone, replying to a mail, your address book for mail, and setting the mailbox up or changing it. Pass the user's own words with every name, address, host and port exactly as given, the text or gist of a mail to send, and any mail reference from earlier in the conversation; never a password.",
       mode: "sequential",
     },
+  },
+  // NOTE: the task of a mail the owner sent to Bella's mailbox, run on its own as a scheduled task
+  // is; its final text goes to the owner's main chat. Nothing delegates to it
+  [EAgentName.EmailTask]: {
+    purpose: EModelPurpose.ScheduledTask,
+    maxIterations: 30,
+    base: true,
+    instructions: emailTaskInstructions,
+    tools: [listEmail, searchEmail, readEmail, sendEmail, replyEmail, ...WEB_TOOLS],
+    delegates: [EAgentName.Calendar, EAgentName.Memory, EAgentName.Scheduling, EAgentName.Lists],
+    connectors: false,
+    delegation: undefined,
   },
   [EAgentName.Lists]: {
     purpose: EModelPurpose.Specialist,

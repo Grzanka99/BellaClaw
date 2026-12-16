@@ -50,6 +50,19 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "update-email-contact",
     "set-up-email",
   ],
+  [EAgentName.EmailTask]: [
+    "list-email",
+    "search-email",
+    "read-email",
+    "send-email",
+    "reply-email",
+    "web-search",
+    "web-fetch",
+    "delegate-calendar",
+    "delegate-memory",
+    "delegate-scheduling",
+    "delegate-lists",
+  ],
   [EAgentName.Lists]: ["list-lists", "update-lists"],
   [EAgentName.Main]: [
     "web-search",
@@ -136,7 +149,7 @@ describe("agent permissions", () => {
 
         expect(tools.map((tool) => tool.name)).toEqual([...EXPECTED_TOOL_NAMES[name]]);
         expect(tools.some((tool) => tool.name.startsWith("delegate-"))).toBe(
-          name === EAgentName.Main,
+          name === EAgentName.Main || name === EAgentName.EmailTask,
         );
 
         for (const tool of tools) {

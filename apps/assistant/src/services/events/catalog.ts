@@ -865,6 +865,19 @@ const SEmailContactsChanged = z
   })
   .strict();
 
+// a mail of the owner's to Bella, which she takes as a task: where it is, never what it says
+const SEmailTaskReceived = z
+  .object({
+    mailboxId: z.string(),
+    folder: z.string(),
+    uidValidity: z.number().int(),
+    uid: z.number().int(),
+  })
+  .strict();
+
+// the checkpoint saved before a mail's task run, so a redelivered task never runs twice
+const SEmailTaskStarted = z.object({ mailboxId: z.string(), uid: z.number().int() }).strict();
+
 // a background research run for the chat; topic: what it is about, in a few words; task: what to
 // find out
 const SResearchStartRequested = z
@@ -1057,6 +1070,8 @@ export type TEventPayloads = {
   [EEventType.EmailSent]: z.infer<typeof SEmailSent>;
   [EEventType.EmailContactUpdateRequested]: z.infer<typeof SEmailContactUpdateRequested>;
   [EEventType.EmailContactsChanged]: z.infer<typeof SEmailContactsChanged>;
+  [EEventType.EmailTaskReceived]: z.infer<typeof SEmailTaskReceived>;
+  [EEventType.EmailTaskStarted]: z.infer<typeof SEmailTaskStarted>;
   [EEventType.ResearchStartRequested]: z.infer<typeof SResearchStartRequested>;
   [EEventType.ResearchStarted]: z.infer<typeof SResearchStarted>;
   [EEventType.ResearchRunStarted]: z.infer<typeof SResearchRunStarted>;
@@ -1183,6 +1198,8 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.EmailSent]: SEmailSent,
   [EEventType.EmailContactUpdateRequested]: SEmailContactUpdateRequested,
   [EEventType.EmailContactsChanged]: SEmailContactsChanged,
+  [EEventType.EmailTaskReceived]: SEmailTaskReceived,
+  [EEventType.EmailTaskStarted]: SEmailTaskStarted,
   [EEventType.ResearchStartRequested]: SResearchStartRequested,
   [EEventType.ResearchStarted]: SResearchStarted,
   [EEventType.ResearchRunStarted]: SResearchRunStarted,
@@ -1307,6 +1324,8 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.EmailSent]: EEventKind.Event,
   [EEventType.EmailContactUpdateRequested]: EEventKind.Command,
   [EEventType.EmailContactsChanged]: EEventKind.Event,
+  [EEventType.EmailTaskReceived]: EEventKind.Event,
+  [EEventType.EmailTaskStarted]: EEventKind.Event,
   [EEventType.ResearchStartRequested]: EEventKind.Command,
   [EEventType.ResearchStarted]: EEventKind.Event,
   [EEventType.ResearchRunStarted]: EEventKind.Event,

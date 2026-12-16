@@ -99,6 +99,7 @@ async function init(): Promise<void> {
     // after the bus: a command published before it starts is abandoned
     startInternalApiServer();
     await CronScheduler.instance.setup();
+    await EmailService.instance.startWatching();
     await EventBus.instance.publish({
       type: EEventType.AppStarted,
       source: "app",
@@ -167,6 +168,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => {
     void Promise.allSettled([
       ConnectorService.instance.close(),
+      EmailService.instance.stopWatching(),
       stopMcpAuthServer(),
       stopInternalApiServer(),
       EventBus.instance.stop(),

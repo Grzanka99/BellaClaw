@@ -10,8 +10,9 @@
     <description>
       Takes reference, text (the plain-text body) and replyAll. replyAll true also copies everyone
       else the mail went to, except you. Answering a mail you sent goes to its recipients.
-      Returns sent, messageId, to, cc and refused, as send-email does. A reference that no longer resolves fails with
-      mail-not-found; send-uncertain and other errors mean what they mean for send-email.
+      Returns sent, messageId, to, cc and refused, as send-email does. A reference that no longer
+      resolves fails with mail-not-found; send-uncertain and other errors mean what they mean for
+      send-email.
     </description>
   </tool>
 
