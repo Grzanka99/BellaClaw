@@ -6,7 +6,7 @@ import nodemailer from "nodemailer";
 // the implicit-TLS ports; on any other port the connection must upgrade with STARTTLS
 const IMAPS_PORT = 993;
 const SMTPS_PORT = 465;
-// the connection (DNS, TCP and TLS), greeting and idle-socket limits of both clients, so the IMAP
+// the connection (DNS, TCP and TLS), greeting and idle-socket limits of every client, so the IMAP
 // and SMTP checks together end well inside the 60 seconds !email-auth waits for its command
 const TIMEOUTS = { connectionTimeout: 10_000, greetingTimeout: 5_000, socketTimeout: 10_000 };
 
@@ -18,7 +18,7 @@ export type TMailboxLogin = Pick<
 // the inbox as the login found it; uidNext: the UID the next mail will get
 export type TInboxState = { uidValidity: number; uidNext: number };
 
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }
@@ -26,22 +26,39 @@ function messageOf(error: unknown): string {
   return String(error);
 }
 
-// logs in over IMAP and SMTP, over TLS only, and reads the inbox's UIDVALIDITY and UIDNEXT.
-// Throws an error that says which login failed and why
-export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
-  const auth = { user: login.user, pass: login.password };
-  const imapSecure = login.imapPort === IMAPS_PORT;
+// an IMAP client of the mailbox, over TLS only: implicit on 993, required STARTTLS elsewhere
+export function imapClient(login: TMailboxLogin): ImapFlow {
+  const secure = login.imapPort === IMAPS_PORT;
   const imap = new ImapFlow({
     host: login.imapHost,
     port: login.imapPort,
-    secure: imapSecure,
-    doSTARTTLS: !imapSecure,
-    auth,
+    secure,
+    doSTARTTLS: !secure,
+    auth: { user: login.user, pass: login.password },
     logger: false,
     ...TIMEOUTS,
   });
   // an error after connect() is emitted; the pending command fails with it as well
   imap.on("error", (error) => logger.warning(`IMAP connection error: ${messageOf(error)}`));
+
+  return imap;
+}
+
+// the SMTP options of the mailbox, over TLS only: implicit on 465, required STARTTLS elsewhere
+export function smtpOptions(login: TMailboxLogin) {
+  return {
+    host: login.smtpHost,
+    port: login.smtpPort,
+    secure: login.smtpPort === SMTPS_PORT,
+    requireTLS: true,
+    ...TIMEOUTS,
+  };
+}
+
+// logs in over IMAP and SMTP, over TLS only, and reads the inbox's UIDVALIDITY and UIDNEXT.
+// Throws an error that says which login failed and why
+export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
+  const imap = imapClient(login);
   let status: StatusObject | false;
 
   try {
@@ -62,13 +79,9 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
   }
 
   const smtp = nodemailer.createTransport({
-    host: login.smtpHost,
-    port: login.smtpPort,
-    secure: login.smtpPort === SMTPS_PORT,
-    requireTLS: true,
+    ...smtpOptions(login),
     forceAuth: true,
-    auth,
-    ...TIMEOUTS,
+    auth: { user: login.user, pass: login.password },
   });
 
   try {

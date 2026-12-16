@@ -283,6 +283,21 @@ export const mailboxesTable = sqliteTable("mailboxes", {
   updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
 });
 
+// Bella's address book for sending mail, separate from contacts (which point at BellaClaw users).
+// address: lowercase, unique per owner; name: the owner's name for that person
+export const emailContactsTable = sqliteTable(
+  "email_contacts",
+  {
+    id: text("id").primaryKey(),
+    ownerKey: text("ownerKey").notNull(),
+    name: text("name").notNull(),
+    address: text("address").notNull(),
+    createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updatedAt", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [uniqueIndex("email_contacts_owner_address_unique").on(table.ownerKey, table.address)],
+);
+
 // a tool call of a research run, as the agent harness reports it. startedAt: epoch ms; durationMs:
 // once it ended; result: once it ended, a short line of what it found, such as "8 results"
 export type TResearchStep = {

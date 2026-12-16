@@ -1,0 +1,32 @@
+<instructions>
+
+  <purpose>
+    Answer a mail of your mailbox in its thread: the reply goes to its sender (its Reply-To when
+    it has one), with the subject and threading headers set for you.
+  </purpose>
+
+  <tool>
+    <name>reply-email</name>
+    <description>
+      Takes reference, text (the plain-text body) and replyAll. replyAll true also copies everyone
+      else the mail went to, except you. Answering a mail you sent goes to its recipients.
+      Returns sent, messageId, to and cc. A reference that no longer resolves fails with
+      mail-not-found; send-uncertain and other errors mean what they mean for send-email.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Read the mail first when the reply depends on what it says</rule>
+    <rule>Set replyAll only when the user asks to answer everyone</rule>
+    <rule>On mail-not-found, search again by the sender or the subject and reply to the new reference</rule>
+    <rule>On send-uncertain, report that it is unknown whether the reply went out and leave it at one attempt</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "reply to Jan that Friday works"; search found his mail as m1:INBOX:7:42</context>
+      <toolCall>{ "reference": "m1:INBOX:7:42", "text": "Hi Jan,\n\nFriday works for me.\n\nBella" }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

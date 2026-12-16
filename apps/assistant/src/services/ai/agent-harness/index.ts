@@ -938,6 +938,15 @@ export class AgentHarness {
       }
 
       parts.push(`<mailbox>\n${state}\n</mailbox>`);
+
+      const contacts = await EmailService.instance.contacts(args.ownerKey);
+      let book = "No email contacts are saved.";
+
+      if (contacts.length > 0) {
+        book = JSON.stringify(contacts);
+      }
+
+      parts.push(`<email_contacts>\n${book}\n</email_contacts>`);
     }
 
     const bots = (await this.listBots(args)).map(({ name, description }) => ({

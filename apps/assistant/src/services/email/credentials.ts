@@ -1,4 +1,4 @@
-import { AsyncQueue, repositoryPath } from "@bellaclaw/shared";
+import { AsyncQueue, repositoryPath, type TOption } from "@bellaclaw/shared";
 import { z } from "zod";
 import { writeJsonAtomically } from "../../lib/atomic-json";
 
@@ -11,6 +11,11 @@ type TStoredPasswords = z.infer<typeof SStoredPasswords>;
 // no longer matches any row, and a mailbox moved to an account keeps its password
 export class EmailCredentialStore {
   private queue = new AsyncQueue();
+
+  // the mailbox's password, if one is saved
+  public read(mailboxId: string): Promise<TOption<string>> {
+    return this.queue.enqueue(async () => (await this.readAll())[mailboxId]);
+  }
 
   public save(mailboxId: string, password: string): Promise<void> {
     return this.queue.enqueue(async () => {

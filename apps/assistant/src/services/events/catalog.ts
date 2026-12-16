@@ -815,6 +815,50 @@ const SEmailMailboxChanged = z
   })
   .strict();
 
+// an address of a mail; name: its display name, when it has one
+const SMailAddress = z.object({ name: z.string().optional(), address: z.string().min(1) }).strict();
+
+// a mail for Bella to send from the owner's mailbox, sent once; text: the plain-text body, before
+// the AI footer; inReplyTo and references: the Message-IDs a reply threads under
+const SEmailSendRequested = z
+  .object({
+    ownerKey: z.string(),
+    to: z.array(SMailAddress).min(1),
+    cc: z.array(SMailAddress),
+    subject: z.string(),
+    text: z.string(),
+    inReplyTo: z.string().optional(),
+    references: z.array(z.string()),
+  })
+  .strict();
+
+// the SMTP server accepted the mail; recipients: the addresses of to and cc
+const SEmailSent = z
+  .object({ ownerKey: z.string(), messageId: z.string(), recipients: z.array(z.string()) })
+  .strict();
+
+// save a person in the owner's address book for mail (a known address takes the new name), or
+// delete one by address
+const SEmailContactUpdateRequested = z.discriminatedUnion("op", [
+  z
+    .object({
+      ownerKey: z.string(),
+      op: z.literal("save"),
+      name: z.string().trim().min(1),
+      address: z.email(),
+    })
+    .strict(),
+  z.object({ ownerKey: z.string(), op: z.literal("delete"), address: z.email() }).strict(),
+]);
+
+// the owner's whole address book for mail after a change, by name
+const SEmailContactsChanged = z
+  .object({
+    ownerKey: z.string(),
+    contacts: z.array(z.object({ name: z.string(), address: z.string() }).strict()),
+  })
+  .strict();
+
 // a background research run for the chat; topic: what it is about, in a few words; task: what to
 // find out
 const SResearchStartRequested = z
@@ -1003,6 +1047,10 @@ export type TEventPayloads = {
   [EEventType.EmailMailboxSetRequested]: z.infer<typeof SEmailMailboxSetRequested>;
   [EEventType.EmailAuthSaveRequested]: z.infer<typeof SEmailAuthSaveRequested>;
   [EEventType.EmailMailboxChanged]: z.infer<typeof SEmailMailboxChanged>;
+  [EEventType.EmailSendRequested]: z.infer<typeof SEmailSendRequested>;
+  [EEventType.EmailSent]: z.infer<typeof SEmailSent>;
+  [EEventType.EmailContactUpdateRequested]: z.infer<typeof SEmailContactUpdateRequested>;
+  [EEventType.EmailContactsChanged]: z.infer<typeof SEmailContactsChanged>;
   [EEventType.ResearchStartRequested]: z.infer<typeof SResearchStartRequested>;
   [EEventType.ResearchStarted]: z.infer<typeof SResearchStarted>;
   [EEventType.ResearchRunStarted]: z.infer<typeof SResearchRunStarted>;
@@ -1125,6 +1173,10 @@ export const EVENT_SCHEMAS: { [K in EEventType]: z.ZodType<TEventPayloads[K]> } 
   [EEventType.EmailMailboxSetRequested]: SEmailMailboxSetRequested,
   [EEventType.EmailAuthSaveRequested]: SEmailAuthSaveRequested,
   [EEventType.EmailMailboxChanged]: SEmailMailboxChanged,
+  [EEventType.EmailSendRequested]: SEmailSendRequested,
+  [EEventType.EmailSent]: SEmailSent,
+  [EEventType.EmailContactUpdateRequested]: SEmailContactUpdateRequested,
+  [EEventType.EmailContactsChanged]: SEmailContactsChanged,
   [EEventType.ResearchStartRequested]: SResearchStartRequested,
   [EEventType.ResearchStarted]: SResearchStarted,
   [EEventType.ResearchRunStarted]: SResearchRunStarted,
@@ -1245,6 +1297,10 @@ export const EVENT_KINDS: Record<EEventType, EEventKind> = {
   [EEventType.EmailMailboxSetRequested]: EEventKind.Command,
   [EEventType.EmailAuthSaveRequested]: EEventKind.Command,
   [EEventType.EmailMailboxChanged]: EEventKind.Event,
+  [EEventType.EmailSendRequested]: EEventKind.Command,
+  [EEventType.EmailSent]: EEventKind.Event,
+  [EEventType.EmailContactUpdateRequested]: EEventKind.Command,
+  [EEventType.EmailContactsChanged]: EEventKind.Event,
   [EEventType.ResearchStartRequested]: EEventKind.Command,
   [EEventType.ResearchStarted]: EEventKind.Event,
   [EEventType.ResearchRunStarted]: EEventKind.Event,
@@ -1267,6 +1323,8 @@ export const EVENT_SCRUBBED: ReadonlySet<EEventType> = new Set([
   EEventType.MessageAuthorized,
   EEventType.McpAuthTokenSaveRequested,
   EEventType.EmailAuthSaveRequested,
+  EEventType.EmailAuthSaveRequested,
+  EEventType.EmailSendRequested,
   EEventType.AppDeviceRegisterRequested,
   EEventType.TestSecret,
 ]);

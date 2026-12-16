@@ -41,7 +41,15 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "web-search",
     "web-fetch",
   ],
-  [EAgentName.Email]: ["set-up-email"],
+  [EAgentName.Email]: [
+    "list-email",
+    "search-email",
+    "read-email",
+    "send-email",
+    "reply-email",
+    "update-email-contact",
+    "set-up-email",
+  ],
   [EAgentName.Lists]: ["list-lists", "update-lists"],
   [EAgentName.Main]: [
     "web-search",

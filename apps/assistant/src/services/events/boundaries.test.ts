@@ -48,7 +48,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
-  "ai -> email": "EmailService.mailbox read: the owner's mailbox in the Email specialist's prompt",
+  "ai -> email":
+    "EmailService reads: the owner's mailbox and email contacts in the Email specialist's prompt; listMail, searchMail and readMail, the mail tools' reads of the mailbox; MailError and its codes",
   "ai -> connectors": "ConnectorService.open: live sockets; listStored reads",
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
@@ -171,7 +172,7 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "research",
     // create-assistant and update-assistant, inside a chat turn
     "conversation-agent",
-    // set-up-email, inside a chat turn
+    // set-up-email, send-email, reply-email and update-email-contact, inside a chat turn
     "email",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while

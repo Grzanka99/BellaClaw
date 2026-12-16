@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a5bf85f8-4007-4fb2-b6b1-4c5fb7946259",
-  "prevId": "6db71853-582f-4b3e-834e-9567695bd55a",
+  "id": "ebd6cdfb-0548-4501-a62a-4655e532825d",
+  "prevId": "a5bf85f8-4007-4fb2-b6b1-4c5fb7946259",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -914,6 +914,67 @@
           ],
           "isUnique": true,
           "where": "\"cron_engine_jobs\".\"status\" = 'active'"
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "email_contacts": {
+      "name": "email_contacts",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ownerKey": {
+          "name": "ownerKey",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "createdAt": {
+          "name": "createdAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "email_contacts_owner_address_unique": {
+          "name": "email_contacts_owner_address_unique",
+          "columns": [
+            "ownerKey",
+            "address"
+          ],
+          "isUnique": true
         }
       },
       "foreignKeys": {},
