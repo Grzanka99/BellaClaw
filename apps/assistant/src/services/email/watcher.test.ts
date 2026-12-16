@@ -524,6 +524,29 @@ describe("mail from the owner", () => {
     expect(runEmailTask).not.toHaveBeenCalled();
   });
 
+  test("Bella's own mail produces nothing, even with her address among the owner's", async () => {
+    await database()
+      .update(mailboxesTable)
+      .set({ ownerAddresses: ["Jan@Home.example", "Bella@Example.com"] });
+    const imap = fakeImap([
+      await mail(42, {
+        from: "bella@example.com",
+        to: ["bella@example.com"],
+        subject: "Re: Concert",
+        text: "The concert is in your calendar.",
+        signed: false,
+      }),
+    ]);
+
+    await EmailService.instance.startWatching();
+    await caughtUpTo(42);
+
+    const events = await database().select().from(eventsTable);
+    expect(events).toEqual([]);
+    expect(imap.downloaded).toEqual([]);
+    expect(runEmailTask).not.toHaveBeenCalled();
+  });
+
   test("mail that arrived while the watcher was down is taken once, and new mail as it comes", async () => {
     const mails = [await ownerMail(42), await ownerMail(43)];
     const imap = fakeImap(mails);

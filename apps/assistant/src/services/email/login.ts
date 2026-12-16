@@ -1,5 +1,5 @@
 import type { mailboxesTable } from "@bellaclaw/database";
-import { logger } from "@bellaclaw/shared";
+import { logger, type TOption } from "@bellaclaw/shared";
 import { ImapFlow, type StatusObject } from "imapflow";
 import nodemailer from "nodemailer";
 
@@ -59,6 +59,22 @@ export function smtpOptions(login: TMailboxLogin) {
   };
 }
 
+// the message of a login the server refused, with the server's own reason when it gave one
+function refusedLogin(
+  protocol: string,
+  host: string,
+  port: number,
+  reason: TOption<string>,
+): string {
+  const message = `${protocol} server ${host}:${port} refused the login: the password or login name is probably wrong`;
+
+  if (reason === undefined || reason === "") {
+    return message;
+  }
+
+  return `${message}. The server said: ${reason}`;
+}
+
 // logs in over IMAP and SMTP, over TLS only, and reads the inbox's UIDVALIDITY and UIDNEXT.
 // Throws an error that says which login failed and why
 export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
@@ -71,6 +87,22 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
     await imap.logout();
   } catch (error) {
     imap.close();
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "authenticationFailed" in error &&
+      error.authenticationFailed === true
+    ) {
+      let reason: TOption<string>;
+
+      if ("responseText" in error && typeof error.responseText === "string") {
+        reason = error.responseText;
+      }
+
+      throw new Error(refusedLogin("IMAP", login.imapHost, login.imapPort, reason));
+    }
+
     throw new Error(
       `IMAP login to ${login.imapHost}:${login.imapPort} failed: ${messageOf(error)}`,
     );
@@ -91,6 +123,16 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
   try {
     await smtp.verify();
   } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "EAUTH") {
+      let reason: TOption<string>;
+
+      if ("response" in error && typeof error.response === "string") {
+        reason = error.response;
+      }
+
+      throw new Error(refusedLogin("SMTP", login.smtpHost, login.smtpPort, reason));
+    }
+
     throw new Error(
       `SMTP login to ${login.smtpHost}:${login.smtpPort} failed: ${messageOf(error)}`,
     );

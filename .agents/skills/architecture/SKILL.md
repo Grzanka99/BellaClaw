@@ -349,7 +349,7 @@ from the cursor on every connect and on each new mail, and reconnects after a ba
 consumer `email-watch` restarts a mailbox's watcher on `email.mailbox.changed` and stops a dropped
 one's on `identity.link.moved`. A refused login sets the status `login_failed` (the mail tools
 refuse it as `mailbox-not-connected`), emits `email.mailbox.changed` and one notice to send
-`!email-auth` again. A mail is the owner's when its one From address is one of the owner's, one
+`!email-auth` again. A mail is the owner's when its one From address is one of the owner's and not Bella's own, one
 DKIM signature of that domain or a parent verifies and covers all Bella reads (`mailauth`, checked
 by the watcher itself): no `l=` body limit, and each of From, To, Cc, Subject, Reply-To, Date and
 Content-Disposition at most once in the raw header block and, when present, in that signature's

@@ -106,7 +106,8 @@ export class EmailService {
     // NOTE: a new host, port or user is a new mailbox: a new id, no password, no cursor, so a
     // password never reaches a server it was not entered for. The address and the owner's
     // addresses change in place. A new mailbox gets the owner a notice written here, not by the
-    // model, naming the servers the password will go to
+    // model, naming the servers the password will go to; a change in place of the address or the
+    // owner's addresses gets one naming them, as they decide whose mail runs as a task
     bus.subscribe({
       consumer: "email",
       type: EEventType.EmailMailboxSetRequested,
@@ -140,6 +141,30 @@ export class EmailService {
                 undefined,
                 undefined,
               );
+
+              if (
+                resolved !== undefined &&
+                (existing.address !== address ||
+                  existing.ownerAddresses.join(", ") !== ownerAddresses.join(", "))
+              ) {
+                const chatId = resolved.conversationKey;
+                let tasks = "I take no mail as your tasks.";
+
+                if (ownerAddresses.length > 0) {
+                  tasks = `I take mail from ${ownerAddresses.join(", ")} as your tasks.`;
+                }
+
+                emit(
+                  EEventType.NoticeReady,
+                  {
+                    chatId,
+                    text: `My mailbox address is now ${address}. ${tasks} If you did not ask for this, tell me in chat.`,
+                  },
+                  undefined,
+                  chatId,
+                );
+              }
+
               return undefined;
             }
 
@@ -564,7 +589,10 @@ export class EmailService {
     imap: ImapFlow,
     message: FetchMessageObject,
   ): Promise<boolean> {
-    const owners = mailbox.ownerAddresses.map((address) => address.toLowerCase());
+    // NOTE: Bella's own mail is never a task, even with her address among the owner's
+    const owners = mailbox.ownerAddresses
+      .map((address) => address.toLowerCase())
+      .filter((address) => address !== mailbox.address.toLowerCase());
     const claimed = addressesOf(message.envelope?.from).find(({ address }) =>
       owners.includes(address.toLowerCase()),
     );
