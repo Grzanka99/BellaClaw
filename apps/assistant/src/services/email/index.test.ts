@@ -153,6 +153,12 @@ async function rowsOf(type: EEventType) {
     .orderBy(asc(eventsTable.seq));
 }
 
+async function noticeTexts() {
+  return (await rowsOf(EEventType.NoticeReady)).map(
+    (row) => (row.payload as { text: string }).text,
+  );
+}
+
 async function mailboxes() {
   return database().select().from(mailboxesTable).orderBy(asc(mailboxesTable.createdAt));
 }
@@ -417,6 +423,9 @@ describe("email", () => {
     expect(await specialistPrompt(chatId)).toContain(
       `<mailbox>\n${JSON.stringify({ ...settings, status: EMailboxStatus.AwaitingPassword })}\n</mailbox>`,
     );
+    expect(await noticeTexts()).toEqual([
+      "My mailbox bella@example.com is now set to IMAP mail.example.com:993 and SMTP mail.example.com:465, login bella@example.com. Send !email-auth PASSWORD to connect it. If you do not recognise these servers, send nothing.",
+    ]);
     expect(await specialistPrompt("signal:+200")).toContain("No mailbox is set up.");
   });
 
@@ -495,23 +504,35 @@ describe("email", () => {
     await send("!email-auth hunter2");
     const [first] = await mailboxes();
 
-    await setUp({ ...settings, ownerAddresses: ["jan@home.example", "jan@work.example"] });
+    await setUp({
+      ...settings,
+      address: "bella@example.org",
+      ownerAddresses: ["jan@home.example", "jan@work.example"],
+    });
     expect(await mailboxes()).toEqual([
       expect.objectContaining({
         id: first?.id,
+        address: "bella@example.org",
         ownerAddresses: ["jan@home.example", "jan@work.example"],
         status: EMailboxStatus.Connected,
       }),
     ]);
     expect(Object.keys(await storedPasswords())).toEqual([first?.id ?? ""]);
+    expect(await noticeTexts()).toHaveLength(1);
 
-    expect(await setUp({ ...settings, imapPort: 143, smtpPort: 587 })).toMatchObject({
+    expect(
+      await setUp({ ...settings, imapHost: "imap.example.net", imapPort: 143, smtpPort: 587 }),
+    ).toMatchObject({
       status: EMailboxStatus.AwaitingPassword,
     });
     const [second] = await mailboxes();
     expect(second?.id).not.toBe(first?.id);
     expect(second).toMatchObject({ uidValidity: null, lastUid: null });
     expect(await storedPasswords()).toEqual({});
+    expect((await noticeTexts()).at(-1)).toBe(
+      "My mailbox bella@example.com is now set to IMAP imap.example.net:143 and SMTP mail.example.com:587, login bella@example.com. Send !email-auth PASSWORD to connect it. If you do not recognise these servers, send nothing.",
+    );
+    expect(await noticeTexts()).toHaveLength(2);
 
     // the new ports log in over STARTTLS, which must succeed
     await send("!email-auth hunter2");

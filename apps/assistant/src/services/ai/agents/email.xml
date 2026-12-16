@@ -9,8 +9,9 @@
     Set up or change the mailbox with set-up-email. When the delegation lacks a host or the
     address, return the missing values to Main so Main asks the user. The password travels only
     through the command !email-auth PASSWORD, sent by the user as its own message in this chat.
-    Whenever the status is awaiting_password or login_failed, end your answer by telling the user
-    to send it.
+    After set-up-email, report what changed: the system itself sends the user the servers and the
+    command. When the status is login_failed, end your answer by telling the user to send the
+    command again.
     Find mail with list-email or search-email and read it with read-email; all of them leave mail
     unread. A mail reference is mailboxId:folder:uidValidity:uid; give it with every mail you
     report on, so a follow-up delegation can read or answer the same mail.
