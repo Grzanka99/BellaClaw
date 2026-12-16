@@ -28,6 +28,7 @@ import { removeReadonlyCalendar } from "../tools/remove-readonly-calendar";
 import { scheduleOnce } from "../tools/schedule-once";
 import { scheduleRecurring } from "../tools/schedule-recurring";
 import { searchMemory } from "../tools/search-memory";
+import { setUpEmail } from "../tools/set-up-email";
 import { startResearch } from "../tools/start-research";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
 import { updateAssistant } from "../tools/update-assistant";
@@ -44,6 +45,7 @@ import automationsInstructions from "./automations.xml" with { type: "text" };
 import calendarInstructions from "./calendar.xml" with { type: "text" };
 import connectorInstructions from "./connector.xml" with { type: "text" };
 import connectorManagerInstructions from "./connector-manager.xml" with { type: "text" };
+import emailInstructions from "./email.xml" with { type: "text" };
 import listsInstructions from "./lists.xml" with { type: "text" };
 import mainInstructions from "./main.xml" with { type: "text" };
 import memoryInstructions from "./memory.xml" with { type: "text" };
@@ -56,6 +58,7 @@ import settingsInstructions from "./settings.xml" with { type: "text" };
 export enum EAgentName {
   Automations = "automations",
   Calendar = "calendar",
+  Email = "email",
   Lists = "lists",
   Main = "main",
   Connector = "connector",
@@ -130,6 +133,21 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
       mode: "sequential",
     },
   },
+  // NOTE: your own mailbox; only Main delegates to it. The owner's mailbox is in its prompt
+  [EAgentName.Email]: {
+    purpose: EModelPurpose.SpecialistAccurate,
+    maxIterations: 12,
+    base: true,
+    instructions: emailInstructions,
+    tools: [setUpEmail],
+    delegates: [],
+    connectors: false,
+    delegation: {
+      description:
+        "Required for your own mailbox: setting it up, changing its server, login or addresses, or whether it is set up. Pass the user's own words, with every host, port, login and address exactly as the user gave them; never a password.",
+      mode: "sequential",
+    },
+  },
   [EAgentName.Lists]: {
     purpose: EModelPurpose.Specialist,
     maxIterations: 12,
@@ -165,6 +183,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
       EAgentName.Automations,
       EAgentName.Lists,
       EAgentName.ConnectorManager,
+      EAgentName.Email,
     ],
     connectors: true,
     delegation: undefined,

@@ -1,0 +1,79 @@
+import type { mailboxesTable } from "@bellaclaw/database";
+import { logger } from "@bellaclaw/shared";
+import { ImapFlow, type StatusObject } from "imapflow";
+import nodemailer from "nodemailer";
+
+// the implicit-TLS ports; on any other port the connection must upgrade with STARTTLS
+const IMAPS_PORT = 993;
+const SMTPS_PORT = 465;
+
+export type TMailboxLogin = Pick<
+  typeof mailboxesTable.$inferSelect,
+  "imapHost" | "imapPort" | "smtpHost" | "smtpPort" | "user"
+> & { password: string };
+
+// the inbox as the login found it; uidNext: the UID the next mail will get
+export type TInboxState = { uidValidity: number; uidNext: number };
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
+}
+
+// logs in over IMAP and SMTP, over TLS only, and reads the inbox's UIDVALIDITY and UIDNEXT.
+// Throws an error that says which login failed and why
+export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
+  const auth = { user: login.user, pass: login.password };
+  const imapSecure = login.imapPort === IMAPS_PORT;
+  const imap = new ImapFlow({
+    host: login.imapHost,
+    port: login.imapPort,
+    secure: imapSecure,
+    doSTARTTLS: !imapSecure,
+    auth,
+    logger: false,
+  });
+  // an error after connect() is emitted; the pending command fails with it as well
+  imap.on("error", (error) => logger.warning(`IMAP connection error: ${messageOf(error)}`));
+  let status: StatusObject | false;
+
+  try {
+    await imap.connect();
+    status = await imap.status("INBOX", { uidNext: true, uidValidity: true });
+    await imap.logout();
+  } catch (error) {
+    imap.close();
+    throw new Error(
+      `IMAP login to ${login.imapHost}:${login.imapPort} failed: ${messageOf(error)}`,
+    );
+  }
+
+  if (status === false || status.uidNext === undefined || status.uidValidity === undefined) {
+    throw new Error(
+      `IMAP server ${login.imapHost} did not report the inbox's UIDNEXT and UIDVALIDITY`,
+    );
+  }
+
+  const smtp = nodemailer.createTransport({
+    host: login.smtpHost,
+    port: login.smtpPort,
+    secure: login.smtpPort === SMTPS_PORT,
+    requireTLS: true,
+    auth,
+  });
+
+  try {
+    await smtp.verify();
+  } catch (error) {
+    throw new Error(
+      `SMTP login to ${login.smtpHost}:${login.smtpPort} failed: ${messageOf(error)}`,
+    );
+  } finally {
+    smtp.close();
+  }
+
+  return { uidValidity: Number(status.uidValidity), uidNext: status.uidNext };
+}

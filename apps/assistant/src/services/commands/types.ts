@@ -22,6 +22,8 @@ export type TCommandResult =
 
 export type TCommand = {
   entry: TCommandEntry;
+  // true: the command carries a secret, so a plain chat refuses it instead of passing it to the model
+  carriesSecret?: boolean;
   // chatId: the owner key; ctx: the context of the message.authorized delivery that runs the
   // command; address: the address the command came from, which activation is checked for;
   // runId: the id of that message.authorized event; conversationKey: the chat the command was typed in

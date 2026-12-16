@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { EEventType, eventsTable } from "@bellaclaw/database";
+import { EConversationKind, EEventType, eventsTable } from "@bellaclaw/database";
 import { verifyGatewayLinkToken } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
 import { AuthorizationService } from "../authorization";
@@ -87,6 +87,58 @@ describe("commands consumer", () => {
         receivedAt: 1_234,
       },
     ]);
+  });
+
+  test("a plain chat refuses a command that carries a secret; its other ! messages reach the model", async () => {
+    const origin = {
+      conversationKey: "plain:acct-1:p1",
+      ownerKey: "account:acct-1",
+      channel: EMessagePlatform.App,
+      replyAddress: "acct-1",
+      kind: EConversationKind.Plain,
+    };
+
+    for (const [content, receivedAt] of [
+      ["!email-auth hunter2", 1],
+      ["!connector-auth token vault secret-token", 2],
+      ["!update", 3],
+    ] as const) {
+      await bus.publish({
+        type: EEventType.MessageAuthorized,
+        source: "test",
+        key: origin.conversationKey,
+        trace: { turnId: "test:plain", chatId: origin.conversationKey, platform: origin.channel },
+        payload: { ...origin, content, attachments: [], receivedAt },
+        causationId: undefined,
+        dedupeKey: undefined,
+      });
+      await bus.idle();
+    }
+
+    expect(await payloadsOf(EEventType.ReplyReady)).toEqual(
+      [
+        ["email-auth", 1],
+        ["connector-auth", 2],
+      ].map(([name, receivedAt]) => ({
+        ...origin,
+        text: `!${name} carries a secret, so it works only in Bella's chat. Send it there; nothing was saved.`,
+        confidential: true,
+        display: {
+          text: "only in Bella's chat",
+          request: { text: `!${name}`, receivedAt },
+          command: {
+            runId: expect.any(String),
+            name,
+            state: "failed",
+            outcome: "only in Bella's chat",
+          },
+        },
+      })),
+    );
+    expect(await payloadsOf(EEventType.TurnRequested)).toEqual([
+      { ...origin, content: "!update", attachments: [], receivedAt: 3 },
+    ]);
+    expect(await rowsOf(EEventType.EmailAuthSaveRequested)).toEqual([]);
   });
 
   test("!update writes a request for the updater, and says so when there is no updater", async () => {

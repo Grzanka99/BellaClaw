@@ -41,6 +41,7 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "web-search",
     "web-fetch",
   ],
+  [EAgentName.Email]: ["set-up-email"],
   [EAgentName.Lists]: ["list-lists", "update-lists"],
   [EAgentName.Main]: [
     "web-search",
@@ -57,6 +58,7 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "delegate-automations",
     "delegate-lists",
     "delegate-connector-manager",
+    "delegate-email",
   ],
   [EAgentName.Connector]: [],
   [EAgentName.ConnectorManager]: [
@@ -155,7 +157,9 @@ describe("agent permissions", () => {
             tool.name === "delegate-connector-manager" ||
             tool.name === "add-connector" ||
             tool.name === "update-connector" ||
-            tool.name === "remove-connector"
+            tool.name === "remove-connector" ||
+            tool.name === "delegate-email" ||
+            tool.name === "set-up-email"
           ) {
             expect(tool.executionMode).toBe("sequential");
           }
