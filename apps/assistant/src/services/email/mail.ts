@@ -70,8 +70,9 @@ export type TMail = TMailSummary & {
 };
 
 // a mail the owner sent as a task, with its images of SUPPORTED_IMAGE_TYPES, read for the run and
-// stored nowhere
-export type TTaskMail = TMail & { images: TImageBytes[] };
+// stored nowhere; rootAttachment: the mail is not multipart and its one part is an attachment,
+// described by top-level headers no signature covers
+export type TTaskMail = TMail & { images: TImageBytes[]; rootAttachment: boolean };
 
 // the parts of a mail's body structure a reader needs: the inline text/plain and text/html parts,
 // in order, and everything else that is a file
@@ -338,7 +339,7 @@ async function fetchMail(
   imap: ImapFlow,
   mailboxId: string,
   reference: string,
-): Promise<{ mail: TMail; uid: number; parts: TMailParts }> {
+): Promise<{ mail: TMail; uid: number; parts: TMailParts; rootAttachment: boolean }> {
   const segments = reference.split(":");
   const uid = Number(segments.at(-1));
   const uidValidity = segments.at(-2);
@@ -394,7 +395,10 @@ async function fetchMail(
     attachments: parts.attachments.map(attachmentOf),
   };
 
-  return { mail, uid, parts };
+  const rootAttachment =
+    message.bodyStructure !== undefined && parts.attachments.includes(message.bodyStructure);
+
+  return { mail, uid, parts, rootAttachment };
 }
 
 // the mail a reference names, read without marking it read. Fails with MAIL_NOT_FOUND when the
@@ -410,7 +414,7 @@ export function readTaskMail(
   reference: string,
 ): Promise<TTaskMail> {
   return withImap(login, async (imap) => {
-    const { mail, uid, parts } = await fetchMail(imap, mailboxId, reference);
+    const { mail, uid, parts, rootAttachment } = await fetchMail(imap, mailboxId, reference);
     const images: TImageBytes[] = [];
 
     for (const node of parts.attachments) {
@@ -419,7 +423,7 @@ export function readTaskMail(
       }
     }
 
-    return { ...mail, images };
+    return { ...mail, images, rootAttachment };
   });
 }
 
