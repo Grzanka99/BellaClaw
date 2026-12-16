@@ -31,17 +31,18 @@ export function isAutoSubmitted(headers: TOption<Buffer>): boolean {
   return false;
 }
 
-// the header fields Bella reads from a task mail: who sent it, to whom, its subject, where to answer
-const READ_FIELDS = ["from", "to", "cc", "subject", "reply-to"];
+// the header fields Bella reads from a task mail: who sent it, to whom, its subject, where to
+// answer, when it was sent, and the disposition that can turn a single-part body into a named file
+const READ_FIELDS = ["from", "to", "cc", "subject", "reply-to", "date", "content-disposition"];
 
 /**
  * Why a mail whose From names one of the owner's addresses is not the owner's, or undefined when
  * it is: its one From address is the owner's; one DKIM signature of that address's domain or a
  * parent of it verifies and covers everything Bella reads, the whole body (no l= limit) and each of
- * From, To, Cc, Subject and Reply-To, which appears at most once in the header block and, when
- * present, is in that signature's h= list; and Bella's address is in To or Cc. A pass vouches only
- * for what the signature lists, so text or a field added to a mail the owner once sent anybody
- * would otherwise pass.
+ * From, To, Cc, Subject, Reply-To, Date and Content-Disposition, which appears at most once in the
+ * header block and, when present, is in that signature's h= list; and Bella's address is in To or
+ * Cc. A pass vouches only for what the signature lists, so text or a field added to a mail the
+ * owner once sent anybody would otherwise pass.
  * The reason names nothing the sender wrote, since a forger writes all of it.
  */
 export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<string>> {
@@ -103,7 +104,7 @@ export async function ownerMailRefusal(mail: TCandidateMail): Promise<TOption<st
     !covered ||
     READ_FIELDS.some((field) => parsed.filter(({ key }) => key === field).length > 1)
   ) {
-    return "one of its From, To, Cc, Subject and Reply-To fields appears more than once or is not covered by its DKIM signature, so it may have been added by anyone";
+    return "one of the fields I read from it appears more than once or is not covered by its DKIM signature, so it may have been added by anyone";
   }
 
   const bella = mail.address.toLowerCase();
