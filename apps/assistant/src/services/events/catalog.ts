@@ -832,9 +832,15 @@ const SEmailSendRequested = z
   })
   .strict();
 
-// the SMTP server accepted the mail; recipients: the addresses of to and cc
+// the SMTP server accepted the mail; recipients: the addresses of to and cc; refused: those of
+// them the server refused while it took the mail for the others
 const SEmailSent = z
-  .object({ ownerKey: z.string(), messageId: z.string(), recipients: z.array(z.string()) })
+  .object({
+    ownerKey: z.string(),
+    messageId: z.string(),
+    recipients: z.array(z.string()),
+    refused: z.array(z.string()),
+  })
   .strict();
 
 // save a person in the owner's address book for mail (a known address takes the new name), or

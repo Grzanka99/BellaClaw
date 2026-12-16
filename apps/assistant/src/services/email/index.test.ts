@@ -303,8 +303,17 @@ function fakeImap(folders: Record<string, { uidValidity: bigint; mails: TFakeMai
   return { opened, appended };
 }
 
-// the SMTP server; failure: an error its send ends with. Records each send's envelope and bytes
-function fakeSmtp(failure: TOption<Error>) {
+// what the SMTP server answers a send that it took for every recipient but the refused ones
+function sendInfo(envelope: { to: string[] }, refused: string[]) {
+  return {
+    accepted: envelope.to.filter((address) => !refused.includes(address)),
+    rejected: refused,
+  } as never;
+}
+
+// the SMTP server; failure: an error its send ends with; refused: recipients it does not take.
+// Records each send's envelope and bytes
+function fakeSmtp(failure: TOption<Error>, refused: string[] = []) {
   const sent: { envelope: { from: string; to: string[] }; raw: string }[] = [];
 
   spyOn(SMTPConnection.prototype, "connect").mockImplementation((done) => done?.());
@@ -316,7 +325,7 @@ function fakeSmtp(failure: TOption<Error>) {
     }
 
     sent.push({ envelope: envelope as never, raw: raw.toString() });
-    done(null, undefined as never);
+    done(null, sendInfo(envelope as never, refused));
   });
   spyOn(SMTPConnection.prototype, "quit").mockReturnValue(undefined);
   spyOn(SMTPConnection.prototype, "close").mockReturnValue(undefined);
@@ -702,6 +711,7 @@ describe("mail in chat", () => {
         ownerKey: chatId,
         messageId: (result as { messageId: string }).messageId,
         recipients: ["anna@example.com", "piotr@example.com"],
+        refused: [],
       },
     ]);
     // the text leaves the log once the send is answered
@@ -723,7 +733,7 @@ describe("mail in chat", () => {
       const messageId = /^Message-ID: (.*)$/m.exec(raw.toString())?.[1]?.trim();
       folders.Sent.mails.push({ ...newsletter, uid: 1, envelope: { messageId } });
       smtp.push({ envelope: envelope as never, raw: raw.toString() });
-      done(null, undefined as never);
+      done(null, sendInfo(envelope as never, []));
     });
 
     await call(sendEmail, { to: ["anna@example.com"], subject: "Hi", text: "Hello." });
@@ -755,6 +765,28 @@ describe("mail in chat", () => {
       "piotr@example.com",
     ]);
     expect(replyAll?.raw).toContain("Cc: Anna <anna@example.com>, piotr@example.com");
+  });
+
+  test("a recipient the server refused is named; the mail went to the others", async () => {
+    await connectMailbox();
+    fakeImap({ Sent: { uidValidity: 3n, mails: [] } });
+    const smtp = fakeSmtp(undefined, ["piotr@example.com"]);
+
+    expect(
+      await call(sendEmail, {
+        to: ["anna@example.com"],
+        cc: ["piotr@example.com"],
+        subject: "Hi",
+        text: "Hello.",
+      }),
+    ).toMatchObject({ sent: true, refused: "piotr@example.com" });
+    expect(smtp).toHaveLength(1);
+    expect((await rowsOf(EEventType.EmailSent)).map((row) => row.payload)).toEqual([
+      expect.objectContaining({
+        recipients: ["anna@example.com", "piotr@example.com"],
+        refused: ["piotr@example.com"],
+      }),
+    ]);
   });
 
   test("a refused send fails; a broken or unanswered one may have gone out", async () => {
