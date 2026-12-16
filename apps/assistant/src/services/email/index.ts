@@ -221,11 +221,15 @@ export class EmailService {
             references,
           });
           const recipients = [...to, ...cc].map(({ address }) => address);
-          await sendMail(login, { from: mailbox.address, to: recipients }, mail.raw);
+          const refused = await sendMail(
+            login,
+            { from: mailbox.address, to: recipients },
+            mail.raw,
+          );
           await ctx.complete(async (_tx, emit) => {
             emit(
               EEventType.EmailSent,
-              { ownerKey, messageId: mail.messageId, recipients },
+              { ownerKey, messageId: mail.messageId, recipients, refused },
               undefined,
               undefined,
             );

@@ -41,18 +41,20 @@ function sendFailure(error: TSmtpError): Error {
   );
 }
 
-// sends the mail once over SMTP, over TLS only. A failure to connect or log in, or one the server
+// sends the mail once over SMTP, over TLS only, and returns the recipients the server refused
+// while it took the mail for the others. A failure to connect or log in, or one the server
 // answered, is definite; any other failure after the send began is SEND_UNCERTAIN
 export async function sendMail(
   login: TMailboxLogin,
   envelope: { from: string; to: string[] },
   raw: Buffer,
-): Promise<void> {
+): Promise<string[]> {
   const connection = new SMTPConnection(smtpOptions(login));
   // NOTE: nodemailer emits a connection's failure as an error event, and hands a failed command's
   // to its callback as well; each step rejects with whichever comes first
   let fail: (error: TSmtpError) => void = () => undefined;
   connection.on("error", (error: TSmtpError) => fail(error));
+  let refused: string[];
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -70,15 +72,17 @@ export async function sendMail(
         resolve();
       });
     });
-    await new Promise<void>((resolve, reject) => {
+    // NOTE: nodemailer answers without an error once the server took any recipient; the others
+    // are in rejected
+    refused = await new Promise<string[]>((resolve, reject) => {
       fail = (error) => reject(sendFailure(error));
-      connection.send(envelope, raw, (error) => {
+      connection.send(envelope, raw, (error, info) => {
         if (error !== null) {
           reject(sendFailure(error));
           return;
         }
 
-        resolve();
+        resolve(info.rejected);
       });
     });
   } catch (error) {
@@ -87,6 +91,7 @@ export async function sendMail(
   }
 
   connection.quit();
+  return refused;
 }
 
 // the Sent folder: the special-use \Sent one, else one named Sent, created when there is none
@@ -107,7 +112,12 @@ export async function saveSentCopy(login: TMailboxLogin, mail: TComposedMail): P
     await imap.mailboxOpen(sent.path, { readOnly: true });
     const found = await imap.search({ header: { "message-id": mail.messageId } }, { uid: true });
 
-    if (Array.isArray(found) && found.length > 0) {
+    // NOTE: a refused search cannot rule out the provider's copy, so no copy is appended
+    if (!Array.isArray(found)) {
+      throw new Error(`The mail server refused the search of ${sent.path}`);
+    }
+
+    if (found.length > 0) {
       return;
     }
 

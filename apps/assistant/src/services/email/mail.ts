@@ -299,11 +299,13 @@ export function searchMail(
     }
 
     const found = await imap.search(search, { uid: true });
-    let uids: number[] = [];
 
-    if (Array.isArray(found)) {
-      uids = found.sort((a, b) => b - a);
+    // NOTE: imapflow answers false when the server refused the search, [] when nothing matched
+    if (!Array.isArray(found)) {
+      throw new Error(`The mail server refused the search of ${opened.path}`);
     }
+
+    const uids = found.sort((a, b) => b - a);
 
     const pageUids = uids.slice((page - 1) * pageSize, page * pageSize);
 

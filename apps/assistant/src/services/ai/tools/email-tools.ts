@@ -93,10 +93,12 @@ export async function requestSend(
     }
   });
 
+  // NOTE: refused: the addresses the server would not take; the mail went to the others only
   return {
     sent: true,
     messageId: sent.payload.messageId,
     to: formatAddresses(mail.to),
     cc: formatAddresses(mail.cc),
+    refused: sent.payload.refused.join(", "),
   };
 }
