@@ -108,7 +108,8 @@ export class EmailService {
 
     // NOTE: a new host, port or user is a new mailbox: a new id, no password, no cursor, so a
     // password never reaches a server it was not entered for. The address and the owner's
-    // addresses change in place
+    // addresses change in place. A new mailbox gets the owner a notice written here, not by the
+    // model, naming the servers the password will go to
     bus.subscribe({
       consumer: "email",
       type: EEventType.EmailMailboxSetRequested,
@@ -116,6 +117,7 @@ export class EmailService {
       backoffMs: [],
       handler: async (event, ctx) => {
         const { ownerKey, ...settings } = event.payload;
+        const resolved = await IdentityService.instance.resolve(ownerKey);
         const replaced = await this.answer(event, ctx, () =>
           ctx.complete(async (tx, emit) => {
             const where = eq(mailboxesTable.ownerKey, ownerKey);
@@ -157,6 +159,20 @@ export class EmailService {
             await tx.delete(mailboxesTable).where(where);
             await tx.insert(mailboxesTable).values(mailbox);
             emit(EEventType.EmailMailboxChanged, changed(mailbox), undefined, undefined);
+
+            if (resolved !== undefined) {
+              const chatId = resolved.conversationKey;
+              emit(
+                EEventType.NoticeReady,
+                {
+                  chatId,
+                  text: `My mailbox ${mailbox.address} is now set to IMAP ${mailbox.imapHost}:${mailbox.imapPort} and SMTP ${mailbox.smtpHost}:${mailbox.smtpPort}, login ${mailbox.user}. Send !email-auth PASSWORD to connect it. If you do not recognise these servers, send nothing.`,
+                },
+                undefined,
+                chatId,
+              );
+            }
+
             return existing?.id;
           }),
         );

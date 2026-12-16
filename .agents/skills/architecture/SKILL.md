@@ -326,6 +326,8 @@ Email owns Bella's own mailbox of each owner: one `mailboxes` row per owner key,
 the owner's lane, `email.mailbox.set.requested` (the set-up-email tool) and
 `email.auth.save.requested` (`!email-auth`, in `EVENT_SCRUBBED`) with `email.mailbox.changed`. A
 new host, port or user is a new row id: the password is deleted and the inbox cursor cleared. A
+new row also gets the owner's main chat a code-written `notice.ready`, in the same transaction,
+naming the address, servers, ports and login and asking for `!email-auth`. A
 password is saved only after it logs in over IMAP and SMTP, over TLS only; the first login sets the
 cursor to UIDNEXT - 1. On
 `identity.link.quiet` the address's row moves to an account that has none, id kept; otherwise it
