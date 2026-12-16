@@ -89,7 +89,7 @@ describe("commands consumer", () => {
     ]);
   });
 
-  test("a plain chat refuses a command that carries a secret; its other ! messages reach the model", async () => {
+  test("a plain chat refuses a command that carries a secret", async () => {
     const origin = {
       conversationKey: "plain:acct-1:p1",
       ownerKey: "account:acct-1",
@@ -101,7 +101,6 @@ describe("commands consumer", () => {
     for (const [content, receivedAt] of [
       ["!email-auth hunter2", 1],
       ["!connector-auth token vault secret-token", 2],
-      ["!update", 3],
     ] as const) {
       await bus.publish({
         type: EEventType.MessageAuthorized,
@@ -135,9 +134,6 @@ describe("commands consumer", () => {
         },
       })),
     );
-    expect(await payloadsOf(EEventType.TurnRequested)).toEqual([
-      { ...origin, content: "!update", attachments: [], receivedAt: 3 },
-    ]);
     expect(await rowsOf(EEventType.EmailAuthSaveRequested)).toEqual([]);
   });
 

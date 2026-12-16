@@ -3,27 +3,12 @@ import type { TOption } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
 import { DatabaseConnector } from "../database";
 import { commandFailed, ESubscriptionMode, EventBus, type TEventContext } from "../events";
-import { ERejectionCode, type TEvent, type TEventPayloads } from "../events/catalog";
+import type { TEvent, TEventPayloads } from "../events/catalog";
 import { EIdentityLinkOwner } from "../identity/schema";
 import { EmailCredentialStore } from "./credentials";
 import { checkLogin } from "./login";
 
-// the rejection codes of a password save: the owner has no mailbox; the login over IMAP or SMTP
-// failed
-export const EMAIL_NOT_SET_UP = "email-not-set-up";
-export const EMAIL_LOGIN_FAILED = "email-login-failed";
-
 export type TMailbox = typeof mailboxesTable.$inferSelect;
-
-// a command the owner's mailbox cannot take; nothing was changed
-class EmailRejection extends Error {
-  public constructor(
-    public readonly errorCode: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
 
 function changed(mailbox: TMailbox): TEventPayloads[EEventType.EmailMailboxChanged] {
   return {
@@ -38,8 +23,6 @@ function changed(mailbox: TMailbox): TEventPayloads[EEventType.EmailMailboxChang
       smtpPort: mailbox.smtpPort,
       user: mailbox.user,
       status: mailbox.status,
-      createdAt: mailbox.createdAt.getTime(),
-      updatedAt: mailbox.updatedAt.getTime(),
     },
   };
 }
@@ -136,22 +119,10 @@ export class EmailService {
           const mailbox = await this.mailbox(ownerKey);
 
           if (mailbox === undefined) {
-            throw new EmailRejection(EMAIL_NOT_SET_UP, "No mailbox is set up yet");
+            throw new Error("No mailbox is set up yet");
           }
 
-          let inbox: Awaited<ReturnType<typeof checkLogin>>;
-
-          try {
-            inbox = await checkLogin({ ...mailbox, password });
-          } catch (error) {
-            let message = String(error);
-
-            if (error instanceof Error) {
-              message = error.message;
-            }
-
-            throw new EmailRejection(EMAIL_LOGIN_FAILED, message);
-          }
+          const inbox = await checkLogin({ ...mailbox, password });
 
           await this.credentials.save(mailbox.id, password);
           await ctx.complete(async (tx, emit) => {
@@ -234,8 +205,8 @@ export class EmailService {
     );
   }
 
-  // runs a mailbox command and returns what it returns; on a failure, command.rejected with the
-  // rejection's code, or with commandFailed for any other error
+  // runs a mailbox command and returns what it returns; on a failure, command.rejected with
+  // commandFailed
   private async answer<T extends EEventType, R>(
     event: TEvent<T>,
     ctx: TEventContext,
@@ -245,21 +216,6 @@ export class EmailService {
       return await work();
     } catch (error) {
       await ctx.complete(async (_tx, emit) => {
-        if (error instanceof EmailRejection) {
-          emit(
-            EEventType.CommandRejected,
-            {
-              commandType: event.type,
-              code: ERejectionCode.Invalid,
-              message: error.message,
-              errorCode: error.errorCode,
-            },
-            undefined,
-            undefined,
-          );
-          return;
-        }
-
         emit(EEventType.CommandRejected, commandFailed(event.type, error), undefined, undefined);
       });
       return undefined;

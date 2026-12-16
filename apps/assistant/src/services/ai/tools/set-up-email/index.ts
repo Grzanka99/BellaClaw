@@ -44,12 +44,7 @@ export const setUpEmail = defineTool({
         timeoutMs: undefined,
       },
     );
-    const {
-      id: _id,
-      createdAt: _createdAt,
-      updatedAt: _updatedAt,
-      ...mailbox
-    } = changed.payload.mailbox;
+    const { id: _id, ...mailbox } = changed.payload.mailbox;
 
     return mailbox;
   },

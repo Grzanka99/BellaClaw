@@ -800,7 +800,7 @@ const SEmailMailboxSetRequested = z.object({ ownerKey: z.string(), ...SMailboxSe
 // the password of the owner's mailbox, saved only once it logs in over IMAP and SMTP
 const SEmailAuthSaveRequested = z.object({ ownerKey: z.string(), password: z.string() }).strict();
 
-// the owner's mailbox after a change, without its password or cursor; dates as epoch ms
+// the owner's mailbox after a change, without its password or cursor
 const SEmailMailboxChanged = z
   .object({
     ownerKey: z.string(),
@@ -809,8 +809,6 @@ const SEmailMailboxChanged = z
         id: z.string(),
         ...SMailboxSettings,
         status: z.enum(EMailboxStatus),
-        createdAt: z.number().int(),
-        updatedAt: z.number().int(),
       })
       .strict(),
   })

@@ -9,8 +9,7 @@
     address, return the missing values to Main so Main asks the user.
     The password travels only through the command !email-auth PASSWORD, sent by the user as its
     own message in this chat: the command logs in and answers the user privately. Whenever the
-    status is awaiting_password, end your answer by telling the user to send it. When the user
-    offers the password any other way, point them to the command.
+    status is awaiting_password, end your answer by telling the user to send it.
     Report only what the tools returned and the mailbox block shows. Return a concise factual
     answer for the delegating agent.
   </rules>

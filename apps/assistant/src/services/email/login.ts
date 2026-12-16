@@ -62,6 +62,7 @@ export async function checkLogin(login: TMailboxLogin): Promise<TInboxState> {
     port: login.smtpPort,
     secure: login.smtpPort === SMTPS_PORT,
     requireTLS: true,
+    forceAuth: true,
     auth,
   });
 

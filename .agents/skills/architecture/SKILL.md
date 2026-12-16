@@ -325,7 +325,7 @@ the owner's lane, `email.mailbox.set.requested` (the set-up-email tool) and
 `email.auth.save.requested` (`!email-auth`, in `EVENT_SCRUBBED`) with `email.mailbox.changed`. A
 new host, port or user is a new row id: the password is deleted and the inbox cursor cleared. A
 password is saved only after it logs in over IMAP and SMTP, over TLS only; the first login sets the
-cursor to UIDNEXT - 1. Rejections: `email-not-set-up`, `email-login-failed`. On
+cursor to UIDNEXT - 1. On
 `identity.link.quiet` the address's row moves to an account that has none, id kept; otherwise it
 is dropped with its password. A plain chat refuses a command marked `carriesSecret`
 (`!email-auth`, `!connector-auth`) with a confidential answer.
