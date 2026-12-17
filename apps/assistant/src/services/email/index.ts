@@ -33,7 +33,7 @@ import {
   type TMailQuery,
   type TTaskMail,
 } from "./mail";
-import { isAutoSubmitted, ownerMailRefusal } from "./owner-mail";
+import { checkOwnerMail, isAutoSubmitted } from "./owner-mail";
 import { composeMail, saveSentCopy, sendMail } from "./send";
 import { failedTaskNotice, interruptedTaskNotice, taskDelivery, taskPrompt } from "./task";
 import { MailboxWatcher } from "./watcher";
@@ -580,8 +580,9 @@ export class EmailService {
   }
 
   // decides whose one new mail is and moves the cursor past it: the owner's becomes
-  // email.task.received; one claiming the owner's address and failing the check sends the owner a
-  // notice; any other, an automatic answer among them, leaves no trace. False when the mailbox changed meanwhile, and nothing moved
+  // email.task.received, once however often it is delivered; one claiming the owner's address and
+  // failing the check sends the owner a notice; any other, an automatic answer among them, leaves no
+  // trace. False when the mailbox changed meanwhile, and nothing moved
   private async take(
     mailbox: TMailbox,
     uidValidity: number,
@@ -596,8 +597,8 @@ export class EmailService {
     const claimed = addressesOf(message.envelope?.from).find(({ address }) =>
       owners.includes(address.toLowerCase()),
     );
-    let isTask = false;
     let refusal: TOption<string>;
+    let signatureId: TOption<string>;
     let conversationKey: TOption<string>;
 
     // NOTE: an automatic answer, such as the owner's out-of-office one, is no one's
@@ -606,14 +607,13 @@ export class EmailService {
 
       // NOTE: a mail deleted since the list was read is no one's
       if (fetched !== false && fetched.source !== undefined) {
-        refusal = await ownerMailRefusal({
+        ({ refusal, signatureId } = await checkOwnerMail({
           address: mailbox.address,
           ownerAddresses: mailbox.ownerAddresses,
           to: addressesOf(message.envelope?.to),
           cc: addressesOf(message.envelope?.cc),
           source: fetched.source,
-        });
-        isTask = refusal === undefined;
+        }));
       }
 
       conversationKey = (await IdentityService.instance.resolve(mailbox.ownerKey))?.conversationKey;
@@ -644,7 +644,8 @@ export class EmailService {
         return false;
       }
 
-      if (isTask) {
+      // NOTE: a mail delivered again carries the same signature, and the bus drops its second task
+      if (signatureId !== undefined) {
         emit({
           type: EEventType.EmailTaskReceived,
           source: "email",
@@ -652,7 +653,7 @@ export class EmailService {
           trace,
           payload: { mailboxId: mailbox.id, folder: INBOX, uidValidity, uid: message.uid },
           causationId: undefined,
-          dedupeKey: location,
+          dedupeKey: `email-task:${moved.ownerKey}:${signatureId}`,
         });
       }
 

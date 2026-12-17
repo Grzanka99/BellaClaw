@@ -570,6 +570,21 @@ describe("mail from the owner", () => {
     expect(runEmailTask).toHaveBeenCalledTimes(3);
   });
 
+  test("the same signed mail delivered twice is one task", async () => {
+    const first = await ownerMail(42);
+    const imap = fakeImap([first, { ...first, uid: 43 }]);
+
+    await EmailService.instance.startWatching();
+    await caughtUpTo(43);
+
+    expect((await rowsOf(EEventType.EmailTaskReceived)).map((row) => row.payload)).toEqual([
+      { mailboxId: "m1", folder: "INBOX", uidValidity: 7, uid: 42 },
+    ]);
+    expect(runEmailTask).toHaveBeenCalledTimes(1);
+    expect(await notices()).toEqual([]);
+    expect(imap.flagged).toEqual([{ uid: "42", flags: ["\\Seen"] }]);
+  });
+
   test("a redelivered task after an interruption is not run again", async () => {
     const imap = fakeImap([await ownerMail(42)]);
     await EventBus.instance.stop();

@@ -355,7 +355,8 @@ by the watcher itself): no `l=` body limit, and each of From, To, Cc, Subject, R
 Content-Disposition at most once in the raw header block and, when present, in that signature's
 `h=`; Bella's address is in To or Cc; and Auto-Submitted is absent or `no`. For the owner's mail the
 watcher emits `email.task.received` (the mail's location only, dedupe key
-`mailboxId:uidValidity:uid`, on the owner's lane) in the transaction that moves the cursor; a mail
+`email-task:<owner key>:<signature id>`, so a mail delivered again is skipped, on the owner's lane)
+in the transaction that moves the cursor; a mail
 claiming an owner address that fails the check gets the owner a notice instead; any other mail
 only moves the cursor. The durable consumer `email-task` reads the mail and its images, saves the
 checkpoint `email.task.started`, runs `EAgentName.EmailTask` with the images as bytes, delivers its
