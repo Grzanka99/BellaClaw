@@ -20,6 +20,7 @@ import {
 import { ContactsService } from "./services/contacts";
 import { CronScheduler } from "./services/cron";
 import { DiscordSingleton } from "./services/discord";
+import { EmailService } from "./services/email";
 import { EventBus } from "./services/events";
 import { IdentityService } from "./services/identity";
 import {
@@ -75,6 +76,7 @@ async function init(): Promise<void> {
     SettingsService.instance.setup();
     ListsService.instance.setup();
     ContactsService.instance.setup();
+    EmailService.instance.setup();
     ResearchService.instance.setup();
     ServerUpdate.instance.setup();
     setupAiAuth();
@@ -97,6 +99,7 @@ async function init(): Promise<void> {
     // after the bus: a command published before it starts is abandoned
     startInternalApiServer();
     await CronScheduler.instance.setup();
+    await EmailService.instance.startWatching();
     await EventBus.instance.publish({
       type: EEventType.AppStarted,
       source: "app",
@@ -165,6 +168,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, () => {
     void Promise.allSettled([
       ConnectorService.instance.close(),
+      EmailService.instance.stopWatching(),
       stopMcpAuthServer(),
       stopInternalApiServer(),
       EventBus.instance.stop(),

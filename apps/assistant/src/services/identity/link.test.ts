@@ -38,6 +38,7 @@ import type { TConversation } from "../conversation/types";
 import { CronScheduler } from "../cron";
 import { DatabaseConnector } from "../database";
 import { linkTestAddress, resetEventTables, resetIdentityLinksTable } from "../database/test-utils";
+import { EmailService } from "../email";
 import { CommandRejectedError, EventBus } from "../events";
 import { testEventRequester } from "../events/test-utils";
 import { ListsService } from "../lists";
@@ -74,6 +75,7 @@ function reset() {
     AutomationService,
     ListsService,
     ContactsService,
+    EmailService,
     ConnectorService,
     Memory,
     FactDistiller,
@@ -101,6 +103,7 @@ async function resetOwnerTables() {
     "connectors",
     "contacts",
     "contact_link_codes",
+    "mailboxes",
   ]) {
     await database().run(sql.raw(`DELETE FROM ${table}`));
   }
@@ -122,6 +125,7 @@ function setupOwners(drain: (conversationKey: string) => Promise<boolean>) {
   AutomationService.instance.setup();
   ListsService.instance.setup();
   ContactsService.instance.setup();
+  EmailService.instance.setup();
   ConnectorService.instance.setup();
   Memory.instance.setup();
   FactDistiller.instance.setup();

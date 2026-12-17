@@ -58,6 +58,9 @@ const SUpdateSettingsArgs = {
     resetAiReasoningEffort: opt(
       bool({ description: "Reset reasoning effort while keeping the selected model" }),
     ),
+    emailAiFooter: opt(
+      bool({ description: "Whether mail you send ends with a line saying an AI wrote it" }),
+    ),
   }),
   minProperties: 1,
 };
@@ -84,6 +87,10 @@ export const updateSettings = defineTool({
       { field: "assistantName", key: EConfigKey.AiInstructionsAssistantName },
       { field: "preferredReplyLength", key: EConfigKey.AiInstructionsPreferredReplyLength },
     ];
+
+    if (parsedArgs.emailAiFooter !== undefined) {
+      updates.push({ key: EConfigKey.EmailAiFooter, value: String(parsedArgs.emailAiFooter) });
+    }
 
     for (const field of fields) {
       const value = parsedArgs[field.field];

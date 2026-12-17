@@ -8,6 +8,7 @@ const USAGE =
 
 export const connectorAuthCommand: TCommand = {
   entry: COMMAND_CATALOG["connector-auth"],
+  carriesSecret: true,
   handler: async (chatId, args, ctx) => {
     const [action, connectorId, token, extra] = args.trim().split(/\s+/);
     const valid =

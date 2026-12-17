@@ -27,6 +27,9 @@ export type TAgentRunArgs = {
   conversation?: TConversation;
   // the current message's images and how to fetch any image of this chat at turn time
   images?: TTurnImages;
+  // images handed to the run as bytes, fetched for it and stored nowhere: those of a mail the
+  // owner sent
+  imageBytes?: TImageBytes[];
   parentToolCallId: TOption<string>;
   signal: TOption<AbortSignal>;
   // instructions: what the server itself reported when the session opened
@@ -59,6 +62,8 @@ export type TAgentStep = {
   startedAt: number;
   durationMs: TOption<number>;
 };
+
+export type TImageBytes = { mimeType: string; data: Uint8Array };
 
 export type TTurnImages = {
   refs: TAttachmentRef[];

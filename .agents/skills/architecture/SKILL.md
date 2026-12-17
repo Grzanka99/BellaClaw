@@ -108,15 +108,17 @@ bus.subscribe({
 `request` and `waitFor` hold the caller's lane. The allowed waits form an acyclic graph, kept in
 `ALLOWED_WAITS` in `events/boundaries.test.ts`:
 
-- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`:
+- `conversation` → `cron`, `automations`, `settings`, `memory`, `calendar`, `ai-auth`, `identity`, `lists`, `connectors`, `contacts`, `conversation-agent`, `email`:
   a turn of an address held while the address or its account is being linked, on a hold lane of
   its own (`link-hold|<chat key>`), bounded from the hold, then forwarded to the account's lane;
   a turn's create-assistant and update-assistant waiting on the agents' own consumer,
   `conversation-agent`
 - `scheduling` → `automations`, `memory`, `identity`: a cron fire held while its address or its
   account is being linked, bounded from the fire's time like a held message
-- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`
+- `commands` → `mcp-auth`, `ai-auth`, `calendar`, `connectors`, `contacts`, `email`
 - `ai-auth` → `settings`
+- `email-task` → `email`, `calendar`, `memory`, `cron`, `lists`: a mail's task run, its sends and
+  the commands of the specialists it delegates to
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
 - `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`, `cron`. An HTTP request is on no lane: it publishes the
@@ -147,7 +149,7 @@ A call across services is allowed only when it changes no state:
   device to pick the main channel, Notices adds those accounts to a global notice's audience, and
   the internal API lists an account's devices to unregister each.
 - Drivers: `LlmClient`, `EmbeddingClient`, `aiModels`, the Discord and Signal clients, `GoogleCalendarClient`.
-- The stateless engine: `AgentHarness.runMain`, `runPlain`, `runScheduledTask`,
+- The stateless engine: `AgentHarness.runMain`, `runPlain`, `runScheduledTask`, `runEmailTask`,
   `compactConversation`.
 - Live state an event cannot carry: `ConnectorService.open`, `ConnectorRunRegistry`, `AppStream.listen`
   (the gateway's open streams), `AppStream.step` (a reply turn's tool calls as they run, which
@@ -199,7 +201,7 @@ Table owners: `memories`, `conversation_summaries`, `conversations` → Conversa
 `automation_drafts` → Automations · `user_configs` → Settings · `calendars` → Calendar ·
 `message_authorizations` → Authorization · `identity_links` → Identity · `app_media`,
 `app_devices` → App channel · `lists`, `list_items`, `list_members` → Lists · `connectors` → Connectors · `contacts`,
-`contact_link_codes` → Contacts · `server_update` → ServerUpdate ·
+`contact_link_codes` → Contacts · `mailboxes`, `email_contacts` → Email · `server_update` → ServerUpdate ·
 `events`, `event_deliveries` → EventBus.
 
 Every change of a transcript (`memories`), and a plain chat's title, raises the conversation's
@@ -318,6 +320,48 @@ is the generator's consent); `contact.update.requested` (update-contact) with `c
 Rejections: `link-code-invalid`, `link-code-own`, `contact-name-taken`, `contact-not-found`. On
 `identity.link.quiet` it moves the address's contacts, the contacts pointing at it and its codes to
 the account. AgentHarness puts `ContactsService.list` into the prompts of Main, Scheduling and Lists.
+
+Email owns Bella's own mailbox of each owner: one `mailboxes` row per owner key, its password in
+`.secrets/email-credentials.json` keyed by the row's id. Its durable consumer `email` answers, on
+the owner's lane, `email.mailbox.set.requested` (the set-up-email tool) and
+`email.auth.save.requested` (`!email-auth`, in `EVENT_SCRUBBED`) with `email.mailbox.changed`. A
+new host, port or user is a new row id: the password is deleted and the inbox cursor cleared. A
+new row also gets the owner's main chat a code-written `notice.ready`, in the same transaction,
+naming the address, servers, ports and login and asking for `!email-auth`. A
+password is saved only after it logs in over IMAP and SMTP, over TLS only; the first login sets the
+cursor to UIDNEXT - 1. On
+`identity.link.quiet` the address's row moves to an account that has none, id kept; otherwise it
+is dropped with its password. The address's `email_contacts` move too, merged by address (the
+account's entry wins).
+The Email specialist's tools read mail through `EmailService.listMail`, `searchMail` and
+`readMail`: one IMAP connection per call, folders opened read-only, so nothing is marked read. A
+mail reference is `mailboxId:folder:uidValidity:uid`; one that no longer resolves is
+`mail-not-found`. `email.send.requested` (in `EVENT_SCRUBBED`) is sent once over SMTP and answers
+`email.sent`, or `command.rejected` with `send-uncertain` when the connection broke after the send
+began; a request that times out is `send-uncertain` too. After the answer the handler appends the
+same bytes to the Sent folder unless the provider filed them, best effort. The AI footer follows
+`email.aiFooter`. `email.contact.update.requested` saves or deletes one address and answers
+`email.contacts.changed`, or `email-contact-not-found`. A plain chat refuses a command marked `carriesSecret`
+(`!email-auth`, `!connector-auth`) with a confidential answer.
+Once the bus has started (`EmailService.startWatching`), each `connected` mailbox has one watcher
+(`email/watcher.ts`): a long-lived IMAP connection to INBOX, opened read-only, that catches up
+from the cursor on every connect and on each new mail, and reconnects after a backoff. The live
+consumer `email-watch` restarts a mailbox's watcher on `email.mailbox.changed` and stops a dropped
+one's on `identity.link.moved`. A refused login sets the status `login_failed` (the mail tools
+refuse it as `mailbox-not-connected`), emits `email.mailbox.changed` and one notice to send
+`!email-auth` again. A mail is the owner's when its one From address is one of the owner's and not Bella's own, one
+DKIM signature of that domain or a parent verifies and covers all Bella reads (`mailauth`, checked
+by the watcher itself): no `l=` body limit, and each of From, To, Cc, Subject, Reply-To, Date and
+Content-Disposition at most once in the raw header block and, when present, in that signature's
+`h=`; Bella's address is in To or Cc; and Auto-Submitted is absent or `no`. For the owner's mail the
+watcher emits `email.task.received` (the mail's location only, dedupe key
+`email-task:<owner key>:<signature id>`, so a mail delivered again is skipped, on the owner's lane)
+in the transaction that moves the cursor; a mail
+claiming an owner address that fails the check gets the owner a notice instead; any other mail
+only moves the cursor. The durable consumer `email-task` reads the mail and its images, saves the
+checkpoint `email.task.started`, runs `EAgentName.EmailTask` with the images as bytes, delivers its
+text to the owner's main chat as `delivery.ready` with the mail's reference in `modelText`, then
+marks the mail read. A redelivery after the checkpoint sends the interrupted notice instead.
 
 A reminder for a contact (`recipient` on schedule-once and schedule-recurring) is a cron job in the
 contact's `targetOwnerKey` scope with `createdBy` the sender; an own job has `createdBy` = `scope`.

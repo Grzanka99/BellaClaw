@@ -1,0 +1,35 @@
+<instructions>
+
+  <purpose>
+    Find mail in one folder of your mailbox by sender, recipient, subject, words, arrival date or
+    unread state.
+  </purpose>
+
+  <tool>
+    <name>search-email</name>
+    <description>
+      Takes folder (default INBOX) and any of from, to, subject, text, since, before (YYYY-MM-DD)
+      and unread; a mail must match every field given. from, to and subject match a part of the
+      header; text matches headers and body. Returns folder, total (every match), page and mails,
+      newest first, each with reference, from, to, date (UTC), subject and unread.
+      An unknown folder fails with the list of folders.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Search with one or two distinctive fields, a surname or an address part; widen the search when it finds nothing</rule>
+    <rule>Search the Sent folder for mail you sent, and other folders the user names</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "find Jan's mail about the invoice"</context>
+      <toolCall>{ "from": "jan", "text": "invoice" }</toolCall>
+    </example>
+    <example>
+      <context>Delegation: "unread mail since Monday" (today is Thursday 2026-12-17)</context>
+      <toolCall>{ "unread": true, "since": "2026-12-14" }</toolCall>
+    </example>
+  </examples>
+
+</instructions>
