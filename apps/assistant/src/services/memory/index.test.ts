@@ -97,18 +97,21 @@ describe("Memory", () => {
             text: "The bicycle is named Comet.",
             embedding: embedding(1),
             sourceMessageId: 1,
+            essential: false,
             supersedesFactIds: [],
           },
           {
             text: "Ceramics are on Tuesdays.",
             embedding: embedding(0.7, Math.sqrt(1 - 0.7 ** 2)),
             sourceMessageId: 2,
+            essential: false,
             supersedesFactIds: [],
           },
           {
             text: "An unrelated detail.",
             embedding: embedding(0.68, Math.sqrt(1 - 0.68 ** 2)),
             sourceMessageId: 3,
+            essential: false,
             supersedesFactIds: [],
           },
         ],
@@ -139,6 +142,7 @@ describe("Memory", () => {
             text: "Another chat has a perfect match.",
             embedding: embedding(1),
             sourceMessageId: 4,
+            essential: false,
             supersedesFactIds: [],
           },
         ],
@@ -197,6 +201,7 @@ describe("Memory", () => {
           "chat-a",
           "The bicycle is named Comet again.",
           "The bicycle is named Comet again.",
+          false,
           embedding(1),
           [],
         ),
@@ -208,6 +213,7 @@ describe("Memory", () => {
           "chat-a",
           "The bicycle is named Comet again.",
           "The bicycle is named Comet again.",
+          false,
           embedding(1),
           [],
         ),
@@ -299,6 +305,7 @@ describe("Memory", () => {
             text: "The bicycle used to be called Spark.",
             embedding: embedding(1),
             sourceMessageId: 1,
+            essential: false,
             supersedesFactIds: [],
           },
         ],
@@ -332,6 +339,7 @@ describe("Memory", () => {
             text: "The bicycle is now called Comet.",
             embedding: embedding(1),
             sourceMessageId: 2,
+            essential: false,
             supersedesFactIds: [initialFact.id],
           },
         ],
@@ -362,6 +370,7 @@ describe("Memory", () => {
               text: "This transaction must roll back.",
               embedding: embedding(0, 1),
               sourceMessageId: 3,
+              essential: false,
               supersedesFactIds: [999],
             },
           ],
@@ -404,6 +413,7 @@ describe("Memory", () => {
             text: "A stale fact.",
             embedding: embedding(1),
             sourceMessageId: 5,
+            essential: false,
             supersedesFactIds: [],
           },
         ],
@@ -452,6 +462,7 @@ describe("Memory", () => {
               text: "Invalid assistant-authored fact.",
               embedding: embedding(1),
               sourceMessageId: 1,
+              essential: false,
               supersedesFactIds: [],
             },
           ],
@@ -486,7 +497,14 @@ describe("Memory", () => {
       return withEventContext((ctx) =>
         ctx.request(
           EEventType.MemoryFactRememberRequested,
-          { chatId, conversationKey: chatId, text, sourceMessage, supersedesFactIds: [] },
+          {
+            chatId,
+            conversationKey: chatId,
+            text,
+            sourceMessage,
+            essential: false,
+            supersedesFactIds: [],
+          },
           {
             outcome: EEventType.MemoryFactRemembered,
             step: undefined,
@@ -535,6 +553,7 @@ describe("Memory", () => {
 
       expect(embed).toHaveBeenCalledWith("The user's bike is red.");
       const facts = await liveFacts("chat-cmd");
+      expect(facts[0]?.essential).toBe(false);
       expect(facts.map((fact) => fact.text)).toEqual(["The user's bike is red."]);
       expect(remembered.payload).toEqual({ chatId: "chat-cmd", factId: facts[0]?.id ?? 0 });
     });

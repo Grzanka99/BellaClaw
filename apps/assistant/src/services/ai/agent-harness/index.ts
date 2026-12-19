@@ -12,7 +12,7 @@ import {
   type Model,
   type TextContent,
 } from "@earendil-works/pi-ai";
-import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
+import { estimateContextTokens, estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import {
   arr,
   bool,
@@ -76,6 +76,7 @@ const TOO_LARGE_NOTE = "[User sent an image; it is larger than 5 MB and was not 
 const FETCH_FAILED_NOTE = "[User sent an image; it could not be loaded from the chat platform]";
 // room kept for the reply when checking a request against the model's context window
 const REPLY_RESERVE_TOKENS = 16_384;
+const RECALL_TOKENS = 2_000;
 const CONTEXT_WINDOW_REPLY =
   "This conversation got too large for the model to continue, so I stopped. " +
   "Please try again, asking for less at once.";
@@ -190,8 +191,15 @@ export class AgentHarness {
         AGENTS[EAgentName.Main].purpose,
       );
     }
+    // Compaction has no query. Reserve the recall allowance without embedding anything.
+    let name = EAgentName.Main;
+    let recallTokens = RECALL_TOKENS;
+    if (IdentityService.instance.isPlainConversation(conversationKey)) {
+      name = EAgentName.Plain;
+      recallTokens = 0;
+    }
     const args = {
-      name: EAgentName.Main,
+      name,
       settings,
       conversationKey,
       ownerKey,
@@ -207,13 +215,15 @@ export class AgentHarness {
     };
     const tools = await this.createTools(args);
     const systemPrompt = await this.createSystemPrompt(args);
-    const fixedTokens = Math.ceil(
-      (systemPrompt.length +
-        JSON.stringify(
-          tools.map(({ name, description, parameters }) => ({ name, description, parameters })),
-        ).length) /
-        4,
-    );
+    const fixedTokens =
+      recallTokens +
+      Math.ceil(
+        (systemPrompt.length +
+          JSON.stringify(
+            tools.map(({ name, description, parameters }) => ({ name, description, parameters })),
+          ).length) /
+          4,
+      );
     const sessionId = this.llm.createSessionId(config.model.provider, conversationKey);
     const headers = this.llm.sessionHeaders(config.model.provider, sessionId);
     const model = { ...config.model, headers: { ...config.model.headers, ...headers } };
@@ -918,13 +928,31 @@ export class AgentHarness {
     }
 
     if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
-      const facts = (await Memory.instance.listLiveFacts(args.ownerKey)).map(
-        ({ text, createdAt }) => ({ fact: text, recorded: createdAt.toISOString().slice(0, 10) }),
+      const { essential, recalled } = await Memory.instance.promptFacts(
+        args.ownerKey,
+        args.prompt,
+        args.signal,
       );
+      const facts: string[] = [];
+      let remaining = RECALL_TOKENS - estimateTextTokens("[]");
+      for (const [index, { text, createdAt }] of [...essential, ...recalled].entries()) {
+        const entry = JSON.stringify({
+          fact: text,
+          recorded: createdAt.toISOString().slice(0, 10),
+        }).replaceAll("<", "\\u003c");
+        if (index >= essential.length) {
+          const cost = estimateTextTokens(`${entry},`);
+          if (cost > remaining) {
+            continue;
+          }
+          remaining -= cost;
+        }
+        facts.push(entry);
+      }
 
       if (facts.length > 0) {
         parts.push(
-          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts).replaceAll("<", "\\u003c")}\n</user_facts>`,
+          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n[${facts.join(",")}]\n</user_facts>`,
         );
       }
     }

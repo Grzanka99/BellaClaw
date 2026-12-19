@@ -409,6 +409,7 @@ const SMemoryFactRememberRequested = z
     conversationKey: z.string(),
     text: z.string(),
     sourceMessage: z.string(),
+    essential: z.boolean(),
     supersedesFactIds: z.array(z.number().int()),
   })
   .strict();

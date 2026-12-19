@@ -9,6 +9,7 @@ import { z } from "zod";
 
 export const SPreparedFact = z.object({
   text: z.string(),
+  essential: z.boolean(),
   embedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
   sourceMessageId: z.number(),
   supersedesFactIds: z.array(z.number().int().positive()),

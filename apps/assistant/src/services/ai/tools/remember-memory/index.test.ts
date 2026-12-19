@@ -9,7 +9,12 @@ import { EMBEDDING_UNAVAILABLE, MEMORY_REQUEST_TIMEOUT_MS } from "../../../memor
 import { DefaultConfigRecord } from "../../../settings/schema";
 import { rememberMemory, SRememberMemoryArgs } from ".";
 
-const args = { fact: " The user likes tea. ", sourceMessage: "I like tea.", supersedesFactIds: [] };
+const args = {
+  fact: " The user likes tea. ",
+  sourceMessage: "I like tea.",
+  essential: true,
+  supersedesFactIds: [],
+};
 
 function execute(request: ReturnType<typeof mock>) {
   return rememberMemory
@@ -33,6 +38,7 @@ describe("SRememberMemoryArgs", () => {
       compile(SRememberMemoryArgs, { formats }).check({
         fact: "The user likes tea.",
         sourceMessage: "I like tea.",
+        essential: true,
         supersedesFactIds: [],
       }),
     ).toBe(true);
@@ -52,6 +58,7 @@ describe("remember-memory", () => {
         conversationKey: "discord:1",
         text: "The user likes tea.",
         sourceMessage: "I like tea.",
+        essential: true,
         supersedesFactIds: [],
       },
       expect.objectContaining({
