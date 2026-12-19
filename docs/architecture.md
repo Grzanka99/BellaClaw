@@ -115,8 +115,11 @@ Discord and Signal use separate chat keys. Their histories and scheduled deliver
 Each root run and delegation creates a fresh Pi `Agent`; Pi sessions are not persisted.
 
 Main keeps the owner's essential facts (core identity, lasting preferences and safety or
-health constraints) in its prompt. It also embeds the current request once and includes up
-to 2,000 estimated tokens of matching ordinary facts for the run. If embedding is unavailable
+health constraints) in the system prompt. It embeds up to four short topics in one batch,
+using the preceding user turn for short follow-ups. Each ordinary fact ranks once by its
+closest topic. Main adds up to 2,000 estimated tokens of matches to the current user message
+only in model requests, keeping saved history and the earlier prompt prefix unchanged.
+If embedding is unavailable
 or takes over three seconds, Main continues with essentials. Plain chats skip recall.
 
 Distillation and the remember tool classify new facts when saving them. At startup, Utility

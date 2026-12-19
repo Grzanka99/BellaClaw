@@ -12,7 +12,7 @@ import {
   type Model,
   type TextContent,
 } from "@earendil-works/pi-ai";
-import { estimateContextTokens, estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
+import { estimateContextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import {
   arr,
   bool,
@@ -61,6 +61,7 @@ import { emptyUsage, LlmClient, type TLlmModelConfig } from "../llm";
 import { aiModels, checkAiModelChoice, EAiModelChoiceProblem } from "../providers/registry";
 import { type TToolExecutionContext, validateToolArguments } from "../tools/define-tool";
 import { EModelPurpose } from "../types";
+import { RECALL_TOKENS, recallBlock, serializeFact } from "./recall";
 import type { TSteeredMessage } from "./steering";
 import type {
   TAgentBlock,
@@ -76,7 +77,7 @@ const TOO_LARGE_NOTE = "[User sent an image; it is larger than 5 MB and was not 
 const FETCH_FAILED_NOTE = "[User sent an image; it could not be loaded from the chat platform]";
 // room kept for the reply when checking a request against the model's context window
 const REPLY_RESERVE_TOKENS = 16_384;
-const RECALL_TOKENS = 2_000;
+
 const CONTEXT_WINDOW_REPLY =
   "This conversation got too large for the model to continue, so I stopped. " +
   "Please try again, asking for less at once.";
@@ -288,6 +289,8 @@ export class AgentHarness {
     );
     // the steered messages, by the message the agent got
     const steered = new Map<AgentMessage, TSteeredMessage>();
+    const recalled = await recallBlock(args);
+    let currentPrompt: TOption<AgentMessage>;
     const agent = new Agent({
       steeringMode: "all",
       initialState: {
@@ -296,6 +299,18 @@ export class AgentHarness {
         thinkingLevel: modelConfig.effort,
         tools,
         messages,
+      },
+      // Pi transforms only the model request. The stored turn and earlier cache prefix stay clean.
+      transformContext: async (history) => {
+        if (!recalled || !currentPrompt) {
+          return history;
+        }
+        const index = history.indexOf(currentPrompt);
+        const message = history[index];
+        if (message?.role !== "user" || !Array.isArray(message.content)) {
+          return history;
+        }
+        return history.with(index, { ...message, content: [...message.content, recalled] });
       },
       streamFn: async (model, context, options) => {
         if (iterations >= agentDefinition.maxIterations) {
@@ -605,11 +620,12 @@ export class AgentHarness {
             prompt += `\n\nPending connector runs awaiting this user's response:\n${JSON.stringify(pendingRuns)}`;
           }
         }
-        await agent.prompt({
+        currentPrompt = {
           role: "user",
           content: [{ type: "text", text: prompt }, ...promptImages],
           timestamp: Date.now(),
-        });
+        };
+        await agent.prompt(currentPrompt);
         // the retry below takes in no steered message
         closeSteering();
 
@@ -928,28 +944,8 @@ export class AgentHarness {
     }
 
     if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
-      const { essential, recalled } = await Memory.instance.promptFacts(
-        args.ownerKey,
-        args.prompt,
-        args.signal,
-      );
-      const facts: string[] = [];
-      let remaining = RECALL_TOKENS - estimateTextTokens("[]");
-      for (const [index, { text, createdAt }] of [...essential, ...recalled].entries()) {
-        const entry = JSON.stringify({
-          fact: text,
-          recorded: createdAt.toISOString().slice(0, 10),
-        }).replaceAll("<", "\\u003c");
-        if (index >= essential.length) {
-          const cost = estimateTextTokens(`${entry},`);
-          if (cost > remaining) {
-            continue;
-          }
-          remaining -= cost;
-        }
-        facts.push(entry);
-      }
-
+      const essential = await Memory.instance.essentialFacts(args.ownerKey);
+      const facts = essential.map(serializeFact);
       if (facts.length > 0) {
         parts.push(
           `<user_facts>\nFacts the user stated, each with the date it was recorded.\n[${facts.join(",")}]\n</user_facts>`,

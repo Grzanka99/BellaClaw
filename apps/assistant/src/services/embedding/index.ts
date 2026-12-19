@@ -88,12 +88,16 @@ export class EmbeddingClient {
   }
 
   public async embedQuery(query: string, signal?: AbortSignal): Promise<TOption<number[]>> {
-    const embeddings = await this.embedWithPrefix(QUERY_PREFIX, [query], signal);
+    const embeddings = await this.embedQueries([query], signal);
     if (embeddings === undefined) {
       return undefined;
     }
 
     return embeddings[0];
+  }
+
+  public async embedQueries(queries: string[], signal?: AbortSignal): Promise<TOption<number[][]>> {
+    return this.embedWithPrefix(QUERY_PREFIX, queries, signal);
   }
 
   public async embedMany(inputs: string[]): Promise<TOption<number[][]>> {

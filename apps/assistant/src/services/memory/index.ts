@@ -37,6 +37,8 @@ const MAX_FACT_COSINE_DISTANCE = 0.31;
 // decides which candidates are really superseded
 const MAX_SUPERSESSION_COSINE_DISTANCE = 0.24;
 const SUPERSESSION_CANDIDATE_LIMIT = 10;
+// Automatic recall can match several topics. Keep weaker matches for explicit Memory searches.
+const MAX_RECALL_DISTANCE = 0.24;
 const RECALL_CANDIDATE_LIMIT = 128;
 const RECALL_TIMEOUT_MS = 3_000;
 const SQueryEmbedding = z.array(z.number()).length(EMBEDDING_DIMENSIONS);
@@ -240,48 +242,58 @@ export class Memory {
   }
 
   // Unclassified facts stay visible until the boot classification succeeds.
-  public async promptFacts(chatId: string, query: string, signal: TOption<AbortSignal>) {
-    const live = and(
-      eq(factsTable.chatId, chatId),
-      isNull(factsTable.supersededBy),
-      isNull(factsTable.forgottenAt),
-    );
-    const ordinary = eq(factsTable.essential, false);
-    const { essential, canRecall } = await this.database.run(async (db) => {
-      const essential = await db
+  public async essentialFacts(chatId: string) {
+    return this.database.run((db) =>
+      db
         .select({ text: factsTable.text, createdAt: factsTable.createdAt })
         .from(factsTable)
-        .where(and(live, or(eq(factsTable.essential, true), isNull(factsTable.essential))))
-        .orderBy(asc(factsTable.createdAt), asc(factsTable.id));
-      const canRecall =
-        query.trim().length > 0 &&
-        (await db
-          .select({ id: factsTable.id })
-          .from(factsTable)
-          .where(and(live, ordinary))
-          .limit(1)
-          .get()) !== undefined;
-      return { essential, canRecall };
-    });
+        .where(
+          and(
+            eq(factsTable.chatId, chatId),
+            isNull(factsTable.supersededBy),
+            isNull(factsTable.forgottenAt),
+            or(eq(factsTable.essential, true), isNull(factsTable.essential)),
+          ),
+        )
+        .orderBy(asc(factsTable.createdAt), asc(factsTable.id)),
+    );
+  }
 
-    let recalled: TFactSearchResult[] = [];
-    if (canRecall) {
-      const signals = [AbortSignal.timeout(RECALL_TIMEOUT_MS)];
-      if (signal !== undefined) {
-        signals.push(signal);
-      }
-      const embedding = await EmbeddingClient.instance.embedQuery(query, AbortSignal.any(signals));
-      if (embedding !== undefined) {
-        recalled = await this.findFactsByDistance(
-          chatId,
-          embedding,
-          RECALL_CANDIDATE_LIMIT,
-          MAX_FACT_COSINE_DISTANCE,
-          ordinary,
-        );
-      }
+  public async recallFacts(chatId: string, queries: string[], signal: TOption<AbortSignal>) {
+    const ordinary = eq(factsTable.essential, false);
+    const candidate = await this.database.run((db) =>
+      db
+        .select({ id: factsTable.id })
+        .from(factsTable)
+        .where(
+          and(
+            eq(factsTable.chatId, chatId),
+            isNull(factsTable.supersededBy),
+            isNull(factsTable.forgottenAt),
+            ordinary,
+          ),
+        )
+        .limit(1)
+        .get(),
+    );
+    if (!candidate) {
+      return [];
     }
-    return { essential, recalled };
+    const signals = [AbortSignal.timeout(RECALL_TIMEOUT_MS)];
+    if (signal !== undefined) {
+      signals.push(signal);
+    }
+    const vectors = await EmbeddingClient.instance.embedQueries(queries, AbortSignal.any(signals));
+    if (!vectors?.length) {
+      return [];
+    }
+    return this.findFactsByDistance(
+      chatId,
+      vectors,
+      RECALL_CANDIDATE_LIMIT,
+      MAX_RECALL_DISTANCE,
+      ordinary,
+    );
   }
 
   public async findLiveFactCandidates(
@@ -290,7 +302,7 @@ export class Memory {
   ): Promise<TFactSearchResult[]> {
     return this.findFactsByDistance(
       chatId,
-      embedding,
+      [embedding],
       SUPERSESSION_CANDIDATE_LIMIT,
       MAX_SUPERSESSION_COSINE_DISTANCE,
     );
@@ -301,7 +313,7 @@ export class Memory {
     embedding: number[],
     limit: number,
   ): Promise<TFactSearchResult[]> {
-    return this.findFactsByDistance(chatId, embedding, limit, MAX_FACT_COSINE_DISTANCE);
+    return this.findFactsByDistance(chatId, [embedding], limit, MAX_FACT_COSINE_DISTANCE);
   }
 
   public async forgetFacts(
@@ -497,21 +509,29 @@ export class Memory {
 
   private async findFactsByDistance(
     chatId: string,
-    embedding: number[],
+    embeddings: number[][],
     limit: number,
     maximumDistance: number,
     filter?: SQL,
   ): Promise<TFactSearchResult[]> {
-    const parsedEmbedding = SQueryEmbedding.safeParse(embedding);
-
-    if (!parsedEmbedding.success) {
-      throw new Error(`Fact search embeddings must have ${EMBEDDING_DIMENSIONS} dimensions`);
+    // SQLite's scalar min ranks each fact once by its strongest topic match.
+    const distances = embeddings.map((embedding) => {
+      const parsedEmbedding = SQueryEmbedding.safeParse(embedding);
+      if (!parsedEmbedding.success) {
+        throw new Error(`Fact search embeddings must have ${EMBEDDING_DIMENSIONS} dimensions`);
+      }
+      const queryEmbedding = new Float32Array(parsedEmbedding.data).buffer;
+      return sql<number>`vector_distance_cos(${factsTable.embedding}, ${queryEmbedding})`;
+    });
+    let distance = distances[0];
+    if (!distance) {
+      return [];
+    }
+    if (distances.length > 1) {
+      distance = sql<number>`min(${sql.join(distances, sql`, `)})`;
     }
 
-    const queryEmbedding = new Float32Array(parsedEmbedding.data).buffer;
-
     return this.database.run(async (db) => {
-      const distance = sql<number>`vector_distance_cos(${factsTable.embedding}, ${queryEmbedding})`;
       const rows = await db
         .select({
           id: factsTable.id,
