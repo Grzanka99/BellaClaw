@@ -87,8 +87,8 @@ export class EmbeddingClient {
     return embeddings[0];
   }
 
-  public async embedQuery(query: string): Promise<TOption<number[]>> {
-    const embeddings = await this.embedWithPrefix(QUERY_PREFIX, [query]);
+  public async embedQuery(query: string, signal?: AbortSignal): Promise<TOption<number[]>> {
+    const embeddings = await this.embedWithPrefix(QUERY_PREFIX, [query], signal);
     if (embeddings === undefined) {
       return undefined;
     }
@@ -100,7 +100,11 @@ export class EmbeddingClient {
     return this.embedWithPrefix(DOCUMENT_PREFIX, inputs);
   }
 
-  private async embedWithPrefix(prefix: string, inputs: string[]): Promise<TOption<number[][]>> {
+  private async embedWithPrefix(
+    prefix: string,
+    inputs: string[],
+    signal?: AbortSignal,
+  ): Promise<TOption<number[][]>> {
     try {
       const cappedInputs = inputs.map((input) => `${prefix}${input.slice(0, MAX_INPUT_LENGTH)}`);
       const response = await fetch(`${this.baseUrl}/api/embed`, {
@@ -112,7 +116,7 @@ export class EmbeddingClient {
           model: this.model,
           input: cappedInputs,
         }),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: signal ?? AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
 
       if (!response.ok) {

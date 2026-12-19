@@ -70,7 +70,11 @@ async function start(
     distill: mock(async (window: { messages: { id: number; author: string }[] }) =>
       window.messages
         .filter((message) => message.author === "user")
-        .map((message) => ({ text: "The user lives in Krakow.", sourceMessageId: message.id })),
+        .map((message) => ({
+          text: "The user lives in Krakow.",
+          essential: true,
+          sourceMessageId: message.id,
+        })),
     ),
     embedding: {
       embedMany: mock(async (texts: string[]) => texts.map(() => Array(768).fill(0.1))),

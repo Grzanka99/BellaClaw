@@ -114,6 +114,15 @@ Discord and Signal use separate chat keys. Their histories and scheduled deliver
 
 Each root run and delegation creates a fresh Pi `Agent`; Pi sessions are not persisted.
 
+Main keeps the owner's essential facts (core identity, lasting preferences and safety or
+health constraints) in its prompt. It also embeds the current request once and includes up
+to 2,000 estimated tokens of matching ordinary facts for the run. If embedding is unavailable
+or takes over three seconds, Main continues with essentials. Plain chats skip recall.
+
+Distillation and the remember tool classify new facts when saving them. At startup, Utility
+classifies existing live facts in batches of 32 per owner. Unclassified facts stay visible
+in Main until classified. A failed batch is retried at the next startup.
+
 Main can use web tools and delegate to:
 
 | Specialist | Responsibility |

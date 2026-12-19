@@ -322,6 +322,7 @@ export const factsTable = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     chatId: text("chatId").notNull(),
     text: text("text").notNull(),
+    essential: integer("essential", { mode: "boolean" }),
     embedding: f32Blob("embedding").notNull(),
     createdAt: integer("createdAt", { mode: "timestamp_ms" }).notNull(),
     supersededBy: integer("supersededBy"),

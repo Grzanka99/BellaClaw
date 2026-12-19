@@ -203,7 +203,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     delegates: [],
     connectors: false,
     delegation: {
-      description: "Run the Memory specialist to remember or forget a fact about the user.",
+      description: "Run the Memory specialist to recall, remember or forget a fact about the user.",
       mode: "parallel",
     },
   },

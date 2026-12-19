@@ -1,5 +1,5 @@
 import { EEventType } from "@bellaclaw/database";
-import { arr, int, obj, str } from "@earendil-works/pi-schema";
+import { arr, bool, int, obj, str } from "@earendil-works/pi-schema";
 import { CommandRejectedError } from "../../../events";
 import { EMBEDDING_UNAVAILABLE, MEMORY_REQUEST_TIMEOUT_MS } from "../../../memory";
 import { defineTool, requireChatId } from "../define-tool";
@@ -10,6 +10,10 @@ export const SRememberMemoryArgs = obj({
     minLength: 1,
     pattern: "\\S",
     description: "One durable fact to remember",
+  }),
+  essential: bool({
+    description:
+      "True for core identity, lasting preferences and safety or health constraints needed even on unrelated requests",
   }),
   sourceMessage: str({
     minLength: 1,
@@ -45,6 +49,7 @@ export const rememberMemory = defineTool({
           chatId,
           conversationKey,
           text: fact,
+          essential: args.essential,
           sourceMessage: args.sourceMessage,
           supersedesFactIds: args.supersedesFactIds,
         },
