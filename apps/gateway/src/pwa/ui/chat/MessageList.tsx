@@ -9,7 +9,7 @@ import { ActivityCard } from "./ActivitySteps";
 import { pendingSendKey, type TChatRow } from "./ChatRows";
 import { CommandCard } from "./CommandCard";
 import type { TImageLoader } from "./MessageImages";
-import { MessageItem } from "./MessageItem";
+import { MessageItem, ScheduledRepeat } from "./MessageItem";
 import { SnoozedReminderRow } from "./ReminderCard";
 
 // within this many pixels of the end the list counts as at the bottom
@@ -270,6 +270,8 @@ export function MessageList({
                 <span>{formatDay(row.day)}</span>
               </div>
             );
+          } else if (row.kind === "item" && row.repeat) {
+            item = <ScheduledRepeat message={row.message} onTap={leaveBottom} />;
           } else if (row.kind === "item") {
             item = (
               <MessageItem
@@ -285,6 +287,7 @@ export function MessageList({
               <ActivityCard
                 rows={row.rows}
                 seconds={row.seconds}
+                sentAt={row.sentAt}
                 isLive={row.isLive}
                 onTap={leaveBottom}
               />

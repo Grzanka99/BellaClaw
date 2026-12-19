@@ -1,17 +1,15 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -25,14 +23,21 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Author
 import one.scary.bellaclaw.model.FinishedList
@@ -40,11 +45,11 @@ import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.Message
 import one.scary.bellaclaw.model.MessageImage
 import one.scary.bellaclaw.model.SendState
+import one.scary.bellaclaw.ui.components.MessageText
 import one.scary.bellaclaw.ui.components.formatTime
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
-import one.scary.bellaclaw.ui.components.MessageText
 
-private val BubbleShape = RoundedCornerShape(20.dp)
+private val BubbleShape = RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)
 
 /** A mention in the user's bubble: bold, since the bubble is the primary colour already. */
 private val MentionStyle = SpanStyle(fontWeight = FontWeight.Bold)
@@ -80,12 +85,14 @@ fun MessageItem(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            Text(
-                text = formatTime(message.sentAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            if (message.steps.isEmpty()) {
+                Text(
+                    text = formatTime(message.sentAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
         }
         return
     }
@@ -140,12 +147,59 @@ fun MessageItem(
     }
 }
 
-/**
- * A delivery of a scheduled job: a short first line as the bold title beside an alarm icon and the time,
- * the rest below at the card's full width. A long first line stays in the body, so it gets the full width.
- */
+@Composable
+fun ScheduledRepeat(message: Message, onResize: (Float) -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    FoldingCard(
+        open = open,
+        rowCount = 1,
+        clickable = true,
+        onClick = { open = !open },
+        onResize = onResize,
+        modifier = modifier,
+        color = lerp(colors.surfaceContainer, colors.primary, 0.08f),
+        header = {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Outlined.Alarm, null, Modifier.size(18.dp), tint = colors.primary)
+                Text(
+                    text = "${formatTime(message.sentAt)} · ${stringResource(R.string.scheduled_repeat)}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                FoldChevron(open, stringResource(if (open) R.string.repeat_hide else R.string.repeat_show))
+            }
+        },
+        body = { shown ->
+            Column(Modifier.foldingRow { shown(0) }.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) {
+                ScheduledText(message)
+            }
+        },
+    )
+}
+
 @Composable
 private fun ScheduledCard(message: Message, modifier: Modifier) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            Icon(Icons.Outlined.Alarm, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(
+                text = formatTime(message.sentAt),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        ScheduledText(message)
+    }
+}
+
+@Composable
+private fun ScheduledText(message: Message) {
     val firstLine = message.text.substringBefore('\n')
     var title: String? = null
     var body = message.text
@@ -153,47 +207,15 @@ private fun ScheduledCard(message: Message, modifier: Modifier) {
         title = firstLine
         body = message.text.substringAfter('\n', "").trim()
     }
-    val content = MaterialTheme.colorScheme.onPrimaryContainer
-    Surface(
-        shape = CardShape,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = content,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Alarm,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-                if (title != null) {
-                    SelectionContainer(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                        MessageText(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = content,
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.weight(1f))
-                }
-                Text(
-                    text = formatTime(message.sentAt),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = content.copy(alpha = TIME_ALPHA),
-                )
+    val colors = MaterialTheme.colorScheme
+    val content = lerp(colors.onSurface, colors.primary, 0.75f)
+    SelectionContainer {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            if (title != null) {
+                MessageText(title, MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight(650)), content)
             }
             if (body.isNotEmpty()) {
-                SelectionContainer {
-                    MessageText(text = body, style = MaterialTheme.typography.bodyLarge, color = content)
-                }
+                MessageText(body, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), content)
             }
         }
     }
@@ -235,18 +257,17 @@ private fun FinishedListCard(list: FinishedList, message: Message, modifier: Mod
 private fun DoneReminderCard(title: String, message: Message, modifier: Modifier) {
     val extra = BellaClawThemeTokens.extraColors
     Surface(
-        shape = ReceiptShape,
-        color = extra.doneContainer,
+        color = Color.Transparent,
         contentColor = extra.onDoneContainer,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(16.dp)) {
-            Icon(imageVector = Icons.Outlined.TaskAlt, contentDescription = null)
-            Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
+            Icon(imageVector = Icons.Outlined.TaskAlt, contentDescription = null, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.padding(start = 10.dp)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold))
                 Text(
                     text = stringResource(R.string.reminder_done_text, formatTime(message.sentAt)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                 )
             }
         }
@@ -254,13 +275,12 @@ private fun DoneReminderCard(title: String, message: Message, modifier: Modifier
 }
 
 private val CardShape = RoundedCornerShape(24.dp)
-private val ReceiptShape = RoundedCornerShape(20.dp)
 
 /** The longest first line a scheduled card shows as its title. */
 private const val TITLE_MAX_CHARS = 60
 
 /** Share of the width a bubble leaves free on its start side. */
-private const val BUBBLE_INSET_FRACTION = 0.2f
+private const val BUBBLE_INSET_FRACTION = 0.15f
 private const val TIME_ALPHA = 0.7f
 private const val SELECTION_ALPHA = 0.4f
 

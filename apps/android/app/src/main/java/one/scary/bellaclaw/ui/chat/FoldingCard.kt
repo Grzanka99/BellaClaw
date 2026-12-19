@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
@@ -59,6 +60,7 @@ fun FoldingCard(
     onClick: () -> Unit,
     onResize: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
     header: @Composable () -> Unit,
     body: @Composable (shown: (Int) -> Float) -> Unit,
 ) {
@@ -97,7 +99,7 @@ fun FoldingCard(
     }
     val showBody by remember { derivedStateOf { progress.value > 0f } }
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = color,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         // The corners follow the progress in the layer, so the card does not recompose every frame.
         modifier = modifier

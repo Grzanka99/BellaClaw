@@ -35,10 +35,10 @@
     <string name="error_dictation">Dyktowanie przerwane. Spróbuj ponownie.</string>
     <string name="typing">Pisze</string>
     <plurals name="activity_summary">
-        <item quantity="one">%1$d krok · %2$ds</item>
-        <item quantity="few">%1$d kroki · %2$ds</item>
-        <item quantity="many">%1$d kroków · %2$ds</item>
-        <item quantity="other">%1$d kroku · %2$ds</item>
+        <item quantity="one">%1$d krok · %2$d s</item>
+        <item quantity="few">%1$d kroki · %2$d s</item>
+        <item quantity="many">%1$d kroków · %2$d s</item>
+        <item quantity="other">%1$d kroku · %2$d s</item>
     </plurals>
     <string name="activity_show">Pokaż kroki</string>
     <string name="activity_hide">Ukryj kroki</string>
@@ -248,6 +248,9 @@
     <string name="reminder_snooze">Odłóż</string>
     <string name="reminder_mark_done">Oznacz „%1$s” jako zrobione</string>
     <string name="reminder_next">Następne przypomnienie o %1$s</string>
+    <string name="scheduled_repeat">Ponowienie</string>
+    <string name="repeat_show">Pokaż powtórzoną wiadomość</string>
+    <string name="repeat_hide">Ukryj powtórzoną wiadomość</string>
     <string name="reminder_done_text">Zrobione o %1$s · Przypomnienia zatrzymane</string>
     <string name="reminders_more">+%1$d</string>
     <string name="reminders_show">Pokaż czekające przypomnienia</string>

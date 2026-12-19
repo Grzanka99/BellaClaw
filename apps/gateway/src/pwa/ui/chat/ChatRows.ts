@@ -27,7 +27,7 @@ export type TCommandLine = { text: string; state: ECommandState; rows: TCommandR
 // A day is keyed by its section's oldest message, since one date can head two sections; day is
 // the local midnight (epoch ms).
 //
-// An activity card shows above a reply that took steps, which ran seconds from the first start to
+// An activity card shows below a reply that took steps, which ran seconds from the first start to
 // the last end, or live below the newest row while the reply is in progress (rows empty before its
 // first step). The reply keeps its live card's key, so the card stays one list item.
 //
@@ -40,8 +40,15 @@ export type TCommandLine = { text: string; state: ECommandState; rows: TCommandR
 // A snoozed reminder shows at the end of the chat, drawn from its state until its next fire
 export type TChatRow =
   | { kind: "day"; key: string; day: number }
-  | { kind: "item"; key: string; message: TMessage }
-  | { kind: "activity"; key: string; rows: TActivityRow[]; seconds: number; isLive: boolean }
+  | { kind: "item"; key: string; message: TMessage; repeat: boolean }
+  | {
+      kind: "activity";
+      key: string;
+      rows: TActivityRow[];
+      seconds: number;
+      isLive: boolean;
+      sentAt?: number;
+    }
   | {
       kind: "command";
       key: string;
@@ -67,7 +74,7 @@ export function pendingSendKey(rows: TChatRow[]): TOption<string> {
 }
 
 // messages (oldest first) as list rows, newest first, with a day row above each day's messages and
-// an activity card above each reply that took steps, keyed by activityKeys for its first step's
+// an activity card below each reply that took steps, keyed by activityKeys for its first step's
 // start when it has one there. The rows of a command's run are one command card where its first
 // row is.
 export function chatRows(
@@ -117,6 +124,14 @@ export function chatRows(
       continue;
     }
 
+    const previous = rows.at(-1);
+    const repeat =
+      message.scheduled &&
+      previous?.kind === "item" &&
+      previous.message.scheduled &&
+      previous.message.text === message.text;
+    rows.push({ kind: "item", key: `message-${message.id}`, message, repeat });
+
     if (message.steps.length > 0) {
       const start = Math.min(...message.steps.map((step) => step.startedAt));
       const end = Math.max(...message.steps.map((step) => step.startedAt + (step.durationMs ?? 0)));
@@ -127,10 +142,9 @@ export function chatRows(
         rows: activityRows(message.steps, false),
         seconds,
         isLive: false,
+        sentAt: message.sentAt,
       });
     }
-
-    rows.push({ kind: "item", key: `message-${message.id}`, message });
   }
 
   return rows.reverse();

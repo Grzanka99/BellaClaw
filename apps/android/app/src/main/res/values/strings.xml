@@ -35,8 +35,8 @@
     <string name="error_dictation">Dictation stopped. Try again.</string>
     <string name="typing">Typing</string>
     <plurals name="activity_summary">
-        <item quantity="one">%1$d step · %2$ds</item>
-        <item quantity="other">%1$d steps · %2$ds</item>
+        <item quantity="one">%1$d step · %2$d s</item>
+        <item quantity="other">%1$d steps · %2$d s</item>
     </plurals>
     <string name="activity_show">Show steps</string>
     <string name="activity_hide">Hide steps</string>
@@ -238,6 +238,9 @@
     <string name="reminder_snooze">Snooze</string>
     <string name="reminder_mark_done">Mark %1$s as done</string>
     <string name="reminder_next">Next reminder at %1$s</string>
+    <string name="scheduled_repeat">Repeat</string>
+    <string name="repeat_show">Show repeated message</string>
+    <string name="repeat_hide">Hide repeated message</string>
     <string name="reminder_done_text">Done at %1$s · Reminders stopped</string>
     <string name="reminders_more">+%1$d</string>
     <string name="reminders_show">Show waiting reminders</string>
