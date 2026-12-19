@@ -13,7 +13,7 @@ export const SCommandEntry = z
 
 export type TCommandEntry = z.infer<typeof SCommandEntry>;
 
-// every command, in the app's palette order; groups in order Connectors, Calendar, AI, App
+// every command, in the app's palette order; groups in order Connectors, Calendar, Email, AI, App
 export const COMMAND_CATALOG = {
   connector: {
     name: "connector",
@@ -56,6 +56,13 @@ export const COMMAND_CATALOG = {
     description:
       "Add a Google calendar the bot reads events from. The calendar must already be shared with the bot's service account. It is always stored read-only.",
     usage: "!calendar_add-read CALENDAR_ID",
+  },
+  "email-auth": {
+    name: "email-auth",
+    group: "Email",
+    description:
+      "Give Bella the password of her mailbox. She logs in over IMAP and SMTP first and saves it only if both work.",
+    usage: "!email-auth PASSWORD",
   },
   "ai-auth": {
     name: "ai-auth",

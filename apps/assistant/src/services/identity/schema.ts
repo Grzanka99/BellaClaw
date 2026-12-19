@@ -18,6 +18,7 @@ export enum EIdentityLinkOwner {
   Lists = "lists",
   Connectors = "connectors",
   Contacts = "contacts",
+  Email = "email",
 }
 
 export const SIdentityLink = z.object({

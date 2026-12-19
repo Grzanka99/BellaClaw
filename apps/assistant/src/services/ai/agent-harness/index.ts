@@ -46,6 +46,7 @@ import {
   SAttachmentBlock,
   type TConversation,
 } from "../../conversation/types";
+import { EmailService } from "../../email";
 import { IdentityService } from "../../identity";
 import { Memory } from "../../memory";
 import type { TAttachmentRef } from "../../messaging/types";
@@ -150,6 +151,25 @@ export class AgentHarness {
       parentToolCallId: undefined,
       onStep: undefined,
       steering: undefined,
+      delegationCount: undefined,
+    });
+  }
+
+  // the task of a mail the owner sent to Bella; imageBytes: the mail's images
+  public async runEmailTask(
+    args: Omit<
+      TAgentRunArgs,
+      "name" | "parentToolCallId" | "onStep" | "steering" | "conversation" | "images"
+    >,
+  ): Promise<TAgentRunResult> {
+    return this.run({
+      ...args,
+      name: EAgentName.EmailTask,
+      parentToolCallId: undefined,
+      onStep: undefined,
+      steering: undefined,
+      conversation: undefined,
+      images: undefined,
       delegationCount: undefined,
     });
   }
@@ -284,9 +304,14 @@ export class AgentHarness {
       const conversation = await this.withImages(args.conversation, modelConfig.model, args);
       messages = structuredClone(conversationMessages(conversation));
     }
-    const promptImages = await Promise.all(
-      (args.images?.refs ?? []).map((ref) => this.resolveImage(ref, modelConfig.model, args)),
-    );
+    // NOTE: the images given as bytes come first: the transcript below replaces the last blocks
+    // of the prompt with the references of the chat's images
+    const promptImages = await Promise.all([
+      ...(args.imageBytes ?? []).map(({ mimeType, data }) =>
+        this.imageBlock(mimeType, async () => data, modelConfig.model, args),
+      ),
+      ...(args.images?.refs ?? []).map((ref) => this.resolveImage(ref, modelConfig.model, args)),
+    ]);
     // the steered messages, by the message the agent got
     const steered = new Map<AgentMessage, TSteeredMessage>();
     const recalled = await recallBlock(args);
@@ -794,20 +819,33 @@ export class AgentHarness {
     model: Model<Api>,
     args: TAgentRunArgs,
   ): Promise<ImageContent | TextContent> {
+    const images = args.images;
+
+    if (images === undefined) {
+      return this.imageBlock(ref.mimeType, undefined, model, args);
+    }
+
+    return this.imageBlock(ref.mimeType, () => images.fetch(ref, MAX_IMAGE_BYTES), model, args);
+  }
+
+  // an image as the model takes it, or the note that replaces it; load: its bytes, undefined
+  // when larger than MAX_IMAGE_BYTES; no load: it cannot be fetched
+  private async imageBlock(
+    mimeType: string,
+    load: TOption<() => Promise<TOption<Uint8Array>>>,
+    model: Model<Api>,
+    args: TAgentRunArgs,
+  ): Promise<ImageContent | TextContent> {
     let block: ImageContent | TextContent = { type: "text", text: FETCH_FAILED_NOTE };
     if (!model.input.includes("image")) {
       block = { type: "text", text: NO_VISION_NOTE };
-    } else if (args.images !== undefined) {
+    } else if (load !== undefined) {
       try {
-        const data = await args.images.fetch(ref, MAX_IMAGE_BYTES);
-        if (data === undefined) {
+        const data = await load();
+        if (data === undefined || data.byteLength > MAX_IMAGE_BYTES) {
           block = { type: "text", text: TOO_LARGE_NOTE };
         } else {
-          block = {
-            type: "image",
-            data: Buffer.from(data).toString("base64"),
-            mimeType: ref.mimeType,
-          };
+          block = { type: "image", data: Buffer.from(data).toString("base64"), mimeType };
         }
       } catch (error) {
         this.logger.warning(`resolveImage: fetch failed: ${String(error)}`);
@@ -826,8 +864,8 @@ export class AgentHarness {
       component: "agent-harness",
       level,
       model: model.id,
-      summary: `[Image ${ref.mimeType}] ${outcome}`,
-      metadata: { agentName: args.name, mimeType: ref.mimeType },
+      summary: `[Image ${mimeType}] ${outcome}`,
+      metadata: { agentName: args.name, mimeType },
     });
     return block;
   }
@@ -915,6 +953,40 @@ export class AgentHarness {
           `<contacts>\nThe people the user can address by contact id. Match any mention of a person, in any grammatical form or nickname, to a contact by name or alias. When a mention fits more than one contact, ask the user which one. @Name in a message is the exact name of a contact.\n${JSON.stringify(listed)}\n</contacts>`,
         );
       }
+    }
+
+    if (
+      (args.name === EAgentName.Email || args.name === EAgentName.EmailTask) &&
+      args.ownerKey !== undefined
+    ) {
+      const mailbox = await EmailService.instance.mailbox(args.ownerKey);
+      let state = "No mailbox is set up.";
+
+      if (mailbox !== undefined) {
+        const { address, ownerAddresses, imapHost, imapPort, smtpHost, smtpPort, user, status } =
+          mailbox;
+        state = JSON.stringify({
+          address,
+          ownerAddresses,
+          imapHost,
+          imapPort,
+          smtpHost,
+          smtpPort,
+          user,
+          status,
+        });
+      }
+
+      parts.push(`<mailbox>\n${state}\n</mailbox>`);
+
+      const contacts = await EmailService.instance.contacts(args.ownerKey);
+      let book = "No email contacts are saved.";
+
+      if (contacts.length > 0) {
+        book = JSON.stringify(contacts);
+      }
+
+      parts.push(`<email_contacts>\n${book}\n</email_contacts>`);
     }
 
     const bots = (await this.listBots(args)).map(({ name, description }) => ({
@@ -1056,14 +1128,17 @@ export class AgentHarness {
           }
 
           let images: TAgentRunArgs["images"];
+          let imageBytes: TAgentRunArgs["imageBytes"];
           if (AGENTS[target].purpose === EModelPurpose.SpecialistAccurate) {
             images = args.images;
+            imageBytes = args.imageBytes;
           }
 
           const result = await this.run({
             ...args,
             name: target,
             images,
+            imageBytes,
             prompt: `Original user message:\n${args.prompt}\n\nDelegated task:\n${parsedParameters.task}`,
             conversation: undefined,
             parentToolCallId: toolCallId,

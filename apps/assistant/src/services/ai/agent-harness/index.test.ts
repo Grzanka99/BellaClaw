@@ -103,6 +103,37 @@ describe("AgentHarness", () => {
     }
   });
 
+  test("an email task takes the mail's images as bytes and gives them to the model", async () => {
+    const prompts: unknown[] = [];
+    faux.setResponses([
+      (context) => {
+        prompts.push(context.messages.find((message) => message.role === "user")?.content);
+        return fauxAssistantMessage("done");
+      },
+    ]);
+
+    const result = await AgentHarness.instance.runEmailTask({
+      prompt: "Put this poster's concert in my calendar.",
+      imageBytes: [{ mimeType: "image/png", data: new Uint8Array([1, 2, 3]) }],
+      conversationKey: "discord:1",
+      ownerKey: "discord:1",
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Discord,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: undefined,
+    });
+
+    expect(result.text).toBe("done");
+    expect(prompts).toEqual([
+      [
+        { type: "text", text: "Put this poster's concert in my calendar." },
+        { type: "image", data: "AQID", mimeType: "image/png" },
+      ],
+    ]);
+  });
+
   test("keeps main and scheduled task runs available when connectors configuration is malformed", async () => {
     const directory = await mkdtemp(join(tmpdir(), "bellaclaw-agent-harness-"));
     const configPath = join(directory, "connectors.json");

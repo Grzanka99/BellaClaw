@@ -20,14 +20,20 @@ import { listCalendarEvents } from "../tools/list-calendar-events";
 import { listCalendars } from "../tools/list-calendars";
 import { listConnectors } from "../tools/list-connectors";
 import { listCronJobs } from "../tools/list-cron-jobs";
+import { listEmail } from "../tools/list-email";
 import { listLists } from "../tools/list-lists";
 import { previewCronJob } from "../tools/preview-cron-job";
+import { readEmail } from "../tools/read-email";
 import { rememberMemory } from "../tools/remember-memory";
 import { removeConnector } from "../tools/remove-connector";
 import { removeReadonlyCalendar } from "../tools/remove-readonly-calendar";
+import { replyEmail } from "../tools/reply-email";
 import { scheduleOnce } from "../tools/schedule-once";
 import { scheduleRecurring } from "../tools/schedule-recurring";
+import { searchEmail } from "../tools/search-email";
 import { searchMemory } from "../tools/search-memory";
+import { sendEmail } from "../tools/send-email";
+import { setUpEmail } from "../tools/set-up-email";
 import { startResearch } from "../tools/start-research";
 import { unscheduleCronJob } from "../tools/unschedule-cron-job";
 import { updateAssistant } from "../tools/update-assistant";
@@ -35,6 +41,7 @@ import { updateCalendarEvent } from "../tools/update-calendar-event";
 import { updateConnector } from "../tools/update-connector";
 import { updateContact } from "../tools/update-contact";
 import { updateCronJob } from "../tools/update-cron-job";
+import { updateEmailContact } from "../tools/update-email-contact";
 import { updateLists } from "../tools/update-lists";
 import { updateSettings } from "../tools/update-settings";
 import { webFetch } from "../tools/web-fetch";
@@ -44,6 +51,8 @@ import automationsInstructions from "./automations.xml" with { type: "text" };
 import calendarInstructions from "./calendar.xml" with { type: "text" };
 import connectorInstructions from "./connector.xml" with { type: "text" };
 import connectorManagerInstructions from "./connector-manager.xml" with { type: "text" };
+import emailInstructions from "./email.xml" with { type: "text" };
+import emailTaskInstructions from "./email-task.xml" with { type: "text" };
 import listsInstructions from "./lists.xml" with { type: "text" };
 import mainInstructions from "./main.xml" with { type: "text" };
 import memoryInstructions from "./memory.xml" with { type: "text" };
@@ -56,6 +65,8 @@ import settingsInstructions from "./settings.xml" with { type: "text" };
 export enum EAgentName {
   Automations = "automations",
   Calendar = "calendar",
+  Email = "email",
+  EmailTask = "email-task",
   Lists = "lists",
   Main = "main",
   Connector = "connector",
@@ -130,6 +141,42 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
       mode: "sequential",
     },
   },
+  // NOTE: your own mailbox; only Main delegates to it. The owner's mailbox and email contacts are
+  // in its prompt
+  [EAgentName.Email]: {
+    purpose: EModelPurpose.SpecialistAccurate,
+    maxIterations: 12,
+    base: true,
+    instructions: emailInstructions,
+    tools: [
+      listEmail,
+      searchEmail,
+      readEmail,
+      sendEmail,
+      replyEmail,
+      updateEmailContact,
+      setUpEmail,
+    ],
+    delegates: [],
+    connectors: false,
+    delegation: {
+      description:
+        "Required for all mail work in your own mailbox: checking, finding and reading mail, sending a new mail to anyone, replying to a mail, your address book for mail, and setting the mailbox up or changing it. Pass the user's own words with every name, address, host and port exactly as given, the text or gist of a mail to send, and any mail reference from earlier in the conversation; never a password.",
+      mode: "sequential",
+    },
+  },
+  // NOTE: the task of a mail the owner sent to Bella's mailbox, run on its own as a scheduled task
+  // is; its final text goes to the owner's main chat. Nothing delegates to it
+  [EAgentName.EmailTask]: {
+    purpose: EModelPurpose.ScheduledTask,
+    maxIterations: 30,
+    base: true,
+    instructions: emailTaskInstructions,
+    tools: [listEmail, searchEmail, readEmail, sendEmail, replyEmail, ...WEB_TOOLS],
+    delegates: [EAgentName.Calendar, EAgentName.Memory, EAgentName.Scheduling, EAgentName.Lists],
+    connectors: false,
+    delegation: undefined,
+  },
   [EAgentName.Lists]: {
     purpose: EModelPurpose.Specialist,
     maxIterations: 12,
@@ -165,6 +212,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
       EAgentName.Automations,
       EAgentName.Lists,
       EAgentName.ConnectorManager,
+      EAgentName.Email,
     ],
     connectors: true,
     delegation: undefined,

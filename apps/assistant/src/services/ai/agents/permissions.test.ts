@@ -41,6 +41,28 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "web-search",
     "web-fetch",
   ],
+  [EAgentName.Email]: [
+    "list-email",
+    "search-email",
+    "read-email",
+    "send-email",
+    "reply-email",
+    "update-email-contact",
+    "set-up-email",
+  ],
+  [EAgentName.EmailTask]: [
+    "list-email",
+    "search-email",
+    "read-email",
+    "send-email",
+    "reply-email",
+    "web-search",
+    "web-fetch",
+    "delegate-calendar",
+    "delegate-memory",
+    "delegate-scheduling",
+    "delegate-lists",
+  ],
   [EAgentName.Lists]: ["list-lists", "update-lists"],
   [EAgentName.Main]: [
     "web-search",
@@ -57,6 +79,7 @@ const EXPECTED_TOOL_NAMES: Record<EAgentName, readonly string[]> = {
     "delegate-automations",
     "delegate-lists",
     "delegate-connector-manager",
+    "delegate-email",
   ],
   [EAgentName.Connector]: [],
   [EAgentName.ConnectorManager]: [
@@ -126,7 +149,7 @@ describe("agent permissions", () => {
 
         expect(tools.map((tool) => tool.name)).toEqual([...EXPECTED_TOOL_NAMES[name]]);
         expect(tools.some((tool) => tool.name.startsWith("delegate-"))).toBe(
-          name === EAgentName.Main,
+          name === EAgentName.Main || name === EAgentName.EmailTask,
         );
 
         for (const tool of tools) {
@@ -155,7 +178,9 @@ describe("agent permissions", () => {
             tool.name === "delegate-connector-manager" ||
             tool.name === "add-connector" ||
             tool.name === "update-connector" ||
-            tool.name === "remove-connector"
+            tool.name === "remove-connector" ||
+            tool.name === "delegate-email" ||
+            tool.name === "set-up-email"
           ) {
             expect(tool.executionMode).toBe("sequential");
           }

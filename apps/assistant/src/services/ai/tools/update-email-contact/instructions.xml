@@ -1,0 +1,28 @@
+<instructions>
+
+  <purpose>
+    Keep your address book for mail: save a person's name and email address, or delete one.
+    These are people you write to, listed in email_contacts.
+  </purpose>
+
+  <tool>
+    <name>update-email-contact</name>
+    <description>
+      Takes action (save or delete), address and, to save, name. Saving a known address gives it
+      the new name. Returns contacts, the whole address book after the change.
+      email-contact-not-found: no saved contact has that address.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Store the name as the user calls the person</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "save Anna Nowak, anna@example.com, in your address book"</context>
+      <toolCall>{ "action": "save", "name": "Anna Nowak", "address": "anna@example.com" }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

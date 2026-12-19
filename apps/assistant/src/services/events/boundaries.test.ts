@@ -13,6 +13,7 @@ import { ConnectorService } from "../connectors";
 import { setupMcpAuth } from "../connectors/mcp/auth";
 import { ContactsService } from "../contacts";
 import { CronScheduler } from "../cron";
+import { EmailService } from "../email";
 import { IdentityService } from "../identity";
 import { setupInternalApi } from "../internal-api";
 import { ListsService } from "../lists";
@@ -47,6 +48,8 @@ const ALLOWED: Record<string, string> = {
   "ai -> conversation/compaction": "compactConversation, the stateless compaction engine",
   "ai -> cron": "CronScheduler.get and list reads; preview dry runs",
   "ai -> embedding": "driver",
+  "ai -> email":
+    "EmailService reads: the owner's mailbox and email contacts in the prompts of the Email specialist and the email task; listMail, searchMail and readMail, the mail tools' reads of the mailbox; MailError and its codes",
   "ai -> connectors": "ConnectorService.open: live sockets; listStored reads",
   "ai -> connectors/config": "connector config reads",
   "ai -> connectors/runs": "ConnectorRunRegistry: live abort controllers and resolvers",
@@ -84,6 +87,8 @@ const ALLOWED: Record<string, string> = {
   "discord -> messaging/chat-key": "pure functions",
   "discord -> identity": "IdentityService.resolve for a message's trace, a cached read model",
   "identity -> messaging/chat-key": "pure functions",
+  "email -> ai/agent-harness": "runEmailTask, the stateless engine",
+  "email -> identity": "IdentityService.resolve, a cached read model: the owner's main chat",
   "events -> automation/runner": "enums the catalog payloads use",
   "events -> ai/model-preferences": "the effort enum the catalog payloads use",
   "internal-api -> ai/auth": "findAiLoginProblem, a read of a provider's login state",
@@ -169,13 +174,18 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "research",
     // create-assistant and update-assistant, inside a chat turn
     "conversation-agent",
+    // set-up-email, send-email, reply-email and update-email-contact, inside a chat turn
+    "email",
   ],
   // a scheduled task's search-memory tool refreshes the facts first; a cron fire is held while
   // its address or account is being linked
   scheduling: ["automations", "memory", "identity"],
   // !stop cancels the chat's research run when no turn is running
-  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts", "research"],
+  // !email-auth saves the mailbox's password
+  commands: ["mcp-auth", "ai-auth", "calendar", "connectors", "contacts", "research", "email"],
   "ai-auth": ["settings"],
+  // a mail's task run: its sends, and the commands of the specialists it delegates to
+  "email-task": ["email", "calendar", "memory", "cron", "lists"],
   // a message held while its address or account is being linked
   authorization: ["identity"],
   // an HTTP request, on no lane: it awaits the outcome through live subscriptions
@@ -344,6 +354,7 @@ describe("boundaries", () => {
       SettingsService.instance.setup();
       ListsService.instance.setup();
       ContactsService.instance.setup();
+      EmailService.instance.setup();
       ResearchService.instance.setup();
       ServerUpdate.instance.setup();
       setupAiAuth();
@@ -381,6 +392,7 @@ describe("boundaries", () => {
         "SettingsService.setup",
         "ListsService.setup",
         "ContactsService.setup",
+        "EmailService.setup",
         "ResearchService.setup",
         "ServerUpdate.setup",
         "setupAiAuth",

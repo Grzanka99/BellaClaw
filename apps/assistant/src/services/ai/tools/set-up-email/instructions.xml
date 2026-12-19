@@ -1,0 +1,35 @@
+<instructions>
+
+  <purpose>
+    Set up your own mailbox, or change it: its address, the user's own addresses, and the IMAP
+    and SMTP servers and login. The password is not part of it: the user sends that with
+    !email-auth.
+  </purpose>
+
+  <tool>
+    <name>set-up-email</name>
+    <description>
+      Takes every field each time: address, ownerAddresses, imapHost, imapPort, smtpHost,
+      smtpPort and user. Returns the mailbox after the change with its status: awaiting_password
+      until a password is saved, connected once it is.
+      A new host, port or user makes a new mailbox: its saved password is deleted and the status
+      goes back to awaiting_password. A new address or ownerAddresses keeps the password.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Send every field: the values the delegation gives, and the rest copied from the mailbox block</rule>
+    <rule>Use hosts, ports, logins and addresses exactly as the user gave them</rule>
+    <rule>Use 993 for IMAP and 465 for SMTP when the user names no port</rule>
+    <rule>Set user to the address when the user names no separate login</rule>
+    <rule>When a change of host, port or user deleted a saved password, say so</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "set up bella@example.com on mail.example.com; I write from jan@home.example"</context>
+      <toolCall>{ "address": "bella@example.com", "ownerAddresses": ["jan@home.example"], "imapHost": "mail.example.com", "imapPort": 993, "smtpHost": "mail.example.com", "smtpPort": 465, "user": "bella@example.com" }</toolCall>
+    </example>
+  </examples>
+
+</instructions>

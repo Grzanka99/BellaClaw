@@ -1,0 +1,33 @@
+<instructions>
+
+  <purpose>
+    Send a new mail from your mailbox to anyone. To answer a mail, use reply-email, which keeps
+    the thread.
+  </purpose>
+
+  <tool>
+    <name>send-email</name>
+    <description>
+      Takes to (addresses), cc, subject and text, the plain-text body. Sends once, from your
+      address under your name; a line saying an AI assistant wrote it is added when the user's
+      setting has it on. Returns sent, messageId, to, cc and refused: the addresses the server
+      refused while it sent the mail to the others, empty when it took them all.
+      send-uncertain: the connection broke during the send, so the mail may or may not have gone
+      out. Any other error: the mail was not sent.
+    </description>
+  </tool>
+
+  <usage_rules>
+    <rule>Take addresses from the user or from email_contacts; when a person has no known address, return that to Main so Main asks the user</rule>
+    <rule>Write the text in plain text, in the language the recipient is addressed in, signed with your name</rule>
+    <rule>When refused names an address, report that the mail did not reach it; do not send again unless the user asks</rule>
+  </usage_rules>
+
+  <examples>
+    <example>
+      <context>Delegation: "email Anna (anna@example.com) that the meeting moves to 3 pm"</context>
+      <toolCall>{ "to": ["anna@example.com"], "subject": "Meeting moved to 3 pm", "text": "Hi Anna,\n\nThe meeting moves to 3 pm.\n\nBella" }</toolCall>
+    </example>
+  </examples>
+
+</instructions>
