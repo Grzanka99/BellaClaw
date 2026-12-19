@@ -6,7 +6,7 @@ import {
   memoriesTable,
 } from "@bellaclaw/database";
 import { createLogger, type TLogger, type TOption } from "@bellaclaw/shared";
-import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { z } from "zod";
 import { ERole } from "../ai/types";
@@ -37,6 +37,10 @@ const MAX_FACT_COSINE_DISTANCE = 0.31;
 // decides which candidates are really superseded
 const MAX_SUPERSESSION_COSINE_DISTANCE = 0.24;
 const SUPERSESSION_CANDIDATE_LIMIT = 10;
+// Automatic recall can match several topics. Keep weaker matches for explicit Memory searches.
+const MAX_RECALL_DISTANCE = 0.24;
+const RECALL_CANDIDATE_LIMIT = 128;
+const RECALL_TIMEOUT_MS = 3_000;
 const SQueryEmbedding = z.array(z.number()).length(EMBEDDING_DIMENSIONS);
 // NOTE: a memory command waits behind a post-turn drain on the chat's memory lane, and a drain's
 // model calls can outlast request()'s 60 s default
@@ -57,6 +61,7 @@ async function insertFact(
     .values({
       chatId,
       text: fact.text,
+      essential: fact.essential,
       embedding: fact.embedding,
       createdAt,
       supersededBy: null,
@@ -236,8 +241,8 @@ export class Memory {
     });
   }
 
-  // oldest first, so a new fact lands at the end of the list
-  public async listLiveFacts(chatId: string): Promise<Pick<TFact, "text" | "createdAt">[]> {
+  // Unclassified facts stay visible until the boot classification succeeds.
+  public async essentialFacts(chatId: string) {
     return this.database.run((db) =>
       db
         .select({ text: factsTable.text, createdAt: factsTable.createdAt })
@@ -247,9 +252,47 @@ export class Memory {
             eq(factsTable.chatId, chatId),
             isNull(factsTable.supersededBy),
             isNull(factsTable.forgottenAt),
+            or(eq(factsTable.essential, true), isNull(factsTable.essential)),
           ),
         )
         .orderBy(asc(factsTable.createdAt), asc(factsTable.id)),
+    );
+  }
+
+  public async recallFacts(chatId: string, queries: string[], signal: TOption<AbortSignal>) {
+    const ordinary = eq(factsTable.essential, false);
+    const candidate = await this.database.run((db) =>
+      db
+        .select({ id: factsTable.id })
+        .from(factsTable)
+        .where(
+          and(
+            eq(factsTable.chatId, chatId),
+            isNull(factsTable.supersededBy),
+            isNull(factsTable.forgottenAt),
+            ordinary,
+          ),
+        )
+        .limit(1)
+        .get(),
+    );
+    if (!candidate) {
+      return [];
+    }
+    const signals = [AbortSignal.timeout(RECALL_TIMEOUT_MS)];
+    if (signal !== undefined) {
+      signals.push(signal);
+    }
+    const vectors = await EmbeddingClient.instance.embedQueries(queries, AbortSignal.any(signals));
+    if (!vectors?.length) {
+      return [];
+    }
+    return this.findFactsByDistance(
+      chatId,
+      vectors,
+      RECALL_CANDIDATE_LIMIT,
+      MAX_RECALL_DISTANCE,
+      ordinary,
     );
   }
 
@@ -259,7 +302,7 @@ export class Memory {
   ): Promise<TFactSearchResult[]> {
     return this.findFactsByDistance(
       chatId,
-      embedding,
+      [embedding],
       SUPERSESSION_CANDIDATE_LIMIT,
       MAX_SUPERSESSION_COSINE_DISTANCE,
     );
@@ -270,7 +313,7 @@ export class Memory {
     embedding: number[],
     limit: number,
   ): Promise<TFactSearchResult[]> {
-    return this.findFactsByDistance(chatId, embedding, limit, MAX_FACT_COSINE_DISTANCE);
+    return this.findFactsByDistance(chatId, [embedding], limit, MAX_FACT_COSINE_DISTANCE);
   }
 
   public async forgetFacts(
@@ -301,6 +344,7 @@ export class Memory {
     conversationKey: string,
     text: string,
     sourceMessage: string,
+    essential: boolean,
     embedding: number[],
     supersedesFactIds: number[],
   ): Promise<TFact> {
@@ -341,6 +385,7 @@ export class Memory {
     const prepared = SPreparedFact.safeParse({
       text,
       embedding,
+      essential,
       sourceMessageId: source.id,
       supersedesFactIds,
     });
@@ -377,6 +422,7 @@ export class Memory {
           conversationKey,
           text,
           sourceMessage,
+          event.payload.essential,
           embedding,
           supersedesFactIds,
         );
@@ -463,20 +509,29 @@ export class Memory {
 
   private async findFactsByDistance(
     chatId: string,
-    embedding: number[],
+    embeddings: number[][],
     limit: number,
     maximumDistance: number,
+    filter?: SQL,
   ): Promise<TFactSearchResult[]> {
-    const parsedEmbedding = SQueryEmbedding.safeParse(embedding);
-
-    if (!parsedEmbedding.success) {
-      throw new Error(`Fact search embeddings must have ${EMBEDDING_DIMENSIONS} dimensions`);
+    // SQLite's scalar min ranks each fact once by its strongest topic match.
+    const distances = embeddings.map((embedding) => {
+      const parsedEmbedding = SQueryEmbedding.safeParse(embedding);
+      if (!parsedEmbedding.success) {
+        throw new Error(`Fact search embeddings must have ${EMBEDDING_DIMENSIONS} dimensions`);
+      }
+      const queryEmbedding = new Float32Array(parsedEmbedding.data).buffer;
+      return sql<number>`vector_distance_cos(${factsTable.embedding}, ${queryEmbedding})`;
+    });
+    let distance = distances[0];
+    if (!distance) {
+      return [];
+    }
+    if (distances.length > 1) {
+      distance = sql<number>`min(${sql.join(distances, sql`, `)})`;
     }
 
-    const queryEmbedding = new Float32Array(parsedEmbedding.data).buffer;
-
     return this.database.run(async (db) => {
-      const distance = sql<number>`vector_distance_cos(${factsTable.embedding}, ${queryEmbedding})`;
       const rows = await db
         .select({
           id: factsTable.id,
@@ -491,9 +546,10 @@ export class Memory {
             eq(factsTable.chatId, chatId),
             isNull(factsTable.supersededBy),
             isNull(factsTable.forgottenAt),
+            filter,
           ),
         )
-        .orderBy(asc(distance))
+        .orderBy(asc(distance), asc(factsTable.id))
         .limit(limit);
 
       // NOTE: the cutoff is applied here rather than in SQL so a miss can report how close it got;

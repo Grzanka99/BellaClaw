@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3dde0a92-c061-424b-92cb-03796c173302",
-  "prevId": "71b05dcc-1712-4e0b-84fa-788fcf785653",
+  "id": "6db71853-582f-4b3e-834e-9567695bd55a",
+  "prevId": "3dde0a92-c061-424b-92cb-03796c173302",
   "tables": {
     "app_devices": {
       "name": "app_devices",
@@ -1176,6 +1176,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "essential": {
+          "name": "essential",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         },
         "embedding": {

@@ -61,6 +61,7 @@ import { emptyUsage, LlmClient, type TLlmModelConfig } from "../llm";
 import { aiModels, checkAiModelChoice, EAiModelChoiceProblem } from "../providers/registry";
 import { type TToolExecutionContext, validateToolArguments } from "../tools/define-tool";
 import { EModelPurpose } from "../types";
+import { RECALL_TOKENS, recallBlock, serializeFact } from "./recall";
 import type { TSteeredMessage } from "./steering";
 import type {
   TAgentBlock,
@@ -76,6 +77,7 @@ const TOO_LARGE_NOTE = "[User sent an image; it is larger than 5 MB and was not 
 const FETCH_FAILED_NOTE = "[User sent an image; it could not be loaded from the chat platform]";
 // room kept for the reply when checking a request against the model's context window
 const REPLY_RESERVE_TOKENS = 16_384;
+
 const CONTEXT_WINDOW_REPLY =
   "This conversation got too large for the model to continue, so I stopped. " +
   "Please try again, asking for less at once.";
@@ -190,8 +192,15 @@ export class AgentHarness {
         AGENTS[EAgentName.Main].purpose,
       );
     }
+    // Compaction has no query. Reserve the recall allowance without embedding anything.
+    let name = EAgentName.Main;
+    let recallTokens = RECALL_TOKENS;
+    if (IdentityService.instance.isPlainConversation(conversationKey)) {
+      name = EAgentName.Plain;
+      recallTokens = 0;
+    }
     const args = {
-      name: EAgentName.Main,
+      name,
       settings,
       conversationKey,
       ownerKey,
@@ -207,13 +216,15 @@ export class AgentHarness {
     };
     const tools = await this.createTools(args);
     const systemPrompt = await this.createSystemPrompt(args);
-    const fixedTokens = Math.ceil(
-      (systemPrompt.length +
-        JSON.stringify(
-          tools.map(({ name, description, parameters }) => ({ name, description, parameters })),
-        ).length) /
-        4,
-    );
+    const fixedTokens =
+      recallTokens +
+      Math.ceil(
+        (systemPrompt.length +
+          JSON.stringify(
+            tools.map(({ name, description, parameters }) => ({ name, description, parameters })),
+          ).length) /
+          4,
+      );
     const sessionId = this.llm.createSessionId(config.model.provider, conversationKey);
     const headers = this.llm.sessionHeaders(config.model.provider, sessionId);
     const model = { ...config.model, headers: { ...config.model.headers, ...headers } };
@@ -278,6 +289,8 @@ export class AgentHarness {
     );
     // the steered messages, by the message the agent got
     const steered = new Map<AgentMessage, TSteeredMessage>();
+    const recalled = await recallBlock(args);
+    let currentPrompt: TOption<AgentMessage>;
     const agent = new Agent({
       steeringMode: "all",
       initialState: {
@@ -286,6 +299,18 @@ export class AgentHarness {
         thinkingLevel: modelConfig.effort,
         tools,
         messages,
+      },
+      // Pi transforms only the model request. The stored turn and earlier cache prefix stay clean.
+      transformContext: async (history) => {
+        if (!recalled || !currentPrompt) {
+          return history;
+        }
+        const index = history.indexOf(currentPrompt);
+        const message = history[index];
+        if (message?.role !== "user" || !Array.isArray(message.content)) {
+          return history;
+        }
+        return history.with(index, { ...message, content: [...message.content, recalled] });
       },
       streamFn: async (model, context, options) => {
         if (iterations >= agentDefinition.maxIterations) {
@@ -595,11 +620,12 @@ export class AgentHarness {
             prompt += `\n\nPending connector runs awaiting this user's response:\n${JSON.stringify(pendingRuns)}`;
           }
         }
-        await agent.prompt({
+        currentPrompt = {
           role: "user",
           content: [{ type: "text", text: prompt }, ...promptImages],
           timestamp: Date.now(),
-        });
+        };
+        await agent.prompt(currentPrompt);
         // the retry below takes in no steered message
         closeSteering();
 
@@ -918,13 +944,11 @@ export class AgentHarness {
     }
 
     if (args.name === EAgentName.Main && args.ownerKey !== undefined) {
-      const facts = (await Memory.instance.listLiveFacts(args.ownerKey)).map(
-        ({ text, createdAt }) => ({ fact: text, recorded: createdAt.toISOString().slice(0, 10) }),
-      );
-
+      const essential = await Memory.instance.essentialFacts(args.ownerKey);
+      const facts = essential.map(serializeFact);
       if (facts.length > 0) {
         parts.push(
-          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n${JSON.stringify(facts).replaceAll("<", "\\u003c")}\n</user_facts>`,
+          `<user_facts>\nFacts the user stated, each with the date it was recorded.\n[${facts.join(",")}]\n</user_facts>`,
         );
       }
     }

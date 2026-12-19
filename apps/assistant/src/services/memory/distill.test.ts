@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
-import { EEventType, eventsTable, type TSelectMemory } from "@bellaclaw/database";
+import { EEventType, eventsTable, factsTable, type TSelectMemory } from "@bellaclaw/database";
 import { eq } from "drizzle-orm";
 import { LlmClient, LlmResponseError } from "../ai/llm";
 import { EModelPurpose, ERole } from "../ai/types";
@@ -23,6 +23,7 @@ const TEST_TRACE: TBehaviorTraceContext = {
 };
 
 type TDistillerInternals = {
+  classifyExistingFacts(trace: TBehaviorTraceContext): Promise<void>;
   ai: {
     completeText: ReturnType<typeof mock>;
     completeJson: LlmClient["completeJson"];
@@ -129,7 +130,7 @@ describe("FactDistiller", () => {
     const window = makeWindow();
     internals.ai.completeText = mock(
       async () =>
-        '{"facts":[{"text":"The user attends ceramics on Tuesdays.","sourceMessageId":11}]}',
+        '{"facts":[{"text":"The user attends ceramics on Tuesdays.","essential":false,"sourceMessageId":11}]}',
     );
 
     const result = await distiller.distill(window, DefaultConfigRecord, TEST_TRACE);
@@ -137,6 +138,7 @@ describe("FactDistiller", () => {
     expect(result).toEqual([
       {
         text: "The user attends ceramics on Tuesdays.",
+        essential: false,
         sourceMessageId: 11,
       },
     ]);
@@ -185,7 +187,7 @@ describe("FactDistiller", () => {
     const { distiller, internals } = setupDistiller();
     internals.ai.completeText = mock(async () =>
       JSON.stringify({
-        facts: [{ text: "An ineligible claim.", sourceMessageId }],
+        facts: [{ text: "An ineligible claim.", essential: false, sourceMessageId }],
       }),
     );
 
@@ -200,7 +202,7 @@ describe("FactDistiller", () => {
     window.messages = [makeMemory(11, ERole.User, "Mam rower o imieniu Kometa, co o nim myślisz?")];
     internals.ai.completeText = mock(
       async () =>
-        '{"facts":[{"text":"The user has a bicycle named Kometa.","sourceMessageId":11}]}',
+        '{"facts":[{"text":"The user has a bicycle named Kometa.","essential":false,"sourceMessageId":11}]}',
     );
 
     const vector = makeEmbedding(0.25);
@@ -222,6 +224,7 @@ describe("FactDistiller", () => {
       facts: [
         {
           text: "The user has a bicycle named Kometa.",
+          essential: false,
           sourceMessageId: 11,
           embedding: vector,
           supersedesFactIds: [],
@@ -233,7 +236,8 @@ describe("FactDistiller", () => {
   test("checkpoints the conversation's window and looks up and writes the owner's facts", async () => {
     const { distiller, internals } = setupDistiller();
     internals.ai.completeText = mock(
-      async () => '{"facts":[{"text":"The user attends on Tuesdays.","sourceMessageId":11}]}',
+      async () =>
+        '{"facts":[{"text":"The user attends on Tuesdays.","essential":false,"sourceMessageId":11}]}',
     );
     const vector = makeEmbedding(0.25);
     internals.embedding.embedMany = mock(async () => [vector]);
@@ -312,7 +316,7 @@ describe("FactDistiller", () => {
         return "not-json";
       }
 
-      return '{"facts":[{"text":"The user attends ceramics on Tuesdays.","sourceMessageId":11}]}';
+      return '{"facts":[{"text":"The user attends ceramics on Tuesdays.","essential":false,"sourceMessageId":11}]}';
     });
     const commit = mock(async () => ({ committed: true as const, facts: [] }));
     internals.memory.commitLiveFactWindow = commit;
@@ -377,7 +381,8 @@ describe("FactDistiller", () => {
   test("returns failure without candidate search or commit when embedding fails", async () => {
     const { distiller, internals } = setupDistiller();
     internals.ai.completeText = mock(
-      async () => '{"facts":[{"text":"The bicycle is named Comet.","sourceMessageId":11}]}',
+      async () =>
+        '{"facts":[{"text":"The bicycle is named Comet.","essential":false,"sourceMessageId":11}]}',
     );
     internals.embedding.embedMany = mock(async () => undefined);
     const commit = mock(async () => ({ committed: true as const, facts: [] }));
@@ -399,7 +404,8 @@ describe("FactDistiller", () => {
     const { distiller, internals } = setupDistiller();
     const vector = makeEmbedding(0.25);
     internals.ai.completeText = mock(
-      async () => '{"facts":[{"text":"The bicycle is named Comet.","sourceMessageId":11}]}',
+      async () =>
+        '{"facts":[{"text":"The bicycle is named Comet.","essential":false,"sourceMessageId":11}]}',
     );
     internals.embedding.embedMany = mock(async () => [vector]);
     internals.memory.findLiveFactCandidates = mock(async () => []);
@@ -424,6 +430,7 @@ describe("FactDistiller", () => {
       facts: [
         {
           text: "The bicycle is named Comet.",
+          essential: false,
           sourceMessageId: 11,
           embedding: vector,
           supersedesFactIds: [],
@@ -478,8 +485,8 @@ describe("FactDistiller", () => {
     );
     const sources = [first, second];
     const facts = [
-      { text: firstText, sourceMessageId: first.id },
-      { text: secondText, sourceMessageId: second.id },
+      { text: firstText, essential: false, sourceMessageId: first.id },
+      { text: secondText, essential: false, sourceMessageId: second.id },
     ];
     if (scenario.reverse) {
       facts.reverse();
@@ -522,7 +529,7 @@ describe("FactDistiller", () => {
     internals.ai.completeText = mock(async () => {
       completion += 1;
       if (completion === 1) {
-        return '{"facts":[{"text":"The bicycle is now named Comet.","sourceMessageId":11}]}';
+        return '{"facts":[{"text":"The bicycle is now named Comet.","essential":false,"sourceMessageId":11}]}';
       }
 
       return '{"factIds":[44]}';
@@ -561,7 +568,7 @@ describe("FactDistiller", () => {
     internals.ai.completeText = mock(async () => {
       completion += 1;
       if (completion === 1) {
-        return '{"facts":[{"text":"The user timezone is Europe/Warsaw.","sourceMessageId":11}]}';
+        return '{"facts":[{"text":"The user timezone is Europe/Warsaw.","essential":false,"sourceMessageId":11}]}';
       }
 
       return '{"factIds":[44,45,44]}';
@@ -596,7 +603,7 @@ describe("FactDistiller", () => {
     internals.ai.completeText = mock(async () => {
       completion += 1;
       if (completion === 1) {
-        return '{"facts":[{"text":"The bicycle is now named Comet.","sourceMessageId":11}]}';
+        return '{"facts":[{"text":"The bicycle is now named Comet.","essential":false,"sourceMessageId":11}]}';
       }
 
       return '{"factIds":[99]}';
@@ -625,8 +632,8 @@ describe("FactDistiller", () => {
       if (completion === 1) {
         return JSON.stringify({
           facts: [
-            { text: "The bicycle is named Comet.", sourceMessageId: 11 },
-            { text: "The bicycle is blue.", sourceMessageId: 11 },
+            { text: "The bicycle is named Comet.", essential: false, sourceMessageId: 11 },
+            { text: "The bicycle is blue.", essential: false, sourceMessageId: 11 },
           ],
         });
       }
@@ -664,7 +671,8 @@ describe("FactDistiller", () => {
   test("returns candidate-search failure without committing", async () => {
     const { distiller, internals } = setupDistiller();
     internals.ai.completeText = mock(
-      async () => '{"facts":[{"text":"The bicycle is named Comet.","sourceMessageId":11}]}',
+      async () =>
+        '{"facts":[{"text":"The bicycle is named Comet.","essential":false,"sourceMessageId":11}]}',
     );
     internals.embedding.embedMany = mock(async () => [makeEmbedding(1)]);
     internals.memory.findLiveFactCandidates = mock(async () => {
@@ -682,6 +690,61 @@ describe("FactDistiller", () => {
       }),
     ).rejects.toThrow("candidate database unavailable");
     expect(commit).not.toHaveBeenCalled();
+  });
+
+  test("boot classifies existing live facts once per owner and retries incomplete batches", async () => {
+    const { internals } = setupDistiller();
+    const db = DatabaseConnector.instance.database;
+    await db.delete(factsTable);
+    const fact = {
+      chatId: "one",
+      createdAt: new Date(),
+      embedding: makeEmbedding(0.1),
+      sourceMessageId: 1,
+    };
+    await db.insert(factsTable).values([
+      { ...fact, text: "Allergy" },
+      { ...fact, text: "Bicycle" },
+      { ...fact, text: "Other", chatId: "two" },
+      { ...fact, text: "Already classified", essential: false },
+      { ...fact, text: "Forgotten", forgottenAt: new Date() },
+      { ...fact, text: "Replaced", supersededBy: 1 },
+    ]);
+    Object.assign(SettingsService, {
+      _instance: { getAll: mock(async () => DefaultConfigRecord) },
+    });
+    const batches: string[][] = [];
+    internals.ai.completeText = mock(async ({ prompt }: { prompt: string }) => {
+      const rows: { id: number; text: string }[] = JSON.parse(prompt);
+      batches.push(rows.map((row) => row.text));
+      if (rows.length === 2 && batches.length <= 2) {
+        rows.pop();
+      }
+      return JSON.stringify({
+        facts: rows.map(({ id, text }) => ({ id, essential: text === "Allergy" })),
+      });
+    });
+    try {
+      for (let boot = 0; boot < 3; boot++) {
+        await internals.classifyExistingFacts(TEST_TRACE);
+      }
+      expect(batches).toHaveLength(3);
+      expect(batches.filter((batch) => batch.length === 2)).toEqual([
+        ["Allergy", "Bicycle"],
+        ["Allergy", "Bicycle"],
+      ]);
+      expect(batches).toContainEqual(["Other"]);
+      const rows = await db
+        .select({ essential: factsTable.essential })
+        .from(factsTable)
+        .orderBy(factsTable.id);
+      expect(rows.map((row) => row.essential)).toEqual([true, false, false, false, null, null]);
+      expect(internals.ai.completeText).toHaveBeenCalledWith(
+        expect.objectContaining({ purpose: EModelPurpose.Utility }),
+      );
+    } finally {
+      await db.delete(factsTable);
+    }
   });
 
   test("app.started refreshes chats without an inbound message on their memory lane", async () => {

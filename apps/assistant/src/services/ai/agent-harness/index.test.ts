@@ -26,6 +26,7 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { convertResponsesMessages } from "@earendil-works/pi-ai/api/openai-responses-shared";
+import { estimateTextTokens } from "@earendil-works/pi-ai/utils/estimate";
 import { obj } from "@earendil-works/pi-schema";
 import type {
   CreateMessageRequest,
@@ -37,6 +38,7 @@ import { eq } from "drizzle-orm";
 import { ConnectorRunRegistry } from "../../connectors/runs";
 import { attachmentBlock, type TConversation } from "../../conversation/types";
 import { DatabaseConnector } from "../../database";
+import { EmbeddingClient } from "../../embedding";
 import type { TEventRequester } from "../../events";
 import { testEventRequester } from "../../events/test-utils";
 import { EMessagePlatform } from "../../messaging/types";
@@ -372,7 +374,7 @@ describe("AgentHarness", () => {
     }
   });
 
-  test("Main's prompt holds the owner's live facts, oldest first; specialists get none", async () => {
+  test("Main keeps live essential and unclassified facts in date order for their owner", async () => {
     const harness = AgentHarness.instance as unknown as {
       createSystemPrompt(args: TAgentRunArgs): Promise<string>;
     };
@@ -401,7 +403,10 @@ describe("AgentHarness", () => {
     await database.delete(factsTable);
     await database.insert(factsTable).values([
       fact("account:acct", "The user lives in Gdansk.", "2026-11-02T10:00:00Z"),
-      fact("account:acct", "The user is allergic to peanuts.", "2026-03-01T10:00:00Z"),
+      {
+        ...fact("account:acct", "The user is allergic to peanuts.", "2026-03-01T10:00:00Z"),
+        essential: true,
+      },
       {
         ...fact("account:acct", "The user lives in Krakow.", "2026-01-01T10:00:00Z"),
         supersededBy: 1,
@@ -426,6 +431,145 @@ describe("AgentHarness", () => {
       expect(await prompt(EAgentName.Main, "account:none")).not.toContain("<user_facts>");
     } finally {
       await database.delete(factsTable);
+    }
+  });
+
+  test("Main recalls relevant facts once per run, budgeting escaped entries separately from essentials", async () => {
+    const db = DatabaseConnector.instance.database;
+    const ownerKey = "discord:recall";
+    const vector = new Array(EMBEDDING_DIMENSIONS).fill(0);
+    vector[0] = 1;
+    const unrelated = vector.toReversed();
+    const second = vector.slice();
+    second[0] = 0;
+    second[1] = 1;
+    const fact = {
+      chatId: ownerKey,
+      createdAt: new Date(),
+      sourceMessageId: 1,
+      embedding: vector,
+      essential: false,
+    };
+    const essential = `Peanut allergy. ${"x".repeat(7_000)}`;
+    await db.insert(factsTable).values([
+      { ...fact, text: essential, essential: true, embedding: unrelated },
+      { ...fact, text: "unrelated", embedding: unrelated },
+      { ...fact, text: "The cat is named Pixel.", embedding: second },
+      { ...fact, text: "other owner", chatId: "discord:other" },
+      { ...fact, text: "forgotten", forgottenAt: new Date() },
+      { ...fact, text: "superseded", supersededBy: 1 },
+      { ...fact, text: `too big${"<".repeat(1200)}` },
+      { ...fact, text: "The bicycle is named Comet." },
+      { ...fact, text: `second match ${"x".repeat(4800)}` },
+      { ...fact, text: `over budget ${"x".repeat(3000)}` },
+    ]);
+    const embed = spyOn(EmbeddingClient.instance, "embedQueries").mockResolvedValue([
+      vector,
+      second,
+      vector,
+    ]);
+    const turns: string[] = [];
+    const prompts: string[] = [];
+    const args = {
+      prompt: "What is my bicycle called and what is my cat called? My bike?",
+      conversationKey: ownerKey,
+      ownerKey,
+      settings: { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Openrouter },
+      currentTimeContext: undefined,
+      platform: EMessagePlatform.Discord,
+      trace: TEST_TRACE,
+      events: testEventRequester,
+      signal: undefined,
+    };
+    try {
+      faux.setResponses([
+        (context) => {
+          prompts.push(getCurrentSystemPrompt(context.messages) ?? "");
+          turns.push(
+            contentText(context.messages.find((message) => message.role === "user")?.content ?? []),
+          );
+          return fauxAssistantMessage(fauxToolCall("missing-tool", {}));
+        },
+        (context) => {
+          prompts.push(getCurrentSystemPrompt(context.messages) ?? "");
+          turns.push(
+            contentText(context.messages.find((message) => message.role === "user")?.content ?? []),
+          );
+          return fauxAssistantMessage("Comet");
+        },
+      ]);
+      const result = await AgentHarness.instance.runMain(args);
+      expect(JSON.stringify(result.messages)).not.toContain("recalled_facts");
+      expect(JSON.stringify(result.messages)).not.toContain("Pixel");
+      expect(embed).toHaveBeenCalledTimes(1);
+      expect(embed.mock.calls[0]?.[0]).toEqual([
+        "What is my bicycle called",
+        "what is my cat called",
+        "My bike",
+      ]);
+      expect(turns[0]).toContain(args.prompt);
+      expect(turns[1]).toBe(turns[0]);
+      expect(prompts[0]).toContain(essential);
+      expect(prompts[0]).not.toContain("Comet");
+      expect(prompts[1]).toBe(prompts[0]);
+      const entries = JSON.parse(
+        turns[0]?.match(/<recalled_facts>\n(.*)\n<\/recalled_facts>/)?.[1] ?? "[]",
+      );
+      expect(entries.map((entry: { fact: string }) => entry.fact)).toEqual([
+        "The cat is named Pixel.",
+        "The bicycle is named Comet.",
+        expect.stringContaining("second match"),
+      ]);
+      expect(
+        estimateTextTokens(turns[0]?.slice(turns[0].indexOf("<recalled_facts>")) ?? ""),
+      ).toBeLessThanOrEqual(2000);
+
+      embed.mockResolvedValue([second]);
+      const users: string[] = [];
+      faux.setResponses([
+        (context) => {
+          prompts.push(getCurrentSystemPrompt(context.messages) ?? "");
+          for (const message of context.messages) {
+            if (message.role === "user") {
+              users.push(contentText(message.content));
+            }
+          }
+          return fauxAssistantMessage("Pixel");
+        },
+      ]);
+      const next = await AgentHarness.instance.runMain({
+        ...args,
+        prompt: "What about the cat?",
+        conversation: {
+          summary: "",
+          summaryTimestamp: 0,
+          summarizedThroughId: 0,
+          entries: result.messages.map((message, id) => ({ id, message })),
+        },
+      });
+      expect(prompts[2]).toBe(prompts[0]);
+      expect(users[0]).toBe(args.prompt);
+      expect(users[1]).toContain("Pixel");
+      expect(users[1]).not.toContain("Comet");
+      expect(JSON.stringify(next.messages)).not.toContain("recalled_facts");
+
+      embed.mockResolvedValue(undefined);
+      faux.setResponses([
+        (context) => {
+          prompts.push(getCurrentSystemPrompt(context.messages) ?? "");
+          turns.push(
+            contentText(context.messages.find((message) => message.role === "user")?.content ?? []),
+          );
+          return fauxAssistantMessage("No match");
+        },
+      ]);
+      await AgentHarness.instance.runMain(args);
+      expect(prompts[3]).toBe(prompts[0]);
+      expect(turns[2]).toBe(args.prompt);
+      expect(prompts[3]).not.toContain("Comet");
+    } finally {
+      embed.mockRestore();
+      await db.delete(factsTable);
     }
   });
 
