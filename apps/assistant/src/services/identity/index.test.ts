@@ -92,6 +92,9 @@ beforeEach(async () => {
   reset();
   await resetEventTables();
   await resetIdentityLinksTable();
+  await DatabaseConnector.instance.database
+    .delete(memoriesTable)
+    .where(eq(memoriesTable.chatId, "bella:acct-1"));
 });
 
 afterEach(async () => {
