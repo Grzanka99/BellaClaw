@@ -241,8 +241,8 @@ Everything it holds is one immutable `ChatState` in a `MutableStateFlow`, change
 - **Activity steps.** A reply's activity is one card, a `ChatRow.Activity` list item. While a reply is in
   progress it is the first row (`isLive`): the typing dots, then its steps appended as they come. Typing
   ends before the reply lands, so the ViewModel keeps the ended turn's card until another message is the
-  newest, 10 s at most; typing again with no message since (a reconnect's replay) resumes it. A history row's `steps` come with its `Message` and show as a card above the reply,
-  folded to "4 steps · 14s" (from the first step's start to the last end), which a tap unfolds; open or
+  newest, 10 s at most; typing again with no message since (a reconnect's replay) resumes it. A history row's `steps` come with its `Message` and show below the reply,
+  folded to "4 steps · 14 s · 09:22" (elapsed time and reply time), which a tap unfolds; open or
   closed is the list's own state. A turn seen live keys its card from typing on, and the reply whose
   first step started then keeps that key, so the live card folds in place; any other reply's card is
   keyed by its message. Items come, go and move with `animateItem`. `activityRows` shapes both: a

@@ -415,7 +415,7 @@ describe("ChatViewModelTest", () => {
     expect(messages(paged)[0]?.text).toBe("row 60");
   });
 
-  test("a reply's live card shows its steps as they run and end, and stays the same card above the reply", async () => {
+  test("a reply's live card shows its steps as they run and end, and stays the same card below the reply", async () => {
     const { bella, addRow, push, changed, screen } = await signedIn();
     const chat = screen(BELLACLAW_CHAT_ID);
     await until(chat.uiState, (ui) => ui.isStreamOpen);
@@ -447,7 +447,7 @@ describe("ChatViewModelTest", () => {
       { kind: "thinking" },
     ]);
 
-    // typing ends before the reply lands; the card waits for it, then shows above it under the same key
+    // typing ends before the reply lands; the card waits for it, then shows below it under the same key
     push({ type: "typing", conversationKey: bella, typing: false });
     const ended = liveCard(await until(chat.uiState, (ui) => liveCard(ui)?.rows.length === 1));
     expect(ended?.key).toBe(typing?.key ?? "");
@@ -459,8 +459,8 @@ describe("ChatViewModelTest", () => {
     const replied = await until(chat.uiState, (ui) => messages(ui).length > 0);
     expect(liveCard(replied)).toBeUndefined();
     expect(replied.rows.slice(0, 2).map((row) => row.key)).toEqual([
-      `message-${messages(replied)[0]?.id}`,
       typing?.key ?? "",
+      `message-${messages(replied)[0]?.id}`,
     ]);
   });
 
@@ -1542,27 +1542,47 @@ describe("ChatViewModelTest", () => {
     expect((await sent(1)).text).toBe("Hello");
   });
 
+  const historyMessage = (id: string, sentAt: number) => ({
+    id,
+    chatId: "chat",
+    author: EAuthor.User,
+    text: id,
+    sentAt,
+    images: [],
+    steps: [],
+    scheduled: false,
+    finishedList: undefined,
+    doneReminder: undefined,
+    command: undefined,
+    clientMessageId: undefined,
+    sendState: ESendState.Stored,
+    failure: undefined,
+  });
+
+  test("only consecutive identical scheduled deliveries on the same day fold", () => {
+    const now = new Date(2026, 10, 19, 12).getTime();
+    const delivery = { ...historyMessage("a", now), author: EAuthor.Assistant, scheduled: true };
+    const rows = chatRows([
+      delivery,
+      { ...delivery, id: "b" },
+      { ...delivery, id: "c", text: "different" },
+      historyMessage("d", now),
+      { ...delivery, id: "e" },
+      { ...delivery, id: "f", sentAt: now + 86_400_000 },
+    ]);
+    expect(rows.filter((row) => row.kind === "item" && row.repeat).map((row) => row.key)).toEqual([
+      "message-b",
+    ]);
+  });
+
   test("day rows get distinct keys when one date heads two sections", () => {
     const now = new Date(2026, 10, 19, 12).getTime();
     const earlier = now - 2 * 86_400_000;
-    const message = (id: string, sentAt: number) => ({
-      id,
-      chatId: "chat",
-      author: EAuthor.User,
-      text: id,
-      sentAt,
-      images: [],
-      steps: [],
-      scheduled: false,
-      finishedList: undefined,
-      doneReminder: undefined,
-      command: undefined,
-      clientMessageId: undefined,
-      sendState: ESendState.Stored,
-      failure: undefined,
-    });
-
-    const days = chatRows([message("a", now), message("b", earlier), message("c", now)])
+    const days = chatRows([
+      historyMessage("a", now),
+      historyMessage("b", earlier),
+      historyMessage("c", now),
+    ])
       .reverse()
       .filter((row) => row.kind === "day");
 

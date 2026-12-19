@@ -115,25 +115,27 @@
 
 .day-chip {
   display: flex;
-  justify-content: center;
-}
-
-.day-chip span {
-  padding: 4px 12px;
-  border-radius: 8px;
-  background: var(--surface-container-high);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
   color: var(--on-surface-variant);
   font-size: 12px;
   line-height: 16px;
   font-weight: 500;
-  letter-spacing: 0.5px;
+}
+.day-chip::before,
+.day-chip::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--outline-variant);
 }
 
 /* ---------- Messages ---------- */
 .bubble-row {
   display: flex;
   justify-content: flex-end;
-  padding-left: 20%;
+  padding-left: 15%;
 }
 
 .bubble {
@@ -141,7 +143,7 @@
   flex-direction: column;
   min-width: 0;
   padding: 12px 16px 8px;
-  border-radius: 20px;
+  border-radius: 22px 22px 6px 22px;
   background: var(--primary);
   color: var(--on-primary);
 }
@@ -268,54 +270,54 @@
 }
 
 /* ---------- Scheduled delivery and finished list ---------- */
-.scheduled-card {
+.scheduled-card,
+.repeat-body {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 24px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.scheduled-head {
-  display: flex;
-  align-items: center;
-}
-
-.scheduled-icon {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.scheduled-icon .icon {
-  font-size: 22px;
-}
-
-.scheduled-title {
-  flex: 1;
-  min-width: 0;
-  padding: 0 12px;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 700;
-  letter-spacing: 0.15px;
-}
-
-.scheduled-time {
-  flex: none;
-  color: color-mix(in srgb, var(--on-primary-container) 70%, transparent);
-  font-size: 12px;
-  line-height: 16px;
+  gap: 5px;
   font-weight: 500;
-  letter-spacing: 0.5px;
+  color: color-mix(in srgb, var(--primary) 75%, var(--on-surface));
+}
+.scheduled-card {
+  padding: 0 4px;
+}
+.scheduled-head,
+.repeat-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.scheduled-head .icon,
+.repeat-header .icon {
+  font-size: 18px;
+}
+.scheduled-title {
+  font-size: 17px;
+  font-weight: 650;
+}
+.repeat-header {
+  width: 100%;
+  padding: 0 14px;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.repeat-header .fold-chevron {
+  margin-left: auto;
+}
+.repeat-body {
+  padding: 0 14px 14px;
+}
+.folding-card:has(.repeat-header) {
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-container));
+}
+.folding-card:has(.repeat-header, .activity-header),
+.folding-card-header:has(.repeat-header, .activity-header) {
+  width: 100%;
 }
 
 .finished-list-card {
@@ -359,18 +361,19 @@
 .done-reminder-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 16px;
-  border-radius: 20px;
-  background: var(--done-container);
+  gap: 10px;
+  padding: 4px;
   color: var(--on-done-container);
 }
 
+.done-reminder-text .finished-list-title {
+  font-size: 15px;
+}
 .done-reminder-text {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 20px;
 }
 
@@ -460,12 +463,15 @@
 }
 
 /* ---------- Activity card ---------- */
+.folding-card:has(.activity-header) {
+  background: transparent;
+}
 .activity-header {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 8px 0 10px;
+  min-height: 48px;
+  padding: 0 4px;
 }
 
 .activity-header > .icon {
@@ -477,7 +483,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 16px;
   font-weight: 500;
   letter-spacing: 0.5px;
@@ -517,9 +523,24 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 12px 12px;
+  margin: 0 4px 8px 12px;
+  border-left: 2px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  padding: 4px 0 4px 14px;
 }
 
+.activity-rows .activity-step-detail {
+  font-size: 14px;
+  line-height: 20px;
+}
+.activity-rows .activity-step-label {
+  font-weight: 500;
+}
+.message-list-row:has(.repeat-header) + .message-list-row:has(.repeat-header) {
+  margin-top: -8px;
+}
+.message-list-row:has(.reply) + .message-list-row:has(.activity-header) {
+  margin-top: -12px;
+}
 .activity-rows .folding-row {
   overflow: hidden;
 }
@@ -582,7 +603,6 @@
 
 .activity-thought {
   display: block;
-  padding-left: 48px;
 }
 
 /* ---------- Command card ---------- */

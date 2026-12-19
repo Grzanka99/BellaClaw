@@ -2,19 +2,18 @@ package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,18 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import one.scary.bellaclaw.R
-import one.scary.bellaclaw.model.Mention
-import one.scary.bellaclaw.model.MessageImage
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.Mention
+import one.scary.bellaclaw.model.MessageImage
 
 /**
  * The conversation, newest at the bottom. [rows] come newest first. User messages are bubbles,
  * assistant replies plain full-width text.
  * A reply's activity card shows below the newest row while the reply is in progress and stays the same
- * item above the reply once it lands; rows fade in and out. A card opened or closed by a tap keeps its
+ * item below the reply once it lands; rows fade in and out. A card opened or closed by a tap keeps its
  * header in place and moves the rows below it instead.
  * A new bottom item scrolls into view when the reader was at the bottom or it is their own send;
  * otherwise the list stays put.
@@ -120,15 +119,24 @@ fun MessageList(
             top = 12.dp + insets.calculateTopPadding(),
             bottom = 12.dp + insets.calculateBottomPadding(),
         ),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(rows, key = { it.key }) { row ->
+        itemsIndexed(rows, key = { _, row -> row.key }) { index, row ->
             // No placement animation: a resizing card would leave its neighbours sliding behind it.
-            val animated = Modifier.animateItem(placementSpec = null)
+            val gap = when {
+                index == rows.lastIndex -> 0.dp
+                row is ChatRow.Activity && !row.isLive -> 0.dp
+                row is ChatRow.Item && row.repeat && (rows[index + 1] as? ChatRow.Item)?.repeat == true -> 4.dp
+                else -> 12.dp
+            }
+            val animated = Modifier.animateItem(placementSpec = null).padding(top = gap)
             when (row) {
                 is ChatRow.Day -> DayChip(row.date, animated)
-                is ChatRow.Item -> MessageItem(row.message, onRetry, imageLoader, onOpenImage, mentions, animated)
-                is ChatRow.Activity -> ActivityCard(row.rows, row.seconds, row.isLive, { listState.dispatchRawDelta(it) }, animated)
+                is ChatRow.Item -> if (row.repeat) {
+                    ScheduledRepeat(row.message, { listState.dispatchRawDelta(it) }, animated)
+                } else {
+                    MessageItem(row.message, onRetry, imageLoader, onOpenImage, mentions, animated)
+                }
+                is ChatRow.Activity -> ActivityCard(row.rows, row.seconds, row.isLive, row.sentAt, { listState.dispatchRawDelta(it) }, animated)
                 is ChatRow.Command -> CommandCard(row, { onToggleCard(row.key) }, onRetry, { listState.dispatchRawDelta(it) }, animated)
                 is ChatRow.Snoozed -> SnoozedReminderRow(row.reminder, onReminderDone, animated)
             }
@@ -144,14 +152,13 @@ private fun DayChip(date: LocalDate, modifier: Modifier = Modifier) {
         today.minusDays(1) -> stringResource(R.string.day_yesterday)
         else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
     }
-    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-        }
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HorizontalDivider(Modifier.weight(1f))
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        HorizontalDivider(Modifier.weight(1f))
     }
 }

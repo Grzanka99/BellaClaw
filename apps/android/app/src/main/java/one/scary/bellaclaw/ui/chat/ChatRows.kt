@@ -19,7 +19,7 @@ fun pendingSendKey(rows: List<ChatRow>): String? = rows.firstOrNull {
 
 /**
  * [messages] (oldest first) as list rows, newest first, with a [ChatRow.Day] above each day's messages in [zone]
- * and a [ChatRow.Activity] above each reply that took steps, keyed by [activityKeys] for its first step's start
+ * and a [ChatRow.Activity] below each reply that took steps, keyed by [activityKeys] for its first step's start
  * when it has one there. The rows of a command's run are one [ChatRow.Command] where its first row is.
  */
 fun chatRows(messages: List<Message>, zone: ZoneId, activityKeys: Map<Instant, String> = emptyMap()): List<ChatRow> {
@@ -55,14 +55,16 @@ fun chatRows(messages: List<Message>, zone: ZoneId, activityKeys: Map<Instant, S
                 }
                 return@forEach
             }
+            val previous = (lastOrNull() as? ChatRow.Item)?.message
+            val repeat = message.scheduled && previous?.scheduled == true && previous.text == message.text
+            add(ChatRow.Item(message, repeat))
             if (message.steps.isNotEmpty()) {
                 val start = message.steps.minOf { it.startedAt }
                 val end = message.steps.maxOf { it.startedAt.toEpochMilli() + (it.durationMs ?: 0) }
                 val seconds = ((end - start.toEpochMilli()) / 1000.0).roundToLong().coerceAtLeast(1)
                 val key = activityKeys[start] ?: "activity-${message.id}"
-                add(ChatRow.Activity(key, activityRows(message.steps, isThinking = false), seconds))
+                add(ChatRow.Activity(key, activityRows(message.steps, isThinking = false), seconds, sentAt = message.sentAt))
             }
-            add(ChatRow.Item(message))
         }
     }.asReversed()
 }

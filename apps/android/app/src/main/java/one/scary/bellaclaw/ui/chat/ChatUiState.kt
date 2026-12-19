@@ -17,6 +17,7 @@ import one.scary.bellaclaw.model.ModelChoice
 import one.scary.bellaclaw.model.Reminder
 import one.scary.bellaclaw.model.SendState
 import one.scary.bellaclaw.model.TodoList
+import java.time.Instant
 import java.time.LocalDate
 
 data class ChatUiState(
@@ -78,7 +79,7 @@ sealed interface ChatRow {
         override val key: String = "day-$firstMessageId"
     }
 
-    data class Item(val message: Message) : ChatRow {
+    data class Item(val message: Message, val repeat: Boolean) : ChatRow {
         override val key: String = "message-${message.id}"
     }
 
@@ -88,7 +89,7 @@ sealed interface ChatRow {
     }
 
     /**
-     * A reply's activity card: above a reply that took steps, which ran [seconds] from the first start to the
+     * A reply's activity card: below a reply that took steps, which ran [seconds] from the first start to the
      * last end, or [isLive] below the newest row while the reply is in progress ([rows] empty before its
      * first step). The reply keeps its live card's [key], so the card stays one list item.
      */
@@ -97,6 +98,7 @@ sealed interface ChatRow {
         val rows: List<ActivityRow>,
         val seconds: Long = 0,
         val isLive: Boolean = false,
+        val sentAt: Instant? = null,
     ) : ChatRow
 
     /**

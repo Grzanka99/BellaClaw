@@ -39,10 +39,10 @@ const en = {
   typing: `Typing`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (EN_PLURAL_RULES.select(quantity) === "one") {
-      return `${p1} step · ${p2}s`;
+      return `${p1} step · ${p2} s`;
     }
 
-    return `${p1} steps · ${p2}s`;
+    return `${p1} steps · ${p2} s`;
   },
   activity_show: `Show steps`,
   activity_hide: `Hide steps`,
@@ -245,6 +245,9 @@ const en = {
   reminder_snooze: `Snooze`,
   reminder_mark_done: (p1: string) => `Mark ${p1} as done`,
   reminder_next: (p1: string) => `Next reminder at ${p1}`,
+  scheduled_repeat: `Repeat`,
+  repeat_show: `Show repeated message`,
+  repeat_hide: `Hide repeated message`,
   reminder_done_text: (p1: string) => `Done at ${p1} · Reminders stopped`,
   reminders_more: (p1: number) => `+${p1}`,
   reminders_show: `Show waiting reminders`,
@@ -286,18 +289,18 @@ const pl: typeof en = {
   typing: `Pisze`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
-      return `${p1} krok · ${p2}s`;
+      return `${p1} krok · ${p2} s`;
     }
 
     if (PL_PLURAL_RULES.select(quantity) === "few") {
-      return `${p1} kroki · ${p2}s`;
+      return `${p1} kroki · ${p2} s`;
     }
 
     if (PL_PLURAL_RULES.select(quantity) === "many") {
-      return `${p1} kroków · ${p2}s`;
+      return `${p1} kroków · ${p2} s`;
     }
 
-    return `${p1} kroku · ${p2}s`;
+    return `${p1} kroku · ${p2} s`;
   },
   activity_show: `Pokaż kroki`,
   activity_hide: `Ukryj kroki`,
@@ -532,6 +535,9 @@ const pl: typeof en = {
   reminder_snooze: `Odłóż`,
   reminder_mark_done: (p1: string) => `Oznacz „${p1}” jako zrobione`,
   reminder_next: (p1: string) => `Następne przypomnienie o ${p1}`,
+  scheduled_repeat: `Ponowienie`,
+  repeat_show: `Pokaż powtórzoną wiadomość`,
+  repeat_hide: `Ukryj powtórzoną wiadomość`,
   reminder_done_text: (p1: string) => `Zrobione o ${p1} · Przypomnienia zatrzymane`,
   reminders_more: (p1: number) => `+${p1}`,
   reminders_show: `Pokaż czekające przypomnienia`,

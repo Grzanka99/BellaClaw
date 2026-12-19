@@ -1,38 +1,27 @@
 /** @jsxImportSource hono/jsx/dom */
+
+import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import type { TActivityStep } from "../../model/Message";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
+import { formatTime } from "../components/TimeFormat";
 import type { TActivityRow } from "./ChatRows";
 import { EMPHASIZED, FoldChevron, FoldingCard, ROW_SHOWING } from "./FoldingCard";
 import { TypingIndicator } from "./TypingIndicator";
 
-// the icon of a done step, by its tool's name
-const TOOL_ICONS: Record<string, string> = {
-  "web-search": "travel_explore",
-  "web-fetch": "language",
-  "delegate-memory": "psychology",
-  "delegate-calendar": "calendar_month",
-  "delegate-scheduling": "alarm",
-  "delegate-automations": "alarm",
-  "delegate-settings": "settings",
-  "delegate-connector": "hub",
-  "resume-connector": "hub",
-  "cancel-connector": "hub",
-  "delegate-connector-manager": "hub",
-};
-
 type TActivityCardProps = {
   rows: TActivityRow[];
   seconds: number;
+  sentAt: TOption<number>;
   isLive: boolean;
   onTap: () => void;
 };
 
 // A reply's activity in one card, folded until tapped. While isLive its header shows the typing dots
 // and its rows come as they happen; done, the header shows the step count and seconds
-export function ActivityCard({ rows, seconds, isLive, onTap }: TActivityCardProps) {
+export function ActivityCard({ rows, seconds, sentAt, isLive, onTap }: TActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
   let label = strings.activity_show;
 
@@ -44,13 +33,18 @@ export function ActivityCard({ rows, seconds, isLive, onTap }: TActivityCardProp
 
   if (!isLive) {
     const steps = rows.filter((row) => row.kind === "step").length;
-    status = <span>{strings.activity_summary(steps, steps, seconds)}</span>;
+    status = (
+      <span>
+        {strings.activity_summary(steps, steps, seconds)}
+        {sentAt !== undefined && ` · ${formatTime(sentAt)}`}
+      </span>
+    );
   }
 
   const summary = (
     <span class="activity-summary">
       {status}
-      <FoldChevron expanded={expanded} label={label} />
+      {isLive && <FoldChevron expanded={expanded} label={label} />}
     </span>
   );
 
@@ -135,21 +129,21 @@ function ActivityRowItem({ row, isLive }: { row: TActivityRow; isLive: boolean }
 }
 
 function StepRow({ step }: { step: TActivityStep }) {
-  let icon = <span class="spinner" />;
+  let icon: Child = null;
 
-  if (step.durationMs !== undefined && step.failed) {
+  if (step.durationMs === undefined) {
+    icon = <span class="spinner" />;
+  } else if (step.failed) {
     icon = (
       <span class="step-failed" role="img" aria-label={strings.activity_failed}>
         <Icon name="error" />
       </span>
     );
-  } else if (step.durationMs !== undefined) {
-    icon = <Icon name={TOOL_ICONS[step.tool] ?? "build"} />;
   }
 
   return (
     <span class="activity-step">
-      <span class="step-icon">{icon}</span>
+      {icon && <span class="step-icon">{icon}</span>}
       <span class="activity-step-text">
         <span class="activity-step-label">{step.label}</span>
         {step.detail !== "" && <span class="activity-step-detail">{step.detail}</span>}

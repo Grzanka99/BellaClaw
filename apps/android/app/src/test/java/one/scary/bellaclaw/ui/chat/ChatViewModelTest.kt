@@ -390,7 +390,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a reply's live card shows its steps as they run and end, and stays the same card above the reply`() = runTest {
+    fun `a reply's live card shows its steps as they run and end, and stays the same card below the reply`() = runTest {
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
         val startedAt = FakeGateway.CREATED_AT + 60_000
@@ -417,7 +417,7 @@ class ChatViewModelTest {
             done.rows,
         )
 
-        // Typing ends before the reply lands; the card waits for it, then shows above it under the same key.
+        // Typing ends before the reply lands; the card waits for it, then shows below it under the same key.
         gateway.push("typing", """{"conversationKey":"$BELLA_KEY","typing":false}""")
         val ended = checkNotNull(viewModel.uiState.first { it.liveCard()?.rows?.size == 1 }.liveCard())
         assertEquals(typing.key, ended.key)
@@ -430,7 +430,7 @@ class ChatViewModelTest {
         gateway.push("changed", """{"conversationKey":"$BELLA_KEY","revision":1,"rewriteRevision":0}""")
         val replied = viewModel.uiState.first { it.messages().isNotEmpty() }
         assertNull(replied.liveCard())
-        assertEquals(listOf("message-${replied.messages().single().id}", typing.key), replied.rows.take(2).map { it.key })
+        assertEquals(listOf(typing.key, "message-${replied.messages().single().id}"), replied.rows.take(2).map { it.key })
     }
 
     @Test
@@ -965,6 +965,24 @@ class ChatViewModelTest {
         restored.uiState.first { it.canSend }
         restored.send()
         assertEquals("Hello", takeSend().getValue("text").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `only consecutive identical scheduled deliveries on the same day fold`() {
+        val now = Instant.parse("2026-11-19T12:00:00Z")
+        val delivery = Message("a", "chat", Author.ASSISTANT, "Reminder", now, scheduled = true)
+        val rows = chatRows(
+            listOf(
+                delivery,
+                delivery.copy(id = "b"),
+                delivery.copy(id = "c", text = "different"),
+                Message("d", "chat", Author.USER, "reply", now),
+                delivery.copy(id = "e"),
+                delivery.copy(id = "f", sentAt = now.plusSeconds(86400)),
+            ),
+            ZoneOffset.UTC,
+        )
+        assertEquals(listOf("message-b"), rows.filterIsInstance<ChatRow.Item>().filter { it.repeat }.map { it.key })
     }
 
     @Test

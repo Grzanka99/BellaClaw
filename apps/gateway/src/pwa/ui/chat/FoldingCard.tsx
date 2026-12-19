@@ -53,6 +53,11 @@ export function FoldingCard({ open, clickable, onClick, header, body }: TFolding
       animation.cancel();
     }
 
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setClosing(false);
+      return;
+    }
+
     const folded = { width: `${chip.offsetWidth}px`, height: `${chip.offsetHeight}px` };
     const full = { width: `${element.offsetWidth}px`, height: `${element.offsetHeight}px` };
     const rows = [...element.querySelectorAll(".folding-row")];
@@ -108,7 +113,7 @@ export function FoldingCard({ open, clickable, onClick, header, body }: TFolding
         class="folding-card-header"
         type="button"
         disabled={!clickable}
-        aria-expanded={open}
+        aria-expanded={String(open)}
         onClick={onClick}
       >
         {header}

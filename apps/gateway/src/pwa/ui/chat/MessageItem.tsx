@@ -1,11 +1,13 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
+import { useState } from "hono/jsx/dom";
 import type { TMention } from "../../model/Mentions";
 import { EAuthor, ESendState, type TMessage, type TMessageImage } from "../../model/Message";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
 import { MessageText } from "../components/MessageText";
 import { formatTime } from "../components/TimeFormat";
+import { FoldChevron, FoldingCard } from "./FoldingCard";
 import { mentionSpans, spannedText } from "./MentionComposer";
 import { BubbleImage, type TImageLoader } from "./MessageImages";
 
@@ -66,7 +68,7 @@ export function MessageItem({
     return (
       <div class="reply">
         <MessageText text={message.text} />
-        <span class="reply-time">{formatTime(message.sentAt)}</span>
+        {message.steps.length === 0 && <span class="reply-time">{formatTime(message.sentAt)}</span>}
       </div>
     );
   }
@@ -122,10 +124,49 @@ export function MessageItem({
   );
 }
 
-// A delivery of a scheduled job: a short first line as the bold title beside an alarm icon and the
-// time, the rest below at the card's full width. A long first line stays in the body, so it gets the
-// full width
+export function ScheduledRepeat({ message, onTap }: { message: TMessage; onTap: () => void }) {
+  const [open, setOpen] = useState(false);
+  let label = strings.repeat_show;
+  if (open) {
+    label = strings.repeat_hide;
+  }
+  return (
+    <FoldingCard
+      open={open}
+      clickable={true}
+      onClick={() => {
+        onTap();
+        setOpen(!open);
+      }}
+      header={
+        <span class="repeat-header">
+          <Icon name="alarm" />
+          {formatTime(message.sentAt)} · {strings.scheduled_repeat}
+          <FoldChevron expanded={open} label={label} />
+        </span>
+      }
+      body={
+        <div class="folding-row repeat-body">
+          <ScheduledText message={message} />
+        </div>
+      }
+    />
+  );
+}
+
 function ScheduledCard({ message }: { message: TMessage }) {
+  return (
+    <div class="scheduled-card">
+      <div class="scheduled-head">
+        <Icon name="alarm" />
+        {formatTime(message.sentAt)}
+      </div>
+      <ScheduledText message={message} />
+    </div>
+  );
+}
+
+function ScheduledText({ message }: { message: TMessage }) {
   const newline = message.text.indexOf("\n");
   let firstLine = message.text;
   let rest = "";
@@ -144,16 +185,9 @@ function ScheduledCard({ message }: { message: TMessage }) {
   }
 
   return (
-    <div class="scheduled-card">
-      <div class="scheduled-head">
-        <span class="scheduled-icon">
-          <Icon name="alarm" />
-        </span>
-        {title !== undefined && <MessageText text={title} class="scheduled-title" />}
-        {title === undefined && <span class="scheduled-title" />}
-        <span class="scheduled-time">{formatTime(message.sentAt)}</span>
-      </div>
+    <>
+      {title !== undefined && <MessageText text={title} class="scheduled-title" />}
       {body !== "" && <MessageText text={body} />}
-    </div>
+    </>
   );
 }
