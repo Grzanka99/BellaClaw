@@ -200,30 +200,32 @@ describe("agent permissions", () => {
           ],
         }),
       );
-      const configuredTools = await harness.createTools({
-        name: EAgentName.Main,
-        prompt: "test",
-        conversationKey: "discord:1",
-        ownerKey: "discord:1",
-        settings: DefaultConfigRecord,
-        currentTimeContext: undefined,
-        platform: undefined,
-        trace: TEST_TRACE,
-        events: testEventRequester,
-        parentToolCallId: undefined,
-        signal: undefined,
-        delegationCount: () => undefined,
-      });
+      for (const name of [EAgentName.Main, EAgentName.EmailTask]) {
+        const configuredTools = await harness.createTools({
+          name,
+          prompt: "test",
+          conversationKey: "discord:1",
+          ownerKey: "discord:1",
+          settings: DefaultConfigRecord,
+          currentTimeContext: undefined,
+          platform: undefined,
+          trace: TEST_TRACE,
+          events: testEventRequester,
+          parentToolCallId: undefined,
+          signal: undefined,
+          delegationCount: () => undefined,
+        });
 
-      expect(configuredTools.map((tool) => tool.name).slice(-3)).toEqual([
-        "delegate-connector",
-        "resume-connector",
-        "cancel-connector",
-      ]);
-      for (const name of ["delegate-connector", "resume-connector", "cancel-connector"]) {
-        expect(configuredTools.find((tool) => tool.name === name)?.executionMode).toBe(
-          "sequential",
-        );
+        expect(configuredTools.map((tool) => tool.name).slice(-3)).toEqual([
+          "delegate-connector",
+          "resume-connector",
+          "cancel-connector",
+        ]);
+        for (const toolName of ["delegate-connector", "resume-connector", "cancel-connector"]) {
+          expect(configuredTools.find((tool) => tool.name === toolName)?.executionMode).toBe(
+            "sequential",
+          );
+        }
       }
     } finally {
       if (previousConfigPath === undefined) {

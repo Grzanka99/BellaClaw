@@ -174,7 +174,7 @@ export const AGENTS: Record<EAgentName, TAgentDefinition> = {
     instructions: emailTaskInstructions,
     tools: [listEmail, searchEmail, readEmail, sendEmail, replyEmail, ...WEB_TOOLS],
     delegates: [EAgentName.Calendar, EAgentName.Memory, EAgentName.Scheduling, EAgentName.Lists],
-    connectors: false,
+    connectors: true,
     delegation: undefined,
   },
   [EAgentName.Lists]: {
