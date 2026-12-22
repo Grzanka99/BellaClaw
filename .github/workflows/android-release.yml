@@ -37,6 +37,11 @@ jobs:
       - name: Install Android SDK pieces
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null'
 
+      # Before the secrets are written, so the tests run as they do on pull requests
+      - name: Run unit tests
+        working-directory: apps/android
+        run: ./gradlew :app:testDebugUnitTest
+
       - name: Write google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}

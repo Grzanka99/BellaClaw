@@ -214,9 +214,9 @@ listener on `3081` stays on the Compose network and is not published. See
 ## Android App Releases
 
 Every push to `main` that changes `apps/android` runs `.github/workflows/android-release.yml`. It
-builds a signed release APK and replaces the two assets of one rolling GitHub Release, tagged
-`android-latest`: `bellaclaw.apk` and `version.json` (version code, version name, built commit). The
-version code is the workflow's run number. The app's Settings shows its version and offers the
+runs the unit tests, builds a signed release APK and replaces the two assets of one rolling GitHub
+Release, tagged `android-latest`: `bellaclaw.apk` and `version.json` (version code, version name,
+built commit). A failing test stops the release. The version code is the workflow's run number. The app's Settings shows its version and offers the
 newer build from that release.
 
 The workflow reads three secrets of the `android-release` environment, which only `main` may use:

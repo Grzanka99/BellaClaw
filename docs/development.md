@@ -120,5 +120,7 @@ not initialize the assistant database.
 
 ## GitHub Actions
 
-- Tests + lint: PRs and pushes to `main`.
+- Tests, lint and typecheck: PRs and pushes to `main`.
+- Android unit tests: PRs that change `apps/android`. On `main`, the Android release runs them
+  before it builds.
 - Bun: version from `package.json`; frozen installs, lifecycle scripts disabled.
