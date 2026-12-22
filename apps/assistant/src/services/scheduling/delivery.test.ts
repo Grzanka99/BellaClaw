@@ -1,4 +1,13 @@
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  mock,
+  setSystemTime,
+  spyOn,
+  test,
+} from "bun:test";
 import type { TBehaviorTraceContext } from "@bellaclaw/behavior-logs";
 import { ECronJobType, EEventType, eventsTable, memoriesTable } from "@bellaclaw/database";
 import { normalizeContext } from "@earendil-works/pi-ai";
@@ -490,30 +499,43 @@ describe("ScheduledDelivery", () => {
       content: { kind: "task", prompt: "Prepare briefing.", fallback: "Briefing unavailable." },
     });
 
-    await fire(task);
-    await waitForCall(internals.ai.runScheduledTask);
-    await fire(task);
-    release.resolve();
-    await EventBus.instance.idle();
+    // the overlap check compares millisecond times: each step gets its own, or a fire and the
+    // run's end can share one
+    const start = Date.now();
 
-    expect(internals.ai.runScheduledTask).toHaveBeenCalledTimes(1);
-    expect(sendText).toHaveBeenCalledTimes(1);
-    expect(sendText).toHaveBeenCalledWith("+100", "Briefing unavailable.");
-    expect(save).toHaveBeenCalledWith(
-      expect.anything(),
-      "signal:+100",
-      EMessagePlatform.Signal,
-      "Briefing unavailable.",
-      "[CRON TASK daily]: Briefing unavailable.",
-      expect.stringContaining('scheduled task "daily" ran at'),
-      expect.any(Number),
-      undefined,
-    );
+    setSystemTime(start);
+    try {
+      await fire(task);
+      await waitForCall(internals.ai.runScheduledTask);
+      setSystemTime(start + 1_000);
+      await fire(task);
+      setSystemTime(start + 2_000);
+      release.resolve();
+      await EventBus.instance.idle();
 
-    await fire(task);
-    await EventBus.instance.idle();
-    expect(internals.ai.runScheduledTask).toHaveBeenCalledTimes(2);
-    expect(sendText).toHaveBeenCalledTimes(2);
+      expect(internals.ai.runScheduledTask).toHaveBeenCalledTimes(1);
+      expect(sendText).toHaveBeenCalledTimes(1);
+      expect(sendText).toHaveBeenCalledWith("+100", "Briefing unavailable.");
+      expect(save).toHaveBeenCalledWith(
+        expect.anything(),
+        "signal:+100",
+        EMessagePlatform.Signal,
+        "Briefing unavailable.",
+        "[CRON TASK daily]: Briefing unavailable.",
+        expect.stringContaining('scheduled task "daily" ran at'),
+        expect.any(Number),
+        undefined,
+      );
+
+      setSystemTime(start + 3_000);
+      await fire(task);
+      await EventBus.instance.idle();
+      expect(internals.ai.runScheduledTask).toHaveBeenCalledTimes(2);
+      expect(sendText).toHaveBeenCalledTimes(2);
+    } finally {
+      release.resolve();
+      setSystemTime();
+    }
   });
 
   test("a replayed task fire with cron.task.started sends the fallback without the agent", async () => {
