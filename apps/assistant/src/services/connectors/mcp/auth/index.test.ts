@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EEventType } from "@bellaclaw/database";
+import type { TOption } from "@bellaclaw/shared";
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
 import { EventBus, type TEventDraft } from "../../../events";
 
@@ -15,6 +16,7 @@ let blockedTokenExchange: Promise<void> | undefined;
 let markTokenExchangeStarted: (() => void) | undefined;
 let blockedRefreshExchange: Promise<void> | undefined;
 let markRefreshExchangeStarted: (() => void) | undefined;
+let advertisedAuthorizationServer: TOption<string>;
 
 const previousConfigPath = Bun.env.BELLACLAW_CONNECTORS_CONFIG;
 const previousCredentialsPath = Bun.env.BELLACLAW_MCP_CREDENTIALS_PATH;
@@ -33,7 +35,7 @@ beforeAll(async () => {
       if (url.pathname.startsWith("/.well-known/oauth-protected-resource")) {
         return Response.json({
           resource: `${origin}/mcp`,
-          authorization_servers: [origin],
+          authorization_servers: [advertisedAuthorizationServer ?? origin],
           scopes_supported: ["documents.read"],
         });
       }
@@ -47,8 +49,11 @@ beforeAll(async () => {
           token_endpoint_auth_methods_supported: ["client_secret_post"],
         });
       }
-      if (url.pathname === "/token") {
+      if (url.pathname === "/token" || url.pathname === "/token/redirected") {
         const body = new URLSearchParams(await request.text());
+        if (body.get("refresh_token") === "refresh-redirect" && url.pathname === "/token") {
+          return new Response(null, { status: 307, headers: { Location: "/token/redirected" } });
+        }
         if (body.get("code") === "blocked" && blockedTokenExchange !== undefined) {
           markTokenExchangeStarted?.();
           await blockedTokenExchange;
@@ -95,6 +100,16 @@ beforeAll(async () => {
               scopes: ["documents.read"],
               authorizationParams: { access_type: "offline", prompt: "consent" },
             },
+          },
+        },
+        {
+          id: "registered",
+          description: "Test documents with a registered client",
+          instructions: "Read test documents.",
+          transport: {
+            type: "http",
+            url: `${origin}/mcp`,
+            oauth: { scopes: ["documents.read"] },
           },
         },
         {
@@ -450,4 +465,119 @@ describe("MCP OAuth", () => {
     blockedRefreshExchange = undefined;
     markRefreshExchangeStarted = undefined;
   });
+
+  test("credentials stored without issuer refresh with no new sign-in and gain issuer", async () => {
+    const chatId = "signal:legacy";
+    const config = await import("../../config");
+    const registered = await config.getConnector(chatId, "registered");
+    const provider = await runtimeProvider(chatId, registered);
+    // what SDK 1.30 stored: neither value names the sign-in server
+    await provider.saveClientInformation?.({ client_id: "legacy-client" });
+    await provider.saveTokens({
+      access_token: "legacy-access",
+      refresh_token: "legacy-refresh",
+      token_type: "Bearer",
+    });
+    const refreshesBefore = refreshes;
+
+    const result = await auth(provider, {
+      serverUrl: `${oauthOrigin()}/mcp`,
+      fetchFn: service.createMcpAuthFetch(chatId, "registered"),
+    });
+
+    expect(result).toBe("AUTHORIZED");
+    expect(refreshes).toBe(refreshesBefore + 1);
+    const issuer = oauthOrigin();
+    expect(await provider.tokens()).toMatchObject({
+      access_token: `refreshed-${refreshes}`,
+      refresh_token: "legacy-refresh",
+      issuer,
+    });
+    expect(await provider.clientInformation()).toEqual({ client_id: "legacy-client", issuer });
+  });
+
+  test("a refresh sends nothing to a sign-in server the tokens did not come from", async () => {
+    const chatId = "signal:moved";
+    await connect(chatId, "moved");
+    const provider = await runtimeProvider(chatId, connector);
+    const tokens = await provider.tokens();
+    expect(tokens?.issuer).toBe(oauthOrigin());
+    const tokenRequests: string[] = [];
+    const otherServer: ReturnType<typeof Bun.serve> = Bun.serve({
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url);
+        const origin = `http://127.0.0.1:${otherServer.port}`;
+
+        if (url.pathname === "/.well-known/oauth-authorization-server") {
+          return Response.json({
+            issuer: origin,
+            authorization_endpoint: `${origin}/authorize`,
+            token_endpoint: `${origin}/token`,
+            response_types_supported: ["code"],
+            code_challenge_methods_supported: ["S256"],
+            token_endpoint_auth_methods_supported: ["client_secret_post"],
+          });
+        }
+        if (url.pathname === "/token") {
+          tokenRequests.push(await request.text());
+          return Response.json({ access_token: "other", token_type: "Bearer" });
+        }
+        return new Response("Not found", { status: 404 });
+      },
+    });
+    advertisedAuthorizationServer = `http://127.0.0.1:${otherServer.port}`;
+
+    try {
+      await expect(
+        auth(provider, {
+          serverUrl: `${oauthOrigin()}/mcp`,
+          fetchFn: service.createMcpAuthFetch(chatId, "documents"),
+        }),
+      ).rejects.toThrow("Connector documents needs authentication");
+      expect(tokenRequests).toEqual([]);
+      expect(await provider.tokens()).toEqual(tokens);
+    } finally {
+      advertisedAuthorizationServer = undefined;
+      otherServer.stop(true);
+    }
+  });
+
+  test("a refresh follows a token endpoint redirect within its origin", async () => {
+    const chatId = "signal:redirect";
+    await connect(chatId, "redirect");
+    const provider = await runtimeProvider(chatId, connector);
+    const refreshesBefore = refreshes;
+
+    const result = await auth(provider, {
+      serverUrl: `${oauthOrigin()}/mcp`,
+      fetchFn: service.createMcpAuthFetch(chatId, "documents"),
+    });
+
+    expect(result).toBe("AUTHORIZED");
+    expect(refreshes).toBe(refreshesBefore + 1);
+    expect((await provider.tokens())?.access_token).toBe(`refreshed-${refreshes}`);
+  });
 });
+
+function oauthOrigin(): string {
+  return `http://127.0.0.1:${oauthServer.port}`;
+}
+
+async function connect(chatId: string, code: string): Promise<void> {
+  const url = new URL(await service.beginMcpAuth(chatId, "documents"));
+  const callback = await service.handleMcpAuthCallback(
+    new Request(
+      `http://localhost:3080/mcp/oauth/callback?code=${code}&state=${url.searchParams.get("state")}`,
+    ),
+  );
+  expect(callback.status).toBe(200);
+}
+
+async function runtimeProvider(chatId: string, target: typeof connector) {
+  const provider = await service.getMcpAuthProvider(chatId, target);
+  if (provider === undefined) {
+    throw new Error("Missing OAuth provider");
+  }
+  return provider;
+}
