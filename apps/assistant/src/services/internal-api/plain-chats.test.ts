@@ -20,6 +20,7 @@ import {
   type TOption,
 } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import { setupAiAuth } from "../ai/auth";
 import type { LlmClient } from "../ai/llm";
@@ -68,7 +69,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Bun.env.OPENROUTER_API_KEY = previousOpenrouterKey;
+  restoreEnv("OPENROUTER_API_KEY", previousOpenrouterKey);
 });
 
 // the pipeline from the internal API to the transcript and Memory on a fresh bus, with a scripted

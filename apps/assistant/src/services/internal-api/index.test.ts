@@ -2,6 +2,7 @@ import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import { EEventType, eventsTable, identityLinksTable } from "@bellaclaw/database";
 import { ADDRESS_LINKED_ELSEWHERE } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { LlmClient } from "../ai/llm";
 import { EAiProvider } from "../ai/types";
 import { AuthorizationService } from "../authorization";
@@ -171,7 +172,7 @@ describe("internal API", () => {
       await EventBus.instance.idle();
       expect(await DatabaseConnector.instance.database.select().from(eventsTable)).toEqual([]);
     } finally {
-      Bun.env.BELLACLAW_ACTIVATION_TOKEN = original;
+      restoreEnv("BELLACLAW_ACTIVATION_TOKEN", original);
       Object.assign(AuthorizationService, { _instance: undefined });
     }
   });

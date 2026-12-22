@@ -14,6 +14,7 @@ import {
   type TOption,
 } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import { AuthorizationService } from "../authorization";
 import { Commands } from "../commands";
@@ -464,8 +465,8 @@ test("!app from the app answers with a stored plain reply and no link; from Sign
     ).not.toContain("token=");
     await stream.close();
   } finally {
-    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
-    Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
+    restoreEnv("BELLACLAW_GATEWAY_PUBLIC_URL", originalUrl);
+    restoreEnv("BELLACLAW_GATEWAY_SECRET", originalSecret);
   }
 });
 

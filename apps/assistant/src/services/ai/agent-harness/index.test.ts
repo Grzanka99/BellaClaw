@@ -2398,7 +2398,7 @@ describe("AgentHarness", () => {
     for (let index = 0; index < 30; index += 1) {
       await memory?.execute(`call-${index}`, { task: "remember" });
     }
-    expect(memory?.execute("call-31", { task: "remember" })).rejects.toThrow(
+    await expect(memory?.execute("call-31", { task: "remember" })).rejects.toThrow(
       "Root delegation limit reached",
     );
     expect(harness.run).toHaveBeenCalledTimes(30);
@@ -2421,7 +2421,7 @@ describe("AgentHarness", () => {
       delegationCount: () => undefined,
     });
     const blankTool = blankTools.find((tool) => tool.name === "delegate-memory");
-    expect(blankTool?.execute("blank", { task: "remember" })).rejects.toThrow(
+    await expect(blankTool?.execute("blank", { task: "remember" })).rejects.toThrow(
       "specialist returned no final response",
     );
     harness.run = originalRun;

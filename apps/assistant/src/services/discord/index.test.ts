@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { EEventType, eventsTable } from "@bellaclaw/database";
 import { ChannelType, Client, DiscordAPIError } from "discord.js";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { CronScheduler } from "../cron";
 import { DatabaseConnector } from "../database";
 import { resetCronEngineJobsTable, resetEventTables } from "../database/test-utils";
@@ -66,7 +67,7 @@ function cleanupSingletons() {
 describe("DiscordSingleton", () => {
   beforeEach(async () => {
     cleanupSingletons();
-    Bun.env.DISCORD_TOKEN = originalDiscordToken;
+    restoreEnv("DISCORD_TOKEN", originalDiscordToken);
     await resetCronEngineJobsTable();
     await resetEventTables();
   });
@@ -74,11 +75,11 @@ describe("DiscordSingleton", () => {
   afterEach(() => {
     Client.prototype.login = originalLogin;
     cleanupSingletons();
-    Bun.env.DISCORD_TOKEN = originalDiscordToken;
+    restoreEnv("DISCORD_TOKEN", originalDiscordToken);
   });
 
   test("disabled setup does not log in Discord client", async () => {
-    Bun.env.DISCORD_TOKEN = undefined;
+    delete Bun.env.DISCORD_TOKEN;
     const loginMock = mock(async () => "token");
     const discord = DiscordSingleton.instance as unknown as TDiscordSingletonInternals;
     discord.client = {

@@ -8,6 +8,7 @@ import {
 } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import { ERole } from "../ai/types";
 import { AuthorizationService } from "../authorization";
@@ -45,8 +46,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
-  Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
+  restoreEnv("BELLACLAW_GATEWAY_PUBLIC_URL", originalUrl);
+  restoreEnv("BELLACLAW_GATEWAY_SECRET", originalSecret);
 });
 
 // Commands, the conversation consumer and outbound on a fresh bus, with a scripted model

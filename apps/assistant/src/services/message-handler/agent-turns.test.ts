@@ -8,6 +8,7 @@ import {
 } from "@bellaclaw/database";
 import { gatewayAccountConversationMessagesPath, type TOption } from "@bellaclaw/shared";
 import { eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import type { LlmClient } from "../ai/llm";
 import { EAiProvider } from "../ai/types";
@@ -50,7 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Bun.env.OPENROUTER_API_KEY = previousOpenrouterKey;
+  restoreEnv("OPENROUTER_API_KEY", previousOpenrouterKey);
 });
 
 // the pipeline from the app's send to the transcript and Memory on a fresh bus, with a scripted

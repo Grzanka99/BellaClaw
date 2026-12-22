@@ -57,18 +57,18 @@ function cleanupSingletons() {
 describe("SignalSingleton", () => {
   beforeEach(() => {
     cleanupSingletons();
-    Bun.env.SIGNAL_ENABLED = undefined;
-    Bun.env.SIGNAL_PHONE_NUMBER = undefined;
-    Bun.env.SIGNAL_CLI_RPC_URL = undefined;
+    delete Bun.env.SIGNAL_ENABLED;
+    delete Bun.env.SIGNAL_PHONE_NUMBER;
+    delete Bun.env.SIGNAL_CLI_RPC_URL;
   });
 
   afterEach(() => {
     SignalClient.prototype.checkReadiness = originalCheckReadiness;
     SignalClient.prototype.subscribe = originalSubscribe;
     cleanupSingletons();
-    Bun.env.SIGNAL_ENABLED = undefined;
-    Bun.env.SIGNAL_PHONE_NUMBER = undefined;
-    Bun.env.SIGNAL_CLI_RPC_URL = undefined;
+    delete Bun.env.SIGNAL_ENABLED;
+    delete Bun.env.SIGNAL_PHONE_NUMBER;
+    delete Bun.env.SIGNAL_CLI_RPC_URL;
   });
 
   test("disabled setup does not initialize Signal client", async () => {

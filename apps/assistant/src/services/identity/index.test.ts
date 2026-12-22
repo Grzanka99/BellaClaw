@@ -7,6 +7,7 @@ import {
   messageAuthorizationsTable,
 } from "@bellaclaw/database";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import { AuthorizationService } from "../authorization";
 import { EAuthorizationStatus } from "../authorization/schema";
@@ -102,7 +103,7 @@ afterEach(async () => {
   await EventBus.instance.stop();
   await resetIdentityLinksTable();
   reset();
-  Bun.env.BELLACLAW_ACTIVATION_TOKEN = originalActivationToken;
+  restoreEnv("BELLACLAW_ACTIVATION_TOKEN", originalActivationToken);
 });
 
 describe("IdentityService", () => {
