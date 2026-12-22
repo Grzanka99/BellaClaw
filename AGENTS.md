@@ -1,157 +1,42 @@
-# Rules
+# BellaClaw
 
-## 1. Think Before Coding
+Bun + TypeScript assistant monorepo. Assess concurrency and background work for one user chatting at a normal pace.
 
-**Don't assume. Don't hide confusion. Surface tradeoffs.**
+Load `app-parity` before changing Android or the PWA (`apps/gateway/src/pwa`). Keep them in sync.
 
-Before implementing:
-- State your assumptions explicitly. If uncertain, ask.
-- If multiple interpretations exist, present them - don't pick silently.
-- If a simpler approach exists, say so. Push back when warranted.
-- If something is unclear, stop. Name what's confusing. Ask.
+## Development
 
-## 2. Simplicity First
+- `bun run start` and `bun run dev` run assistant, gateway and log-viewer. For one app, use `bunx turbo run dev --filter=@bellaclaw/assistant`.
+- `bun run test` covers Turbo workspaces. Run Android Gradle tests separately.
+- Target tests with `bun test --cwd apps/assistant src/services/memory/index.test.ts` or `--test-name-pattern "my case"`.
+- Typecheck with `bun run typecheck`. For repo-wide checks, use `bun run check`. Prefer Biome on changed files when possible. Run `bunx @biomejs/biome check --write <files>`, then repeat without `--write`.
 
-**Minimum code that solves the problem. Nothing speculative.**
+## Code
 
-- No features beyond what was asked.
-- No abstractions for single-use code.
-- No "flexibility" or "configurability" that wasn't requested.
-- No error handling for impossible scenarios.
-- If you write 200 lines and it could be 50, rewrite it.
+- Keep changes small and within scope. Preserve workspace boundaries and naming. No shims or compatibility layers. Leave `throw "Not implemented"` stubs untouched unless explicitly asked to implement them.
+- Prefix type aliases with `T`, enums with `E`, schemas with `S`. Use `public static get instance()` for singletons.
+- Use `TOption<T>` for `T | undefined`. Allow `as Type` only in tests.
+- Prefer braces even for one line. Prefer `if`/`else` over ternaries.
+- Keep trivial one-offs inline. Extract helpers to name domain concepts, isolate concerns or simplify bulky code.
+- Use `Bun.env`, never `process.env`.
+- In classes, use `private logger = createLogger("PREFIX")`. Elsewhere, import `logger`. Use `info`, `warning`, `error` or `message`. Never use `console.log` in services.
 
-Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, simplify.
+## Database
 
-## 3. Surgical Changes
+- Use `DatabaseConnector.instance.run((db) => ...)`. The connection owns the only queue. Pass its `db` to helpers. Never nest `run`, even indirectly inside callbacks or transactions.
+- Keep model, embedding, network and subprocess calls outside callbacks. Reserve `DatabaseConnector.instance.database` for tests and standalone scripts.
+- `bun install` enables `.githooks/pre-commit`. After `drizzle-kit generate`, commit its deletion of older snapshots in `packages/database/migrations/meta`. Keep the newest snapshot, `_journal.json` and all SQL files.
+- Before `drizzle-kit drop` on a committed migration, restore the previous snapshot from Git. Otherwise the next generation recreates every table.
 
-**Touch only what you must. Clean up only your own mess.**
+## Validation and AI tools
 
-When editing existing code:
-- Don't "improve" adjacent code, comments, or formatting.
-- Don't refactor things that aren't broken.
-- Match existing style, even if you'd do it differently.
-- If you notice unrelated dead code, mention it - don't delete it.
+Use `@earendil-works/pi-schema` builders for AI tools and MCP. Type arguments with `Static<typeof SArguments>`. Validate with `compile(schema, { formats })`. Without `formats`, format checks are skipped.
 
-When your changes create orphans:
-- Remove imports/variables/functions that YOUR changes made unused.
-- Don't remove pre-existing dead code unless asked.
+Elsewhere use Zod. Call `safeParse` and check `.success`. Never use `.parse`.
 
-The test: Every changed line should trace directly to the user's request.
+Each tool lives in `apps/assistant/src/services/ai/tools/<tool-name>/` with optional tests in `index.test.ts`.
 
-## 4. Goal-Driven Execution
-
-**Define success criteria. Loop until verified.**
-
-Transform tasks into verifiable goals:
-- "Add validation" → "Write tests for invalid inputs, then make them pass"
-- "Fix the bug" → "Write a test that reproduces it, then make it pass"
-- "Refactor X" → "Ensure tests pass before and after"
-
-For multi-step tasks, state a brief plan:
-```
-1. [Step] → verify: [check]
-2. [Step] → verify: [check]
-3. [Step] → verify: [check]
-```
-
-Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
-
-# Project
-
-## Purpose
-
-Small Bun + TypeScript assistant monorepo. Prefer small, targeted changes that preserve the current workspace boundaries and naming style.
-
-BellaClaw is designed for a single human user interacting at normal conversational pace. Evaluate
-concurrency and background processing under this human usage model.
-
-The Android app and the PWA (`apps/gateway/src/pwa`) are twins: load the `app-parity` skill before changing either.
-
-## Commands
-
-- Install dependencies: `bun install`
-- Start both apps: `bun run start`
-- Dev/watch both apps: `bun run dev`
-- Run one app: `bunx turbo run dev --filter=@bellaclaw/assistant`
-- Run all tests: `bun run test`
-- Run one test file: `bun test --cwd apps/assistant src/services/memory/index.test.ts`
-- Run tests by name: `bun test --cwd apps/assistant --test-name-pattern "my case"`
-- Typecheck: `bun run typecheck`
-- Biome check: `bun run check`
-- Biome auto-fix: `bunx @biomejs/biome check . --write`
-- After edits, run Biome auto-fix and Biome check on changed files when possible, instead of whole repo.
-
-## Naming Conventions
-
-- Type aliases: `T*` prefix (e.g. `TFact`, `TOption<T>`)
-- Enums: `E*` prefix (e.g. `EConfigKey`, `EModelPurpose`)
-- Zod schemas: `S*` prefix (e.g. `SPreparedFact`, `SConversationMessage`)
-- Singleton accessor: `public static get instance()` — always this name, no variants
-
-## Database Access
-
-All database work goes through `DatabaseConnector.instance.run((db) => ...)`, one queue for the whole connection. Services keep no queue of their own for the database and use only the `db` handle the callback receives.
-
-- `run` is not re-entrant: a callback or transaction body must never call `run` again, directly or through another service's method. Pass `db` to helpers instead.
-- Keep model, embedding, network and subprocess calls outside the callback.
-- `DatabaseConnector.instance.database` is for tests and standalone scripts only.
-
-## Migration Snapshots
-
-`packages/database/migrations/meta` keeps one snapshot: the newest. The pre-commit hook (`.githooks/pre-commit`, enabled by `bun install`) deletes the older ones, so the commit after a `drizzle-kit generate` also removes the previous snapshot. Leave that deletion in the commit.
-
-- `_journal.json` and every `.sql` file stay.
-- Before `drizzle-kit drop` on a committed migration, restore the previous snapshot from git history: drop removes the newest one, and with none left the next generate recreates every table.
-
-## Zod Usage
-
-Always use `safeParse` and branch on `.success` — never use `.parse` (throws on failure).
-
-## AI Tool Schemas
-
-- AI tool and MCP schemas: `@earendil-works/pi-schema` builders.
-- Name schemas `S*`; type arguments with `Static<typeof SArguments>`.
-- Validate with `compile(schema, { formats })`. Without `formats`, `format` is only an annotation.
-- Zod: everything else (persistence, settings, logging, memory, config).
-
-## Environment Variables
-
-Use `Bun.env.*` — never `process.env`.
-
-## Logging
-
-- In classes: use `private logger = createLogger("PREFIX")` and call `this.logger.info/warning/error/message()`
-- Outside classes: import and use the `logger` utility directly
-- Never use raw `console.log` inside service files
-
-## Tool Definitions Pattern
-
-Each tool lives in its own directory under `apps/assistant/src/services/ai/tools/`:
-
-```
-apps/assistant/src/services/ai/tools/<tool-name>/
-  index.ts         — exports one `defineTool()` object
-  instructions.xml — detailed instructions for the AI on when/how to use the tool
-  index.test.ts    — tests, when the tool has them
-```
-
-- `index.ts`: `defineTool({ name, label, description, schema, instructions, mode, execute })` with an `S*` pi-schema schema and `import instructions from "./instructions.xml" with { type: "text" }`. `defineTool` validates arguments and wraps the result; `execute(context, args, signal)` returns plain data. Treat tool arguments as structured data. Pi validates shape; keep cross-field domain validation in `execute` and throw descriptive errors. Never apply `JSON.parse` to tool arguments.
-- `instructions.xml`: XML format with `<purpose>`, `<tool>`, `<usage_rules>`, and `<examples>` sections.
-- Agents pick tools by reference in the `AGENTS` table in `apps/assistant/src/services/ai/agents/index.ts`.
-
-## Scope Rules
-
-- Do not introduce any shims or compatibility layers. It is work in progress app
-- Do not change anything not directly asked.
-- If you find errors that are caused by current task changes, ask for permission to fix them
-- Do not modify stub methods (those with `throw "Not implemented"`) unless explicitly asked to implement them.
-- NEVER use types cast - 'as Type' - outside of tests
-- Instead of `some-type | undefined` use `TOption<some-type>`
-- Prefer braces even if statement has one line
-    ```
-    if (true) {
-        return undefined
-    }
-    ```
-- Avoid ternary operators. Prefer explicit `if`/`else` statements for conditional logic.
-- Do not add single-use helper functions for trivial logic. Keep one-off predicates, transforms, and short code blocks inline. Extract only when the helper names a distinct domain concept, isolates a separate concern, or replaces a bulky/noisy block.
+- In `index.ts`, export one `defineTool({ name, label, description, schema, instructions, mode, logSafe, execute })`.
+- Use `import instructions from "./instructions.xml" with { type: "text" }`. Include `<purpose>`, `<tool>`, `<usage_rules>` and `<examples>`.
+- `defineTool` validates argument shape and wraps results. In `execute(context, args, signal)`, use structured arguments directly, never `JSON.parse`. Check cross-field rules, throw descriptive errors and return plain data.
+- Reference tools in `AGENTS` in `apps/assistant/src/services/ai/agents/index.ts`.
