@@ -333,6 +333,156 @@ describe("CalendarService mutation boundary", () => {
     expect(inserted[0]?.sequence).toBe(3);
   });
 
+  describe("moving a series from one of its occurrences", () => {
+    const warsaw = "Europe/Warsaw";
+    const weeklyMondays = {
+      start: { dateTime: "2026-01-05T09:00:00+01:00", timeZone: warsaw },
+      end: { dateTime: "2026-01-05T09:30:00+01:00", timeZone: warsaw },
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO;COUNT=60"],
+    };
+    const december28 = {
+      recurringEventId: "master",
+      originalStartTime: { dateTime: "2026-12-28T09:00:00+01:00", timeZone: warsaw },
+      start: { dateTime: "2026-12-28T09:00:00+01:00", timeZone: warsaw },
+      end: { dateTime: "2026-12-28T09:30:00+01:00", timeZone: warsaw },
+    };
+
+    async function moveSeries(
+      master: Record<string, unknown>,
+      instance: Record<string, unknown>,
+      args: { eventId?: string; scope?: "series" | "following"; start: string; end?: string },
+      recurrence?: string[],
+    ): Promise<Array<{ eventId: string; body: Record<string, unknown> }>> {
+      const patches: Array<{ eventId: string; body: Record<string, unknown> }> = [];
+      const events = new Map<string, unknown>([
+        ["master", googleEvent("master", master)],
+        ["instance", googleEvent("instance", instance)],
+      ]);
+      const client = {
+        getEvent: async (_calendarId: string, eventId: string) => events.get(eventId),
+        patchEvent: async (_calendarId: string, eventId: string, body: Record<string, unknown>) => {
+          patches.push({ eventId, body });
+          return googleEvent(eventId, body);
+        },
+      } as unknown as GoogleCalendarClient;
+      const service = new CalendarService(connector(database), client);
+      Object.assign(service, { status: { ready: true, error: undefined } });
+      const eventId = args.eventId ?? "instance";
+      const scope = args.scope ?? "series";
+      const patch = validateUpdateCalendarEventArgs({
+        eventId,
+        scope,
+        start: args.start,
+        end: args.end,
+        recurrence,
+      });
+      await service.updateEvent({ userId: "user-1", eventId, scope, patch });
+      return patches;
+    }
+
+    test("shifts the master by the occurrence's move instead of restarting the series", async () => {
+      const patches = await moveSeries(weeklyMondays, december28, {
+        start: "2026-12-28T10:00:00+01:00",
+      });
+
+      expect(patches).toEqual([
+        {
+          eventId: "master",
+          body: {
+            start: { dateTime: "2026-01-05T09:00:00.000Z", timeZone: warsaw },
+            end: { dateTime: "2026-01-05T09:30:00.000Z", timeZone: warsaw },
+          },
+        },
+      ]);
+    });
+
+    test("keeps a wall-clock move across a daylight saving change", async () => {
+      const patches = await moveSeries(
+        {
+          start: { dateTime: "2026-03-27T09:00:00+01:00", timeZone: warsaw },
+          end: { dateTime: "2026-03-27T10:00:00+01:00", timeZone: warsaw },
+          recurrence: ["RRULE:FREQ=WEEKLY"],
+        },
+        {
+          recurringEventId: "master",
+          originalStartTime: { dateTime: "2026-04-03T09:00:00+02:00", timeZone: warsaw },
+        },
+        { start: "2026-04-06T09:00:00+02:00" },
+      );
+
+      expect(patches[0]?.body.start).toEqual({
+        dateTime: "2026-03-30T07:00:00.000Z",
+        timeZone: warsaw,
+      });
+    });
+
+    test("moves an all-day series by whole days", async () => {
+      const patches = await moveSeries(
+        {
+          start: { date: "2026-01-05" },
+          end: { date: "2026-01-06" },
+          recurrence: ["RRULE:FREQ=WEEKLY"],
+        },
+        { recurringEventId: "master", originalStartTime: { date: "2026-12-28" } },
+        { start: "2026-12-29" },
+      );
+
+      expect(patches[0]?.body).toEqual({
+        start: { date: "2026-01-06" },
+        end: { date: "2026-01-07" },
+      });
+    });
+
+    test("rejects a weekday move the BYDAY rule no longer matches, unless recurrence follows", async () => {
+      const tuesday = { start: "2026-12-29T09:00:00+01:00" };
+
+      await expect(moveSeries(weeklyMondays, december28, tuesday)).rejects.toThrow(
+        "no longer matches its recurrence rule",
+      );
+      const patches = await moveSeries(weeklyMondays, december28, tuesday, [
+        "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=60",
+      ]);
+      expect(patches[0]?.body.start).toEqual({
+        dateTime: "2026-01-06T08:00:00.000Z",
+        timeZone: warsaw,
+      });
+    });
+
+    test("takes the new length from an explicit end", async () => {
+      const patches = await moveSeries(weeklyMondays, december28, {
+        start: "2026-12-28T10:00:00+01:00",
+        end: "2026-12-28T11:00:00+01:00",
+      });
+
+      expect(patches[0]?.body.end).toEqual({
+        dateTime: "2026-01-05T10:00:00.000Z",
+        timeZone: warsaw,
+      });
+    });
+
+    test("applies the start as given to the master itself and to following from the first occurrence", async () => {
+      const first = {
+        recurringEventId: "master",
+        originalStartTime: weeklyMondays.start,
+      };
+      const viaMaster = await moveSeries(weeklyMondays, first, {
+        eventId: "master",
+        start: "2026-01-05T10:00:00+01:00",
+      });
+      const viaFollowing = await moveSeries(weeklyMondays, first, {
+        scope: "following",
+        start: "2026-01-05T10:00:00+01:00",
+      });
+
+      for (const patches of [viaMaster, viaFollowing]) {
+        expect(patches[0]?.body.start).toEqual({
+          dateTime: "2026-01-05T09:00:00.000Z",
+          timeZone: warsaw,
+        });
+      }
+    });
+  });
+
   for (const conversion of [
     {
       name: "timed to all-day",

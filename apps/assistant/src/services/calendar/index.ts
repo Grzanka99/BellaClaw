@@ -11,8 +11,10 @@ import { GoogleCalendarClient, type TCalendarProbe } from "./google";
 import {
   ALL_DAY_DATE,
   countRuleOccurrencesBefore,
+  isGeneratedByEveryRule,
   splitRecurrence,
   type TRecurrenceSplit,
+  wallClockDate,
 } from "./recurrence";
 import type {
   TAvailabilityArguments,
@@ -40,7 +42,8 @@ type TCalendarStatus = {
 };
 
 type TMutationTarget =
-  | { kind: "single"; event: TCalendarEvent }
+  // anchor: where the occurrence the caller named sits in the series the event heads
+  | { kind: "single"; event: TCalendarEvent; anchor: TOption<TEventDateTime> }
   | {
       kind: "following";
       master: TCalendarEvent;
@@ -357,6 +360,63 @@ function applyPatch(
     body.end = times.end;
   } else if (patch.end !== undefined || patch.timezone !== undefined) {
     throw new Error("Updating end or timezone requires start");
+  }
+}
+
+function zonedDateTime(wall: number, timezone: string): string {
+  let instant = wall;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const offset = wallClockDate(new Date(instant).toISOString(), timezone).getTime() - instant;
+    instant = wall - offset;
+  }
+  return new Date(instant).toISOString();
+}
+
+// The requested start places the anchored occurrence; the series' first event moves by the same wall-clock shift
+function moveSeriesTimes(
+  body: Record<string, unknown>,
+  master: TCalendarEvent,
+  anchor: TEventDateTime,
+  patch: TUpdateEventPatch & { start: string },
+): void {
+  const allDay = ALL_DAY_DATE.test(patch.start);
+  let anchorValue = anchor.dateTime;
+  let masterStart = master.start.dateTime;
+  let masterEnd = master.end.dateTime;
+  if (allDay) {
+    anchorValue = anchor.date;
+    masterStart = master.start.date;
+    masterEnd = master.end.date;
+  }
+  if (anchorValue === undefined || masterStart === undefined || masterEnd === undefined) {
+    return;
+  }
+  const timezone = patch.timezone ?? master.start.timeZone ?? "UTC";
+  const wall = (value: string): number => wallClockDate(value, timezone).getTime();
+  const shift = wall(patch.start) - wall(anchorValue);
+  const startWall = wall(masterStart) + shift;
+  let endWall = wall(masterEnd) + shift;
+  if (patch.end !== undefined) {
+    endWall = startWall + wall(patch.end) - wall(patch.start);
+  }
+  let start: TEventDateTime;
+  if (allDay) {
+    start = {
+      date: new Date(startWall).toISOString().slice(0, 10),
+      dateTime: undefined,
+      timeZone: undefined,
+    };
+    body.start = { date: start.date };
+    body.end = { date: new Date(endWall).toISOString().slice(0, 10) };
+  } else {
+    start = { date: undefined, dateTime: zonedDateTime(startWall, timezone), timeZone: timezone };
+    body.start = { dateTime: start.dateTime, timeZone: timezone };
+    body.end = { dateTime: zonedDateTime(endWall, timezone), timeZone: timezone };
+  }
+  if (!isGeneratedByEveryRule(patch.recurrence ?? master.recurrence, start, start)) {
+    throw new Error(
+      "The moved series no longer matches its recurrence rule; pass recurrence for the new day",
+    );
   }
 }
 
@@ -844,18 +904,22 @@ export class CalendarService {
           "Occurrence scope requires a concrete recurring occurrence or a non-recurring event",
         );
       }
-      return { kind: "single", event: resolved };
+      return { kind: "single", event: resolved, anchor: undefined };
     }
     const masterId = resolved.recurringEventId ?? resolved.id;
     const master = await this.resolveMutation(calendarId, masterId, signal);
     if (scope === "series") {
-      return { kind: "single", event: master };
+      return {
+        kind: "single",
+        event: master,
+        anchor: resolved.originalStartTime ?? resolved.start,
+      };
     }
     if (resolved.recurringEventId === undefined || resolved.originalStartTime === undefined) {
       throw new Error("Following scope requires a concrete recurring occurrence");
     }
     if (isFirstOccurrence(master, resolved)) {
-      return { kind: "single", event: master };
+      return { kind: "single", event: master, anchor: resolved.originalStartTime };
     }
     return {
       kind: "following",
@@ -886,6 +950,10 @@ export class CalendarService {
     if (target.kind === "single") {
       const body: Record<string, unknown> = {};
       applyPatch(body, args.patch, target.event);
+      const start = args.patch.start;
+      if (target.anchor !== undefined && start !== undefined) {
+        moveSeriesTimes(body, target.event, target.anchor, { ...args.patch, start });
+      }
       return mapEvent(
         calendarId,
         await this.client.patchEvent(calendarId, target.event.id, body, args.signal),
