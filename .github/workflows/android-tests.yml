@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
+  android-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
