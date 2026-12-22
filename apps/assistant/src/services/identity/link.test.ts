@@ -26,6 +26,7 @@ import {
 import { ADDRESS_LINKED_ELSEWHERE } from "@bellaclaw/shared";
 import { fauxAssistantMessage, type Message } from "@earendil-works/pi-ai";
 import { asc, eq, sql } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { AuthorizationService } from "../authorization";
 import { AutomationService } from "../automation";
 import { CalendarService } from "../calendar";
@@ -351,8 +352,8 @@ afterEach(async () => {
   await resetIdentityLinksTable();
   await resetOwnerTables();
   reset();
-  Bun.env.BELLACLAW_ACTIVATION_TOKEN = originalActivationToken;
-  Bun.env.BELLACLAW_MCP_CREDENTIALS_PATH = originalCredentialsPath;
+  restoreEnv("BELLACLAW_ACTIVATION_TOKEN", originalActivationToken);
+  restoreEnv("BELLACLAW_MCP_CREDENTIALS_PATH", originalCredentialsPath);
   await rm(directory, { recursive: true, force: true });
 });
 

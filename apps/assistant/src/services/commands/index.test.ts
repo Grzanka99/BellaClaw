@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { EConversationKind, EEventType, eventsTable } from "@bellaclaw/database";
 import { verifyGatewayLinkToken } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { AuthorizationService } from "../authorization";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
@@ -276,8 +277,8 @@ describe("commands consumer", () => {
         ),
       ).toMatchObject({ result: { text: "The gateway is not configured." } });
     } finally {
-      Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
-      Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
+      restoreEnv("BELLACLAW_GATEWAY_PUBLIC_URL", originalUrl);
+      restoreEnv("BELLACLAW_GATEWAY_SECRET", originalSecret);
     }
   });
 
@@ -290,8 +291,8 @@ describe("commands consumer", () => {
     try {
       await authorized("discord:100", "!app now", 4);
     } finally {
-      Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = originalUrl;
-      Bun.env.BELLACLAW_GATEWAY_SECRET = originalSecret;
+      restoreEnv("BELLACLAW_GATEWAY_PUBLIC_URL", originalUrl);
+      restoreEnv("BELLACLAW_GATEWAY_SECRET", originalSecret);
     }
 
     const [authorizedRow] = await rowsOf(EEventType.MessageAuthorized);

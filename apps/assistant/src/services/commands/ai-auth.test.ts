@@ -4,6 +4,7 @@ import type { TOption } from "@bellaclaw/shared";
 import { createProvider, type Provider } from "@earendil-works/pi-ai";
 import { openAICodexResponsesApi } from "@earendil-works/pi-ai/api/openai-codex-responses.lazy";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { setupAiAuth } from "../ai/auth";
 import { aiCredentials, aiModels } from "../ai/providers/registry";
 import { EAiProvider } from "../ai/types";
@@ -261,7 +262,7 @@ test("an app message passes the activation check exactly when an activation toke
       text: "openai-codex: not connected.",
     });
   } finally {
-    Bun.env.BELLACLAW_ACTIVATION_TOKEN = originalToken;
+    restoreEnv("BELLACLAW_ACTIVATION_TOKEN", originalToken);
     Object.assign(AuthorizationService, { _instance: undefined });
   }
 });

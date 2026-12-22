@@ -61,6 +61,6 @@ describe("FileCredentialStore", () => {
     await Bun.write(path, '{"openai-codex":{"type":"oauth"}}');
     await chmod(path, 0o600);
 
-    expect(store.read("openai-codex")).rejects.toThrow("Invalid AI credentials file");
+    await expect(store.read("openai-codex")).rejects.toThrow("Invalid AI credentials file");
   });
 });

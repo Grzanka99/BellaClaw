@@ -8,6 +8,7 @@ import {
   gatewayAccountConversationsPath,
   type TGatewayStreamEvent,
 } from "@bellaclaw/shared";
+import { restoreEnv } from "../../lib/test-utils/env";
 import type { AgentHarness } from "../ai/agent-harness";
 import { AppStream } from "../app-stream";
 import { AuthorizationService } from "../authorization";
@@ -55,7 +56,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Bun.env.OPENROUTER_API_KEY = previousOpenrouterKey;
+  restoreEnv("OPENROUTER_API_KEY", previousOpenrouterKey);
 });
 
 // the pipeline from the internal API to the registry and the transcript on a fresh bus, with a

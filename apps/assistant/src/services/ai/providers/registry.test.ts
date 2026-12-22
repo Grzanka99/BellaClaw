@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, type Mock, spyOn, test } from "bun:test";
 import { hasApi } from "@earendil-works/pi-ai";
+import { restoreEnv } from "../../../lib/test-utils/env";
 import { EAiProvider, EModelPurpose } from "../types";
 import { opencodeGoProvider } from "./opencode-go";
 import {
@@ -13,7 +14,7 @@ import {
 const ORIGINAL_OPENROUTER_API_KEY = Bun.env.OPENROUTER_API_KEY;
 
 afterEach(() => {
-  Bun.env.OPENROUTER_API_KEY = ORIGINAL_OPENROUTER_API_KEY;
+  restoreEnv("OPENROUTER_API_KEY", ORIGINAL_OPENROUTER_API_KEY);
 });
 
 describe("AI provider registry", () => {
@@ -115,7 +116,7 @@ describe("AI provider registry", () => {
     expect(getAiApiKey(EAiProvider.OpenaiCodex)).toBeUndefined();
     expect(getAiApiKey(EAiProvider.Ollama)).toBeUndefined();
 
-    Bun.env.OPENROUTER_API_KEY = undefined;
+    delete Bun.env.OPENROUTER_API_KEY;
 
     expect(() => getAiApiKey(EAiProvider.Openrouter)).toThrow("OPENROUTER_API_KEY");
   });

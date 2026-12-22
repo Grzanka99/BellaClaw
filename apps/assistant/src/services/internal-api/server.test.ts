@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serverUpdateTable } from "@bellaclaw/database";
 import { gatewayAccountServerPath, gatewayAccountServerUpdatePath } from "@bellaclaw/shared";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { AuthorizationService } from "../authorization";
 import { DatabaseConnector } from "../database";
 import { EventBus } from "../events";
@@ -31,8 +32,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  Bun.env.BELLACLAW_ACTIVATION_TOKEN = originalToken;
-  Bun.env.BELLACLAW_UPDATER_DIR = originalUpdaterDir;
+  restoreEnv("BELLACLAW_ACTIVATION_TOKEN", originalToken);
+  restoreEnv("BELLACLAW_UPDATER_DIR", originalUpdaterDir);
   await rm(directory, { recursive: true, force: true });
 });
 

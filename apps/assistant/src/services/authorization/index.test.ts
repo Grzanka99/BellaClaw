@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { EEventType, eventsTable } from "@bellaclaw/database";
 import type { TOption } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { Commands } from "../commands";
 import { DatabaseConnector } from "../database";
 import {
@@ -57,7 +58,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   resetSingletons();
-  Bun.env.BELLACLAW_ACTIVATION_TOKEN = originalActivationToken;
+  restoreEnv("BELLACLAW_ACTIVATION_TOKEN", originalActivationToken);
 });
 
 describe("AuthorizationService.authorize", () => {

@@ -25,6 +25,7 @@ import {
   type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import { eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { AgentHarness } from "../ai/agent-harness";
 import { aiModels } from "../ai/providers/registry";
 import { EAiProvider } from "../ai/types";
@@ -75,8 +76,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await rm(mediaDir, { recursive: true, force: true });
-  Bun.env.BELLACLAW_APP_MEDIA_DIR = previousMediaDir;
-  Bun.env.OPENROUTER_API_KEY = previousApiKey;
+  restoreEnv("BELLACLAW_APP_MEDIA_DIR", previousMediaDir);
+  restoreEnv("OPENROUTER_API_KEY", previousApiKey);
 
   if (previousProvider !== undefined) {
     aiModels.setProvider(previousProvider);

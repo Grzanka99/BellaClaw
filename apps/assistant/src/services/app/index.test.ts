@@ -9,6 +9,7 @@ import {
   isP256PublicKey,
 } from "@bellaclaw/shared";
 import { asc, eq } from "drizzle-orm";
+import { restoreEnv } from "../../lib/test-utils/env";
 import { DatabaseConnector } from "../database";
 import { resetEventTables } from "../database/test-utils";
 import { EventBus } from "../events";
@@ -328,7 +329,7 @@ describe("AppChannel VAPID key", () => {
   const original = Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL;
 
   afterEach(() => {
-    Bun.env.BELLACLAW_GATEWAY_PUBLIC_URL = original;
+    restoreEnv("BELLACLAW_GATEWAY_PUBLIC_URL", original);
   });
 
   test("without a gateway public URL the key read is a 503", async () => {
