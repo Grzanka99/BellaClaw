@@ -521,7 +521,7 @@ export function createMcpAuthFetch(chatId: string, connectorId: string): FetchLi
       return new McpFetchResponse(await fetch(url, init));
     }
 
-    const refreshKey = `${key}:${refreshToken}`;
+    const refreshKey = `${key}:${url}:${refreshToken}`;
     let request = refreshRequests.get(refreshKey);
     if (request === undefined) {
       request = fetch(url, init).then(async (response) => ({
