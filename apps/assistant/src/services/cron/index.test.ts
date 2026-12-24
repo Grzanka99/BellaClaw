@@ -550,25 +550,73 @@ describe("CronScheduler", () => {
     }
   });
 
-  test("setup skips overdue recurring jobs to a future run", async () => {
+  test("setup fires an overdue recurring job once, however many runs it missed", async () => {
     const overdueScheduler = new CronScheduler({});
 
     try {
       const id = await insertRecurringJob(
         "startup-recurring",
         "scope-a",
-        new Date(Date.now() - 60_000),
+        new Date(Date.now() - 60 * 60_000),
       );
       await overdueScheduler.setup();
-      await EventBus.instance.idle();
 
+      const ctx = await firstFire.promise;
+      await EventBus.instance.idle();
       const job = await getActive(overdueScheduler, "startup-recurring", "scope-a");
       const internals = overdueScheduler as unknown as TSchedulerInternals;
 
-      expect(fired).toEqual([]);
+      expect(ctx.name).toBe("startup-recurring");
+      expect(fired).toHaveLength(1);
       expect(job?.nextRunAt.getTime()).toBeGreaterThan(Date.now());
       expect(internals.timers.has(id)).toBe(true);
     } finally {
+      overdueScheduler.destroy();
+    }
+  });
+
+  test("setup does not fire a recurring job that is not due", async () => {
+    const futureScheduler = new CronScheduler({});
+
+    try {
+      const nextRunAt = new Date(Date.now() + 60 * 60_000);
+      const id = await insertRecurringJob("not-due", "scope-a", nextRunAt);
+      await futureScheduler.setup();
+      await EventBus.instance.idle();
+
+      const job = await getActive(futureScheduler, "not-due", "scope-a");
+      const internals = futureScheduler as unknown as TSchedulerInternals;
+
+      expect(fired).toEqual([]);
+      expect(job?.nextRunAt.getTime()).toBe(nextRunAt.getTime());
+      expect(internals.timers.has(id)).toBe(true);
+    } finally {
+      futureScheduler.destroy();
+    }
+  });
+
+  test("a failed late recurring run fires on retry and keeps one timer", async () => {
+    const overdueScheduler = new CronScheduler({});
+    Object.assign(overdueScheduler, { fireRetryMs: 10 });
+    const conversationKeyOf = spyOn(IdentityService.instance, "conversationKeyOf");
+    conversationKeyOf.mockRejectedValueOnce(new Error("database is locked"));
+
+    try {
+      const id = await insertRecurringJob("retry-late", "scope-a", new Date(Date.now() - 60_000));
+      await overdueScheduler.setup();
+      expect(fired).toEqual([]);
+
+      const ctx = await firstFire.promise;
+      await EventBus.instance.idle();
+      const job = await getActive(overdueScheduler, "retry-late", "scope-a");
+      const internals = overdueScheduler as unknown as TSchedulerInternals;
+
+      expect(ctx.name).toBe("retry-late");
+      expect(fired).toHaveLength(1);
+      expect(job?.nextRunAt.getTime()).toBeGreaterThan(Date.now());
+      expect([...internals.timers.keys()]).toEqual([id]);
+    } finally {
+      conversationKeyOf.mockRestore();
       overdueScheduler.destroy();
     }
   });

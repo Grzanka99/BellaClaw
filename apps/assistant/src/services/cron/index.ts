@@ -797,9 +797,10 @@ export class CronScheduler {
       return;
     }
 
+    // NOTE: a recurring timer follows its pattern, so it starts before the one late run; a failed
+    // fire retries on its own
     if (overdueJob.type === ECronJobType.Recurring) {
-      await this.skipMissedRecurringRun(overdueJob, new Date());
-      return;
+      this.startTimer(overdueJob);
     }
 
     await this.fire(overdueJob.id);
@@ -813,52 +814,6 @@ export class CronScheduler {
 
     timer.stop();
     this.timers.delete(id);
-  }
-
-  private async skipMissedRecurringRun(job: TCronJob, now: Date) {
-    if (!job.pattern) {
-      return;
-    }
-
-    let nextRunAt: TOption<Date>;
-    try {
-      nextRunAt = this.getNextRecurringRun(job.pattern, now, job.timezone ?? this.timezone);
-    } catch (error) {
-      this.logger.error(
-        `Failed to compute next run for job '${job.name}' during setup: ${String(error)}`,
-      );
-      return;
-    }
-
-    if (!nextRunAt) {
-      this.logger.error(`Failed to compute next run for job '${job.name}' during setup`);
-      return;
-    }
-
-    const updated = await this.database.run(async (db) => {
-      const row = await db
-        .update(cronEngineJobsTable)
-        .set({ nextRunAt })
-        .where(
-          and(
-            eq(cronEngineJobsTable.id, job.id),
-            eq(cronEngineJobsTable.status, ECronJobStatus.Active),
-            eq(cronEngineJobsTable.nextRunAt, job.nextRunAt),
-          ),
-        )
-        .returning()
-        .get();
-
-      if (!row) {
-        return undefined;
-      }
-
-      return this.toJob(row);
-    });
-
-    if (updated) {
-      await this.startTimerIfActive(updated);
-    }
   }
 
   private async fire(id: number) {
