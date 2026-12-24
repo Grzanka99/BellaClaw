@@ -249,7 +249,7 @@ export class SettingsRepository {
 
     this.settings.update((it) => ({ ...it, isChangingModels: true, modelsChangeError: undefined }));
     this.#modelChanges += 1;
-    void this.#api.putSignedIn("/api/model", body, SModelStateBody).then((result) => {
+    void this.#api.putSignedInLongWait("/api/model", body, SModelStateBody).then((result) => {
       this.#updateForSession(session, (it) => {
         if (result.kind === "success") {
           return {

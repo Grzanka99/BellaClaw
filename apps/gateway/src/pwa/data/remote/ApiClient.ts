@@ -10,6 +10,13 @@ const UNAUTHORIZED = 401;
 // a stream silent this long is lost, as with the Android app's read timeout: the gateway sends a
 // ping every 25 s
 const STREAM_READ_TIMEOUT_MS = 70_000;
+// a request unanswered this long is lost, as with the Android app's 70 s read timeout; the JSON
+// bodies are small, so the whole request stands in for the silence Android times
+const REQUEST_TIMEOUT_MS = 70_000;
+// Past the gateway's 250 s wait for the assistant and its 255 s idle timeout, so their answer
+// arrives first, as with the Android app's long wait. Image transfers have it too: an image is
+// 5 MiB at most (MAX_IMAGE_BYTES), so even at 20 KiB/s a slow transfer that works ends in time
+const LONG_WAIT_TIMEOUT_MS = 270_000;
 
 export type TFetch = (path: string, init: RequestInit) => Promise<Response>;
 
@@ -21,34 +28,41 @@ export type TFetch = (path: string, init: RequestInit) => Promise<Response>;
 export class ApiClient {
   readonly #sessionStore: SessionStore;
   readonly #fetch: TFetch;
+  readonly #requestTimeoutMs: number;
 
-  constructor(sessionStore: SessionStore, fetcher: TFetch = (path, init) => fetch(path, init)) {
+  // requestTimeoutMs: how long an ordinary request may take; tests shorten it
+  constructor(
+    sessionStore: SessionStore,
+    fetcher: TFetch = (path, init) => fetch(path, init),
+    requestTimeoutMs = REQUEST_TIMEOUT_MS,
+  ) {
     this.#sessionStore = sessionStore;
     this.#fetch = fetcher;
+    this.#requestTimeoutMs = requestTimeoutMs;
   }
 
   // GETs path without a session: who is signed in, when the app starts
   get<T>(path: string, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#exchange("GET", path, undefined, schema);
+    return this.#exchange("GET", path, undefined, schema, this.#requestTimeoutMs);
   }
 
   // POSTs body to path without a session: sign-in and link checks
   post<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#exchange("POST", path, body, schema);
+    return this.#exchange("POST", path, body, schema, this.#requestTimeoutMs);
   }
 
   // GETs path in the session; a missing session answers as a 401 would, here and below
   getSignedIn<T>(path: string, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#signedIn("GET", path, undefined, schema);
+    return this.#signedIn("GET", path, undefined, schema, this.#requestTimeoutMs);
   }
 
   postSignedIn<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#signedIn("POST", path, body, schema);
+    return this.#signedIn("POST", path, body, schema, this.#requestTimeoutMs);
   }
 
   // POSTs bytes to path in the session, their type as the Content-Type: an image upload
   postBytesSignedIn<T>(path: string, bytes: Blob, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#signedIn("POST", path, bytes, schema);
+    return this.#signedIn("POST", path, bytes, schema, LONG_WAIT_TIMEOUT_MS);
   }
 
   // GETs the bytes at path in the session: an image, shown from a blob: URL
@@ -68,6 +82,7 @@ export class ApiClient {
         headers: new Headers({ [CLIENT_HEADER]: "pwa" }),
         credentials: "same-origin",
         redirect: "manual",
+        signal: AbortSignal.timeout(LONG_WAIT_TIMEOUT_MS),
       });
       blob = await response.blob();
     } catch {
@@ -186,15 +201,24 @@ export class ApiClient {
     return { kind: "success", value: undefined };
   }
 
-  // PUTs body to path in the session. fetch has no timeout of its own, so a model change the
-  // assistant verifies for minutes waits for the gateway's answer, which comes within its 250 s
+  // PUTs body to path in the session
   putSignedIn<T>(path: string, body: unknown, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#signedIn("PUT", path, body, schema);
+    return this.#signedIn("PUT", path, body, schema, this.#requestTimeoutMs);
+  }
+
+  // PUTs body to path like putSignedIn, waiting up to the long wait for the answer: a model change
+  // the assistant verifies for minutes
+  putSignedInLongWait<T>(
+    path: string,
+    body: unknown,
+    schema: z.ZodType<T>,
+  ): Promise<TApiResult<T>> {
+    return this.#signedIn("PUT", path, body, schema, LONG_WAIT_TIMEOUT_MS);
   }
 
   // DELETEs path in the session
   deleteSignedIn<T>(path: string, schema: z.ZodType<T>): Promise<TApiResult<T>> {
-    return this.#signedIn("DELETE", path, undefined, schema);
+    return this.#signedIn("DELETE", path, undefined, schema, this.#requestTimeoutMs);
   }
 
   async #signedIn<T>(
@@ -202,6 +226,7 @@ export class ApiClient {
     path: string,
     body: unknown,
     schema: z.ZodType<T>,
+    timeoutMs: number,
   ): Promise<TApiResult<T>> {
     const session: TOption<TSession> = this.#sessionStore.session.value;
 
@@ -209,7 +234,7 @@ export class ApiClient {
       return { kind: "apiError", status: UNAUTHORIZED, message: undefined };
     }
 
-    const result = await this.#exchange(method, path, body, schema);
+    const result = await this.#exchange(method, path, body, schema, timeoutMs);
 
     if (result.kind === "apiError" && result.status === UNAUTHORIZED) {
       this.#sessionStore.end(session);
@@ -218,11 +243,13 @@ export class ApiClient {
     return result;
   }
 
+  // a request unanswered after timeoutMs, its body included, is a network failure
   async #exchange<T>(
     method: string,
     path: string,
     body: unknown,
     schema: z.ZodType<T>,
+    timeoutMs: number,
   ): Promise<TApiResult<T>> {
     const headers = new Headers({ [CLIENT_HEADER]: "pwa" });
     let payload: TOption<BodyInit>;
@@ -246,6 +273,7 @@ export class ApiClient {
         body: payload,
         credentials: "same-origin",
         redirect: "manual",
+        signal: AbortSignal.timeout(timeoutMs),
       });
       status = response.status;
       ok = response.ok;
