@@ -141,9 +141,10 @@ const ownerMail = (uid: number, overrides: Partial<TMailSpec> = {}) =>
     ...overrides,
   });
 
-// the IMAP server of Bella's mailbox: INBOX with UIDVALIDITY 7 and the given mail. Records each
-// connection, each folder opened, each message downloaded whole and each flag set
-function fakeImap(mails: TFakeMail[], loginRefused = false) {
+// the IMAP server of Bella's mailbox: INBOX with UIDVALIDITY 7 and the given mail; loginRefusal:
+// the response code of its NO to every login. Records each connection, each folder opened, each
+// message downloaded whole and each flag set
+function fakeImap(mails: TFakeMail[], loginRefusal?: string) {
   const connections: ImapFlow[] = [];
   const opened: { path: string; readOnly: unknown }[] = [];
   const downloaded: number[] = [];
@@ -163,8 +164,12 @@ function fakeImap(mails: TFakeMail[], loginRefused = false) {
   spyOn(ImapFlow.prototype, "connect").mockImplementation(async function (this: ImapFlow) {
     connections.push(this);
 
-    if (loginRefused) {
-      throw Object.assign(new Error("Authentication failed."), { authenticationFailed: true });
+    // NOTE: imapflow marks every NO to a login as a failed authentication, whatever its code
+    if (loginRefusal !== undefined) {
+      throw Object.assign(new Error("Command failed"), {
+        authenticationFailed: true,
+        serverResponseCode: loginRefusal,
+      });
     }
 
     this.usable = true;
@@ -626,7 +631,7 @@ describe("mail from the owner", () => {
   });
 
   test("a login failure stops the watcher and tells the owner", async () => {
-    const imap = fakeImap([], true);
+    const imap = fakeImap([], "AUTHENTICATIONFAILED");
 
     await EmailService.instance.startWatching();
     for (let tries = 0; (await mailbox())?.status !== EMailboxStatus.LoginFailed; tries++) {
@@ -653,5 +658,25 @@ describe("mail from the owner", () => {
     await expect(EmailService.instance.listMail(chatId, "INBOX", 1, 20)).rejects.toMatchObject({
       code: MAILBOX_NOT_CONNECTED,
     });
+  });
+
+  test("a login the server cannot take for now keeps the mailbox connected and its watcher", async () => {
+    const imap = fakeImap([], "UNAVAILABLE");
+
+    await EmailService.instance.startWatching();
+    for (let tries = 0; imap.connections.length === 0; tries++) {
+      if (tries > 200) {
+        throw new Error("The watcher never connected");
+      }
+
+      await Bun.sleep(10);
+    }
+    await Bun.sleep(50);
+    await EventBus.instance.idle();
+
+    expect((await mailbox())?.status).toBe(EMailboxStatus.Connected);
+    expect(await notices()).toEqual([]);
+    // the watcher waits to connect again
+    expect([...Reflect.get(EmailService.instance, "watchers").keys()]).toEqual(["m1"]);
   });
 });

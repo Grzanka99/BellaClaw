@@ -87,13 +87,13 @@ export type TMail = TMailSummary & {
 // described by top-level headers no signature covers
 export type TTaskMail = TMail & { images: TImageBytes[]; rootAttachment: boolean };
 
-// the parts of a mail's body structure a reader needs: the inline text/plain and text/html parts,
-// in order, and everything else that is a file
-type TMailParts = {
-  plain: MessageStructureObject[];
-  html: MessageStructureObject[];
-  attachments: MessageStructureObject[];
-};
+// one text of a mail's body in its inline text/plain and text/html parts: the two versions of a
+// multipart/alternative, or a text part outside one
+type TMailText = { plain: MessageStructureObject[]; html: MessageStructureObject[] };
+
+// the parts of a mail's body structure a reader needs: its texts, in order, and everything else
+// that is a file
+type TMailParts = { texts: TMailText[]; attachments: MessageStructureObject[] };
 
 const SUMMARY_QUERY = { uid: true, envelope: true, flags: true };
 const SEARCH_FIELDS: Array<"from" | "to" | "subject" | "text" | "since" | "before"> = [
@@ -159,23 +159,44 @@ function summaryOf(
   };
 }
 
-// walks a body structure: a forwarded mail (message/rfc822) is one attachment, not its parts
-function collectParts(node: MessageStructureObject, parts: TMailParts): void {
+// walks a body structure: a forwarded mail (message/rfc822) is one attachment, not its parts;
+// alternative: the text the parts of the multipart/alternative around the node are versions of
+function collectParts(
+  node: MessageStructureObject,
+  parts: TMailParts,
+  alternative: TOption<TMailText>,
+): void {
+  let text = alternative;
+
   if (node.childNodes !== undefined && node.type !== "message/rfc822") {
+    if (text === undefined && node.type === "multipart/alternative") {
+      text = { plain: [], html: [] };
+      parts.texts.push(text);
+    }
+
     for (const child of node.childNodes) {
-      collectParts(child, parts);
+      collectParts(child, parts, text);
     }
     return;
   }
 
-  const inline = node.disposition !== "attachment";
-
-  if (inline && node.type === "text/plain") {
-    parts.plain.push(node);
-  } else if (inline && node.type === "text/html") {
-    parts.html.push(node);
-  } else {
+  if (
+    node.disposition === "attachment" ||
+    (node.type !== "text/plain" && node.type !== "text/html")
+  ) {
     parts.attachments.push(node);
+    return;
+  }
+
+  if (text === undefined) {
+    text = { plain: [], html: [] };
+    parts.texts.push(text);
+  }
+
+  if (node.type === "text/plain") {
+    text.plain.push(node);
+  } else {
+    text.html.push(node);
   }
 }
 
@@ -211,6 +232,29 @@ async function downloadPart(imap: ImapFlow, uid: number, node: MessageStructureO
   }
 
   return Buffer.concat(await content.toArray());
+}
+
+// a text of a mail as a person reads it: its plain version, or its HTML as Markdown when the
+// plain one is blank
+async function readText(imap: ImapFlow, uid: number, text: TMailText): Promise<string> {
+  const plain: string[] = [];
+
+  for (const node of text.plain) {
+    plain.push((await downloadPart(imap, uid, node)).toString("utf8"));
+  }
+
+  if (plain.join("").trim() !== "") {
+    return plain.join("\n\n");
+  }
+
+  const html: string[] = [];
+
+  for (const node of text.html) {
+    const source = (await downloadPart(imap, uid, node)).toString("utf8");
+    html.push(await formatWebContent({ html: source, format: "markdown" }));
+  }
+
+  return html.join("\n\n");
 }
 
 // one IMAP connection for the work, logged out afterwards and closed on a failure
@@ -379,23 +423,16 @@ async function fetchMail(
     throw notFound(reference);
   }
 
-  const parts: TMailParts = { plain: [], html: [], attachments: [] };
+  const parts: TMailParts = { texts: [], attachments: [] };
 
   if (message.bodyStructure !== undefined) {
-    collectParts(message.bodyStructure, parts);
+    collectParts(message.bodyStructure, parts, undefined);
   }
 
   const texts: string[] = [];
 
-  for (const node of parts.plain) {
-    texts.push((await downloadPart(imap, uid, node)).toString("utf8"));
-  }
-
-  if (texts.length === 0) {
-    for (const node of parts.html) {
-      const html = (await downloadPart(imap, uid, node)).toString("utf8");
-      texts.push(await formatWebContent({ html, format: "markdown" }));
-    }
+  for (const text of parts.texts) {
+    texts.push(await readText(imap, uid, text));
   }
 
   const mail: TMail = {
