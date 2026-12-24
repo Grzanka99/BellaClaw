@@ -379,6 +379,32 @@ const newsletter: TFakeMail = {
   },
 };
 
+const htmlPart = (part: string) => ({ part, type: "text/html", parameters: { charset: "utf-8" } });
+
+// a shop's receipt whose sender left the plain version of the HTML blank
+const receipt: TFakeMail = {
+  uid: 43,
+  seen: false,
+  envelope: { subject: "Your order", from: [{ address: "orders@shop.example" }] },
+  bodyStructure: { type: "multipart/alternative", childNodes: [textPart("1"), htmlPart("2")] },
+  parts: { "1": "\r\n", "2": "<html><body><p>Your order <b>was sent</b></p></body></html>" },
+};
+
+// an HTML-only post to a mailing list: the list server wrapped it and added its plain footer
+const listPost: TFakeMail = {
+  uid: 44,
+  seen: false,
+  envelope: { subject: "[Garden] Meeting", from: [{ address: "anna@example.com" }] },
+  bodyStructure: {
+    type: "multipart/mixed",
+    childNodes: [htmlPart("1"), { ...textPart("2"), disposition: "inline" }],
+  },
+  parts: {
+    "1": "<html><body><p>The meeting moved to <b>Monday</b></p></body></html>",
+    "2": "_______________________________________________\nGarden mailing list\ngarden@lists.example\n",
+  },
+};
+
 beforeEach(async () => {
   directory = await mkdtemp(join(tmpdir(), "bellaclaw-email-"));
   credentialsPath = join(directory, "email-credentials.json");
@@ -722,6 +748,20 @@ describe("mail in chat", () => {
       attachments: [],
     });
     expect(imap.opened.map(({ readOnly }) => readOnly)).toEqual([true, true, true]);
+  });
+
+  test("an HTML mail with a blank plain version, or under a list's plain footer, reads its HTML", async () => {
+    await connectMailbox();
+    fakeImap({ INBOX: { uidValidity: 9n, mails: [receipt, listPost] } });
+
+    expect(await call(readEmail, { reference: "m1:INBOX:9:43" })).toMatchObject({
+      text: "Your order **was sent**",
+      attachments: [],
+    });
+    expect(await call(readEmail, { reference: "m1:INBOX:9:44" })).toMatchObject({
+      text: "The meeting moved to **Monday**\n\n_______________________________________________\nGarden mailing list\ngarden@lists.example\n",
+      attachments: [],
+    });
   });
 
   test("a reference that no longer resolves answers not found", async () => {

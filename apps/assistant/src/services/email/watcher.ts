@@ -12,14 +12,22 @@ export type TWatcherHandlers = {
   loginRefused: () => Promise<void>;
 };
 
-// true for an IMAP login the server answered with a refusal
+// the response codes (RFC 5530) of a NO to a login that says nothing about the password: a part
+// of the server is down, or the account ran into a limit
+const TEMPORARY_LOGIN_CODES = ["UNAVAILABLE", "LIMIT"];
+
+// true for an IMAP login the server answered with a refusal of the login itself
+// NOTE: imapflow sets authenticationFailed for every NO to a login, a temporary one as well
 function isLoginRefused(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "authenticationFailed" in error &&
-    error.authenticationFailed === true
-  );
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const temporary =
+    "serverResponseCode" in error &&
+    TEMPORARY_LOGIN_CODES.includes(String(error.serverResponseCode));
+
+  return "authenticationFailed" in error && error.authenticationFailed === true && !temporary;
 }
 
 /**
