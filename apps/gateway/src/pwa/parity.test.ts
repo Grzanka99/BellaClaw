@@ -16,6 +16,8 @@ const ANDROID_ONLY_TESTS: Record<string, string> = {
   PushDecryptionTest: "the app decrypts RFC 8291 itself; in the PWA the browser does",
   UpdateRepositoryTest:
     "the app updates itself from a GitHub release; the browser loads a new PWA on reload",
+  ListsScreenTest:
+    "drives the Compose screen under Robolectric; the PWA tests its screens' state, not their DOM",
 };
 
 function folders(root: string): string[] {
