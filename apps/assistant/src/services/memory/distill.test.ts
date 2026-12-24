@@ -167,6 +167,18 @@ describe("FactDistiller", () => {
     expect(error).toHaveProperty("retryable", false);
   });
 
+  test("parses a distillation reply wrapped in a code fence", async () => {
+    const { distiller, internals } = setupDistiller();
+    internals.ai.completeText = mock(
+      async () =>
+        '```json\n{"facts":[{"text":"The user attends ceramics on Tuesdays.","essential":false,"sourceMessageId":11}]}\n```',
+    );
+
+    await expect(distiller.distill(makeWindow(), DefaultConfigRecord, TEST_TRACE)).resolves.toEqual(
+      [{ text: "The user attends ceramics on Tuesdays.", essential: false, sourceMessageId: 11 }],
+    );
+  });
+
   test("rejects an invalid structured response", async () => {
     const { distiller, internals } = setupDistiller();
     internals.ai.completeText = mock(async () => '{"facts":[{"text":"Missing provenance"}]}');
@@ -596,7 +608,7 @@ describe("FactDistiller", () => {
     );
   });
 
-  test("rejects a supersession ID that was not offered and does not commit", async () => {
+  test("ignores a supersession ID that was not offered and keeps the old fact", async () => {
     const { distiller, internals } = setupDistiller();
     const vector = makeEmbedding(0.75);
     let completion = 0;
@@ -620,7 +632,108 @@ describe("FactDistiller", () => {
         settings: DefaultConfigRecord,
         trace: TEST_TRACE,
       }),
-    ).rejects.toThrow("response selected an unoffered fact ID");
+    ).resolves.toBeUndefined();
+    expect(internals.ai.completeText).toHaveBeenCalledTimes(2);
+    expect(commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: [expect.objectContaining({ supersedesFactIds: [] })],
+      }),
+    );
+  });
+
+  test("accepts a supersession reply wrapped in a code fence", async () => {
+    const { distiller, internals } = setupDistiller();
+    let completion = 0;
+    internals.ai.completeText = mock(async () => {
+      completion += 1;
+      if (completion === 1) {
+        return '{"facts":[{"text":"The bicycle is now named Comet.","essential":false,"sourceMessageId":11}]}';
+      }
+
+      return '```json\n{"factIds":[44]}\n```';
+    });
+    internals.embedding.embedMany = mock(async () => [makeEmbedding(0.5)]);
+    internals.memory.findLiveFactCandidates = mock(async () => [makeCandidate(44)]);
+    const commit = mock(async () => ({ committed: true as const, facts: [] }));
+    internals.memory.commitLiveFactWindow = commit;
+
+    await expect(
+      distiller.processWindow({
+        window: makeWindow(),
+        ownerKey: "chat-comet",
+        settings: DefaultConfigRecord,
+        trace: TEST_TRACE,
+      }),
+    ).resolves.toBeUndefined();
+    expect(commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: [expect.objectContaining({ supersedesFactIds: [44] })],
+      }),
+    );
+  });
+
+  test("saves the new fact without supersession after two unusable supersession replies", async () => {
+    const { distiller, internals } = setupDistiller();
+    let completion = 0;
+    internals.ai.completeText = mock(async () => {
+      completion += 1;
+      if (completion === 1) {
+        return '{"facts":[{"text":"The bicycle is now named Comet.","essential":false,"sourceMessageId":11}]}';
+      }
+
+      return "not-json";
+    });
+    internals.embedding.embedMany = mock(async () => [makeEmbedding(0.5)]);
+    internals.memory.findLiveFactCandidates = mock(async () => [makeCandidate(44)]);
+    const commit = mock(async () => ({ committed: true as const, facts: [] }));
+    internals.memory.commitLiveFactWindow = commit;
+
+    await expect(
+      distiller.processWindow({
+        window: makeWindow(),
+        ownerKey: "chat-comet",
+        settings: DefaultConfigRecord,
+        trace: TEST_TRACE,
+      }),
+    ).resolves.toBeUndefined();
+    expect(internals.ai.completeText).toHaveBeenCalledTimes(3);
+    expect(commit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        facts: [
+          expect.objectContaining({
+            text: "The bicycle is now named Comet.",
+            supersedesFactIds: [],
+          }),
+        ],
+      }),
+    );
+  });
+
+  test("does not commit when the supersession model returns no response", async () => {
+    const { distiller, internals } = setupDistiller();
+    let completion = 0;
+    internals.ai.completeText = mock(async () => {
+      completion += 1;
+      if (completion === 1) {
+        return '{"facts":[{"text":"The bicycle is now named Comet.","essential":false,"sourceMessageId":11}]}';
+      }
+
+      return undefined;
+    });
+    internals.embedding.embedMany = mock(async () => [makeEmbedding(0.5)]);
+    internals.memory.findLiveFactCandidates = mock(async () => [makeCandidate(44)]);
+    const commit = mock(async () => ({ committed: true as const, facts: [] }));
+    internals.memory.commitLiveFactWindow = commit;
+
+    await expect(
+      distiller.processWindow({
+        window: makeWindow(),
+        ownerKey: "chat-comet",
+        settings: DefaultConfigRecord,
+        trace: TEST_TRACE,
+      }),
+    ).rejects.toThrow("model returned no response");
+    expect(internals.ai.completeText).toHaveBeenCalledTimes(2);
     expect(commit).not.toHaveBeenCalled();
   });
 
