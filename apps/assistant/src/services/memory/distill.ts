@@ -528,7 +528,7 @@ export class FactDistiller {
   ): Promise<number[]> {
     const offeredIds = new Set(candidates.map((candidate) => candidate.id));
     const candidateLines = candidates.map((candidate) => `[id=${candidate.id}] ${candidate.text}`);
-    const response = await this.ai.completeJson(SSupersessionResponse, {
+    const request: Omit<Parameters<LlmClient["completeText"]>[0], "signal"> = {
       prompt: [`NEW FACT: ${fact.text}`, "", "LIVE CANDIDATES:", ...candidateLines].join("\n"),
       instructions: [
         "Decide which of the offered live facts the new fact makes obsolete.",
@@ -542,16 +542,33 @@ export class FactDistiller {
       purpose: EModelPurpose.Utility,
       settings,
       trace,
-      signal: AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS),
-    });
+    };
 
-    for (const factId of response.factIds) {
-      if (!offeredIds.has(factId)) {
-        throw new Error("response selected an unoffered fact ID");
+    // NOTE: an unusable reply keeps every old fact rather than blocking the window on each drain
+    let factIds: number[] = [];
+    for (let attempt = 1; attempt <= DISTILLATION_ATTEMPTS; attempt += 1) {
+      try {
+        const response = await this.ai.completeJson(SSupersessionResponse, {
+          ...request,
+          signal: AbortSignal.timeout(MODEL_REQUEST_TIMEOUT_MS),
+        });
+        factIds = response.factIds.filter((factId) => offeredIds.has(factId));
+        if (factIds.length < response.factIds.length) {
+          this.logger.warning("selectSupersededFactIds: ignored unoffered fact IDs");
+        }
+        break;
+      } catch (error) {
+        if (!(error instanceof LlmResponseError) || error.retryable) {
+          throw error;
+        }
+
+        this.logger.warning(
+          `selectSupersededFactIds: unusable output on attempt ${attempt}: ${error.message}`,
+        );
       }
     }
 
-    return [...new Set(response.factIds)];
+    return [...new Set(factIds)];
   }
 }
 

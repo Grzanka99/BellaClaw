@@ -290,9 +290,16 @@ export class LlmClient {
       throw new LlmResponseError("model returned no response", true);
     }
 
+    // NOTE: models often wrap JSON in one Markdown code fence; unwrap it instead of discarding the reply
+    let payload = response;
+    const fence = response.match(/^```[a-zA-Z]*\s*\n([\s\S]*?)\n?```$/);
+    if (fence?.[1] !== undefined) {
+      payload = fence[1];
+    }
+
     let responseJson: unknown;
     try {
-      responseJson = JSON.parse(response);
+      responseJson = JSON.parse(payload);
     } catch (error) {
       throw new LlmResponseError(`response was not valid JSON: ${String(error)}`, false);
     }
