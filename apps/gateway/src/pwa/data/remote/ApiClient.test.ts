@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, jest, test } from "bun:test";
 import type { TOption } from "@bellaclaw/shared";
 import { SessionStore } from "../local/SessionStore";
+import { SOkBody } from "./ApiBodies";
 import { ApiClient } from "./ApiClient";
+
+const PHOTO = new Uint8Array([1, 2, 3]);
 
 // lets the stream's pending promises run
 async function settle() {
@@ -78,5 +81,57 @@ describe("ApiClient stream", () => {
     await settle();
 
     expect(ended).toEqual({ kind: "networkFailure" });
+  });
+});
+
+describe("ApiClient requests", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  test("a request with no answer fails after 70 s, and the model change and the image transfers after 270 s", async () => {
+    jest.useFakeTimers();
+    const sessions = new SessionStore();
+    sessions.save({ username: "ada" });
+    // no request is ever answered, as on a network that changed under it; each fails once its
+    // signal aborts, as fetch does
+    const api = new ApiClient(
+      sessions,
+      (_path, init) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+        }),
+    );
+    const ended: Record<string, unknown> = {};
+    const track = (name: string, request: Promise<unknown>) => {
+      void request.then((result) => {
+        ended[name] = result;
+      });
+    };
+    const lost = { kind: "networkFailure" };
+
+    track("list", api.getSignedIn("/api/conversations", SOkBody));
+    track("model", api.putSignedInLongWait("/api/model", {}, SOkBody));
+    track(
+      "upload",
+      api.postBytesSignedIn("/api/conversations/c1/media", new Blob([PHOTO]), SOkBody),
+    );
+    track("image", api.getBytesSignedIn("/api/conversations/c1/media/m1"));
+    await settle();
+    jest.advanceTimersByTime(69_999);
+    await settle();
+    expect(ended).toEqual({});
+
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(ended).toEqual({ list: lost });
+
+    jest.advanceTimersByTime(199_999);
+    await settle();
+    expect(ended).toEqual({ list: lost });
+
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(ended).toEqual({ list: lost, model: lost, upload: lost, image: lost });
   });
 });

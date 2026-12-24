@@ -148,6 +148,47 @@ function catalog(isCodexUsable = false): TGatewayModelCatalog {
 
 const PHOTO = new Uint8Array([1, 2, 3]);
 
+// how long an ordinary request may take on a page loadedWithTimeout opens
+const REQUEST_TIMEOUT_MS = 200;
+
+// the next method request to path never answers, as on a network that changed under it; it fails
+// once its signal aborts, as fetch does
+function hang(pwa: ReturnType<typeof createPwaTest>, method: string, path: string) {
+  pwa.browser.beforeFetch = (requested, init) => {
+    if (requested !== path || init.method !== method) {
+      return Promise.resolve();
+    }
+
+    pwa.browser.beforeFetch = undefined;
+
+    return new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+  };
+}
+
+// the page loaded again, visible, with ordinary requests given up after REQUEST_TIMEOUT_MS, and
+// chatId's screen open on it
+async function loadedWithTimeout(pwa: ReturnType<typeof createPwaTest>, chatId: string) {
+  const app = pwa.start({ retryMs: 1, requestTimeoutMs: REQUEST_TIMEOUT_MS });
+  await app.accounts.restore();
+  app.foreground.value = true;
+  cleanups.push(() => {
+    app.foreground.value = false;
+  });
+  const chat = new ChatState({
+    chats: app.chats,
+    lists: app.lists,
+    research: app.research,
+    reminders: app.reminders,
+    settings: app.settings,
+    chatId,
+  });
+  cleanups.push(chat.open());
+
+  return chat;
+}
+
 // The PWA signed in as ada, the page visible, with the gateway following the assistant's stream;
 // retryMs: the first retry of a failed read
 // isCodexUsable: the model list's Codex can be used
@@ -1308,6 +1349,44 @@ describe("ChatViewModelTest", () => {
 
     expect(messages(loaded)[0]?.text).toBe("Hi");
     expect(pwa.requests.filter((request) => request.path === "/api/stream").length).toBe(1);
+  });
+
+  test("the list loads and Send becomes available after a read that never answered", async () => {
+    const { pwa, bella, addRow } = await signedIn({ foreground: false });
+    await addRow(bella, "assistant", "Hi");
+    hang(pwa, "GET", "/api/conversations");
+    const chat = await loadedWithTimeout(pwa, BELLACLAW_CHAT_ID);
+    chat.onDraftChange("Hello");
+
+    const loaded = await until(chat.uiState, (ui) => ui.canSend && messages(ui).length === 1);
+
+    expect(messages(loaded)[0]?.text).toBe("Hi");
+  });
+
+  test("a send that never got an answer turns failed, the next one goes out, and a retry sends it again with the same id", async () => {
+    const { pwa, bella, sent } = await signedIn({ foreground: false });
+    const chat = await loadedWithTimeout(pwa, BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isReadyToSend && ui.isStreamOpen);
+    hang(pwa, "POST", `/api/conversations/${bella}/messages`);
+
+    chat.onDraftChange("First");
+    chat.send();
+    chat.onDraftChange("Second");
+    chat.send();
+
+    const failed = await until(chat.uiState, (ui) =>
+      messages(ui).some(
+        (message) => message.text === "First" && message.sendState === ESendState.Failed,
+      ),
+    );
+    expect((await sent(1)).text).toBe("Second");
+    const first = messages(failed).find((message) => message.text === "First");
+
+    chat.retry(first?.id ?? "");
+
+    const again = await sent(2);
+    expect(again.text).toBe("First");
+    expect(again.clientMessageId).toBe(first?.id ?? "");
   });
 
   test("Send is disabled and the draft kept until the chat's conversation is known", async () => {

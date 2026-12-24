@@ -171,7 +171,7 @@ export function serverAnswer(text: string, state: TCommandState): TGatewayServer
 // The gateway's test app and a browser on its origin. offline: requests fail as without a
 // connection; failing: paths whose next request answers 503, once each; requests: every request
 // sent, oldest first; storage: the browser's localStorage; cleared: how many times the app
-// cleared its site data, and reloads: how many times it then loaded the page again; beforeFetch: awaited with each request's path before it is answered. push: the browser's Push API.
+// cleared its site data, and reloads: how many times it then loaded the page again; beforeFetch: awaited with each request's path and init before it is answered. push: the browser's Push API.
 // reader: the assistant's database. models: the assistant's answers to GET (model) and PUT
 // /api/model (update), modelAnswer() until a test sets another, and every PUT body, oldest first
 export function createPwaTest(reader?: TChatReader) {
@@ -195,13 +195,13 @@ export function createPwaTest(reader?: TChatReader) {
     cleared: number;
     reloads: number;
     failing: string[];
-    beforeFetch: TOption<(path: string) => Promise<void>>;
+    beforeFetch: TOption<(path: string, init: RequestInit) => Promise<void>>;
   } = { offline: false, cleared: 0, reloads: 0, failing, beforeFetch: undefined };
   const storage = new MemoryStorage();
   const push = new FakePushSubscriptions();
 
   const fetcher: TFetch = async (path, init) => {
-    await browser.beforeFetch?.(path);
+    await browser.beforeFetch?.(path, init);
 
     if (browser.offline) {
       throw new TypeError("Failed to fetch");
@@ -252,10 +252,10 @@ export function createPwaTest(reader?: TChatReader) {
 
   // The app's objects as main.tsx wires them; another call is the page loaded again. The page
   // starts hidden, so no stream opens until foreground is set; now: the lists' clock, epoch ms;
-  // retryMs: the chats' first retry
-  function start(options: { now?: number; retryMs?: number } = {}) {
+  // retryMs: the chats' first retry; requestTimeoutMs: how long an ordinary request may take
+  function start(options: { now?: number; retryMs?: number; requestTimeoutMs?: number } = {}) {
     const sessionStore = new SessionStore();
-    const api = new ApiClient(sessionStore, fetcher);
+    const api = new ApiClient(sessionStore, fetcher, options.requestTimeoutMs);
     const accounts = new AccountRepository({
       api,
       sessionStore,
