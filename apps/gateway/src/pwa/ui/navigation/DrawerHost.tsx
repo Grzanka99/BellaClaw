@@ -47,12 +47,27 @@ function stepOf(state: unknown): unknown {
   return undefined;
 }
 
+// a touch on target belongs to the text: some is selected, or it moves the cursor of the field it is
+// in. A field's own selection is not in the document's
+function isTextGesture(target: EventTarget): boolean {
+  if (getSelection()?.isCollapsed === false) {
+    return true;
+  }
+
+  const field = document.activeElement;
+
+  return (
+    field instanceof HTMLTextAreaElement &&
+    (field === target || field.selectionStart !== field.selectionEnd)
+  );
+}
+
 // The main screen: the chat in front, the drawer underneath. Opening slides the chat off to the
 // end while the drawer grows to full size; closing runs it back. BellaClaw is in front at start, and
 // a plain chat put in front is a Back step over it, as the open drawer is over the chat: Back
 // closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag nothing inside
 // takes moves both layers with the finger, unless it starts at a side's edge, which belongs to
-// Back; on release the drawer settles by fling or by passing halfway
+// Back, or selects text; on release the drawer settles by fling or by passing halfway
 export function DrawerHost({
   container,
   home,
@@ -273,6 +288,12 @@ export function DrawerHost({
         }
 
         if (Math.abs(dx) < SLOP_PX) {
+          return;
+        }
+
+        // a long press selects its word only after the touch starts, so this waits for the drag
+        if (isTextGesture(touch.target)) {
+          drag = undefined;
           return;
         }
 
