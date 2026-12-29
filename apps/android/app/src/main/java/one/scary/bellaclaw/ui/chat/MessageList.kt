@@ -26,11 +26,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Mention
 import one.scary.bellaclaw.model.MessageImage
+import one.scary.bellaclaw.ui.components.formatDate
 
 /**
  * The conversation, newest at the bottom. [rows] come newest first. User messages are bubbles,
@@ -150,7 +149,7 @@ private fun DayChip(date: LocalDate, modifier: Modifier = Modifier) {
     val label = when (date) {
         today -> stringResource(R.string.day_today)
         today.minusDays(1) -> stringResource(R.string.day_yesterday)
-        else -> date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        else -> formatDate(date)
     }
     Row(
         modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),

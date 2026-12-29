@@ -139,6 +139,24 @@
     <string name="personality_chats_help_on">Dodawana po osobowości BellaClaw. Opcjonalna.</string>
     <string name="personality_chats_help_off">Zastępuje osobowość BellaClaw w czatach. Opcjonalna.</string>
 
+    <string name="memories_title">Pamięć</string>
+    <string name="memories_summary">Co BellaClaw o Tobie pamięta</string>
+    <string name="memories_load_failed">Nie udało się wczytać pamięci</string>
+    <string name="memories_cloud">Chmura wspomnień. Przeciągnij, by obrócić, zsuń lub rozsuń palce, by przybliżyć, dotknij kropki, by przeczytać wspomnienie.</string>
+    <string name="memories_next">Następne wspomnienie</string>
+    <string name="memories_previous">Poprzednie wspomnienie</string>
+    <string name="memories_hint">Przeciągnij, by obrócić · Rozsuń palce, by przybliżyć</string>
+    <string name="memories_total">Razem</string>
+    <string name="memories_essential">Kluczowe</string>
+    <string name="memories_learned">Zapamiętane %1$s</string>
+    <string name="memories_forget">Zapomnij</string>
+    <string name="memories_forgetting">Zapominanie</string>
+    <string name="memories_forget_failed">Nie udało się zapomnieć tego faktu. Spróbuj ponownie.</string>
+    <string name="memories_forget_title">Zapomnieć ten fakt?</string>
+    <string name="memories_forget_text">BellaClaw zapomni ten fakt. Twoje wiadomości zostaną.</string>
+    <string name="memories_empty_title">Nic tu jeszcze nie ma</string>
+    <string name="memories_empty_text">Gdy będziemy rozmawiać, pojawi się tu to, czego się o Tobie dowiem.</string>
+
     <string name="theme_title">Motyw</string>
     <string name="theme_mode">Tryb</string>
     <string name="theme_system">Systemowy</string>

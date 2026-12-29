@@ -58,6 +58,8 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
 | Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
+| A fact's long text, scrolled to its top, closes the sheet on a drag down | A fact's long text only scrolls; a drag down on the rest of the sheet closes it | A scrolling element does not hand its overscroll to the page |
+| Screen readers step through the memory cloud with the canvas's Next and Previous actions | A hidden slider steps through the facts | Each platform's own means; the web has no custom actions |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |
 | Drops the push for the chat on screen | Shows every push; the page closes its open chat's notifications | A browser may revoke a subscription whose push shows nothing |
 | Plain chat's notification has the chat's title and fetches the full text; a bot's has its name from the list, else the push's | Plain chat's titled "Chats", a bot's with the push's title; the payload's text | The worker shows from the payload alone |

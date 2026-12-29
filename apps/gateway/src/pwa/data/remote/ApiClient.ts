@@ -221,6 +221,12 @@ export class ApiClient {
     return this.#signedIn("DELETE", path, undefined, schema, this.#requestTimeoutMs);
   }
 
+  // DELETEs path like deleteSignedIn, waiting up to the long wait for the answer: a fact the
+  // assistant forgets while its memory is busy
+  deleteSignedInLongWait<T>(path: string, schema: z.ZodType<T>): Promise<TApiResult<T>> {
+    return this.#signedIn("DELETE", path, undefined, schema, LONG_WAIT_TIMEOUT_MS);
+  }
+
   async #signedIn<T>(
     method: string,
     path: string,

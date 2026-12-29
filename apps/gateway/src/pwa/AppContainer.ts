@@ -1,6 +1,7 @@
 import { isIPhone } from "./Device";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
+import { FactsRepository } from "./data/FactsRepository";
 import { ListsRepository, minuteTicks } from "./data/ListsRepository";
 import { ChatStore } from "./data/local/ChatStore";
 import { InstallStore } from "./data/local/InstallStore";
@@ -68,6 +69,7 @@ export function createAppContainer() {
   const lists = new ListsRepository(api, sessionStore, minuteTicks());
   const server = new ServerRepository(api, sessionStore);
   const reminders = new RemindersRepository(api, sessionStore);
+  const facts = new FactsRepository(api);
   const chats = new ChatRepository({
     api,
     sessionStore,
@@ -112,6 +114,7 @@ export function createAppContainer() {
     lists,
     research,
     reminders,
+    facts,
     server,
     push,
     notificationAsk: new NotificationAskState(push, installStore, chats.hasNewReply),

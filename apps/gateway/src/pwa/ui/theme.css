@@ -9,6 +9,7 @@
 @import "./theme/chat.css";
 @import "./theme/settings.css";
 @import "./theme/lists.css";
+@import "./theme/memories.css";
 
 * {
   box-sizing: border-box;

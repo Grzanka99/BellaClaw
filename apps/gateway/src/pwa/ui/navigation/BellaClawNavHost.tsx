@@ -8,6 +8,8 @@ import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useState } from "hono/jsx/dom";
 import type { TAppContainer } from "../../AppContainer";
 import { HomeState } from "../home/HomeState";
+import { MemoriesScreen } from "../settings/memories/MemoriesScreen";
+import { MemoriesState } from "../settings/memories/MemoriesState";
 import { ModelsScreen } from "../settings/models/ModelsScreen";
 import { ModelsState } from "../settings/models/ModelsState";
 import { PersonalityScreen } from "../settings/personality/PersonalityScreen";
@@ -30,6 +32,7 @@ type TBellaClawEntry =
   | { id: number; name: "link"; state: LinkState }
   | { id: number; name: "models"; state: ModelsState }
   | { id: number; name: "personality"; state: PersonalityState }
+  | { id: number; name: "memories"; state: MemoriesState }
   | { id: number; name: "lists"; state: ListsState }
   | { id: number; name: "botSettings"; state: BotSettingsState };
 
@@ -45,7 +48,7 @@ export function BellaClawNavHost({
   hasPendingLink: boolean;
   chatToOpen: TOption<string>;
 }) {
-  const { accounts, settings, chats, lists, push, server } = container;
+  const { accounts, settings, chats, lists, push, server, facts } = container;
   const [navigator] = useState(
     () =>
       new Navigator<TBellaClawEntry>(
@@ -145,6 +148,13 @@ export function BellaClawNavHost({
                   state: new PersonalityState(settings),
                 })
               }
+              onOpenMemories={() =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "memories",
+                  state: new MemoriesState(facts),
+                })
+              }
             />
           );
         }
@@ -159,6 +169,10 @@ export function BellaClawNavHost({
 
         if (entry.name === "personality") {
           return <PersonalityScreen state={entry.state} onBack={() => navigator.back(entry)} />;
+        }
+
+        if (entry.name === "memories") {
+          return <MemoriesScreen state={entry.state} onBack={() => navigator.back(entry)} />;
         }
 
         if (entry.name === "lists") {

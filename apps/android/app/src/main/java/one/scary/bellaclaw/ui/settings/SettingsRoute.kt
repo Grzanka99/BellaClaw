@@ -13,6 +13,7 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenPersonality: () -> Unit,
+    onOpenMemories: () -> Unit,
     onOpenTheme: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
@@ -23,6 +24,7 @@ fun SettingsRoute(
         onBack = onBack,
         onOpenModels = onOpenModels,
         onOpenPersonality = onOpenPersonality,
+        onOpenMemories = onOpenMemories,
         onOpenTheme = onOpenTheme,
         onOpenNotifications = {
             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)

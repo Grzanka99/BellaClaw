@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import one.scary.bellaclaw.data.AccountRepository
 import one.scary.bellaclaw.data.ChatRepository
+import one.scary.bellaclaw.data.FactsRepository
 import one.scary.bellaclaw.data.ListsRepository
 import one.scary.bellaclaw.data.RemindersRepository
 import one.scary.bellaclaw.data.ResearchRepository
@@ -48,6 +49,7 @@ class AppContainer(context: Context) {
     val listsRepository = ListsRepository(apiClient, sessionStore.session, chatStore, applicationScope)
     val serverRepository = ServerRepository(apiClient, sessionStore.session, applicationScope)
     val remindersRepository = RemindersRepository(apiClient, sessionStore.session, applicationScope)
+    val factsRepository = FactsRepository(apiClient)
     val chatRepository = ChatRepository(
         api = apiClient,
         session = sessionStore.session,

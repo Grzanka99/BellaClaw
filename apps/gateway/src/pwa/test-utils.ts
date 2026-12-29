@@ -14,6 +14,7 @@ import type { TInternalApiResult } from "../internal-api";
 import { createTestApp, deviceKeys, ORIGIN, PASSWORD, registerApp } from "../test-utils";
 import { AccountRepository } from "./data/AccountRepository";
 import { ChatRepository } from "./data/ChatRepository";
+import { FactsRepository } from "./data/FactsRepository";
 import { ListsRepository } from "./data/ListsRepository";
 import { ChatStore } from "./data/local/ChatStore";
 import { SessionStore } from "./data/local/SessionStore";
@@ -276,6 +277,7 @@ export function createPwaTest(reader?: TChatReader) {
     const lists = new ListsRepository(api, sessionStore, now);
     const server = new ServerRepository(api, sessionStore);
     const reminders = new RemindersRepository(api, sessionStore);
+    const facts = new FactsRepository(api);
     const chats = new ChatRepository({
       api,
       sessionStore,
@@ -312,6 +314,7 @@ export function createPwaTest(reader?: TChatReader) {
       lists,
       research,
       reminders,
+      facts,
       server,
       foreground,
       now,
