@@ -31,9 +31,10 @@ type TSettingsScreenProps = {
   onOpenTheme: () => void;
   onOpenModels: () => void;
   onOpenPersonality: () => void;
+  onOpenMemories: () => void;
 };
 
-// The models and the personality, the theme and notifications rows, the account and, when the
+// The models, the personality and the memories, the theme and notifications rows, the account and, when the
 // account may update it, the server. On iPhone outside the Home Screen, the Notifications row
 // opens the Add to Home Screen steps
 export function SettingsScreen({
@@ -42,6 +43,7 @@ export function SettingsScreen({
   onOpenTheme,
   onOpenModels,
   onOpenPersonality,
+  onOpenMemories,
 }: TSettingsScreenProps) {
   const ui = useStateValue(state.uiState);
 
@@ -89,6 +91,12 @@ export function SettingsScreen({
           title={strings.personality_title}
           subtitle={personalitySummary}
           onClick={onOpenPersonality}
+        />
+        <SettingsRow
+          icon="auto_awesome"
+          title={strings.memories_title}
+          subtitle={strings.memories_summary}
+          onClick={onOpenMemories}
         />
         <Divider inset />
         <SectionHeader text={strings.settings_app} />

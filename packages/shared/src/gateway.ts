@@ -161,6 +161,12 @@ export const SGatewayMessageDeleted = z.object({ deletedMessageIds: z.array(z.nu
 
 export type TGatewayMessageDeleted = z.infer<typeof SGatewayMessageDeleted>;
 
+// DELETE /internal/accounts/:accountId/facts/:factId response: the fact is forgotten. 404 for an id
+// that is no live fact of the account
+export const SGatewayFactForgotten = z.object({ factId: z.number().int() });
+
+export type TGatewayFactForgotten = z.infer<typeof SGatewayFactForgotten>;
+
 // the model a plain chat's turn runs on, which the app keeps per chat. provider: one of the model
 // state's `providers`; model: one of that provider's models; effort: one the model supports
 const SGatewayModelChoice = z
@@ -263,6 +269,9 @@ export const CONVERSATION_NOT_FOUND = "conversation-not-found";
 
 // the rejection code of an unregister of a device the account does not hold
 export const DEVICE_NOT_FOUND = "device-not-found";
+
+// the rejection code of a forget of a fact that is no live fact of the owner
+export const FACT_NOT_FOUND = "fact-not-found";
 
 // POST /internal/accounts/:accountId/conversations/:conversationKey/research/cancel response: the
 // run it cancelled. 409 with code research-not-running when none is running
@@ -567,6 +576,10 @@ export function gatewayAccountPersonalityPath(accountId: string): string {
 
 export function gatewayAccountMessagePath(accountId: string, messageId: number): string {
   return `${gatewayAccountPath(accountId)}/messages/${messageId}`;
+}
+
+export function gatewayAccountFactPath(accountId: string, factId: number): string {
+  return `${gatewayAccountPath(accountId)}/facts/${factId}`;
 }
 
 export function gatewayAccountConversationsPath(accountId: string): string {

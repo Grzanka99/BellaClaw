@@ -4,14 +4,16 @@ import { CommandRejectedError, ESubscriptionMode, EventBus } from "../events";
 import type { TEventPayloads } from "../events/catalog";
 
 export const COMMAND_TIMEOUT_MS = 60_000;
-// NOTE: a delete waits on the chat's lane behind a running turn and its compaction. Just under
-// the gateway's 250 s wait for this API, so the gateway gets the answer.
+// NOTE: a delete waits on the chat's lane behind a running turn and its compaction, a fact's forget
+// on the owner's memory lane behind a drain, which MEMORY_REQUEST_TIMEOUT_MS waits longer for. Just
+// under the gateway's 250 s wait for this API, so the gateway gets the answer.
 export const DELETE_TIMEOUT_MS = 240_000;
 
 // the outcome facts of the commands the API publishes
 type TOutcomeType =
   | EEventType.SettingsChanged
   | EEventType.ConversationMessageDeleted
+  | EEventType.MemoryFactsForgotten
   | EEventType.IdentityLinkStarted
   | EEventType.ConversationCreated
   | EEventType.ConversationDeleted
@@ -27,6 +29,7 @@ type TOutcomeType =
 const OUTCOME_TYPES: TOutcomeType[] = [
   EEventType.SettingsChanged,
   EEventType.ConversationMessageDeleted,
+  EEventType.MemoryFactsForgotten,
   EEventType.IdentityLinkStarted,
   EEventType.ConversationCreated,
   EEventType.ConversationDeleted,

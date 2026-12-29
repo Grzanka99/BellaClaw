@@ -19,6 +19,11 @@ function daysFrom(today: Date, day: Date): number {
   return Math.round((day.getTime() - today.getTime()) / DAY_MS);
 }
 
+// a date in the locale's medium style, e.g. "28 Nov 2026". time: epoch ms
+export function formatDate(time: number): string {
+  return new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
+}
+
 // A coming moment: "today 20:00", "tomorrow 9:00", the weekday within a week ("Sat 20:00"), else the
 // date and time. time: epoch ms
 export function formatEndTime(time: number, now = Date.now()): string {
@@ -33,7 +38,7 @@ export function formatEndTime(time: number, now = Date.now()): string {
     return strings.time_tomorrow(clock);
   }
 
-  let day = new Date(time).toLocaleDateString(undefined, { dateStyle: "medium" });
+  let day = formatDate(time);
 
   if (days < 7) {
     day = new Date(time).toLocaleDateString(undefined, { weekday: "short" });
@@ -54,5 +59,5 @@ export function formatDay(day: number, now = Date.now()): string {
     return strings.day_yesterday;
   }
 
-  return new Date(day).toLocaleDateString(undefined, { dateStyle: "medium" });
+  return formatDate(day);
 }

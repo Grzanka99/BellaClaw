@@ -107,6 +107,7 @@ export function createChatReader(url: string, authToken: string): TChatReader {
           id: factsTable.id,
           text: factsTable.text,
           createdAt: factsTable.createdAt,
+          essential: factsTable.essential,
           embedding: factsTable.embedding,
         })
         .from(factsTable)
@@ -119,7 +120,12 @@ export function createChatReader(url: string, authToken: string): TChatReader {
         )
         .orderBy(factsTable.id);
 
-      return rows.map((row) => ({ ...row, createdAt: row.createdAt.getTime() }));
+      // NOTE: a fact not classified yet is essential, as the assistant keeps it in mind until then
+      return rows.map((row) => ({
+        ...row,
+        createdAt: row.createdAt.getTime(),
+        essential: row.essential !== false,
+      }));
     },
   };
 }

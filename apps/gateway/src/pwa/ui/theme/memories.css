@@ -1,0 +1,286 @@
+/* Memories ("Drift"): the large title, the cloud with its counts, and a fact's sheet over it. Sizes
+   are the design's. */
+
+.memories-bar {
+  flex: none;
+  padding: 0 calc(4px + env(safe-area-inset-right)) 10px calc(4px + env(safe-area-inset-left));
+  color: var(--on-surface);
+}
+
+.memories-bar .icon-button {
+  color: var(--on-surface);
+}
+
+.memories-title {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 38px;
+  line-height: 48px;
+  letter-spacing: -1px;
+  font-weight: 500;
+}
+
+.memories-live {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.memories-sky {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: radial-gradient(
+    ellipse closest-side,
+    color-mix(in srgb, var(--primary-container) 55%, transparent),
+    transparent
+  );
+}
+
+.memory-cloud {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.memories-hint {
+  position: absolute;
+  bottom: 15px;
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  color: var(--on-surface-variant);
+  font-size: 13px;
+  line-height: 18px;
+  transition: opacity 300ms;
+}
+
+.memories-hint.faded {
+  opacity: 0;
+}
+
+.memories-counts {
+  flex: none;
+  align-self: center;
+  display: flex;
+  gap: 22px;
+  margin: 6px 0 calc(16px + env(safe-area-inset-bottom));
+  padding: 18px 26px;
+  border-radius: 40px;
+  background: var(--surface-container);
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.memories-counts span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.memories-counts b {
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.count-mark {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.count-mark.essential {
+  background: var(--tertiary);
+  border: 3px solid var(--tertiary-container);
+  box-shadow: 0 0 0 2px var(--tertiary);
+}
+
+/* the screen reader's way through the facts, seen by no one */
+.memories-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- The open fact ---------- */
+.fact-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  max-height: 60%;
+  padding: 16px calc(24px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
+    calc(24px + env(safe-area-inset-left));
+  border-radius: 32px 32px 0 0;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  box-shadow: 0 -4px 24px rgba(23, 14, 35, 0.11);
+  touch-action: none;
+}
+
+.fact-sheet::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 32px;
+  height: 4px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  background: var(--outline);
+}
+
+/* room for the essential mark's ring, which a scrolling box would clip */
+.fact-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0 -3px;
+  padding: 0 3px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.fact-body.scrolls {
+  touch-action: pan-y;
+}
+
+.fact-learned {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.fact-learned::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.fact-sheet.essential .fact-learned::before {
+  background: var(--tertiary);
+  box-shadow: 0 0 0 3px var(--tertiary-container);
+}
+
+.fact-text {
+  margin: 6px 0 18px;
+  font-size: 20px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.fact-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+}
+
+.forget-button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface);
+  color: var(--error);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.forget-button:active {
+  filter: brightness(0.92);
+}
+
+.forget-button .icon {
+  font-size: 20px;
+}
+
+.fact-actions .spinner {
+  margin-left: 16px;
+}
+
+.fact-actions .error-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---------- Empty ---------- */
+.memories-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 36px calc(80px + env(safe-area-inset-bottom));
+  text-align: center;
+}
+
+.memories-empty-mark {
+  display: grid;
+  place-items: center;
+  width: 108px;
+  height: 108px;
+  border-radius: 50% 30% 50% 30%;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+}
+
+.memories-empty-mark .icon {
+  font-size: 52px;
+}
+
+.memories-empty h2 {
+  margin: 26px 0 8px;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 500;
+}
+
+.memories-empty p {
+  max-width: 260px;
+  margin: 0;
+  color: var(--on-surface-variant);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memories-hint {
+    transition: none;
+  }
+}

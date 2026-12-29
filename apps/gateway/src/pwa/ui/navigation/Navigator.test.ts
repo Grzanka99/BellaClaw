@@ -100,6 +100,23 @@ describe("Navigator", () => {
     expect(page.watchers[1]?.isDestroyed).toBe(true);
   });
 
+  test("closing screens from under a sheet's and a dialog's entries steps back past them to the screen below", async () => {
+    const navigator = start();
+    const settings = { id: 1, name: "settings" };
+    page.isActivated = true;
+    navigator.pushNow(settings);
+    navigator.pushNow({ id: 2, name: "memories" });
+    fakeHistory.pushState({ ...(fakeHistory.state as object), sheet: 1 });
+    fakeHistory.pushState({ ...(fakeHistory.state as object), sheet: 2 });
+
+    navigator.close(settings);
+    await popped();
+    await popped();
+
+    expect(navigator.stack.value.map((entry) => entry.name)).toEqual(["home"]);
+    expect(page.index).toBe(0);
+  });
+
   test("a screen a tap opens gets no close watcher: Back is the browser's own; one opened later without a tap, as by a notification, gets one", async () => {
     const navigator = start();
     const chat = { id: 1, name: "chat" };

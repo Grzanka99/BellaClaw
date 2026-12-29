@@ -1,4 +1,4 @@
-// Wording only the web app has: the install card, the Add to Home Screen sheet, the notifications ask, the Settings row's notification states and why turning them on failed, the notification of an unreadable push, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), and the refusal of a login code of another server.
+// Wording only the web app has: the install card, the Add to Home Screen sheet, the notifications ask, the Settings row's notification states and why turning them on failed, the notification of an unreadable push, the new-version snackbar, the !app page's offer of the Android app (on iPhone, of the Home Screen app's login code), the refusal of a login code of another server, and the memory reader's state with no memory open.
 import { language } from "./strings";
 
 const en = {
@@ -45,6 +45,7 @@ const en = {
   app_link_copy: "Copy code",
   app_link_copied: "Copied",
   error_link_other_server: "This link is for another server.",
+  memories_none: "No memory open",
 };
 
 const pl: typeof en = {
@@ -94,6 +95,7 @@ const pl: typeof en = {
   app_link_copy: "Kopiuj kod",
   app_link_copied: "Skopiowano",
   error_link_other_server: "Ten link prowadzi do innego serwera.",
+  memories_none: "Żadne wspomnienie nie jest otwarte",
 };
 
 let selected = en;

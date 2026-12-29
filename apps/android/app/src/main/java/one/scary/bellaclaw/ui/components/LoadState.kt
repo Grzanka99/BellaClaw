@@ -26,15 +26,20 @@ fun LoadingContent(modifier: Modifier = Modifier) {
     }
 }
 
-/** Why a screen's settings did not load, and Retry. */
+/** Why a screen's settings, or what [title] names, did not load, and Retry. */
 @Composable
-fun LoadFailedContent(error: AccountError, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun LoadFailedContent(
+    error: AccountError,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String = stringResource(R.string.settings_load_failed),
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.settings_load_failed), style = MaterialTheme.typography.titleMedium)
+        Text(title, style = MaterialTheme.typography.titleMedium)
         Text(
             error.text(),
             style = MaterialTheme.typography.bodyMedium,

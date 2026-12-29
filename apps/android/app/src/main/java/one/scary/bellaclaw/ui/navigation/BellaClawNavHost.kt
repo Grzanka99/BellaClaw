@@ -10,6 +10,7 @@ import androidx.navigation.compose.rememberNavController
 import one.scary.bellaclaw.ui.lists.ListsRoute
 import one.scary.bellaclaw.ui.settings.BotSettingsRoute
 import one.scary.bellaclaw.ui.settings.SettingsRoute
+import one.scary.bellaclaw.ui.settings.memories.MemoriesRoute
 import one.scary.bellaclaw.ui.settings.models.ModelsRoute
 import one.scary.bellaclaw.ui.settings.personality.PersonalityRoute
 import one.scary.bellaclaw.ui.settings.theme.ThemeSettingsRoute
@@ -65,6 +66,7 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
                 onBack = { entry.onBack() },
                 onOpenModels = { entry.ifResumed { navController.navigate(ModelSettingsDestination) } },
                 onOpenPersonality = { entry.ifResumed { navController.navigate(PersonalityDestination) } },
+                onOpenMemories = { entry.ifResumed { navController.navigate(MemoriesDestination) } },
                 onOpenTheme = { entry.ifResumed { navController.navigate(ThemeDestination) } },
             )
         }
@@ -73,6 +75,9 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
         }
         composable<PersonalityDestination> { entry ->
             PersonalityRoute(onBack = { entry.onBack() })
+        }
+        composable<MemoriesDestination> { entry ->
+            MemoriesRoute(onBack = { entry.onBack() })
         }
         composable<ThemeDestination> { entry ->
             ThemeSettingsRoute(onBack = { entry.onBack() })

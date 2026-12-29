@@ -35,7 +35,10 @@ class ApiClient(private val sessionStore: SessionStore) {
         .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
 
-    /** [http] with a read timeout for an answer that waits minutes: a model change the assistant verifies with the provider. */
+    /**
+     * [http] with a read timeout for an answer that waits minutes: a model change the assistant verifies with the
+     * provider, a fact the assistant forgets while its memory is busy.
+     */
     private val longWaitHttp = http.newBuilder()
         .readTimeout(LONG_WAIT_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         .build()
@@ -70,6 +73,10 @@ class ApiClient(private val sessionStore: SessionStore) {
     /** PUTs [body] to [path] like [putSignedIn], waiting up to [LONG_WAIT_READ_TIMEOUT_SECONDS] for the answer. */
     suspend inline fun <reified B, reified R> putSignedInLongWait(path: String, body: B): ApiResult<R> =
         signedIn("PUT", path, jsonBodyOf(body), longWait = true, decode = decodeJson())
+
+    /** DELETEs [path] like [deleteSignedIn], waiting up to [LONG_WAIT_READ_TIMEOUT_SECONDS] for the answer. */
+    suspend inline fun <reified R> deleteSignedInLongWait(path: String): ApiResult<R> =
+        signedIn("DELETE", path, body = null, longWait = true, decode = decodeJson())
 
     /**
      * Reads the server-sent event stream at [path] on the session's server with its token, handing each

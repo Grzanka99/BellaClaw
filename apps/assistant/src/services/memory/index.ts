@@ -5,7 +5,7 @@ import {
   factsTable,
   memoriesTable,
 } from "@bellaclaw/database";
-import { createLogger, type TLogger, type TOption } from "@bellaclaw/shared";
+import { createLogger, FACT_NOT_FOUND, type TLogger, type TOption } from "@bellaclaw/shared";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or, type SQL, sql } from "drizzle-orm";
 import type { LibSQLDatabase } from "drizzle-orm/libsql";
 import { z } from "zod";
@@ -47,6 +47,9 @@ const SQueryEmbedding = z.array(z.number()).length(EMBEDDING_DIMENSIONS);
 export const MEMORY_REQUEST_TIMEOUT_MS = 5 * 60_000;
 // the rejection code of a remember command whose fact could not be embedded
 export const EMBEDDING_UNAVAILABLE = "embedding-unavailable";
+
+// a forget naming a fact that is no live fact of the chat
+class FactNotLiveError extends Error {}
 
 // Runs inside the caller's queued transaction: inserts one live fact and retires the facts it
 // supersedes, failing the whole transaction when any of them is no longer a same-chat live fact.
@@ -130,7 +133,13 @@ export class Memory {
             emit(EEventType.MemoryFactsForgotten, { chatId, factIds }, undefined, undefined);
           });
         } catch (error) {
-          await this.reject(event.type, error, undefined, ctx);
+          let errorCode: TOption<string>;
+
+          if (error instanceof FactNotLiveError) {
+            errorCode = FACT_NOT_FOUND;
+          }
+
+          await this.reject(event.type, error, errorCode, ctx);
         }
       },
     });
@@ -334,7 +343,7 @@ export class Memory {
       );
 
     if (result.rowsAffected !== factIds.length) {
-      throw new Error("Every fact ID must identify a same-chat live fact");
+      throw new FactNotLiveError("Every fact ID must identify a same-chat live fact");
     }
   }
 

@@ -18,6 +18,9 @@ import java.util.Date
 @Composable
 fun formatTime(instant: Instant): String = DateFormat.getTimeFormat(LocalContext.current).format(Date.from(instant))
 
+/** A date in the locale's medium style, e.g. "28 Nov 2026". */
+fun formatDate(date: LocalDate): String = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+
 /** A coming moment: "today 20:00", "tomorrow 9:00", the weekday within a week ("Sat 20:00"), else the date and time. */
 @Composable
 fun formatEndTime(instant: Instant): String {
@@ -34,7 +37,7 @@ fun formatEndTime(instant: Instant): String {
     val day = if (date.isBefore(today.plusDays(7))) {
         date.dayOfWeek.getDisplayName(TextStyle.SHORT, LocalLocale.current.platformLocale)
     } else {
-        date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        formatDate(date)
     }
     return stringResource(R.string.time_day, day, time)
 }

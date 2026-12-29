@@ -49,6 +49,9 @@ export class Navigator<T extends TNavEntry> {
   // takes Back and steps the history back, which nothing skips. Chrome lets a page make one without
   // a tap; over an entry Chrome would not skip it acts as plain Back
   #backWatcher: TOption<{ destroy: () => void }>;
+  // the screen index a close heads for: a sheet's entries sit on their screen's index, so a step
+  // by screens can land above it
+  #closingTo: TOption<number>;
 
   // start: the graph's first screen. onPop: runs for each screen the history popped. A graph starts
   // fresh, so the screens another graph left in the history leave it
@@ -108,6 +111,7 @@ export class Navigator<T extends TNavEntry> {
     const index = stack.indexOf(entry);
 
     if (index > 0) {
+      this.#closingTo = index - 1;
       history.go(index - stack.length);
     }
   }
@@ -143,6 +147,16 @@ export class Navigator<T extends TNavEntry> {
     const stack = this.stack.value;
     const top = stack.length - 1;
     const target = historyIndex(event.state);
+
+    // a close landed on a sheet's entry above where it heads: on back past it
+    if (this.#closingTo !== undefined) {
+      if (target > this.#closingTo) {
+        history.go(this.#closingTo - target);
+        return;
+      }
+
+      this.#closingTo = undefined;
+    }
 
     // Forward: the screens ahead were popped, so the history returns
     if (target > top) {

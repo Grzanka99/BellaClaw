@@ -597,9 +597,34 @@ the run completes a Done pill whose tap scrolls to the answer and that × or a s
 
 ## Facts
 
-`GET /api/facts`: the facts BellaClaw remembers about the account, as `{ nodes, links }`. Each node
-is a fact (`id`, `text`, `createdAt`); each link joins a fact to one of its nearest neighbours by
-embedding similarity.
+`GET /api/facts`: the live facts BellaClaw remembers about the account (none forgotten or
+replaced), as `{ nodes, links }`, nodes by id.
+
+- A node is `{ id, text, createdAt, essential, x, y, z }`. `createdAt` is epoch ms. `essential` is
+  true for a fact the assistant keeps in mind in every turn, false for one it recalls only when a
+  message is about it. A fact not classified yet is essential, as the assistant treats it.
+- `x`, `y`, `z` place the fact in the cloud, whatever the number of facts: an upright ellipsoid
+  centred on the origin, 1.5 times as high as it is wide and deep, every fact within
+  `x² + (y / 1.5)² + z² < 1`; a single fact sits at the origin. The facts fill it evenly out to its
+  edge, so no lone fact sets the scale. A client only rotates, projects and scales. Linked facts sit
+  close together, and no two facts share a spot. The same facts always get the same places; one
+  fact more or less moves the others little.
+- A link is `{ source, target }`, fact ids with `source < target`: a fact and one of its three
+  nearest neighbours by embedding similarity, within the assistant's memory search cutoff. One per
+  pair.
+- The links and places take seconds for thousands of facts; the gateway computes them off its
+  event loop.
+
+`DELETE /api/facts/:factId`: the assistant forgets the fact, as the forget-memory tool does
+(`memory.facts.forget.requested` on the account's owner lane), and answers `{ factId }`. Other
+facts' links and places may change with it: read `GET /api/facts` again.
+
+- `400 { "error": "Invalid fact id" }`: the id is not a positive integer.
+- `404 { "error": "Not found" }`: the id is no live fact of the account: another account's, one
+  already forgotten, or one replaced meanwhile.
+- `400 { error }` with the assistant's message: the forget failed, or waited 240 seconds behind the
+  memory's work. Then the forget stays queued and still runs.
+- `502`: the assistant cannot be reached.
 
 ## Deleting a Message
 

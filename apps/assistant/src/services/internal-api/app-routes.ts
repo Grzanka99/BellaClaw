@@ -4,6 +4,7 @@ import {
   CONTACT_NOT_FOUND,
   CONVERSATION_NOT_FOUND,
   DEVICE_NOT_FOUND,
+  FACT_NOT_FOUND,
   ITEM_NOT_FOUND,
   isP256PublicKey,
   isWebPushEndpoint,
@@ -22,6 +23,7 @@ import {
   type TGatewayConversationDeleted,
   type TGatewayDevice,
   type TGatewayDevicesRemoved,
+  type TGatewayFactForgotten,
   type TGatewayListsChanged,
   type TGatewayMedia,
   type TGatewayMentions,
@@ -508,6 +510,34 @@ export async function handleMessageDelete(
   };
 
   return Response.json(body);
+}
+
+// forgets one of the account's facts on the owner's memory lane, as forget-memory does. 404 for an
+// id that is no live fact of the account: another account's, or one forgotten or replaced
+export async function handleFactForget(account: TAccountKeys, factId: number): Promise<Response> {
+  const { ownerKey } = account;
+
+  try {
+    const body: TGatewayFactForgotten = await requestOutcome(
+      systemTrace(account.conversationKey),
+      ownerKey,
+      EEventType.MemoryFactsForgetRequested,
+      { chatId: ownerKey, factIds: [factId] },
+      EEventType.MemoryFactsForgotten,
+      () => ({ factId }),
+      DELETE_TIMEOUT_MS,
+      // the command stays queued on the lane
+      "The assistant is busy with its memory. The fact is forgotten once it finishes.",
+    );
+
+    return Response.json(body);
+  } catch (error) {
+    if (error instanceof CommandRejectedError && error.errorCode === FACT_NOT_FOUND) {
+      return errorResponse("Not found", 404, undefined);
+    }
+
+    throw error;
+  }
 }
 
 // NOTE: on the owner's lane, so the app's changes and the model's apply in order. A list, an item

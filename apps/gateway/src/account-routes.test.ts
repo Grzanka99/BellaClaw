@@ -86,6 +86,7 @@ test("the account routes reach only the signed-in account's keys, and need a ses
     ["GET", "/api/personality"],
     ["PUT", "/api/personality"],
     ["DELETE", "/api/messages/1"],
+    ["DELETE", "/api/facts/1"],
   ] as const;
 
   for (const [method, path] of routes) {
@@ -109,6 +110,7 @@ test("the account routes reach only the signed-in account's keys, and need a ses
     "getPersonality",
     "updatePersonality",
     "deleteMessage",
+    "forgetFact",
   ]);
 
   // the assistant's catalog, as it answered it
@@ -249,6 +251,7 @@ test("every account route serves the bearer token without Origin, for its own ac
     ["PUT", "/api/model"],
     ["GET", "/api/models"],
     ["DELETE", "/api/messages/1"],
+    ["DELETE", "/api/facts/1"],
     ["POST", "/api/link"],
   ] as const;
 

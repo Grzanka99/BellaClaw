@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -34,6 +35,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenModels: () -> Unit,
     onOpenPersonality: () -> Unit,
+    onOpenMemories: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenNotifications: () -> Unit,
     onSignOut: () -> Unit,
@@ -73,6 +75,12 @@ fun SettingsScreen(
                     }
                 },
                 onClick = onOpenPersonality,
+            )
+            SettingsRow(
+                icon = Icons.Outlined.AutoAwesome,
+                title = { Text(stringResource(R.string.memories_title)) },
+                subtitle = stringResource(R.string.memories_summary),
+                onClick = onOpenMemories,
             )
             HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             SectionHeader(stringResource(R.string.settings_app))
@@ -120,6 +128,7 @@ private fun SettingsScreenPreview() {
             onBack = {},
             onOpenModels = {},
             onOpenPersonality = {},
+            onOpenMemories = {},
             onOpenTheme = {},
             onOpenNotifications = {},
             onSignOut = {},

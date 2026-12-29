@@ -4,6 +4,7 @@ import {
   cronEngineJobsTable,
   ECronJobStatus,
   ECronJobType,
+  EMBEDDING_DIMENSIONS,
   EResearchState,
   listMembersTable,
   memoriesTable,
@@ -667,6 +668,74 @@ test("the app reads its own lists and those shared with it that have not ended, 
   } finally {
     await database.remove();
   }
+});
+
+test("the app reads its account's live facts, each with whether it is essential and its place in the cloud; forgotten, replaced and another account's facts are left out; it needs a session", async () => {
+  const database = await createAssistantDatabase();
+  // a unit embedding along axis, tilted towards the next one
+  const embedding = (axis: number, tilt = 0) => {
+    const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
+    vector[axis] = 1;
+    vector[axis + 1] = tilt;
+    return vector;
+  };
+
+  try {
+    const { sendApp, store } = createTestApp(":memory:", database.reader);
+    const alice = await registerApp(sendApp, store, "alice");
+    const bob = await registerApp(sendApp, store, "bob");
+    const owner = `account:${alice.publicId}`;
+    const bike = await database.insertFact(owner, "Has a red bike.", true, embedding(0));
+    const rides = await database.insertFact(owner, "Rides to work.", false, embedding(0, 0.2));
+    // not classified yet: the assistant keeps it in mind, so it is essential
+    const tea = await database.insertFact(owner, "Likes green tea.", null, embedding(5));
+    await database.insertFact(owner, "Had a blue bike.", true, embedding(0), {
+      supersededBy: bike,
+    });
+    await database.insertFact(owner, "Lives in Oslo.", false, embedding(9), {
+      forgottenAt: new Date(2_000),
+    });
+    await database.insertFact(`account:${bob.publicId}`, "Bob's.", true, embedding(0, 0.1));
+
+    const response = await sendApp("GET", "/api/facts", undefined, alice.token);
+    expect(response.status).toBe(200);
+    const { nodes, links } = await response.json();
+    expect(nodes).toEqual(
+      [
+        { id: bike, text: "Has a red bike.", createdAt: 1_000, essential: true },
+        { id: rides, text: "Rides to work.", createdAt: 1_000, essential: false },
+        { id: tea, text: "Likes green tea.", createdAt: 1_000, essential: true },
+      ].map((node) => ({
+        ...node,
+        x: expect.any(Number),
+        y: expect.any(Number),
+        z: expect.any(Number),
+      })),
+    );
+    expect(links).toEqual([{ source: bike, target: rides }]);
+
+    expect((await sendApp("GET", "/api/facts", undefined, "wrong-token")).status).toBe(401);
+  } finally {
+    await database.remove();
+  }
+});
+
+test("the app forgets one of its facts through the assistant; an id that is no live fact of the account is 404, a malformed one 400, and it needs a session", async () => {
+  const { sendApp, store, assistant } = createTestApp();
+  const alice = await registerApp(sendApp, store, "alice");
+  const forget = async (path: string, token = alice.token) => {
+    const response = await sendApp("DELETE", path, undefined, token);
+    return [response.status, await response.json()];
+  };
+  assistant.liveFacts.add(7);
+
+  expect(await forget("/api/facts/7")).toEqual([200, { factId: 7 }]);
+  expect(assistant.calls).toContainEqual({ method: "forgetFact", accountId: alice.publicId });
+  // forgotten now, as another account's fact or a replaced one
+  expect(await forget("/api/facts/7")).toEqual([404, { error: "Not found" }]);
+  expect(await forget("/api/facts/x")).toEqual([400, { error: "Invalid fact id" }]);
+  expect(await forget("/api/facts/0")).toEqual([400, { error: "Invalid fact id" }]);
+  expect((await forget("/api/facts/7", "wrong-token"))[0]).toBe(401);
 });
 
 test("the app's list changes go to the assistant for its account and answer its lists; a missing list is 404, an invalid change 400, and a change needs a session", async () => {

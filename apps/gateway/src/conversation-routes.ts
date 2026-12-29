@@ -38,6 +38,7 @@ import {
 
 const MESSAGES_PAGE_SIZE = 50;
 const SMessageId = z.coerce.number().int().positive();
+const SFactId = z.coerce.number().int().positive();
 const SHistoryQuery = z
   .object({ after: SMessageId.optional(), before: SMessageId.optional() })
   .refine(
@@ -96,6 +97,16 @@ export function registerConversationRoutes(
     }
 
     return c.json(await buildFactGraph(await reader.listFacts(account.data.ownerKey)));
+  });
+
+  app.delete("/api/facts/:factId", requireSession, async (c) => {
+    const factId = SFactId.safeParse(c.req.param("factId"));
+
+    if (!factId.success) {
+      return c.json<TApiError>({ error: "Invalid fact id" }, 400);
+    }
+
+    return respond(c, await internalApi.forgetFact(c.var.account.publicId, factId.data));
   });
 
   app.get("/api/lists", requireSession, async (c) => {

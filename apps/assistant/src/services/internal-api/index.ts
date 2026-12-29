@@ -16,6 +16,7 @@ import {
   gatewayAccountConversationsPath,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
+  gatewayAccountFactPath,
   gatewayAccountListsPath,
   gatewayAccountMentionsPath,
   gatewayAccountMessagePath,
@@ -51,6 +52,7 @@ import {
   handleConversationCreate,
   handleConversationDelete,
   handleDevice,
+  handleFactForget,
   handleListsUpdate,
   handleMediaDownload,
   handleMediaUpload,
@@ -92,6 +94,7 @@ export async function handleInternalApiRequest(
   // ["", "internal", "accounts", accountId, "models"],
   // ["", "internal", "accounts", accountId, "personality"] or
   // ["", "internal", "accounts", accountId, "messages", messageId] or
+  // ["", "internal", "accounts", accountId, "facts", factId] or
   // ["", "internal", "accounts", accountId, "conversations"] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey] or
   // ["", "internal", "accounts", accountId, "conversations", conversationKey, "messages"] or
@@ -148,6 +151,12 @@ export async function handleInternalApiRequest(
     key.length > 0 &&
     Number.isSafeInteger(messageId) &&
     pathname === gatewayAccountMessagePath(key, messageId);
+  const factId = Number(segments[5]);
+  const factForgetRoute =
+    request.method === "DELETE" &&
+    key.length > 0 &&
+    Number.isSafeInteger(factId) &&
+    pathname === gatewayAccountFactPath(key, factId);
   const appMessageRoute =
     request.method === "POST" &&
     key.length > 0 &&
@@ -225,6 +234,7 @@ export async function handleInternalApiRequest(
     !modelsRoute &&
     !personalityRoute &&
     !messageDeleteRoute &&
+    !factForgetRoute &&
     !appMessageRoute &&
     !conversationCreateRoute &&
     !conversationDeleteRoute &&
@@ -363,6 +373,10 @@ export async function handleInternalApiRequest(
 
     if (messageDeleteRoute) {
       return await handleMessageDelete(account, messageId);
+    }
+
+    if (factForgetRoute) {
+      return await handleFactForget(account, factId);
     }
 
     if (modelsRoute) {

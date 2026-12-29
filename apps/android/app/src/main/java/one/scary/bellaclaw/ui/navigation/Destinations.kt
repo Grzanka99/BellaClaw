@@ -26,6 +26,9 @@ data object ModelSettingsDestination
 data object PersonalityDestination
 
 @Serializable
+data object MemoriesDestination
+
+@Serializable
 data object ThemeDestination
 
 @Serializable
