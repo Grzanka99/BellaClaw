@@ -121,9 +121,9 @@ bus.subscribe({
   the commands of the specialists it delegates to
 - `authorization` → `identity`: a message held while its address or its account is being linked.
   It waits on Identity's read model (`waitWhileLinking`), bounded from the message's arrival
-- `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`, `cron`. An HTTP request is on no lane: it publishes the
+- `internal-api` → `settings`, `conversation`, `conversation-agent`, `identity`, `app`, `lists`, `research`, `server-update`, `cron`, `memory`. An HTTP request is on no lane: it publishes the
   command (a settings update, a message delete, a plain chat's create, a plain chat's or an agent's delete, an agent's create or change, a link, a
-  device's register or unregister, a list change on the owner's lane, a research cancel on the
+  device's register or unregister, a list change or a fact's forget on the owner's lane, a research cancel on the
   Bella conversation's lane, a server update on `global`, a reminder's done or snooze on the
   job's scope) and awaits the outcome
   through live subscriptions. An app send publishes

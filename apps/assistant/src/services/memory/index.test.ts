@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from "bun:test";
 import { EEventType, factsTable } from "@bellaclaw/database";
+import { FACT_NOT_FOUND } from "@bellaclaw/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { ERole } from "../ai/types";
 import { ConversationStore } from "../conversation";
@@ -605,6 +606,7 @@ describe("Memory", () => {
       );
       expect(rejected).toMatchObject({
         message: "Every fact ID must identify a same-chat live fact",
+        errorCode: FACT_NOT_FOUND,
       });
       expect(await liveFacts("chat-cmd")).toHaveLength(1);
 

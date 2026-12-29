@@ -6,6 +6,7 @@ import type {
   TGatewayCommands,
   TGatewayConversationCreated,
   TGatewayConversationDeleted,
+  TGatewayFactForgotten,
   TGatewayLinkState,
   TGatewayMedia,
   TGatewayMentions,
@@ -195,14 +196,29 @@ export type TAppStreamEvent =
 // starts nothing and answers it
 export type TServerResponse = TGatewayServer;
 
-// createdAt: epoch ms
-export type TFactNode = { id: number; text: string; createdAt: number };
+// createdAt: epoch ms; essential: the assistant keeps the fact in mind in every turn, else it
+// recalls it when a message is about it. x, y, z: the fact's place in the cloud, an upright
+// ellipsoid centred on the origin: x² + (y / 1.5)² + z² < 1, filled evenly to its edge (a single
+// fact at the origin). Linked facts sit close together; the same facts always get the same places
+export type TFactNode = {
+  id: number;
+  text: string;
+  createdAt: number;
+  essential: boolean;
+  x: number;
+  y: number;
+  z: number;
+};
 
 // source and target are fact ids, source < target
 export type TFactLink = { source: number; target: number };
 
 // GET /api/facts answer: the account's facts
 export type TFactsResponse = { nodes: TFactNode[]; links: TFactLink[] };
+
+// DELETE /api/facts/:factId answer: the fact is forgotten. 404 for an id that is no live fact of the
+// account
+export type TFactForgottenResponse = TGatewayFactForgotten;
 
 // a list and its items, by position. createdAt, updatedAt and expiresAt: epoch ms; expiresAt: when
 // the list ends, null for never

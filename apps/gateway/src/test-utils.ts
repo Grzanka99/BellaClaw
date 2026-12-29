@@ -6,6 +6,7 @@ import {
   conversationsTable,
   EAgentIcon,
   EConversationKind,
+  factsTable,
   listItemsTable,
   listsTable,
   MIGRATIONS_FOLDER,
@@ -67,7 +68,8 @@ export const FAKE_MODEL_CATALOG: TGatewayModelCatalog = {
 // research a cancel finds running, by conversation key, with the run id; a cancel takes the
 // conversation out without changing rows, and answers 409 research-not-running for any other.
 // dueReminders: the reminder ids a done or a snooze finds due; either answers without changing
-// rows, and 404 for any other id.
+// rows, and 404 for any other id. liveFacts: the fact ids a forget finds live; a forget takes the
+// id out without changing rows, and answers 404 for any other.
 // state.canUpdate: whether accounts may start the server's update; a start answers a running run,
 // a second the same run
 export function createFakeAssistant() {
@@ -111,6 +113,7 @@ export function createFakeAssistant() {
   const listUpdates: { accountId: string; update: TGatewayListsUpdate }[] = [];
   const researching = new Map<string, string>();
   const dueReminders = new Set<number>();
+  const liveFacts = new Set<number>();
   const encoder = new TextEncoder();
 
   function reachable(): boolean {
@@ -220,6 +223,15 @@ export function createFakeAssistant() {
       calls.push({ method: "deleteMessage", accountId });
 
       return { data: { deletedMessageIds: [messageId] } };
+    },
+    forgetFact: async (accountId, factId) => {
+      calls.push({ method: "forgetFact", accountId });
+
+      if (!liveFacts.delete(factId)) {
+        return { error: "Not found", status: 404 };
+      }
+
+      return { data: { factId } };
     },
     sendMessage: async (accountId, conversationKey, message) => {
       sends.push({ accountId, conversationKey, message });
@@ -433,6 +445,7 @@ export function createFakeAssistant() {
     listUpdates,
     researching,
     dueReminders,
+    liveFacts,
     push(event: TGatewayStreamEvent) {
       streams.at(-1)?.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
     },
@@ -730,9 +743,35 @@ export async function createAssistantDatabase() {
     }
   }
 
+  // a fact as the assistant stores it; essential null: not classified yet
+  async function insertFact(
+    chatId: string,
+    text: string,
+    essential: boolean | null,
+    embedding: number[],
+    retired: { forgottenAt?: Date; supersededBy?: number } = {},
+  ) {
+    const row = await db
+      .insert(factsTable)
+      .values({
+        chatId,
+        text,
+        essential,
+        embedding,
+        createdAt: new Date(1_000),
+        sourceMessageId: 1,
+        ...retired,
+      })
+      .returning({ id: factsTable.id })
+      .get();
+
+    return row.id;
+  }
+
   return {
     db,
     reader: createChatReader(url, ""),
+    insertFact,
     insertList,
     insertRow,
     setRevision,

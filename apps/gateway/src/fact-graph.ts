@@ -5,11 +5,20 @@ import type { TFactLink, TFactsResponse } from "./api-types";
 const MAX_FACT_COSINE_DISTANCE = 0.31;
 const MAX_NEIGHBOURS = 3;
 
-// createdAt: epoch ms
-export type TFact = { id: number; text: string; createdAt: number; embedding: number[] };
+// createdAt: epoch ms; essential: the assistant keeps it in mind in every turn
+export type TFact = {
+  id: number;
+  text: string;
+  createdAt: number;
+  essential: boolean;
+  embedding: number[];
+};
 
 // the facts' embeddings, one after another, each `dimensions` long
 export type TFactVectors = { ids: number[]; vectors: Float64Array; dimensions: number };
+
+// positions: x, y, z per fact, in the order of its ids
+export type TFactGraph = { links: TFactLink[]; positions: Float64Array };
 
 type TNeighbour = { id: number; distance: number };
 
@@ -73,8 +82,8 @@ export function linkFacts({ ids, vectors, dimensions }: TFactVectors): TFactLink
   return [...links.values()];
 }
 
-// NOTE: the links take seconds for thousands of facts, so they are computed off the gateway's
-// event loop, in a worker of their own
+// NOTE: the links and the layout take seconds for thousands of facts, so they are computed off the
+// gateway's event loop, in a worker of their own. facts: by id, as listFacts reads them
 export async function buildFactGraph(facts: TFact[]): Promise<TFactsResponse> {
   const dimensions = facts[0]?.embedding.length ?? 0;
   const vectors = new Float64Array(facts.length * dimensions);
@@ -84,15 +93,23 @@ export async function buildFactGraph(facts: TFact[]): Promise<TFactsResponse> {
   }
 
   const worker = new Worker(new URL("./fact-graph-worker.ts", import.meta.url));
-  const links = await new Promise<TFactLink[]>((resolve, reject) => {
-    worker.onmessage = (event: MessageEvent<TFactLink[]>) => resolve(event.data);
+  const { links, positions } = await new Promise<TFactGraph>((resolve, reject) => {
+    worker.onmessage = (event: MessageEvent<TFactGraph>) => resolve(event.data);
     worker.onerror = (event) => reject(event.error);
     const message: TFactVectors = { ids: facts.map((fact) => fact.id), vectors, dimensions };
     worker.postMessage(message, [vectors.buffer]);
   }).finally(() => worker.terminate());
 
   return {
-    nodes: facts.map((fact) => ({ id: fact.id, text: fact.text, createdAt: fact.createdAt })),
+    nodes: facts.map((fact, index) => ({
+      id: fact.id,
+      text: fact.text,
+      createdAt: fact.createdAt,
+      essential: fact.essential,
+      x: positions[index * 3] ?? 0,
+      y: positions[index * 3 + 1] ?? 0,
+      z: positions[index * 3 + 2] ?? 0,
+    })),
     links,
   };
 }

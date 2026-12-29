@@ -199,6 +199,7 @@ const ALLOWED_WAITS: Record<string, string[]> = {
     "research",
     "server-update",
     "cron",
+    "memory",
   ],
 };
 

@@ -15,6 +15,7 @@ import {
   gatewayAccountConversationsPath,
   gatewayAccountDevicePath,
   gatewayAccountDevicesPath,
+  gatewayAccountFactPath,
   gatewayAccountListsPath,
   gatewayAccountMentionsPath,
   gatewayAccountMessagePath,
@@ -37,6 +38,7 @@ import {
   SGatewayDevice,
   SGatewayDevicesRemoved,
   SGatewayError,
+  SGatewayFactForgotten,
   SGatewayLinkStarted,
   SGatewayListsChanged,
   SGatewayMedia,
@@ -63,6 +65,7 @@ import {
   type TGatewayDevice,
   type TGatewayDeviceRegistration,
   type TGatewayDevicesRemoved,
+  type TGatewayFactForgotten,
   type TGatewayLinkRequest,
   type TGatewayLinkStarted,
   type TGatewayListsChanged,
@@ -94,8 +97,8 @@ const logger = createLogger("INTERNAL-API");
 
 // status 400 carries the assistant's own error, and code the stable code of a rejected
 // command; 403 is a list change only the list's owner may make, or the server's update for an
-// account that may not start it; 404 is a conversation the account does not own, or a list or an
-// item it does not hold; 409 a research cancel with no running run; 410 an image this
+// account that may not start it; 404 is a conversation the account does not own, a list or an
+// item it does not hold, or a fact that is no live fact of it; 409 a research cancel with no running run; 410 an image this
 // conversation does not keep; 413 an image too large, 415 one of an unsupported type or content;
 // 502 is an unreachable or broken assistant
 export type TInternalApiResult<T> =
@@ -124,6 +127,8 @@ export type TInternalApi = {
     accountId: string,
     messageId: number,
   ): Promise<TInternalApiResult<TGatewayMessageDeleted>>;
+  // 404 for an id that is no live fact of the account
+  forgetFact(accountId: string, factId: number): Promise<TInternalApiResult<TGatewayFactForgotten>>;
   // answers once the message is stored, before its turn runs
   sendMessage(
     accountId: string,
@@ -316,6 +321,8 @@ export function createInternalApi(baseUrl: string, secret: string): TInternalApi
         SGatewayMessageDeleted,
         undefined,
       ),
+    forgetFact: (accountId, factId) =>
+      call("DELETE", gatewayAccountFactPath(accountId, factId), SGatewayFactForgotten, undefined),
     sendMessage: (accountId, conversationKey, message) =>
       call(
         "POST",

@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
-import { EEventType, eventsTable, identityLinksTable } from "@bellaclaw/database";
-import { ADDRESS_LINKED_ELSEWHERE } from "@bellaclaw/shared";
-import { eq } from "drizzle-orm";
+import {
+  EEventType,
+  EMBEDDING_DIMENSIONS,
+  eventsTable,
+  factsTable,
+  identityLinksTable,
+} from "@bellaclaw/database";
+import { ADDRESS_LINKED_ELSEWHERE, gatewayAccountFactPath } from "@bellaclaw/shared";
+import { eq, inArray } from "drizzle-orm";
 import { restoreEnv } from "../../lib/test-utils/env";
 import { LlmClient } from "../ai/llm";
 import { EAiProvider } from "../ai/types";
@@ -11,6 +17,7 @@ import { linkTestAddress } from "../database/test-utils";
 import { ESubscriptionMode, EventBus } from "../events";
 import { IdentityService } from "../identity";
 import { EIdentityLinkState } from "../identity/schema";
+import { Memory } from "../memory";
 import { EMessagePlatform } from "../messaging/types";
 import { SettingsService } from "../settings";
 import { DefaultConfigRecord, EConfigKey } from "../settings/schema";
@@ -314,6 +321,67 @@ describe("internal API", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ deletedMessageIds: [7] });
     expect(deletes).toEqual([{ chatId: "bella:acct-1", key: "bella:acct-1" }]);
+  });
+
+  test("a fact of the account is forgotten on its owner's lane; another account's, a forgotten and a replaced one are not found", async () => {
+    const db = DatabaseConnector.instance.database;
+    const insert = async (
+      chatId: string,
+      retired: { forgottenAt?: Date; supersededBy?: number },
+    ) => {
+      const row = await db
+        .insert(factsTable)
+        .values({
+          chatId,
+          text: "The user's bike is red.",
+          essential: false,
+          embedding: new Array<number>(EMBEDDING_DIMENSIONS).fill(0.1),
+          createdAt: new Date(1_000),
+          sourceMessageId: 1,
+          ...retired,
+        })
+        .returning({ id: factsTable.id })
+        .get();
+      return row.id;
+    };
+    const live = await insert("account:acct-1", {});
+    const other = await insert("account:acct-2", {});
+    const forgotten = await insert("account:acct-1", { forgottenAt: new Date(2_000) });
+    const replaced = await insert("account:acct-1", { supersededBy: live });
+    const keys: string[] = [];
+    EventBus.instance.subscribe({
+      consumer: "test-keys",
+      type: EEventType.MemoryFactsForgetRequested,
+      mode: ESubscriptionMode.Live,
+      backoffMs: [],
+      handler: async (event) => {
+        keys.push(event.key);
+      },
+    });
+    Memory.instance.setup();
+    await start();
+    const forget = async (factId: number) => {
+      const response = await internalRequest("DELETE", gatewayAccountFactPath("acct-1", factId));
+      return [response.status, await response.json()];
+    };
+
+    try {
+      expect(await forget(live)).toEqual([200, { factId: live }]);
+      expect(keys).toEqual(["account:acct-1"]);
+
+      for (const factId of [other, forgotten, replaced]) {
+        expect(await forget(factId)).toEqual([404, { error: "Not found" }]);
+      }
+
+      const rows = await db
+        .select({ id: factsTable.id, forgottenAt: factsTable.forgottenAt })
+        .from(factsTable)
+        .where(inArray(factsTable.id, [live, other]))
+        .orderBy(factsTable.id);
+      expect(rows.map((row) => row.forgottenAt === null)).toEqual([false, true]);
+    } finally {
+      await db.delete(factsTable).where(inArray(factsTable.id, [live, other, forgotten, replaced]));
+    }
   });
 
   test("a wrong bearer is refused", async () => {
