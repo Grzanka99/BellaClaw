@@ -47,8 +47,7 @@ function stepOf(state: unknown): unknown {
   return undefined;
 }
 
-// a touch on target belongs to the text: some is selected, or it moves the cursor of the field it is
-// in. A field's own selection is not in the document's
+// a touch on target belongs to the text: some is selected, or it moves the cursor of the composer
 function isTextGesture(target: EventTarget): boolean {
   if (getSelection()?.isCollapsed === false) {
     return true;
@@ -57,8 +56,10 @@ function isTextGesture(target: EventTarget): boolean {
   const field = document.activeElement;
 
   return (
-    field instanceof HTMLTextAreaElement &&
-    (field === target || field.selectionStart !== field.selectionEnd)
+    field instanceof HTMLElement &&
+    field.isContentEditable &&
+    target instanceof Node &&
+    field.contains(target)
   );
 }
 

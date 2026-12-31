@@ -543,7 +543,9 @@ The PWA writes as the Android app does: the composer, the `!` commands palette, 
 account's contacts, up to 10 images per message, New chat in the drawer, and a plain chat's model
 picker.
 
-- Picked images come from a plain file input that accepts several JPEG, PNG, WebP and GIF files.
+- Picked images come from a plain file input that accepts several JPEG, PNG, WebP and GIF files, or
+  from a paste into the composer. The composer is a `contenteditable`: iOS offers Paste for a copied
+  photo only in rich text. Pasted text goes in plain.
   The page refuses another type or one over 5 MB before any request, and drops those past 10 for
   the message. It shows each picked image from a `blob:` URL revoked when it goes, and uploads the
   bytes with `fetch` to `POST /api/conversations/:key/media`, one after another in pick order,

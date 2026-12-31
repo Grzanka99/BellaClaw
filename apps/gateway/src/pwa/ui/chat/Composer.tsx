@@ -44,7 +44,8 @@ type TComposerProps = {
 // the last pick was refused above them, and the send button, which an empty box leaves out. Its box floats over the conversation as frosted
 // glass. A draft starting with "!" offers the commands palette, and a recognised command its usage
 // and choices. An "@" starting a word offers the matching mentions; a known mention shows in the
-// primary colour. The field grows to five lines, then scrolls
+// primary colour. The field grows to five lines, then scrolls. It is a contenteditable, not a
+// textarea: iOS offers Paste for a copied photo only in rich text. Pasted images are attached
 export function Composer({
   draft,
   commands,
@@ -58,12 +59,12 @@ export function Composer({
   onRemoveAttachment,
   onSend,
 }: TComposerProps) {
-  const field = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
-  // the text last typed: a draft put in from outside (a pick, a cleared box after sending) gets the
-  // cursor at its end
-  const [typed] = useState({ text: draft });
+  // the text the field holds: a draft put in from outside (a pick, a cleared box after sending) gets
+  // the cursor at its end
+  const [typed] = useState({ text: "" });
   const isEmpty = draft === "" && attachments.length === 0;
   const command = commandComposerState(draft, commands);
   const mentionPicker = mentionPickerState(draft, mentions);
@@ -89,13 +90,20 @@ export function Composer({
 
     if (element !== null && draft !== typed.text) {
       typed.text = draft;
-      element.setSelectionRange(draft.length, draft.length);
+      writeField(element, draft);
     }
 
     if (element !== null && mirror.current !== null) {
       mirror.current.scrollTop = element.scrollTop;
     }
   }, [draft]);
+
+  const onType = () => {
+    if (field.current !== null) {
+      typed.text = fieldText(field.current);
+      onDraftChange(typed.text);
+    }
+  };
 
   let boxClasses = "composer-box";
 
@@ -131,8 +139,9 @@ export function Composer({
               onPick={(mention) => onDraftChange(pickMention(draft, mentionPicker, mention))}
             />
           )}
+          {/* keyed, so the images' row never takes the text's place and rebuilds the field */}
           {attachments.length > 0 && (
-            <div class="composer-attachments">
+            <div key="attachments" class="composer-attachments">
               {attachments.map((image, index) => (
                 <AttachmentPreview image={image} onRemove={() => onRemoveAttachment(index)} />
               ))}
@@ -141,7 +150,7 @@ export function Composer({
           {attachmentRefusal !== undefined && (
             <p class="composer-refusal">{REFUSALS[attachmentRefusal]}</p>
           )}
-          <div class="composer-line">
+          <div key="line" class="composer-line">
             {command.kind === "recognised" && (
               <span class="composer-lead">
                 <Icon name="terminal" />
@@ -156,27 +165,44 @@ export function Composer({
             )}
             <div class="composer-field">
               <div ref={mirror} class="composer-mirror" aria-hidden="true">
+                {draft === "" && <span class="composer-placeholder">{placeholder}</span>}
                 {marked}
                 {"​"}
               </div>
-              <textarea
+              {/* biome-ignore lint/a11y/useSemanticElements: a textarea takes no pasted photo on iOS */}
+              <div
                 ref={field}
                 class="composer-input"
-                rows={1}
-                value={draft}
-                placeholder={placeholder}
+                contenteditable={true}
+                role="textbox"
+                tabIndex={0}
+                aria-multiline="true"
                 aria-label={placeholder}
-                onInput={(event: InputEvent) => {
-                  if (event.currentTarget instanceof HTMLTextAreaElement) {
-                    typed.text = event.currentTarget.value;
-                    onDraftChange(event.currentTarget.value);
+                autocapitalize="sentences"
+                onInput={onType}
+                onBeforeInput={(event: InputEvent) => {
+                  if (event.inputType === "insertParagraph") {
+                    event.preventDefault();
+                    document.execCommand("insertLineBreak");
+                  } else if (
+                    event.inputType.startsWith("format") ||
+                    event.inputType === "insertFromDrop"
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+                onPaste={(event: ClipboardEvent) => {
+                  event.preventDefault();
+                  const files = Array.from(event.clipboardData?.files ?? []);
+
+                  if (files.length > 0) {
+                    onAttach(files);
+                  } else {
+                    insertText(event.clipboardData?.getData("text/plain") ?? "");
                   }
                 }}
                 onScroll={(event: Event) => {
-                  if (
-                    event.currentTarget instanceof HTMLTextAreaElement &&
-                    mirror.current !== null
-                  ) {
+                  if (event.currentTarget instanceof HTMLElement && mirror.current !== null) {
                     mirror.current.scrollTop = event.currentTarget.scrollTop;
                   }
                 }}
@@ -222,6 +248,48 @@ export function Composer({
       />
     </div>
   );
+}
+
+// The field's text. A browser ends a last line that is empty with one line break more than it has
+function fieldText(node: Node): string {
+  let text = "";
+  const walker = document.createTreeWalker(node);
+
+  while (walker.nextNode() !== null) {
+    if (walker.currentNode instanceof Text) {
+      text += walker.currentNode.data;
+    } else if (walker.currentNode instanceof HTMLBRElement) {
+      text += "\n";
+    }
+  }
+
+  return text.replace(/\n$/, "");
+}
+
+// puts text in the field as fieldText reads it, with the cursor at its end while the field has focus
+function writeField(element: HTMLElement, text: string) {
+  if (text.endsWith("\n")) {
+    element.textContent = `${text}\n`;
+  } else {
+    element.textContent = text;
+  }
+
+  if (document.activeElement === element) {
+    getSelection()?.collapse(element.firstChild ?? element, text.length);
+  }
+}
+
+// types text at the cursor, so it can be undone
+function insertText(text: string) {
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (index > 0) {
+      document.execCommand("insertLineBreak");
+    }
+
+    if (line !== "") {
+      document.execCommand("insertText", false, line);
+    }
+  });
 }
 
 // the picked image, shown from a blob: URL revoked when it goes, with its remove button

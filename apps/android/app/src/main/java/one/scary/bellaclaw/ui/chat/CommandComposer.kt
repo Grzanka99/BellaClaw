@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -20,15 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -156,14 +152,8 @@ fun CommandHints(recognised: CommandComposerState.Recognised, onChoice: (String)
     }
 }
 
-/** Draws the command word, up to the first whitespace, in [color]. */
-class CommandWordTransformation(private val color: Color) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText {
-        val end = text.indexOfFirst { it.isWhitespace() }.takeIf { it >= 0 } ?: text.length
-        val styled = buildAnnotatedString {
-            append(text)
-            addStyle(SpanStyle(color = color), 0, end)
-        }
-        return TransformedText(styled, OffsetMapping.Identity)
-    }
+/** Draws the command word, up to the first whitespace, in [style]. */
+fun commandWordHighlight(style: SpanStyle) = OutputTransformation {
+    val end = asCharSequence().indexOfFirst { it.isWhitespace() }.takeIf { it >= 0 } ?: length
+    addStyle(style, 0, end)
 }

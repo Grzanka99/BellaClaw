@@ -56,7 +56,7 @@ class AppContainer(context: Context) {
         foreground = foreground,
         settings = settingsRepository.settings,
         chatStore = chatStore,
-        pickedImages = ContentPickedImages(context.contentResolver),
+        pickedImages = ContentPickedImages(context),
         imageCache = ImageCache(File(context.cacheDir, "images")),
         scope = applicationScope,
         onListsChanged = listsRepository::refresh,
