@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -17,9 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.input.OffsetMapping
-import androidx.compose.ui.text.input.TransformedText
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.model.Mention
@@ -123,7 +121,6 @@ fun MentionPicker(picker: MentionPickerState, onPick: (Mention) -> Unit) {
 }
 
 /** Draws each mention of [mentions] in [style]. */
-class MentionTransformation(private val mentions: List<Mention>, private val style: SpanStyle) : VisualTransformation {
-    override fun filter(text: AnnotatedString): TransformedText =
-        TransformedText(mentionText(text.text, mentions, style), OffsetMapping.Identity)
+fun mentionHighlight(mentions: List<Mention>, style: SpanStyle) = OutputTransformation {
+    mentionSpans(asCharSequence().toString(), mentions).forEach { addStyle(style, it.first, it.last + 1) }
 }

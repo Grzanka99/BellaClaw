@@ -40,6 +40,16 @@
                 <data android:scheme="bellaclaw" android:host="login" />
             </intent-filter>
         </activity>
+        <!-- Pasted images, read by the app itself only. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <!-- FCM data messages: an encrypted push per new message. -->
         <service
             android:name=".PushService"

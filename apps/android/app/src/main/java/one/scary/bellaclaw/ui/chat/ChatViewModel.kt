@@ -286,6 +286,11 @@ class ChatViewModel(
         }
     }
 
+    /** Attaches the pasted images at [uris] as [onAttach] does, from copies of them. */
+    fun onPasteImages(uris: List<String>) {
+        viewModelScope.launch { onAttach(uris.map { chatRepository.copyPastedImage(it) }) }
+    }
+
     /** Removes the picked image at [index], checked or not. */
     fun onRemoveAttachment(index: Int) {
         local.update { state ->

@@ -99,6 +99,7 @@ fun ChatRoute(
         onAttach = {
             pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         },
+        onPasteImages = viewModel::onPasteImages,
         onRemoveAttachment = viewModel::onRemoveAttachment,
         onSend = viewModel::send,
         onOpenModelPicker = viewModel::openModelPicker,

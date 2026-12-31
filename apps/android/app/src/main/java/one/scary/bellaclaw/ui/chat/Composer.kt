@@ -1,6 +1,11 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.content.MediaType
+import androidx.compose.foundation.content.consume
+import androidx.compose.foundation.content.contentReceiver
+import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
@@ -38,7 +46,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,10 +58,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.flow.drop
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.CommandEntry
 import one.scary.bellaclaw.model.ImageRefusal
@@ -63,7 +73,9 @@ import one.scary.bellaclaw.model.Mention
  * becomes [DictationBar]. Its box floats over the conversation as frosted glass from [hazeState].
  * A draft starting with "!" offers the [commands] palette, and a recognised command its usage and choices.
  * An "@" starting a word offers the matching [mentions]; a known mention shows in the primary colour.
+ * Images pasted into the text, from the clipboard or the keyboard, go to [onPasteImages].
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Composer(
     draft: String,
@@ -75,6 +87,7 @@ fun Composer(
     canSend: Boolean,
     onDraftChange: (String) -> Unit,
     onAttach: () -> Unit,
+    onPasteImages: (List<String>) -> Unit,
     onRemoveAttachment: (Int) -> Unit,
     onSend: () -> Unit,
     thumbnailLoader: ThumbnailLoader,
@@ -99,12 +112,23 @@ fun Composer(
         )
         return
     }
-    // Text put in from outside (dictation, a cleared box after sending) gets the cursor at its end.
-    var field by remember { mutableStateOf(TextFieldValue(draft, TextRange(draft.length))) }
-    val value = if (field.text == draft) {
-        field
-    } else {
-        TextFieldValue(draft, TextRange(draft.length))
+    val field = remember { TextFieldState(draft) }
+    // Texts typed that [draft] has yet to come back with, oldest first.
+    val reported = remember { mutableListOf<String>() }
+    val reportDraft by rememberUpdatedState(onDraftChange)
+    LaunchedEffect(field) {
+        snapshotFlow { field.text.toString() }.drop(1).collect { text ->
+            reported += text
+            reportDraft(text)
+        }
+    }
+    // Text put in from outside (a pick, a cleared box after sending) gets the cursor at its end.
+    LaunchedEffect(draft) {
+        val echo = reported.lastIndexOf(draft)
+        reported.subList(0, echo + 1).clear()
+        if (echo < 0 && field.text.toString() != draft) {
+            field.setTextAndPlaceCursorAtEnd(draft)
+        }
     }
     LaunchedEffect(focusAfterDictation) {
         if (focusAfterDictation) {
@@ -115,13 +139,13 @@ fun Composer(
     val isEmpty = draft.isEmpty() && attachmentUris.isEmpty()
     val command = commandComposerState(draft, commands)
     val primary = MaterialTheme.colorScheme.primary
-    val commandWord = remember(primary) { CommandWordTransformation(primary) }
     val mentionPicker = mentionPickerState(draft, mentions)
-    val mentionWords = remember(mentions, primary) { MentionTransformation(mentions, SpanStyle(color = primary)) }
-    val visualTransformation = if (command is CommandComposerState.Recognised) {
-        commandWord
-    } else {
-        mentionWords
+    val highlight = remember(command is CommandComposerState.Recognised, mentions, primary) {
+        if (command is CommandComposerState.Recognised) {
+            commandWordHighlight(SpanStyle(color = primary))
+        } else {
+            mentionHighlight(mentions, SpanStyle(color = primary))
+        }
     }
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
         if (command is CommandComposerState.Recognised) {
@@ -204,33 +228,39 @@ fun Composer(
                         )
                         val interactionSource = remember { MutableInteractionSource() }
                         BasicTextField(
-                            value = value,
-                            onValueChange = {
-                                field = it
-                                onDraftChange(it.text)
-                            },
+                            state = field,
                             textStyle = LocalTextStyle.current.merge(color = colors.focusedTextColor),
                             cursorBrush = SolidColor(colors.cursorColor),
-                            maxLines = 5,
-                            visualTransformation = visualTransformation,
+                            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
+                            outputTransformation = highlight,
                             interactionSource = interactionSource,
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = TextFieldDefaults.MinHeight)
-                                .focusRequester(focusRequester),
-                        ) { innerTextField ->
-                            TextFieldDefaults.DecorationBox(
-                                value = value.text,
-                                innerTextField = innerTextField,
-                                enabled = true,
-                                singleLine = false,
-                                visualTransformation = visualTransformation,
-                                interactionSource = interactionSource,
-                                placeholder = { Text(placeholder) },
-                                colors = colors,
-                                contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp),
-                            )
-                        }
+                                .focusRequester(focusRequester)
+                                .contentReceiver { content ->
+                                    if (!content.hasMediaType(MediaType.Image)) {
+                                        return@contentReceiver content
+                                    }
+                                    val uris = mutableListOf<String>()
+                                    val rest = content.consume { item -> item.uri?.let { uris += it.toString() } != null }
+                                    onPasteImages(uris)
+                                    rest
+                                },
+                            decorator = { innerTextField ->
+                                TextFieldDefaults.DecorationBox(
+                                    value = field.text.toString(),
+                                    innerTextField = innerTextField,
+                                    enabled = true,
+                                    singleLine = false,
+                                    visualTransformation = VisualTransformation.None,
+                                    interactionSource = interactionSource,
+                                    placeholder = { Text(placeholder) },
+                                    colors = colors,
+                                    contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp),
+                                )
+                            },
+                        )
                         if (isEmpty) {
                             IconButton(
                                 onClick = onDictate,

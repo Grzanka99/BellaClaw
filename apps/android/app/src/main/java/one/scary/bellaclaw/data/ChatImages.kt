@@ -34,6 +34,12 @@ internal class ChatImages(
     }
 
     /**
+     * Copies the pasted image at [uri], whose access ends with the next copy to the clipboard; up to one byte
+     * past the limit, for [check] to tell. Answers the copy's address, or [uri] when it cannot be read.
+     */
+    suspend fun copyPasted(uri: String): String = picked.copy(uri, MAX_BYTES + 1) ?: uri
+
+    /**
      * The image at [uri] if the server takes it: JPEG, PNG, WebP or GIF, 5 MB at most. A file whose
      * provider reports no size is read, up to one byte past the limit, to tell.
      */

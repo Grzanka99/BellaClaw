@@ -218,6 +218,9 @@ class ChatRepository(
         state.value.keyOf(chatId)?.let(sync::loadOlder)
     }
 
+    /** The address of the app's own copy of the pasted image at [uri]. */
+    suspend fun copyPastedImage(uri: String): String = images.copyPasted(uri)
+
     /** The image at [uri] ready to send, or why the server would refuse it. */
     suspend fun checkImage(uri: String): ImageCheck = images.check(uri)
 

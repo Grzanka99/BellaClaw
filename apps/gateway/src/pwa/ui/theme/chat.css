@@ -1541,7 +1541,7 @@ button.bubble {
   color: var(--primary);
 }
 
-/* the field: its text drawn by a mirror under a transparent textarea, so the command word and
+/* the field: its text drawn by a mirror under a transparent editable, so the command word and
    mentions take the primary colour; five lines, then it scrolls */
 .composer-field {
   flex: 1;
@@ -1573,9 +1573,7 @@ button.bubble {
 
 .composer-input {
   overflow-y: auto;
-  resize: none;
   outline: none;
-  background: none;
   color: transparent;
   caret-color: var(--primary);
   scrollbar-width: none;
@@ -1585,7 +1583,7 @@ button.bubble {
   display: none;
 }
 
-.composer-input::placeholder {
+.composer-placeholder {
   color: var(--on-surface-variant);
 }
 

@@ -224,6 +224,22 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `pasted images attach from copies, which stay when the clipboard changes`() = runTest {
+        testServer.pickedImages.files["content://clip/1"] = "image/png" to photo
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+        viewModel.uiState.first { it.isReadyToSend }
+
+        viewModel.onPasteImages(listOf("content://clip/1"))
+        viewModel.uiState.first { it.attachmentUris == listOf("content://clip/1/copy") && it.canSend }
+        testServer.pickedImages.files.remove("content://clip/1")
+        viewModel.send()
+
+        val (type, bytes) = takeUpload()
+        assertEquals("image/png", type)
+        assertArrayEquals(photo, bytes)
+    }
+
+    @Test
     fun `several picked images attach in pick order, a second pick adds to them, and a removed one leaves the others`() = runTest {
         testServer.pickedImages.files["content://picked/1"] = "image/jpeg" to photo
         testServer.pickedImages.files["content://picked/2"] = "image/png" to photo
