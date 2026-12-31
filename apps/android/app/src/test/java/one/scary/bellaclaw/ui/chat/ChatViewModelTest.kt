@@ -224,12 +224,18 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `pasted images attach from copies, which stay when the clipboard changes`() = runTest {
+    fun `pasted images attach from copies, which stay when the clipboard changes, and Send waits for the copy`() = runTest {
+        val opening = CompletableDeferred<Unit>()
+        testServer.pickedImages.opening = opening
         testServer.pickedImages.files["content://clip/1"] = "image/png" to photo
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend }
 
+        viewModel.onDraftChange("Look")
+        viewModel.uiState.first { it.canSend }
         viewModel.onPasteImages(listOf("content://clip/1"))
+        viewModel.uiState.first { it.isCheckingAttachment && !it.canSend }
+        opening.complete(Unit)
         viewModel.uiState.first { it.attachmentUris == listOf("content://clip/1/copy") && it.canSend }
         testServer.pickedImages.files.remove("content://clip/1")
         viewModel.send()

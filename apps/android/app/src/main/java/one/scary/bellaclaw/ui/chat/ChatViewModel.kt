@@ -258,13 +258,20 @@ class ChatViewModel(
      * Attaches the picked images at [uris] the server takes after those attached, up to [MAX_PICKED_IMAGES]; the
      * ones past it are dropped. Says why the last one not attached was not. Nothing is sent while one is checked.
      */
-    fun onAttach(uris: List<String>) {
+    fun onAttach(uris: List<String>) = attach(uris) { it }
+
+    /** Attaches the pasted images at [uris] as [onAttach] does, from copies of them. */
+    fun onPasteImages(uris: List<String>) = attach(uris, chatRepository::copyPastedImage)
+
+    /** Attaches the images at [uris], each checked and kept at the address [prepare] answers for it. */
+    private fun attach(uris: List<String>, prepare: suspend (String) -> String) {
         val kept = uris.take(MAX_PICKED_IMAGES - local.value.attachments.size)
         val tooMany = if (kept.size < uris.size) ImageRefusal.TOO_MANY else null
         local.update { state -> state.copy(attachments = state.attachments + kept.map { Attachment(it) }, attachmentRefusal = tooMany) }
         viewModelScope.launch {
             kept.forEach { uri ->
-                val check = chatRepository.checkImage(uri)
+                val address = prepare(uri)
+                val check = chatRepository.checkImage(address)
                 local.update { state ->
                     // A removed image's check is dropped.
                     val index = state.attachments.indexOfFirst { it.uri == uri && it.image == null }
@@ -273,7 +280,7 @@ class ChatViewModel(
                     } else {
                         when (check) {
                             is ImageCheck.Ready -> state.copy(
-                                attachments = state.attachments.toMutableList().apply { set(index, Attachment(uri, check.image)) },
+                                attachments = state.attachments.toMutableList().apply { set(index, Attachment(address, check.image)) },
                             )
                             is ImageCheck.Refused -> state.copy(
                                 attachments = state.attachments.filterIndexed { position, _ -> position != index },
@@ -284,11 +291,6 @@ class ChatViewModel(
                 }
             }
         }
-    }
-
-    /** Attaches the pasted images at [uris] as [onAttach] does, from copies of them. */
-    fun onPasteImages(uris: List<String>) {
-        viewModelScope.launch { onAttach(uris.map { chatRepository.copyPastedImage(it) }) }
     }
 
     /** Removes the picked image at [index], checked or not. */

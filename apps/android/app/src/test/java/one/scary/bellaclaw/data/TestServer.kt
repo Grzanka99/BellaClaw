@@ -238,6 +238,7 @@ class FakePickedImages : PickedImages {
     override suspend fun read(uri: String, limit: Int): ByteArray? = files[uri]?.second?.let { it.copyOf(minOf(it.size, limit)) }
 
     override suspend fun copy(uri: String, limit: Int): String? {
+        opening?.await()
         val (type, _) = files[uri] ?: return null
         val copy = "$uri/copy"
         files[copy] = type to checkNotNull(read(uri, limit))
