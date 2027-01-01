@@ -361,7 +361,8 @@ function ListBody({
   useLayoutEffect(() => {
     const element = container.current;
 
-    if (element === null) {
+    // hono runs a new part's layout effects before it is in the page, where every top is 0
+    if (element === null || !element.isConnected) {
       return;
     }
 
