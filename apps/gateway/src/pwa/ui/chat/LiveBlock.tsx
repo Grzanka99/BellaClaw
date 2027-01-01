@@ -132,6 +132,7 @@ export function LiveBlock({
     <div class="live-block">
       {reminderPart !== undefined && (
         <Fold
+          key="reminders"
           open={reminderPart.phase === "shown"}
           bottom={pick(hasTiles, INNER, OUTER)}
           classes={pick(hasTiles, "live-fold gap-below", "live-fold")}
@@ -147,7 +148,7 @@ export function LiveBlock({
         </Fold>
       )}
       {tilesPart !== undefined && (
-        <Fold open={tilesPart.phase === "shown"} bottom={open} classes="live-fold">
+        <Fold key="tiles" open={tilesPart.phase === "shown"} bottom={open} classes="live-fold">
           <div
             class={pick(
               listPart !== undefined && researchPart !== undefined,
@@ -165,7 +166,12 @@ export function LiveBlock({
         </Fold>
       )}
       {detailsPart !== undefined && heldRunning !== undefined && (
-        <Fold open={detailsPart.phase === "shown"} bottom={OUTER} classes="live-fold gap-above">
+        <Fold
+          key="details"
+          open={detailsPart.phase === "shown"}
+          bottom={OUTER}
+          classes="live-fold gap-above"
+        >
           <ResearchDetails
             pill={heldRunning}
             isOpen={hasDetails}
