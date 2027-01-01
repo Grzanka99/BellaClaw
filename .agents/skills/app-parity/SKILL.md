@@ -52,6 +52,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
 | Removed list rows fade out | Removed at once | Not built |
 | The drawer list's fading edges blur progressively; the conversation turns into the bar's frosted glass behind the composer | Gradient only, to the opaque background behind the composer | The user's decision |
+| Predictive Back shrinks the screen into what was tapped under the finger | The screen shrinks once Back happens | The browser gives a page no Back progress |
 | A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
 | A selection's own drags never reach the drawer | While text is selected no drag moves the drawer, nor does one starting in the focused composer | The browser sends the page the selection's and the cursor's drags too |
