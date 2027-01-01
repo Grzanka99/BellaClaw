@@ -132,8 +132,10 @@ ol {
   inset: 0;
 }
 
+/* its own stacking context, so its veil stays inside it */
 .nav-entry {
   background: var(--background);
+  isolation: isolate;
 }
 
 /* a screen under the top one keeps its layout and scroll, unseen */
@@ -141,62 +143,15 @@ ol {
   visibility: hidden;
 }
 
-/* Forward: the new screen slides in from the right over the old one, which moves a quarter to the
-   left (400 ms, emphasized decelerate). Back: the reverse, a bit faster (300 ms, standard) */
-.enter-forward {
-  animation: slide-in-right 400ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+/* what was tapped, over the colours behind it, while a screen grows out of it or shrinks into it */
+.nav-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
 }
-.exit-forward {
-  animation: slide-out-quarter-left 400ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
-}
-.enter-back {
-  animation: slide-in-quarter-left 300ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-.exit-back {
-  animation: slide-out-right 300ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-@keyframes slide-in-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes slide-out-quarter-left {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(-25%);
-  }
-}
-@keyframes slide-in-quarter-left {
-  from {
-    transform: translateX(-25%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes slide-out-right {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-/* still an animation, so its end still ends the transition */
-@media (prefers-reduced-motion: reduce) {
-  .enter-forward,
-  .exit-forward,
-  .enter-back,
-  .exit-back {
-    animation-duration: 1ms;
-  }
+.nav-veil:empty {
+  display: none;
 }
 
 /* A screen: its top bar under the status bar, its content scrolling between the side insets */
