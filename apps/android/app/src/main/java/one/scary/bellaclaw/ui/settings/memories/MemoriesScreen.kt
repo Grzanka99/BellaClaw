@@ -193,7 +193,7 @@ private fun CloudContent(
 @Composable
 private fun GestureHint(isShown: Boolean, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible = isShown, exit = fadeOut(), modifier = modifier) {
-        Text(stringResource(R.string.memories_hint), style = HintStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.memories_hint), style = MaterialTheme.typography.bodySmall.merge(HintStyle), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

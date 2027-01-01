@@ -152,7 +152,7 @@ private fun ReminderCard(
                 } else {
                     Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
-                Text(text = reminder.title, style = TitleStyle)
+                Text(text = reminder.title, style = MaterialTheme.typography.titleSmall.merge(TitleStyle))
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(
@@ -184,7 +184,7 @@ private fun StackToggle(others: Int, isOpen: Boolean, onToggle: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
             ) {
-                Text(stringResource(R.string.reminders_more, others), style = TitleStyle)
+                Text(stringResource(R.string.reminders_more, others), style = MaterialTheme.typography.titleSmall.merge(TitleStyle))
                 Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
             }
         }

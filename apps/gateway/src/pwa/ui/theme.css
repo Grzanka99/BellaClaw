@@ -27,7 +27,7 @@ body {
 body {
   background: var(--background);
   color: var(--on-background);
-  font-family: "Roboto", system-ui, sans-serif;
+  font-family: "Roboto Flex", system-ui, sans-serif;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -108,6 +108,19 @@ ol {
 }
 .primary-text {
   color: var(--primary);
+}
+
+/* Two voices for any size, as Type.kt's loud() and emph(), after the scale so they win over it:
+   loud for large titles, emph for names and main actions */
+.loud {
+  font-stretch: 122%;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.emph {
+  font-stretch: 108%;
+  font-weight: 620;
+  letter-spacing: -0.005em;
 }
 
 /* ---------- Screens and their motion ---------- */
