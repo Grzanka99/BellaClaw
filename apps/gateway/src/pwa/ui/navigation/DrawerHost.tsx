@@ -64,12 +64,12 @@ function isTextGesture(target: EventTarget): boolean {
 }
 
 // The main screen: the chat in front, the drawer underneath. Opening pushes the chat off to the
-// end while the drawer grows to full size and fades in; closing runs it back. BellaClaw is in front at start, and
-// a plain chat put in front is a Back step over it, as the open drawer is over the chat: Back
-// closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag nothing inside
-// takes moves both layers with the finger, unless it starts at a side's edge, which belongs to
-// Back, or selects text; on release the drawer settles by fling or by passing halfway. A touch on
-// the moving layers holds them, and a drag takes them on from there
+// end while the drawer grows to full size and fades in; closing runs it back. BellaClaw is in
+// front at start, and a plain chat put in front is a Back step over it, as the open drawer is over
+// the chat: Back closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag
+// nothing inside takes moves both layers with the finger, unless it starts at a side's edge, which
+// belongs to Back, or selects text; on release the drawer settles by fling or by passing halfway.
+// A touch on the moving layers holds them, and a drag takes them on from there
 export function DrawerHost({
   container,
   home,
@@ -230,7 +230,7 @@ export function DrawerHost({
     const progressNow = () => {
       const chat = element.querySelector<HTMLElement>(".drawer-chat");
 
-      if (chat === null || chat.offsetWidth === 0) {
+      if (chat === null) {
         return 0;
       }
 
@@ -265,7 +265,7 @@ export function DrawerHost({
       }
 
       // a touch on a moving page holds it where it is, and a drag takes it from there
-      const from = Math.min(1, Math.max(0, progressNow()));
+      const from = progressNow();
       let rest = 0;
 
       if (latest.isOpen) {

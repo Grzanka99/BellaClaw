@@ -21,8 +21,9 @@ type TBotGroupProps = {
 // BellaClaw's card, then a card per bot, oldest first, and the New bot plus on the group's
 // bottom-end corner. The card in front is a rounded panel in the primary container. With --k the
 // cards shrink, the plus loses its ring and its sign, takes the last card's colour and turns into
-// a drop of liquid that pulls away on a neck and is drawn back into the last card. The liquid is the design's SVG filter, blur and alpha threshold, over a copy
-// of the last card's bottom and the drop, under the cards
+// a drop of liquid that pulls away on a neck and is drawn back into the last card. The liquid is
+// the design's SVG filter, blur and alpha threshold, over a copy of the last card's bottom and the
+// drop, under the cards
 export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroupProps) {
   const lastId = state.bots.at(-1)?.id ?? state.bellaClaw.id;
   let classes = "drawer-bots";
