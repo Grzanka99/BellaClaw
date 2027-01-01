@@ -50,7 +50,6 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Dynamic color | None | Reads the Android wallpaper |
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
-| Removed list rows fade out | Removed at once | Not built |
 | The drawer list's fading edges blur progressively; the conversation turns into the bar's frosted glass behind the composer | Gradient only, to the opaque background behind the composer | The user's decision |
 | Predictive Back shrinks the screen into what was tapped under the finger | The screen shrinks once Back happens | The browser gives a page no Back progress |
 | A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |

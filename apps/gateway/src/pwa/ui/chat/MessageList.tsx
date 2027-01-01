@@ -6,13 +6,13 @@ import type { TMention } from "../../model/Mentions";
 import type { TMessageImage } from "../../model/Message";
 import { strings } from "../../strings";
 import { formatDay } from "../components/TimeFormat";
+import { motionSpec } from "../theme/MotionSpec";
 import { ActivityCard } from "./ActivitySteps";
 import { pendingSendKey, type TChatRow } from "./ChatRows";
 import { CommandCard } from "./CommandCard";
 import { Fold } from "./Fold";
 import type { TImageLoader } from "./MessageImages";
 import { MessageItem, ScheduledRepeat } from "./MessageItem";
-import { motionSpec } from "./MotionSpec";
 import { SnoozedReminderRow } from "./ReminderCard";
 
 // within this many pixels of the end the list counts as at the bottom
