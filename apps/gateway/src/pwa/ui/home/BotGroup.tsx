@@ -10,9 +10,6 @@ import type { THomeUiState } from "./HomeState";
 // the --k at which the New bot plus has faded out: past it, taps go to the card under it
 export const PLUS_GONE = 0.38;
 
-// what a card loses in height as --k goes from 0 to 1, as .bot-card's height says
-export const CARD_SHRINK = 28;
-
 type TBotGroupProps = {
   state: THomeUiState;
   // the chat in front, whose card is selected
@@ -22,9 +19,9 @@ type TBotGroupProps = {
 };
 
 // BellaClaw's card, then a card per bot, oldest first, and the New bot plus on the group's
-// bottom-end corner. With --k the cards shrink, the plus loses its ring and its sign, takes the
-// last card's colour and turns into a drop of liquid that pulls away on a neck and is drawn back
-// into the last card. The liquid is the design's SVG filter, blur and alpha threshold, over a copy
+// bottom-end corner. The card in front is a rounded panel in the primary container. With --k the
+// cards shrink, the plus loses its ring and its sign, takes the last card's colour and turns into
+// a drop of liquid that pulls away on a neck and is drawn back into the last card. The liquid is the design's SVG filter, blur and alpha threshold, over a copy
 // of the last card's bottom and the drop, under the cards
 export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroupProps) {
   const lastId = state.bots.at(-1)?.id ?? state.bellaClaw.id;
@@ -32,6 +29,10 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
 
   if (frontChatId === lastId) {
     classes += " last-selected";
+  }
+
+  if (state.bots.length === 0) {
+    classes += " bella-only";
   }
 
   return (
@@ -55,11 +56,9 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
         lastMessage={state.bellaClaw.lastMessage}
         isUnread={state.bellaClaw.isUnread}
         isSelected={frontChatId === state.bellaClaw.id}
-        isFirst
-        isLast={state.bots.length === 0}
         onClick={() => onOpenChat(state.bellaClaw.id)}
       />
-      {state.bots.map((bot, index) => (
+      {state.bots.map((bot) => (
         <BotCard
           key={bot.id}
           name={bot.name}
@@ -67,8 +66,6 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
           lastMessage={bot.lastMessage}
           isUnread={bot.isUnread}
           isSelected={frontChatId === bot.id}
-          isFirst={false}
-          isLast={index === state.bots.length - 1}
           onClick={() => onOpenChat(bot.id)}
         />
       ))}
@@ -86,32 +83,19 @@ type TBotCardProps = {
   lastMessage: TOption<string>;
   isUnread: boolean;
   isSelected: boolean;
-  // its place in the group, which rounds the group's outer corners
-  isFirst: boolean;
-  isLast: boolean;
   onClick: () => void;
 };
 
-// A card in the group pinned under the title: avatar, name and last message. Its avatar is filled
-// while it is unread and not in front. It shrinks with --k
-function BotCard({
-  name,
-  icon,
-  lastMessage,
-  isUnread,
-  isSelected,
-  isFirst,
-  isLast,
-  onClick,
-}: TBotCardProps) {
+// A card in the group pinned at the top: avatar, name and last message, BellaClaw's larger and
+// loud. While it is unread and not in front its avatar is filled and its text bold. It shrinks
+// with --k
+function BotCard({ name, icon, lastMessage, isUnread, isSelected, onClick }: TBotCardProps) {
   let classes = "bot-card";
+  let nameClasses = "bot-card-name";
 
-  if (isFirst) {
-    classes += " first";
-  }
-
-  if (isLast) {
-    classes += " last";
+  if (icon === undefined) {
+    classes += " bella";
+    nameClasses += " loud";
   }
 
   if (isSelected) {
@@ -119,6 +103,10 @@ function BotCard({
   }
 
   const isFilled = isUnread && !isSelected;
+
+  if (isFilled) {
+    classes += " unread";
+  }
   let label: TOption<string>;
 
   if (isFilled) {
@@ -141,7 +129,7 @@ function BotCard({
     <button class={classes} type="button" aria-current={current} onClick={onClick}>
       {avatar}
       <span class="bot-card-text">
-        <span class="bot-card-name">{name}</span>
+        <span class={nameClasses}>{name}</span>
         {lastMessage !== undefined && (
           <span class="bot-card-message">{plainText(lastMessage)}</span>
         )}

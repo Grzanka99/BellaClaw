@@ -75,18 +75,11 @@ export class HomeState {
   }
 }
 
-// How far the pinned cards have shrunk, from 0 (full) to 1 (one line), with the list scrolled
-// scroll out of its maxScroll, over the first range. A list that cannot scroll minScroll leaves
-// the cards full; one that ends before the range does leaves them partly shrunk at its end
-export function cardShrink(
-  scroll: number,
-  maxScroll: number,
-  range: number,
-  minScroll: number,
-): number {
-  if (maxScroll < minScroll) {
-    return 0;
-  }
+// what each card gives up in height as it shrinks, in px
+export const CARD_SHRINK = 28;
 
-  return Math.min(Math.max(scroll / range, 0), 1);
+// How far the pinned cards have shrunk, from 0 (full) to 1 (one line), with the list scrolled
+// scroll: each of the cards gives up 28 px, so they shrink one for one with the scroll
+export function cardShrink(scroll: number, cards: number): number {
+  return Math.min(Math.max(scroll / (CARD_SHRINK * cards), 0), 1);
 }
