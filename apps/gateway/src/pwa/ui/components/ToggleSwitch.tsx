@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx/dom */
 import { Icon } from "./Icon";
+import { keepRendered } from "./keepRendered";
 
 type TToggleSwitchProps = {
   checked: boolean;
@@ -20,7 +21,9 @@ export function ToggleSwitch({ checked, onCheckedChange, enabled }: TToggleSwitc
         disabled={enabled === false}
         onChange={(event: Event) => {
           if (event.currentTarget instanceof HTMLInputElement) {
-            onCheckedChange(event.currentTarget.checked);
+            const wanted = event.currentTarget.checked;
+            keepRendered(event);
+            onCheckedChange(wanted);
           }
         }}
       />

@@ -7,15 +7,18 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,16 +35,22 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +93,15 @@ class BotSettingsEvents(
 /** A name this long takes the smaller size, so it stays on one line. */
 private const val LONG_NAME = 15
 
+/** The main button's fade reaches this far up over the fields. */
+private val FADE = 36.dp
+
+/** Brings what a focused field asks for into view clear of the main button's [fade], not only of the button. */
+private class ClearOfFade(private val fade: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        super.calculateScrollDistance(offset, size, containerSize - fade)
+}
+
 /**
  * New bot, or a bot's settings: its shape large, the name under it, the icons, instructions, description and the model
  * row that unfolds; Create bot or Save fixed at the bottom, above the keyboard. A stored bot also has Delete.
@@ -100,21 +118,36 @@ fun BotSettingsScreen(state: BotSettingsUiState, events: BotSettingsEvents, modi
         } else if (loadError != null) {
             LoadFailedContent(loadError, events.onRetry, Modifier.padding(padding))
         } else {
-            Box(modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
-                BotFields(state, events)
-                MainButton(state, events.onSave, Modifier.align(Alignment.BottomCenter))
+            // The fields end above the main button, so a field's cursor never scrolls behind it; its fade lies over them.
+            Column(modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize()) {
+                BotFields(state, events, Modifier.weight(1f))
+                MainButton(state, events.onSave)
+            }
+        }
+    }
+}
+
+/** A scrolling column whose focused fields keep clear of the main button's fade; the lists and fields in it scroll as usual. */
+@Composable
+private fun FieldsScroll(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val inner = LocalBringIntoViewSpec.current
+    val fade = with(LocalDensity.current) { FADE.toPx() }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember(fade) { ClearOfFade(fade) }) {
+        Column(modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides inner) {
+                content()
             }
         }
     }
 }
 
 @Composable
-private fun BotFields(state: BotSettingsUiState, events: BotSettingsEvents) {
+private fun BotFields(state: BotSettingsUiState, events: BotSettingsEvents, modifier: Modifier = Modifier) {
     val enabled = state.isEditable
     val draft = state.draft
     var isDeleteConfirmOpen by rememberSaveable { mutableStateOf(false) }
     var isModelOpen by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    FieldsScroll(modifier) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,7 +156,7 @@ private fun BotFields(state: BotSettingsUiState, events: BotSettingsEvents) {
             BotAvatar(draft.icon, 172.dp)
             NameField(draft.name, events.onNameChange, enabled)
         }
-        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 130.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = FADE)) {
             BotIconGrid(
                 selected = draft.icon,
                 enabled = enabled,
@@ -298,8 +331,17 @@ private fun MainButton(state: BotSettingsUiState, onSave: () -> Unit, modifier: 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to Color.Transparent, 0.42f to colors.surface))
-            .padding(start = 16.dp, end = 16.dp, top = 36.dp, bottom = 16.dp),
+            .drawBehind {
+                // the fade reaches up over the fields' last FADE
+                val fade = FADE.toPx()
+                drawRect(
+                    Brush.verticalGradient(0f to Color.Transparent, 1f to colors.surface, startY = -fade, endY = 0f),
+                    topLeft = Offset(0f, -fade),
+                    size = Size(size.width, fade),
+                )
+                drawRect(colors.surface)
+            }
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
     ) {
         val error = state.saveError
         AnimatedVisibility(
