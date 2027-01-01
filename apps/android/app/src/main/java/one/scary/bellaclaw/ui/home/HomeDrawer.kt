@@ -76,6 +76,8 @@ import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
 import one.scary.bellaclaw.ui.components.imageVector
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import one.scary.bellaclaw.ui.theme.emph
 
@@ -191,11 +193,18 @@ fun HomeDrawer(
                 onClick = onClose,
             )
             Spacer(modifier = Modifier.size(3.dp))
+            val settingsShape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 30.dp, bottomEnd = 30.dp)
             FootButton(
                 icon = Icons.Outlined.Settings,
                 label = stringResource(R.string.settings_title),
-                shape = RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 30.dp, bottomEnd = 30.dp),
+                shape = settingsShape,
                 onClick = onOpenSettings,
+                modifier = Modifier.screenOrigin(
+                    OpenedFrom.SETTINGS,
+                    settingsShape,
+                    MaterialTheme.colorScheme.surfaceContainerHighest,
+                    onOpenSettings,
+                ),
             )
             Box(modifier = Modifier.weight(1f).padding(start = 3.dp), contentAlignment = Alignment.CenterEnd) {
                 NewChatButton(onClick = onNewChat)
@@ -285,13 +294,13 @@ private fun BottomFade(height: Dp, hazeState: HazeState, modifier: Modifier = Mo
 
 /** Close or Settings: one half of the connected pair at the drawer's bottom start. */
 @Composable
-private fun FootButton(icon: ImageVector, label: String, shape: Shape, onClick: () -> Unit) {
+private fun FootButton(icon: ImageVector, label: String, shape: Shape, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         onClick = onClick,
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.size(BUTTON_SIZE),
+        modifier = modifier.size(BUTTON_SIZE),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label)

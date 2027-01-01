@@ -1,6 +1,8 @@
 package one.scary.bellaclaw.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -38,4 +40,11 @@ fun SignInNavHost(hasPendingLink: Boolean) {
         }
     }
     PendingLinkEffect(navController, hasPendingLink)
+}
+
+/** Runs [action] only while this entry is the resumed, on-screen one. */
+internal fun NavBackStackEntry.ifResumed(action: () -> Unit) {
+    if (lifecycle.currentState == Lifecycle.State.RESUMED) {
+        action()
+    }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -22,7 +23,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,7 +42,7 @@ fun GroupedRows(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 /** The shape of the row at [index] of [count] in a group: the group's outer corners 24 dp, the rest 8 dp. */
-internal fun groupedRowShape(index: Int, count: Int): Shape {
+internal fun groupedRowShape(index: Int, count: Int): CornerBasedShape {
     val top = if (index == 0) OUTER else INNER
     val bottom = if (index == count - 1) OUTER else INNER
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)

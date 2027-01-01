@@ -64,6 +64,8 @@ import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.BotAvatar
 import one.scary.bellaclaw.ui.components.mixSrgb
 import one.scary.bellaclaw.ui.components.styledText
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.loud
 
 /** What each card gives up in height as it shrinks. */
@@ -175,6 +177,7 @@ private fun NewBotButton(shrink: Float, drop: Drop, onClick: () -> Unit, modifie
                 scaleY = drop.scale
                 this.alpha = alpha
             }
+            .screenOrigin(OpenedFrom.NEW_BOT, CircleShape, drop.color, onClick)
             .then(
                 if (alpha > 0f) {
                     Modifier
