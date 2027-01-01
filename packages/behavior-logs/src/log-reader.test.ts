@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,8 @@ import type { TBehaviorMetadata } from "./types";
 let tempDir: TOption<string>;
 
 afterEach(() => {
+  setSystemTime();
+
   if (tempDir !== undefined) {
     rmSync(tempDir, { recursive: true, force: true });
   }
@@ -84,13 +86,18 @@ describe("LogReader diagnostics", () => {
 
   test("uses conversational boundaries for latency and keeps overlapping durations on a timeline", async () => {
     const context = createContext();
+    const turnStartMs = Date.now();
+    setSystemTime(turnStartMs - 10);
     recordBoundary(context.logger, "older", "message.received");
     recordBoundary(context.logger, "older", "handler.completed");
-    await Bun.sleep(3);
+    setSystemTime(turnStartMs);
     recordBoundary(context.logger, "latest", "message.received");
-    await Bun.sleep(4);
 
-    for (const agentName of ["memory", "browser"]) {
+    for (const [agentName, endOffsetMs] of [
+      ["memory", 150],
+      ["browser", 170],
+    ] as const) {
+      setSystemTime(turnStartMs + endOffsetMs);
       context.logger.record({
         trace: { turnId: "latest", chatId: context.chatId, platform: "discord" },
         event: "model.request.completed",
@@ -100,7 +107,7 @@ describe("LogReader diagnostics", () => {
       });
     }
 
-    await Bun.sleep(4);
+    setSystemTime(turnStartMs + 180);
     recordBoundary(context.logger, "latest", "handler.completed");
     await context.logger.close();
 
@@ -112,19 +119,13 @@ describe("LogReader diagnostics", () => {
     expect(result.success).toBe(true);
     if (result.success) {
       expect(result.data?.turnId).toBe("latest");
-      expect(result.data?.latencyMs).toBeGreaterThanOrEqual(4);
-      const modelCalls =
-        result.data?.timeline.filter((item) => item.event.event === "model.request.completed") ??
-        [];
-      expect(modelCalls).toHaveLength(2);
-
-      for (const call of modelCalls) {
-        expect(call.startOffsetMs).toBe(Math.max(0, call.endOffsetMs - 100));
-      }
-
-      const latestStartMs = Math.max(...modelCalls.map((call) => call.startOffsetMs));
-      const earliestEndMs = Math.min(...modelCalls.map((call) => call.endOffsetMs));
-      expect(latestStartMs).toBeLessThan(earliestEndMs);
+      expect(result.data?.latencyMs).toBe(180);
+      expect(
+        result.data?.timeline.filter((item) => item.event.event === "model.request.completed"),
+      ).toEqual([
+        expect.objectContaining({ startOffsetMs: 50, endOffsetMs: 150 }),
+        expect.objectContaining({ startOffsetMs: 70, endOffsetMs: 170 }),
+      ]);
     }
     await context.reader.close();
   });
