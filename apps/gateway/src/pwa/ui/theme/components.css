@@ -320,7 +320,8 @@ svg.icon.small {
 
 /* ---------- The drawer: the bot group pinned at the top of a list of 54 px pills, Close with
    Settings and New chat floating over its bottom. --k runs from 0 (full cards) to 1 (one-line
-   cards) as the list scrolls 28 px per card; --cards is the group's number of cards ---------- */
+   cards) as the list scrolls 28 px per card; --cards is the group's number of cards; --fade is how
+   far the list has gone under the cards since, up to 40 px ---------- */
 .home-drawer {
   position: relative;
   height: 100%;
@@ -332,6 +333,7 @@ svg.icon.small {
 .drawer-list {
   --k: 0;
   --cards: 1;
+  --fade: 0px;
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
@@ -400,7 +402,7 @@ svg.icon.small {
 /* The bot cards, 3 px apart, 8 px inner corners, the group's outer ones 28 px. The group holds
    its place at the list's top on the drawer's background, and gives the room its cards lose to
    the space under it, so the list under it moves one for one with the group's bottom. Below it
-   the list fades in over 40 px * --k. --last-card is the last card's colour, which the drop
+   the list fades in over --fade. --last-card is the last card's colour, which the drop
    takes, and --last-outer and --last-half its bottom corner and half its height */
 .drawer-bots {
   --last-card: var(--surface-container-high);
@@ -429,7 +431,7 @@ svg.icon.small {
   top: 100%;
   left: -12px;
   right: -12px;
-  height: calc(40px * var(--k));
+  height: var(--fade);
   background: linear-gradient(var(--surface-container-low), transparent);
   pointer-events: none;
 }

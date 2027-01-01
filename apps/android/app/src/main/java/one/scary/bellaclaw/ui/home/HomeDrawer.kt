@@ -79,7 +79,10 @@ import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import one.scary.bellaclaw.ui.theme.emph
 
-/** The list fades in under the cards over up to 40 dp, and out behind the floating buttons over 136 dp. */
+/**
+ * The list fades in under the cards over up to 40 dp, as far as it has gone under them, and out behind the floating
+ * buttons over 136 dp.
+ */
 private val TOP_FADE = 40.dp
 private val BOTTOM_FADE = 136.dp
 
@@ -110,7 +113,12 @@ fun HomeDrawer(
     val cards = 1 + state.bots.size
     val cardShrinkPx = with(LocalDensity.current) { CARD_SHRINK.toPx() }
     val shrink by remember(listState, cards, cardShrinkPx) {
-        derivedStateOf { cardShrink(listState.scroll(cardShrinkPx * cards), cards, cardShrinkPx) }
+        derivedStateOf { cardShrink(listState.scroll(), cards, cardShrinkPx) }
+    }
+    val topFadePx = with(LocalDensity.current) { TOP_FADE.toPx() }
+    // Nothing goes under the cards until they have shrunk, so the fade grows only with the scroll past that.
+    val topFade by remember(listState, cards, cardShrinkPx, topFadePx) {
+        derivedStateOf { (listState.scroll() - cardShrinkPx * cards).coerceIn(0f, topFadePx) }
     }
     val hazeState = rememberHazeState()
     val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -160,7 +168,7 @@ fun HomeDrawer(
             }
         }
         TopFade(
-            height = TOP_FADE * shrink,
+            height = with(LocalDensity.current) { topFade.toDp() },
             hazeState = hazeState,
             modifier = Modifier.offset { IntOffset(0, groupHeight) },
         )
@@ -196,8 +204,11 @@ fun HomeDrawer(
     }
 }
 
-/** How far the list has scrolled, up to [range]: the group is its first item and always taller than the range. */
-private fun LazyListState.scroll(range: Float): Float = if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat() else range
+/**
+ * How far the list has scrolled while the group's item is its first; past it, further than the shrink and the fade
+ * need, since the item is the cards at their smallest plus all they gave up.
+ */
+private fun LazyListState.scroll(): Float = if (firstVisibleItemIndex == 0) firstVisibleItemScrollOffset.toFloat() else Float.POSITIVE_INFINITY
 
 /** The list's own background shows through, so the blur adds no tint and no noise. */
 @Composable

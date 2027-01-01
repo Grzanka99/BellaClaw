@@ -6,9 +6,12 @@ import { CHAT_ICON_SYMBOLS } from "../components/ChatIcons";
 import { Icon } from "../components/Icon";
 import { useStateValue } from "../components/useStateValue";
 import { BotGroup, PLUS_GONE } from "./BotGroup";
-import { cardShrink, type HomeState } from "./HomeState";
+import { CARD_SHRINK, cardShrink, type HomeState } from "./HomeState";
 import { InstallCard } from "./InstallCard";
 import type { InstallState } from "./InstallState";
+
+// the list fades in under the cards over up to 40 px, as far as it has gone under them
+const TOP_FADE = 40;
 
 type THomeDrawerProps = {
   state: HomeState;
@@ -51,6 +54,9 @@ export function HomeDrawer({
 
     const k = cardShrink(element.scrollTop, cards);
     element.style.setProperty("--k", String(k));
+    // nothing goes under the cards until they have shrunk, so the fade grows only with the scroll past that
+    const fade = Math.min(Math.max(element.scrollTop - CARD_SHRINK * cards, 0), TOP_FADE);
+    element.style.setProperty("--fade", `${fade}px`);
     element.classList.toggle("plus-gone", k >= PLUS_GONE);
   }
 
