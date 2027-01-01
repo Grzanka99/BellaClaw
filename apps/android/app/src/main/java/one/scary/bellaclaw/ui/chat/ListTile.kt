@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,7 +23,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,7 +46,7 @@ import one.scary.bellaclaw.ui.theme.emph
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListTile(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit, onDismiss: () -> Unit) {
+fun ListTile(list: TodoList, others: Int, shape: CornerBasedShape, onOpen: () -> Unit, onDismiss: () -> Unit) {
     key(list.id, list.isFinished) {
         val swipe = rememberSwipeToDismissBoxState()
         SwipeToDismissBox(
@@ -61,7 +61,7 @@ fun ListTile(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit, onDi
 }
 
 @Composable
-private fun TileContent(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit) {
+private fun TileContent(list: TodoList, others: Int, shape: CornerBasedShape, onOpen: () -> Unit) {
     val extra = BellaClawThemeTokens.extraColors
     val colors = MaterialTheme.colorScheme
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()

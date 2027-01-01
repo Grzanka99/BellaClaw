@@ -19,6 +19,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,7 +40,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.GraphicsLayer
@@ -120,7 +120,7 @@ enum class OpenedFrom { SETTINGS, LIST, NEW_BOT, BOT, MODELS, PERSONALITY, MEMOR
 /** A thing a screen opens from, as last laid out and drawn, with its tap. */
 internal class Origin(val layer: GraphicsLayer) {
     var coordinates: LayoutCoordinates? = null
-    var shape: Shape = RectangleShape
+    var shape: CornerBasedShape = RoundedCornerShape(0)
     var color: Color = Color.Transparent
     var onOpen: () -> Unit = {}
 
@@ -212,7 +212,7 @@ internal val LocalScreenOrigins = staticCompositionLocalOf<ScreenOrigins?> { nul
  * nothing.
  */
 @Composable
-fun Modifier.screenOrigin(from: OpenedFrom, shape: Shape, color: Color, onOpen: () -> Unit): Modifier {
+fun Modifier.screenOrigin(from: OpenedFrom, shape: CornerBasedShape, color: Color, onOpen: () -> Unit): Modifier {
     val origins = LocalScreenOrigins.current ?: return this
     val layer = rememberGraphicsLayer()
     val origin = remember(layer) { Origin(layer) }
@@ -391,13 +391,11 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isUnderTop:
  * The clip [grown] from the thing's [box] in the screen (0) to the full screen of [size] (1), its corners from the
  * thing's [shape] at the thing's size to square.
  */
-private fun revealShape(box: Rect, shape: Shape, source: LayoutCoordinates, grown: Float, size: Size, density: Density): Shape {
+private fun revealShape(box: Rect, shape: CornerBasedShape, source: LayoutCoordinates, grown: Float, size: Size, density: Density): Shape {
     val sourceSize = source.size.toSize()
     val half = sourceSize.minDimension / 2f
-    val corners = if (shape is CornerBasedShape) {
-        listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).map { it.toPx(sourceSize, density).coerceAtMost(half) }
-    } else {
-        listOf(0f, 0f, 0f, 0f)
+    val corners = listOf(shape.topStart, shape.topEnd, shape.bottomEnd, shape.bottomStart).map {
+        it.toPx(sourceSize, density).coerceAtMost(half)
     }
     val scale = box.width / sourceSize.width
     val rect = lerp(box, Rect(Offset.Zero, size), grown)
