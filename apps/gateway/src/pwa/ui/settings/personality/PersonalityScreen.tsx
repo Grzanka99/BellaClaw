@@ -62,13 +62,6 @@ export function PersonalityScreen({
 
 function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPersonalityUiState }) {
   const enabled = !ui.isSaving && !ui.isSaved;
-  let useInChatsText = strings.personality_use_in_chats_off;
-  let chatsHelp = strings.personality_chats_help_off;
-
-  if (ui.useInChats) {
-    useInChatsText = strings.personality_use_in_chats_on;
-    chatsHelp = strings.personality_chats_help_on;
-  }
 
   return (
     <div class="screen-content personality">
@@ -91,7 +84,6 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
         <GroupedRows>
           <GroupedRow
             title={strings.personality_use_in_chats}
-            supporting={useInChatsText}
             trailing={
               <ToggleSwitch
                 checked={ui.useInChats}
@@ -110,8 +102,6 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
           onValueChange={(text) => state.onChatsChange(text)}
           enabled={enabled}
           minLines={3}
-          placeholder={strings.personality_chats_placeholder}
-          supporting={chatsHelp}
         />
       </div>
     </div>

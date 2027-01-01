@@ -37,7 +37,6 @@ class SettingsViewModel(
     ) { settings, session, signOut, update, server ->
         SettingsUiState(
             models = settings.models.map { ModelsSummary(it.providerId, it.roles[ModelRole.MAIN]?.let { main -> it.modelName(main.model) }.orEmpty()) },
-            personalityInChats = settings.personality.map { it.useInChats },
             themeMode = settings.theme.mode,
             dynamicColor = settings.theme.dynamicColor,
             username = session?.username.orEmpty(),

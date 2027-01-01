@@ -73,22 +73,18 @@ async function botSettings(
 }
 
 describe("SettingsViewModelTest", () => {
-  test("summarises provider, main model, personality and theme once they load", async () => {
+  test("summarises provider, main model and theme once they load", async () => {
     const pwa = createPwaTest();
     const app = await pwa.startSignedIn();
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
 
     app.settings.setThemeMode(EThemeMode.Dark);
-    const ui = await waitFor(
-      state.uiState,
-      (it) => it.models.kind === "loaded" && it.personalityInChats.kind === "loaded",
-    );
+    const ui = await waitFor(state.uiState, (it) => it.models.kind === "loaded");
 
     expect(ui.models).toEqual({
       kind: "loaded",
       value: { provider: "opencode-go", mainModel: "Kimi K3.1 Pro" },
     });
-    expect(ui.personalityInChats).toEqual({ kind: "loaded", value: true });
     expect(ui.themeMode).toBe(EThemeMode.Dark);
   });
 
@@ -110,8 +106,8 @@ describe("SettingsViewModelTest", () => {
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
     app.settings.setThemeMode(EThemeMode.Dark);
     await waitFor(
-      state.uiState,
-      (it) => it.models.kind === "loaded" && it.personalityInChats.kind === "loaded",
+      app.settings.settings,
+      (it) => it.models.kind === "loaded" && it.personality.kind === "loaded",
     );
 
     await state.signOut();

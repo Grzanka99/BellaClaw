@@ -1903,13 +1903,14 @@ button.bubble {
 }
 
 .notification-ask-body p {
-  margin: 2px 0 10px;
+  margin: 2px 0 0;
 }
 
 .notification-ask-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+  margin-top: 10px;
 }
 
 .notification-ask-actions .button {

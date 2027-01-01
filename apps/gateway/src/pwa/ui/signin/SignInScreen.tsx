@@ -33,7 +33,6 @@ export function SignInScreen({
     <div ref={screen} class="screen fits-viewport sign-in">
       <InnerScreenTitle text={strings.sign_in_title} />
       <SignInColumn>
-        <p class="body-large">{strings.sign_in_intro}</p>
         <Form onSubmit={() => state.signIn()}>
           <UsernameField
             value={ui.username}

@@ -109,17 +109,6 @@ private fun BellaClawRows(state: SettingsUiState, events: SettingsEvents) {
             count = 3,
             title = stringResource(R.string.personality_title),
             icon = Icons.Outlined.Face,
-            supporting = {
-                when (val inChats = state.personalityInChats) {
-                    Loadable.Loading -> Text(stringResource(R.string.settings_loading))
-                    is Loadable.Failed -> Text(inChats.error.text())
-                    is Loadable.Loaded -> if (inChats.value) {
-                        Text(stringResource(R.string.personality_summary_shared))
-                    } else {
-                        Text(stringResource(R.string.personality_summary_separate))
-                    }
-                }
-            },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenPersonality),
         )
@@ -128,7 +117,6 @@ private fun BellaClawRows(state: SettingsUiState, events: SettingsEvents) {
             count = 3,
             title = stringResource(R.string.memories_title),
             icon = Icons.Outlined.Hub,
-            supporting = { Text(stringResource(R.string.memories_summary)) },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenMemories),
         )
@@ -159,7 +147,6 @@ private fun AppRows(state: SettingsUiState, events: SettingsEvents) {
             count = 3,
             title = stringResource(R.string.theme_dynamic_color),
             icon = Icons.Outlined.Wallpaper,
-            supporting = { Text(stringResource(R.string.theme_dynamic_color_summary)) },
             trailing = { ToggleSwitch(checked = state.dynamicColor, onCheckedChange = null) },
             action = Modifier.toggleable(value = state.dynamicColor, onValueChange = events.onDynamicColorChange, role = Role.Switch),
         )
@@ -168,7 +155,6 @@ private fun AppRows(state: SettingsUiState, events: SettingsEvents) {
             count = 3,
             title = stringResource(R.string.notifications_title),
             icon = Icons.Outlined.Notifications,
-            supporting = { Text(stringResource(R.string.notifications_summary)) },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenNotifications),
         )
@@ -282,7 +268,6 @@ private fun SettingsScreenPreview() {
         SettingsScreen(
             state = SettingsUiState(
                 Loadable.Loaded(ModelsSummary("opencode-go", "Kimi K3.1 Pro")),
-                Loadable.Loaded(true),
                 ThemeMode.SYSTEM,
                 true,
                 username = "ada",
