@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -88,12 +89,15 @@ fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = t
 /**
  * A bot's avatar: its [icon]'s shape and accent. [filled] fills the shape with the accent, as for an unread chat;
  * otherwise it is tinted with the icon in the accent. The caller says "unread" to screen readers. A new icon morphs the
- * shape into its own.
+ * shape into its own and pops in.
  */
 @Composable
 fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
     ShapeAvatar(icon.shape, icon.imageVector, icon.accent.color(), filled, size, modifier)
 }
+
+/** The scale a new icon pops in from. */
+private const val POP_FROM = 0.6f
 
 /** A share of the accent in the tint over the surface, mixed in sRGB as the design's color-mix. */
 private const val TINT = 0.15f
@@ -113,6 +117,17 @@ private fun ShapeAvatar(
     val container by animateColorAsState(if (filled) accent else tint, motion.defaultEffectsSpec(), label = "avatar")
     val content by animateColorAsState(if (filled) surface else accent, motion.defaultEffectsSpec(), label = "avatar icon")
     val shape = rememberMorphShape(polygon)
+    // A new icon pops in: it grows out of a smaller, clear one. The old one stays until the pop starts.
+    val pop = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(icon) }
+    val popSpec = motion.defaultSpatialSpec<Float>()
+    LaunchedEffect(icon) {
+        if (icon != shown) {
+            shown = icon
+            pop.snapTo(POP_FROM)
+            pop.animateTo(1f, popSpec)
+        }
+    }
     Box(
         modifier = modifier
             .size(size)
@@ -120,7 +135,18 @@ private fun ShapeAvatar(
             .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(size / 2))
+        Icon(
+            imageVector = shown,
+            contentDescription = null,
+            tint = content,
+            modifier = Modifier
+                .size(size / 2)
+                .graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                    alpha = ((pop.value - POP_FROM) / (1f - POP_FROM)).coerceIn(0f, 1f)
+                },
+        )
     }
 }
 
