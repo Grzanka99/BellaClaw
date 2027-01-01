@@ -52,6 +52,8 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
 | The drawer list's fading edges blur progressively; the conversation turns into the bar's frosted glass behind the composer | Gradient only, to the opaque background behind the composer | The user's decision |
 | Predictive Back shrinks the screen into what was tapped under the finger | The screen shrinks once Back happens | The browser gives a page no Back progress |
+| While a screen closes, only a tap on what it shrinks into reaches Home, and opens the screen again | Every tap passes through to Home | Compose passes a touch to a sibling only from the navigation host's own content |
+| A screen opened again while it closes is a new one, its content loaded afresh | The closing screen turns round as it was | Navigation cannot take a pop back |
 | A released drag settles with the finger's speed | Settles on the fixed 520 ms curve | A CSS transition takes no starting speed |
 | Only a touch on the moving chat page holds the layers | A touch on the drawer holds them too, and its tap or scroll still works | Compose gives a touch to one gesture, so a hold on the drawer would take its taps and scrolling |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
