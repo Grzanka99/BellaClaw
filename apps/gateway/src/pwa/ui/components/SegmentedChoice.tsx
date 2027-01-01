@@ -44,7 +44,7 @@ export function SegmentedChoice<T>({
 
   return (
     <div ref={group} class="segmented-choice" role="radiogroup" aria-label={name}>
-      {options.map((option) => {
+      {options.map((option, index) => {
         const isPicked = option === selected;
         let classes = "segment";
 
@@ -53,7 +53,7 @@ export function SegmentedChoice<T>({
         }
 
         return (
-          <label key={label(option)} class={classes}>
+          <label key={index} class={classes}>
             <input
               type="radio"
               name={id}

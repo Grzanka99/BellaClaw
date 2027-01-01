@@ -1,7 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
-import { useLayoutEffect, useState } from "hono/jsx/dom";
+import { useEffect, useLayoutEffect, useState } from "hono/jsx/dom";
 import { useTimer } from "../components/useTimer";
-import { motionSpec } from "./MotionSpec";
+import { motionSpec } from "../theme/MotionSpec";
 
 // entering: drawn closed this once, then it opens; shown; leaving: closing, kept where it was
 export type TLeavingPhase = "entering" | "shown" | "leaving";
@@ -25,8 +25,16 @@ export function useLeavingItems<T>(
     leftAt: Map<string | number, number>;
     // the items drawn closed until the next frames
     entering: Set<string | number>;
+    // the frame those wait for
+    frame: TOption<number>;
     isFirst: boolean;
-  }>(() => ({ last: [], leftAt: new Map(), entering: new Set(), isFirst: true }));
+  }>(() => ({
+    last: [],
+    leftAt: new Map(),
+    entering: new Set(),
+    frame: undefined,
+    isFirst: true,
+  }));
   const [, setTick] = useState(0);
   const timer = useTimer();
   const now = Date.now();
@@ -78,14 +86,17 @@ export function useLeavingItems<T>(
   });
 
   useLayoutEffect(() => {
+    cancelFrame(memo);
+
     if (hasEntering) {
       // the closed style is drawn once before the opening starts
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
+      memo.frame = requestAnimationFrame(() => {
+        memo.frame = requestAnimationFrame(() => {
+          memo.frame = undefined;
           memo.entering.clear();
           setTick((tick) => tick + 1);
-        }),
-      );
+        });
+      });
     }
 
     if (firstLeft === undefined) {
@@ -95,5 +106,14 @@ export function useLeavingItems<T>(
     }
   });
 
+  useEffect(() => () => cancelFrame(memo), []);
+
   return merged;
+}
+
+function cancelFrame(memo: { frame: TOption<number> }) {
+  if (memo.frame !== undefined) {
+    cancelAnimationFrame(memo.frame);
+    memo.frame = undefined;
+  }
 }

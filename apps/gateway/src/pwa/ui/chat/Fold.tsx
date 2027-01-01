@@ -2,7 +2,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { useLayoutEffect, useRef, useState } from "hono/jsx/dom";
-import { motionSpec } from "./MotionSpec";
+import { motionSpec } from "../theme/MotionSpec";
 
 // A part that opens and closes: its height follows its content's with the default spring, clipping
 // it, so the content stays in view while it closes. One that turns round mid-way moves on from

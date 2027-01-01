@@ -70,8 +70,8 @@ fun LiveBlock(
     val hasReminders = reminders.isNotEmpty()
     val hasTiles = list != null || research != null
     val hasDetails = running != null && isResearchOpen
-    // The last run shown running, for the research tile's running face while it fades away.
-    val elapsed = elapsedSeconds(shownRunning?.startedAt)
+    // The last run shown running, for the research tile's running face while it fades away; its clock stops with it.
+    val elapsed = elapsedSeconds(shownRunning?.startedAt, isTicking = running != null)
     // Each part's bottom corners, which clip it while it opens or closes.
     val remindersBottom = corner(if (hasTiles) INNER else OUTER)
     val tilesBottom = corner(if (hasDetails) INNER else OUTER)

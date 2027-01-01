@@ -358,4 +358,6 @@ export const SPRINGS: { name: string; damping: number; stiffness: number }[] = [
   { name: "effects-fast", damping: 1, stiffness: 3800 },
   { name: "effects-default", damping: 1, stiffness: 1600 },
   { name: "effects-slow", damping: 1, stiffness: 800 },
+  // the design's push of a page that covers the screen, the drawer's: no bounce
+  { name: "push", damping: 1, stiffness: 260 },
 ];

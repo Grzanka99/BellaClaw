@@ -80,20 +80,20 @@ fun BotAccent.color(): Color {
     }
 }
 
-/** BellaClaw's avatar: the gem with her icon, in primary. */
+/** BellaClaw's avatar: the gem with her icon, in primary. [tint] as on [BotAvatar]. */
 @Composable
-fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
-    ShapeAvatar(MaterialShapes.Gem, Icons.Filled.SmartToy, MaterialTheme.colorScheme.primary, filled, size, modifier)
+fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = true, tint: Color? = null) {
+    ShapeAvatar(MaterialShapes.Gem, Icons.Filled.SmartToy, MaterialTheme.colorScheme.primary, filled, tint, size, modifier)
 }
 
 /**
  * A bot's avatar: its [icon]'s shape and accent. [filled] fills the shape with the accent, as for an unread chat;
- * otherwise it is tinted with the icon in the accent. The caller says "unread" to screen readers. A new icon morphs the
- * shape into its own and pops in.
+ * otherwise it is [tint], by default the accent's tint over the surface, with the icon in the accent. The caller says
+ * "unread" to screen readers. A new icon morphs the shape into its own and pops in.
  */
 @Composable
-fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
-    ShapeAvatar(icon.shape, icon.imageVector, icon.accent.color(), filled, size, modifier)
+fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true, tint: Color? = null) {
+    ShapeAvatar(icon.shape, icon.imageVector, icon.accent.color(), filled, tint, size, modifier)
 }
 
 /** The scale a new icon pops in from. */
@@ -111,13 +111,14 @@ private fun ShapeAvatar(
     icon: ImageVector,
     accent: Color,
     filled: Boolean,
+    tint: Color?,
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
     val surface = MaterialTheme.colorScheme.surface
-    val tint = mixSrgb(surface, accent, TINT)
-    val container by animateColorAsState(if (filled) accent else tint, motion.defaultEffectsSpec(), label = "avatar")
+    val read = tint ?: mixSrgb(surface, accent, TINT)
+    val container by animateColorAsState(if (filled) accent else read, motion.defaultEffectsSpec(), label = "avatar")
     val content by animateColorAsState(if (filled) surface else accent, motion.defaultEffectsSpec(), label = "avatar icon")
     val shape = rememberMorphShape(polygon)
     // A new icon pops in: it grows out of a smaller, clear one. The old one stays until the pop starts.
@@ -174,7 +175,7 @@ private fun rememberMorphShape(polygon: RoundedPolygon): Shape {
 }
 
 /** [morph] at [progress], scaled from the unit box to the size it clips. */
-private class MorphShape(private val morph: Morph, private val progress: Float) : Shape {
+internal class MorphShape(private val morph: Morph, private val progress: Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val path = morph.toPath(progress, Path())
         path.transform(Matrix().apply { scale(size.width, size.height) })

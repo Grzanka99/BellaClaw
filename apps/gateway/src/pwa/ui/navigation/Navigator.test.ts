@@ -133,4 +133,45 @@ describe("Navigator", () => {
 
     expect(page.watchers.length).toBe(1);
   });
+  test("a tapped screen grows out of the tap and shrinks back; Back while it opens and a tap while it closes turn it round", async () => {
+    const navigator = start();
+    const home = navigator.stack.value[0] as TNavEntry;
+    const settings = { id: 1, name: "settings" };
+    page.isActivated = true;
+
+    navigator.push(home, settings);
+    navigator.push(home, { id: 2, name: "settings" });
+    expect(navigator.stack.value).toEqual([home, settings]);
+    expect(navigator.transition.value).toEqual({
+      direction: "forward",
+      leaving: home,
+      fades: false,
+    });
+
+    navigator.back(settings);
+    await popped();
+    expect(navigator.stack.value).toEqual([home]);
+    expect(navigator.transition.value).toEqual({
+      direction: "back",
+      leaving: settings,
+      fades: false,
+    });
+
+    navigator.push(home, { id: 3, name: "settings" });
+    expect(navigator.stack.value).toEqual([home, settings]);
+    expect(page.index).toBe(1);
+  });
+
+  test("a screen the app opens or closes by itself fades", async () => {
+    const navigator = start();
+    const link = { id: 1, name: "link" };
+
+    navigator.pushNow(link);
+    expect(navigator.transition.value?.fades).toBe(true);
+
+    navigator.endTransition();
+    navigator.close(link);
+    await popped();
+    expect(navigator.transition.value).toEqual({ direction: "back", leaving: link, fades: true });
+  });
 });

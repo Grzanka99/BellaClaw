@@ -141,8 +141,8 @@ sealed interface ActivityRow {
 
 /**
  * The picker's providers usable now, of the last list read while it is read again, and the chat's model as
- * [selection], made one of their usable models at an effort it supports (null while the list is not loaded or none
- * is usable). A tap stores a new one on the chat.
+ * [selection], the one its sends use, while one of their usable models offers it at its effort (null while the list
+ * is not loaded or the chat's model is not offered, so nothing shows as picked). A tap stores a new one on the chat.
  */
 data class ModelPickerState(
     val providers: Loadable<List<ChatProvider>>,

@@ -4,9 +4,10 @@ import { MutableState } from "../../data/State";
 // where in the app's history an entry of the browser's history is: its screen's index in the stack
 const HISTORY_KEY = "bellaclaw";
 
-// forward: leaving slides a quarter to the left under the new top; back: leaving slides out to the
-// right over the screen it uncovers
-export type TTransition<T> = { direction: "forward" | "back"; leaving: T };
+// forward: the new top opens over leaving; back: leaving closes over the screen it uncovers. fades:
+// the screen fades instead of growing out of, or shrinking into, what was tapped to open it, as a
+// screen the app opens or closes by itself does
+export type TTransition<T> = { direction: "forward" | "back"; leaving: T; fades: boolean };
 
 export type TNavEntry = { id: number; name: string };
 
@@ -78,29 +79,33 @@ export class Navigator<T extends TNavEntry> {
     };
   }
 
-  // from: the screen asking. Only the top screen navigates, and not during a transition, so
-  // repeated taps push once
+  // a tap's: from, the screen asking. Only the top screen navigates, and not while a screen opens,
+  // so repeated taps push once. While the screen entry would open is closing, it turns round
   push(from: T, entry: T) {
-    if (this.#isResumed(from)) {
-      this.pushNow(entry);
+    const stack = this.stack.value;
+    const transition = this.transition.value;
+
+    if (stack[stack.length - 1] !== from) {
+      return;
+    }
+
+    if (transition === undefined) {
+      this.#push(entry, false);
+    } else if (transition.direction === "back" && transition.leaving.name === entry.name) {
+      this.#push(transition.leaving, false);
     }
   }
 
   // not gated: a login link can arrive at any moment
   pushNow(entry: T) {
-    const stack = this.stack.value;
-    const leaving = stack[stack.length - 1];
-    this.stack.value = [...stack, entry];
-    history.pushState({ [HISTORY_KEY]: stack.length }, "");
-    this.#watchBack();
-
-    if (leaving !== undefined) {
-      this.transition.value = { direction: "forward", leaving };
-    }
+    this.#push(entry, true);
   }
 
+  // also while the screen opens, which then turns round
   back(from: T) {
-    if (this.#isResumed(from)) {
+    const stack = this.stack.value;
+
+    if (stack[stack.length - 1] === from && this.transition.value?.direction !== "back") {
       history.back();
     }
   }
@@ -120,6 +125,18 @@ export class Navigator<T extends TNavEntry> {
     this.transition.value = undefined;
   }
 
+  #push(entry: T, fades: boolean) {
+    const stack = this.stack.value;
+    const leaving = stack[stack.length - 1];
+    this.stack.value = [...stack, entry];
+    history.pushState({ [HISTORY_KEY]: stack.length }, "");
+    this.#watchBack();
+
+    if (leaving !== undefined) {
+      this.transition.value = { direction: "forward", leaving, fades };
+    }
+  }
+
   // outside a tap, a close watcher takes the next Back; a closed one gives back the one Chrome
   // allows, so each Back gets its own
   #watchBack() {
@@ -137,16 +154,11 @@ export class Navigator<T extends TNavEntry> {
     }
   }
 
-  #isResumed(entry: T): boolean {
-    const stack = this.stack.value;
-
-    return this.transition.value === undefined && stack[stack.length - 1] === entry;
-  }
-
   #onPopState = (event: PopStateEvent) => {
     const stack = this.stack.value;
     const top = stack.length - 1;
     const target = historyIndex(event.state);
+    const closes = this.#closingTo !== undefined;
 
     // a close landed on a sheet's entry above where it heads: on back past it
     if (this.#closingTo !== undefined) {
@@ -172,7 +184,7 @@ export class Navigator<T extends TNavEntry> {
     }
 
     this.stack.value = stack.slice(0, target + 1);
-    this.transition.value = { direction: "back", leaving };
+    this.transition.value = { direction: "back", leaving, fades: closes };
 
     // Back from the start leaves the app
     if (target === 0) {

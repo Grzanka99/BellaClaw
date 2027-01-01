@@ -140,7 +140,7 @@ class ChatViewModel(
                 kind = kind,
                 title = title,
                 botIcon = if (chat is Bot) chat.icon else null,
-                // The chat's own pick, made valid for the model list below.
+                // The chat's own pick, shown below while the model list offers it.
                 picker = if (chat is PlainChat) ModelPickerState(Loadable.Loading, chat.model) else null,
                 rows = live + rows,
                 isStreamOpen = streamOpen,
@@ -214,7 +214,7 @@ class ChatViewModel(
         val (commands, mentions) = catalogs
         val picker = chat.picker?.let { stored ->
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
-            ModelPickerState(usable, validSelection(stored.selection, settings.chatModels))
+            ModelPickerState(usable, offeredSelection(stored.selection, settings.chatModels))
         }
         // A card the reader tapped keeps their choice; any other folds once its run finishes.
         val rows = chat.rows.map { row ->
@@ -388,12 +388,12 @@ class ChatViewModel(
 
     /** Puts [model] of [providerId] on the chat; the effort stays if the model supports it. */
     fun onPickerModel(providerId: String, model: String) {
-        applyPick { it.copy(providerId = providerId, model = model) }
+        applyPick { ModelChoice(providerId, model, it?.effort ?: Effort.MEDIUM) }
     }
 
     /** Puts [effort] on the chat's model. */
     fun onPickerEffort(effort: Effort) {
-        applyPick { it.copy(effort = effort) }
+        applyPick { it?.copy(effort = effort) }
     }
 
     fun dismissModelPicker() {
@@ -408,17 +408,21 @@ class ChatViewModel(
     }
 
     /**
-     * Stores [change] of the picker's selection, which is valid already, on the chat, made valid for the model list.
+     * Stores [change] of the picker's selection, null while nothing is picked, on the chat, made valid for the model list.
      * With no provider connected nothing is stored.
      */
-    private fun applyPick(change: (ModelChoice) -> ModelChoice) {
-        val selection = uiState.value.picker?.selection ?: return
-        val next = validSelection(change(selection), settingsRepository.settings.value.chatModels) ?: return
+    private fun applyPick(change: (ModelChoice?) -> ModelChoice?) {
+        val wanted = change(uiState.value.picker?.selection) ?: return
+        val next = validSelection(wanted, settingsRepository.settings.value.chatModels) ?: return
         viewModelScope.launch { chatRepository.setModel(chatId.value, next) }
     }
 
     private fun validSelection(selection: ModelChoice?, chatModels: Loadable<List<ChatProvider>>): ModelChoice? =
         chatModels.valueOrNull?.let { pickerSelection(selection, it) }
+
+    /** [selection], what a send uses, while the list offers it as it is; else null, so nothing shows as picked. */
+    private fun offeredSelection(selection: ModelChoice?, chatModels: Loadable<List<ChatProvider>>): ModelChoice? =
+        validSelection(selection, chatModels)?.takeIf { it == selection }
 
     companion object {
         private const val DRAFT_KEY = "draft"

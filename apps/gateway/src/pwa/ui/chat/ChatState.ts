@@ -17,7 +17,7 @@ import {
   type TMessageImage,
   type TPickedImage,
 } from "../../model/Message";
-import type { EEffort, TChatProvider, TModelChoice } from "../../model/Models";
+import { EEffort, type TChatProvider, type TModelChoice } from "../../model/Models";
 import type { TReminder } from "../../model/Reminder";
 import { mapLoadable, type TLoadable } from "../../model/Settings";
 import type { TTodoList } from "../../model/TodoList";
@@ -93,6 +93,25 @@ function validSelection(
   }
 
   return pickerSelection(selection, chatModels.value);
+}
+
+// selection, what a send uses, while the list offers it as it is; else undefined, so nothing shows
+// as picked
+function offeredSelection(
+  selection: TOption<TModelChoice>,
+  chatModels: TLoadable<TChatProvider[]>,
+): TOption<TModelChoice> {
+  const valid = validSelection(selection, chatModels);
+
+  if (
+    valid?.providerId !== selection?.providerId ||
+    valid?.model !== selection?.model ||
+    valid?.effort !== selection?.effort
+  ) {
+    return undefined;
+  }
+
+  return valid;
 }
 
 // A reply in progress, or one whose typing ended and whose reply has not shown yet: its card's key
@@ -332,7 +351,7 @@ export class ChatState {
 
         if (kind === "plain") {
           const chatModels = settings.settings.value.chatModels;
-          const selection = validSelection(stored, chatModels);
+          const selection = offeredSelection(stored, chatModels);
           const providers = mapLoadable(chatModels, (list) =>
             list.filter((provider) => provider.isUsable),
           );
@@ -521,28 +540,38 @@ export class ChatState {
 
   // puts model of providerId on the chat; the effort stays if the model supports it
   onPickerModel(providerId: string, model: string) {
-    this.#applyPick((selection) => ({ ...selection, providerId, model }));
+    this.#applyPick((selection) => ({
+      providerId,
+      model,
+      effort: selection?.effort ?? EEffort.Medium,
+    }));
   }
 
   // puts effort on the chat's model
   onPickerEffort(effort: EEffort) {
-    this.#applyPick((selection) => ({ ...selection, effort }));
+    this.#applyPick((selection) => {
+      if (selection === undefined) {
+        return undefined;
+      }
+
+      return { ...selection, effort };
+    });
   }
 
   dismissModelPicker() {
     this.#local.update((local) => ({ ...local, isPickerOpen: false }));
   }
 
-  // stores change of the picker's selection, which is valid already, on the chat, made valid for
-  // the model list. With no provider connected nothing is stored
-  #applyPick(change: (selection: TModelChoice) => TModelChoice) {
-    const selection = this.uiState.value.picker?.selection;
+  // stores change of the picker's selection, undefined while nothing is picked, on the chat, made
+  // valid for the model list. With no provider connected nothing is stored
+  #applyPick(change: (selection: TOption<TModelChoice>) => TOption<TModelChoice>) {
+    const wanted = change(this.uiState.value.picker?.selection);
 
-    if (selection === undefined) {
+    if (wanted === undefined) {
       return;
     }
 
-    const next = validSelection(change(selection), this.#settings.settings.value.chatModels);
+    const next = validSelection(wanted, this.#settings.settings.value.chatModels);
 
     if (next !== undefined) {
       this.#chats.setModel(this.#chatId, next);
