@@ -98,7 +98,9 @@ function ActivityRowItem({ row, isLive }: { row: TActivityRow; isLive: boolean }
   useLayoutEffect(() => {
     const current = element.current;
 
-    if (isLive && current !== null) {
+    // a row the card's opening shows is not yet in the page, where it measures 0 high; the card's
+    // own opening brings it in
+    if (isLive && current !== null && current.isConnected) {
       current.animate([{ height: "0px" }, { height: `${current.offsetHeight}px` }], {
         duration: 300,
         easing: EMPHASIZED,
