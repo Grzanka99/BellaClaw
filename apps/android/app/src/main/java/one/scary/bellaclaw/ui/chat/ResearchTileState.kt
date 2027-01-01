@@ -7,8 +7,8 @@ import one.scary.bellaclaw.model.ResearchState
 import one.scary.bellaclaw.model.ResearchStep
 import one.scary.bellaclaw.model.ResearchStepState
 
-/** What BellaClaw's research pill shows: a run in progress, or its answer posted. */
-sealed interface ResearchPillState {
+/** What the research tile shows: a run in progress, or its answer posted. */
+sealed interface ResearchTileState {
     val runId: String
     val topic: String
 
@@ -20,7 +20,7 @@ sealed interface ResearchPillState {
         val startedAt: Instant,
         val sources: Int,
         val steps: List<ResearchStep>,
-    ) : ResearchPillState
+    ) : ResearchTileState
 
     /** A run that posted its answer [answerMessageId] after [seconds], having read [sources] pages. */
     data class Done(
@@ -29,7 +29,7 @@ sealed interface ResearchPillState {
         val seconds: Long,
         val sources: Int,
         val answerMessageId: String?,
-    ) : ResearchPillState
+    ) : ResearchTileState
 }
 
 /** What a running research does now. */
@@ -49,10 +49,10 @@ sealed interface ResearchPhase {
 }
 
 /**
- * The pill of [research]: a running run, or a completed one not dismissed on this phone. A run that ended any other way
+ * The tile of [research]: a running run, or a completed one not dismissed on this phone. A run that ended any other way
  * shows nothing; its message in the chat says how it ended.
  */
-fun researchPill(research: Research): ResearchPillState? {
+fun researchTile(research: Research): ResearchTileState? {
     val run = research.run ?: return null
     val sources = run.steps.count { it.tool == WEB_FETCH && it.state == ResearchStepState.COMPLETED }
     return when (run.state) {
@@ -65,13 +65,13 @@ fun researchPill(research: Research): ResearchPillState? {
                 running.tool == WEB_SEARCH -> ResearchPhase.Searching(running.detail)
                 else -> ResearchPhase.Reading(running.detail)
             }
-            ResearchPillState.Running(run.id, run.topic, phase, run.startedAt, sources, run.steps)
+            ResearchTileState.Running(run.id, run.topic, phase, run.startedAt, sources, run.steps)
         }
         ResearchState.COMPLETED -> if (research.isDismissed) {
             null
         } else {
             val seconds = Duration.between(run.startedAt, run.endedAt ?: run.startedAt).seconds
-            ResearchPillState.Done(run.id, run.topic, seconds, sources, run.answerMessageId)
+            ResearchTileState.Done(run.id, run.topic, seconds, sources, run.answerMessageId)
         }
         else -> null
     }

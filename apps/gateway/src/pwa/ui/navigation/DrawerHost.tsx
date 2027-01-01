@@ -236,13 +236,13 @@ export function DrawerHost({
         return;
       }
 
-      // a sheet, the image viewer, pills that swipe away and content that scrolls sideways keep
+      // a sheet, the image viewer, tiles that swipe away and content that scrolls sideways keep
       // their own gestures
       for (let node = event.target; node instanceof Element && node !== element; ) {
         const overflow = getComputedStyle(node).overflowX;
 
         if (
-          node.matches(".sheet-scrim, .image-viewer, .list-pill.finished, .research-slot.done") ||
+          node.matches(".sheet-scrim, .image-viewer, .list-tile.finished, .research-tile.done") ||
           ((overflow === "auto" || overflow === "scroll") && node.scrollWidth > node.clientWidth)
         ) {
           return;

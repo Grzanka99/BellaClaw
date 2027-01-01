@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -57,7 +56,7 @@ fun DictationBar(
     hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         Surface(
             shape = TextShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = GLASS_ALPHA),
@@ -88,18 +87,27 @@ fun DictationBar(
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
+        // The composer's field and button, in their rounded shapes.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Surface(
                 shape = WaveShape,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = GLASS_ALPHA),
-                modifier = Modifier.weight(1f).height(56.dp).frosted(hazeState, WaveShape),
+                modifier = Modifier.weight(1f).height(FIELD_HEIGHT).frosted(hazeState, WaveShape),
             ) {
-                Waveform(levels = dictation.levels, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
+                Waveform(levels = dictation.levels, modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp))
             }
-            Spacer(Modifier.width(8.dp))
-            FilledIconButton(onClick = onFinish, modifier = Modifier.size(56.dp)) {
-                Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.action_finish_dictation))
+            Spacer(Modifier.width(6.dp))
+            Surface(
+                onClick = onFinish,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(FIELD_HEIGHT),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.action_finish_dictation))
+                }
             }
         }
     }
@@ -153,8 +161,8 @@ private fun LanguageChip(language: Locale, languages: List<Locale>, onPick: (Loc
     }
 }
 
-private val TextShape = RoundedCornerShape(20.dp)
-private val WaveShape = RoundedCornerShape(28.dp)
+private val TextShape = RoundedCornerShape(28.dp)
+private val WaveShape = RoundedCornerShape(ROUND)
 
 /** Bars for [levels], newest on the right; slots not heard yet draw as silence. */
 @Composable

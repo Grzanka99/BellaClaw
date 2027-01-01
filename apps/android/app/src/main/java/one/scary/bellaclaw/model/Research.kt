@@ -47,7 +47,7 @@ data class ResearchRun(
 
 /**
  * BellaClaw's chat's latest research [run], null when there is none or before the first read. [isCancelling] from a
- * tap on Cancel until the run ends; [isDismissed] once its Done pill was dismissed on this phone.
+ * tap on Cancel until the run ends; [isDismissed] once its Answer tile was dismissed on this phone.
  */
 data class Research(
     val run: ResearchRun? = null,

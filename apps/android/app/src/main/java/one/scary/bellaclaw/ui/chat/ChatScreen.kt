@@ -1,5 +1,6 @@
 package one.scary.bellaclaw.ui.chat
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.EaseIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -72,62 +79,76 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val isBellaClaw = state.kind == ChatKind.BELLACLAW
-    // The conversation scrolls under the bars: BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill and the composer float.
+    // The conversation scrolls under the header and the composer: the header is frosted glass, the composer floats.
     val hazeState = rememberHazeState()
-    // The message the Done research pill was tapped to show, until the list scrolled to it.
+    // The message the Done research tile was tapped to show, until the list scrolled to it.
     var jumpTo by remember { mutableStateOf<String?>(null) }
-    // The open research card keeps above the composer, and the reminders' stack above the research pill too.
+    // The header ends above the composer; the live block scrolls within the room it has.
     var composerHeight by remember { mutableIntStateOf(0) }
-    var researchHeight by remember { mutableIntStateOf(0) }
+    BackHandler(enabled = state.isPickerOpen, onBack = pickerEvents.onDismiss)
     Scaffold(
         modifier = modifier,
         topBar = {
-            val botIcon = state.botIcon
-            if (botIcon != null || isBellaClaw) {
-                Column {
-                    Box(modifier = Modifier.hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())) {
-                        if (botIcon != null) {
-                            BotTopBar(
-                                name = state.title.orEmpty(),
-                                icon = botIcon,
-                                isStreamOpen = state.isStreamOpen,
-                                onOpenMenu = onOpenMenu,
-                                onOpenSettings = onOpenBotSettings,
-                            )
-                        } else {
-                            BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
-                        }
+            Column(
+                modifier = Modifier
+                    .layout { measurable, constraints ->
+                        val room = (constraints.maxHeight - composerHeight - HEADER_GAP.roundToPx()).coerceAtLeast(0)
+                        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                     }
-                    if (isBellaClaw) {
-                        ListPill(lists = state.lists, hazeState = hazeState, onOpen = onOpenList, onDismiss = onDismissList)
-                    }
-                    ReminderStack(
-                        reminders = state.reminders,
-                        isOpen = state.isRemindersOpen,
-                        onToggle = onToggleReminders,
-                        onSnooze = onSnoozeReminder,
-                        onDone = onReminderDone,
-                        bottomCover = { composerHeight + researchHeight },
+                    .hazeBlur(HazeInput.Sources(hazeState), HazeMaterials.thin())
+                    .padding(bottom = 8.dp),
+            ) {
+                val botIcon = state.botIcon
+                when {
+                    botIcon != null -> BotTopBar(
+                        name = state.title.orEmpty(),
+                        icon = botIcon,
+                        isStreamOpen = state.isStreamOpen,
+                        onOpenMenu = onOpenMenu,
+                        onOpenSettings = onOpenBotSettings,
                     )
-                    Box(modifier = Modifier.onSizeChanged { researchHeight = it.height }) {
-                        ResearchPill(
-                            pill = state.research,
-                            isOpen = state.isResearchOpen,
-                            hazeState = hazeState,
-                            onToggle = onToggleResearch,
-                            onCancel = onCancelResearch,
-                            onDismiss = onDismissResearch,
-                            onOpenAnswer = { jumpTo = it },
-                            bottomCover = { composerHeight },
-                        )
-                    }
+                    isBellaClaw -> BellaClawTopBar(isStreamOpen = state.isStreamOpen, onOpenMenu = onOpenMenu)
+                    else -> PlainChatTopBar(
+                        title = state.title ?: stringResource(R.string.new_chat_title),
+                        picker = state.picker,
+                        isPickerOpen = state.isPickerOpen,
+                        onOpenMenu = onOpenMenu,
+                        onToggleModelPicker = if (state.isPickerOpen) pickerEvents.onDismiss else onOpenModelPicker,
+                    )
                 }
-            } else {
-                PlainChatTopBar(
-                    title = state.title ?: stringResource(R.string.new_chat_title),
-                    onOpenMenu = onOpenMenu,
-                    onOpenModelPicker = onOpenModelPicker,
-                )
+                Spacer(Modifier.height(4.dp))
+                val picker = state.picker
+                if (picker != null) {
+                    // The picker's content stays while it folds away.
+                    Fold(
+                        visible = state.isPickerOpen,
+                        bottom = PANEL_CORNER,
+                        modifier = Modifier.weight(1f, fill = false).padding(horizontal = 12.dp),
+                    ) {
+                        ModelPickerPanel(picker, pickerEvents, Modifier.verticalScroll(rememberScrollState()))
+                    }
+                } else {
+                    LiveBlock(
+                        lists = if (isBellaClaw) state.lists else emptyList(),
+                        reminders = state.reminders,
+                        isRemindersOpen = state.isRemindersOpen,
+                        research = state.research,
+                        isResearchOpen = state.isResearchOpen,
+                        events = LiveBlockEvents(
+                            onOpenList = onOpenList,
+                            onDismissList = onDismissList,
+                            onToggleReminders = onToggleReminders,
+                            onSnoozeReminder = onSnoozeReminder,
+                            onReminderDone = onReminderDone,
+                            onToggleResearch = onToggleResearch,
+                            onCancelResearch = onCancelResearch,
+                            onDismissResearch = onDismissResearch,
+                            onOpenAnswer = { jumpTo = it },
+                        ),
+                        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    )
+                }
             }
         },
         bottomBar = {
@@ -170,6 +191,7 @@ fun ChatScreen(
                 onJumped = { jumpTo = null },
                 modifier = Modifier.hazeSource(hazeState),
                 insets = padding,
+                showGreeting = state.kind == ChatKind.PLAIN && state.isReadyToSend && state.rows.isEmpty(),
             )
             // From the composer's top down to the screen's edge the conversation eases into the bar's frosted glass,
             // blur and tint together; above the composer it stays sharp.
@@ -189,15 +211,13 @@ fun ChatScreen(
             )
         }
     }
-    state.picker?.let { picker ->
-        ModelPickerSheet(state = picker, events = pickerEvents)
-    }
     state.viewedImage?.let { image ->
         ImageViewer(image = image, loader = imageLoader, onClose = onCloseImage)
     }
 }
 
-private val noPickerEvents = ModelPickerEvents({ _, _ -> }, {}, {}, {}, {})
+private val HEADER_GAP = 8.dp
+private val noPickerEvents = ModelPickerEvents({ _, _ -> }, {}, {}, {})
 private val noThumbnails = ThumbnailLoader { null }
 private val noImages = MessageImageLoader { _, _ -> null }
 

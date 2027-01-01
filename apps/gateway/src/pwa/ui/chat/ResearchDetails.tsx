@@ -1,37 +1,42 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { Child } from "hono/jsx";
-import { useEffect, useState } from "hono/jsx/dom";
+import { useEffect, useRef, useState } from "hono/jsx/dom";
 import { EResearchStepState, type TResearchStep } from "../../model/Research";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
-import { formatElapsed, Query } from "./ResearchHead";
-import { type TResearchPillState, WEB_SEARCH } from "./ResearchPillState";
+import { useGrowWithContent } from "./Fold";
+import { type TResearchTileState, WEB_SEARCH } from "./ResearchTileState";
 
 const LATEST_STEPS = 4;
 
-type TRunning = Extract<TResearchPillState, { kind: "running" }>;
+type TRunning = Extract<TResearchTileState, { kind: "running" }>;
 
-// The open card's details: sources read, steps and the elapsed time; the latest steps, older ones
-// folded behind a row that unfolds them; Cancel research, off while it stops. The older steps fold
-// again each time the card folds
+// A search query, in quotes and italic
+function Query({ text }: { text: string }) {
+  return <span class="research-query">{strings.research_quoted(text)}</span>;
+}
+
+// The research's details under its tile: the topic; the latest steps, older ones folded behind a
+// row that unfolds them; Cancel research, off while it stops. The older steps fold again each time
+// the details close. A step that arrives, or the older ones unfolding, grow the details
 export function ResearchDetails({
   pill,
-  elapsedSeconds,
-  isUnwrapped,
+  isOpen,
   onCancel,
 }: {
   pill: TRunning;
-  elapsedSeconds: number;
-  isUnwrapped: boolean;
+  isOpen: boolean;
   onCancel: () => void;
 }) {
   const [showAll, setShowAll] = useState(false);
+  const details = useRef<HTMLDivElement>(null);
+  useGrowWithContent(details);
 
   useEffect(() => {
-    if (!isUnwrapped) {
+    if (!isOpen) {
       setShowAll(false);
     }
-  }, [isUnwrapped]);
+  }, [isOpen]);
 
   let shown = pill.steps;
 
@@ -42,22 +47,9 @@ export function ResearchDetails({
   const earlier = pill.steps.length - shown.length;
 
   return (
-    <div class="research-more-body">
-      <div class="research-stats">
-        <div>
-          <b>{pill.sources}</b>
-          <span>{strings.research_sources_read(pill.sources)}</span>
-        </div>
-        <div>
-          <b>{pill.steps.length}</b>
-          <span>{strings.research_steps(pill.steps.length)}</span>
-        </div>
-        <div>
-          <b>{formatElapsed(elapsedSeconds)}</b>
-          <span>{strings.research_elapsed}</span>
-        </div>
-      </div>
-      <div class="research-steps">
+    <div ref={details} class="research-details">
+      <div class="research-details-body">
+        <span class="research-topic emph">{pill.topic}</span>
         {earlier > 0 && (
           <button class="research-earlier" type="button" onClick={() => setShowAll(true)}>
             <Icon name="unfold_more" />
@@ -69,20 +61,19 @@ export function ResearchDetails({
         ))}
       </div>
       <button
-        class="button text research-cancel"
+        class="research-cancel"
         type="button"
         disabled={pill.phase.kind === "stopping"}
         onClick={onCancel}
       >
-        <Icon name="stop_circle" />
         {strings.research_cancel}
       </button>
     </div>
   );
 }
 
-// A step as the chat's activity shows one, on the card's colours: what it did, what it found, how
-// long it took. "Searched “query”", "Read site", or while it runs "Searching “query”", "Reading site"
+// A step: its icon, what it did on what, what it found, how long it took. "Searched “query”",
+// "Read site", or while it runs "Searching “query”", "Reading site"; what it worked on stands out
 function StepRow({ step }: { step: TResearchStep }) {
   const running = step.state === EResearchStepState.Started;
   let icon: Child = <Icon name="article" />;
@@ -116,7 +107,7 @@ function StepRow({ step }: { step: TResearchStep }) {
       <span class="step-icon">{icon}</span>
       <span class="activity-step-text">
         <span class="activity-step-label">
-          {word} {detail}
+          {word} <b>{detail}</b>
         </span>
         {step.result !== undefined && <span class="activity-step-detail">{step.result}</span>}
       </span>

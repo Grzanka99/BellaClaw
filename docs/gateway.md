@@ -484,7 +484,7 @@ then loads the page again. A session the server ends (a 401) does the same, exce
 link waits: then the site data is cleared and the page stays, for the link's signed-out step. A 401
 on a signed-out page's first `/api/me` only shows sign-in. The PWA keeps only the
 theme mode, whether the install offers and the notification ask were dismissed, and per chat the id
-of the research run whose Done pill was dismissed last in `localStorage`; nothing else about the
+of the research run whose Answer tile was dismissed last in `localStorage`; nothing else about the
 account or its chats.
 
 ### Notifications
@@ -564,7 +564,7 @@ picker.
 
 ### Lists
 
-The list pill in the BellaClaw chat opens the lists screen on its list, as in the Android app:
+The list tile in the BellaClaw chat opens the lists screen on its list, as in the Android app:
 tick, add, edit in place, swipe to delete and drag to reorder an item, rename or delete the list,
 and switch lists with the chips.
 
@@ -583,10 +583,10 @@ and switch lists with the chips.
 
 ### Research
 
-The research pill in the BellaClaw chat sits under the list pill, and in a bot's chat under its
-bar, as in the Android app; each chat shows its own run, a plain chat none: a strip
-while a research runs, a tap unwraps it into a card with its steps and Cancel research, and once
-the run completes a Done pill whose tap scrolls to the answer and that × or a swipe dismisses.
+The research tile in the BellaClaw chat sits beside the list tile, and in a bot's chat under its
+bar, as in the Android app; each chat shows its own run, a plain chat none: a tile while a
+research runs, a tap unfolds its details with the steps and Cancel research under it, and once
+the run completes an Answer tile whose tap scrolls to the answer and that × or a swipe dismisses.
 
 - A chat's run is read from `GET /api/conversations/:conversationKey/research` with its
   conversation's key once the list names it, on `check` (every such chat) and on a `research` of
@@ -594,7 +594,7 @@ the run completes a Done pill whose tap scrolls to the answer and that × or a s
   when its conversation changes. Cancel posts
   `POST /api/conversations/:conversationKey/research/cancel` and shows Stopping… until the run
   ends; a refused cancel reads the run again.
-- Per chat, the id of the run whose Done pill was dismissed last is kept in `localStorage`, so that
+- Per chat, the id of the run whose Answer tile was dismissed last is kept in `localStorage`, so that
   pill stays away after a reload; a newer run shows. Sign-out clears it with the rest.
 
 ## Facts

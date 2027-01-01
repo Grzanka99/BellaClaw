@@ -1,41 +1,37 @@
 package one.scary.bellaclaw.ui.chat
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.UnfoldMore
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -43,56 +39,53 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.ResearchStep
 import one.scary.bellaclaw.model.ResearchStepState
+import one.scary.bellaclaw.ui.theme.emph
 
 /** Digits of equal width, so a ticking time does not shift. */
 internal val Tabular = TextStyle(fontFeatureSettings = "tnum")
 
 /**
- * The open card's details: sources read, steps and the elapsed time; the latest steps, older ones folded behind a row
- * that unfolds them; Cancel research, off while it stops. Scrolls when taller than the room it has.
+ * The research details that unfold under the tiles: the topic, the latest steps, older ones folded behind a row that
+ * unfolds them, and Cancel research, off while it stops.
  */
 @Composable
-internal fun ResearchDetails(pill: ResearchPillState.Running, elapsedSeconds: Long, onCancel: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)) {
-            Stat(pill.sources.toString(), pluralStringResource(R.plurals.research_sources_read, pill.sources), Modifier.weight(1f))
-            Stat(pill.steps.size.toString(), pluralStringResource(R.plurals.research_steps, pill.steps.size), Modifier.weight(1f))
-            Stat(formatElapsed(elapsedSeconds), stringResource(R.string.research_elapsed), Modifier.weight(1f))
+internal fun ResearchDetails(pill: ResearchTileState.Running, shape: Shape, onCancel: () -> Unit) {
+    // A step that arrives, or the older steps unfolding, grow the details rather than jump.
+    val motion = MaterialTheme.motionScheme
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.animateContentSize(motion.defaultSpatialSpec())) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 6.dp),
+            ) {
+                Text(text = pill.topic, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp).emph())
+                ResearchSteps(pill.steps)
+            }
+            val press = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onCancel,
+                enabled = pill.phase != ResearchPhase.Stopping,
+                shape = pressedShape(press, rest = 24.dp, pressed = 12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                interactionSource = press,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp).height(48.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        stringResource(R.string.research_cancel),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = LocalContentColor.current.copy(alpha = if (pill.phase == ResearchPhase.Stopping) DISABLED_ALPHA else 1f),
+                    )
+                }
+            }
         }
-        ResearchSteps(pill.steps)
-        TextButton(
-            onClick = onCancel,
-            enabled = pill.phase != ResearchPhase.Stopping,
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            // The button's own padding lines its icon up with the steps' circles.
-            modifier = Modifier.padding(top = 12.dp).offset(x = (-12).dp),
-        ) {
-            Icon(Icons.Outlined.StopCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.research_cancel))
-        }
-    }
-}
-
-@Composable
-private fun Stat(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = STAT_ALPHA), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Text(text = value, style = MaterialTheme.typography.titleMedium.merge(Tabular), maxLines = 1)
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = LocalContentColor.current.copy(alpha = STAT_LABEL_ALPHA),
-            maxLines = 1,
-        )
     }
 }
 
@@ -102,18 +95,18 @@ private fun ResearchSteps(steps: List<ResearchStep>) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val shown = if (showAll) steps else steps.takeLast(LATEST_STEPS)
     val earlier = steps.size - shown.size
-    val faded = LocalContentColor.current.copy(alpha = FADED_ALPHA)
+    val faded = MaterialTheme.colorScheme.onSurfaceVariant
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (earlier > 0) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { showAll = true }.padding(start = 4.dp),
+                modifier = Modifier.clickable { showAll = true },
             ) {
-                Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = faded, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.UnfoldMore, contentDescription = null, tint = faded, modifier = Modifier.size(20.dp))
                 Text(
                     text = pluralStringResource(R.plurals.research_earlier, earlier, earlier),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp),
                     color = faded,
                 )
             }
@@ -126,28 +119,24 @@ private fun ResearchSteps(steps: List<ResearchStep>) {
     }
 }
 
-/** A step as the chat's activity shows one, on the card's colours: what it did, what it found, how long it took. */
+/** A step: its icon, what it did on what, what it found, and how long it took. */
 @Composable
 private fun ResearchStepRow(step: ResearchStep) {
-    val faded = LocalContentColor.current.copy(alpha = FADED_ALPHA)
+    val faded = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(36.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = CIRCLE_ALPHA), CircleShape),
-        ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(20.dp)) {
             when (step.state) {
                 ResearchStepState.STARTED -> CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 ResearchStepState.FAILED -> Icon(
                     Icons.Outlined.ErrorOutline,
                     contentDescription = stringResource(R.string.activity_failed),
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(20.dp),
                 )
-                ResearchStepState.COMPLETED -> Icon(stepIcon(step.tool), contentDescription = null, modifier = Modifier.size(20.dp))
+                ResearchStepState.COMPLETED -> Icon(stepIcon(step.tool), contentDescription = null, tint = faded)
             }
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = stepLabel(step), style = MaterialTheme.typography.bodyMedium)
+            Text(text = stepLabel(step), style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp), color = faded)
             step.result?.let { result ->
                 Text(text = result, style = MaterialTheme.typography.bodySmall, color = faded)
             }
@@ -158,7 +147,7 @@ private fun ResearchStepRow(step: ResearchStep) {
     }
 }
 
-/** "Searched “query”", "Read site", or while it runs "Searching “query”", "Reading site". */
+/** "Searched “query”", "Read site", or while it runs "Searching “query”", "Reading site"; what it worked on stands out. */
 @Composable
 private fun stepLabel(step: ResearchStep): AnnotatedString {
     val running = step.state == ResearchStepState.STARTED
@@ -169,10 +158,13 @@ private fun stepLabel(step: ResearchStep): AnnotatedString {
         val word = if (running) R.string.research_reading else R.string.research_read
         stringResource(word) to AnnotatedString(step.detail)
     }
+    val strong = MaterialTheme.colorScheme.onSurface
     return buildAnnotatedString {
         append(word)
         append(" ")
-        append(detail)
+        withStyle(SpanStyle(color = strong, fontWeight = FontWeight.SemiBold)) {
+            append(detail)
+        }
     }
 }
 
@@ -195,7 +187,4 @@ internal fun query(text: String): AnnotatedString = buildAnnotatedString {
 internal fun formatElapsed(seconds: Long): String = stringResource(R.string.research_time, seconds / 60, seconds % 60)
 
 private const val LATEST_STEPS = 4
-private const val STAT_ALPHA = 0.55f
-private const val STAT_LABEL_ALPHA = 0.8f
-private const val CIRCLE_ALPHA = 0.6f
-private const val FADED_ALPHA = 0.75f
+private const val DISABLED_ALPHA = 0.38f

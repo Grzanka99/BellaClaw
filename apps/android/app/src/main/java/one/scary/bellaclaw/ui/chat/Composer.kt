@@ -1,5 +1,12 @@
 package one.scary.bellaclaw.ui.chat
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.content.MediaType
@@ -8,6 +15,7 @@ import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +24,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,12 +36,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,6 +67,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.drop
@@ -69,7 +78,8 @@ import one.scary.bellaclaw.model.Mention
 
 /**
  * The message box: attach button, text, the picked images in a row that scrolls sideways and why the last pick
- * was refused above them, and the send button. An empty box has a mic ([onDictate]) instead of send; while [dictation] listens, the box
+ * was refused above them, and beside it one button that changes shape and icon: Dictate ([onDictate]) while the box
+ * is empty, Send once there is something to send; while [dictation] listens, the box
  * becomes [DictationBar]. Its box floats over the conversation as frosted glass from [hazeState].
  * A draft starting with "!" offers the [commands] palette, and a recognised command its usage and choices.
  * An "@" starting a word offers the matching [mentions]; a known mention shows in the primary colour.
@@ -147,7 +157,13 @@ fun Composer(
             mentionHighlight(mentions, SpanStyle(color = primary))
         }
     }
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp)) {
+    val motion = MaterialTheme.motionScheme
+    // Empty, the field and the button meet in tight corners; with something to send both round off.
+    val tight by animateDpAsState(if (isEmpty) TIGHT else ROUND, motion.defaultSpatialSpec(), label = "composer corners")
+    val fieldShape = RoundedCornerShape(topStart = ROUND, bottomStart = ROUND, topEnd = tight, bottomEnd = tight)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
         if (command is CommandComposerState.Recognised) {
             CommandHints(
                 recognised = command,
@@ -167,14 +183,14 @@ fun Composer(
             verticalAlignment = Alignment.Bottom,
         ) {
             Surface(
-                shape = BoxShape,
+                shape = fieldShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = GLASS_ALPHA),
-                border = if (command is CommandComposerState.Recognised) {
+                border = if (command is CommandComposerState.Recognised || isFocused) {
                     BorderStroke(2.dp, primary)
                 } else {
                     null
                 },
-                modifier = Modifier.weight(1f).frosted(hazeState, BoxShape),
+                modifier = Modifier.weight(1f).heightIn(min = FIELD_HEIGHT).frosted(hazeState, fieldShape),
             ) {
                 Column {
                     if (command is CommandComposerState.Palette) {
@@ -207,16 +223,16 @@ fun Composer(
                             modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
                         )
                     }
-                    Row(verticalAlignment = Alignment.Bottom) {
+                    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(start = 6.dp, end = 16.dp)) {
                         if (command is CommandComposerState.Recognised) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(vertical = 4.dp).size(48.dp),
+                                modifier = Modifier.padding(vertical = 6.dp).size(48.dp),
                             ) {
                                 Icon(Icons.Outlined.Terminal, contentDescription = null, tint = primary)
                             }
                         } else {
-                            IconButton(onClick = onAttach, modifier = Modifier.padding(vertical = 4.dp)) {
+                            IconButton(onClick = onAttach, modifier = Modifier.padding(vertical = 6.dp)) {
                                 Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.action_attach_image))
                             }
                         }
@@ -226,7 +242,6 @@ fun Composer(
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                         )
-                        val interactionSource = remember { MutableInteractionSource() }
                         BasicTextField(
                             state = field,
                             textStyle = LocalTextStyle.current.merge(color = colors.focusedTextColor),
@@ -236,7 +251,7 @@ fun Composer(
                             interactionSource = interactionSource,
                             modifier = Modifier
                                 .weight(1f)
-                                .defaultMinSize(minHeight = TextFieldDefaults.MinHeight)
+                                .defaultMinSize(minHeight = FIELD_HEIGHT)
                                 .focusRequester(focusRequester)
                                 .contentReceiver { content ->
                                     if (!content.hasMediaType(MediaType.Image)) {
@@ -257,36 +272,83 @@ fun Composer(
                                     interactionSource = interactionSource,
                                     placeholder = { Text(placeholder) },
                                     colors = colors,
-                                    contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 0.dp),
+                                    contentPadding = TextFieldDefaults.contentPaddingWithoutLabel(start = 4.dp, end = 0.dp, top = 18.dp, bottom = 18.dp),
                                 )
                             },
                         )
-                        if (isEmpty) {
-                            IconButton(
-                                onClick = onDictate,
-                                modifier = Modifier.padding(vertical = 4.dp),
-                            ) {
-                                Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.action_dictate))
-                            }
-                        }
                     }
                 }
             }
-            if (!isEmpty) {
-                Spacer(Modifier.width(8.dp))
-                FilledIconButton(
-                    onClick = onSend,
-                    enabled = canSend,
-                    modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.action_send))
+            Spacer(Modifier.width(6.dp))
+            ActionButton(isEmpty = isEmpty, canSend = canSend, tight = tight, onSend = onSend, onDictate = onDictate, hazeState = hazeState)
+        }
+    }
+}
+
+/**
+ * The composer's one button, 60 dp: Dictate while the box is empty, squared towards the field; Send, round and in
+ * primary, once there is something to send. Its icon pops as it changes.
+ */
+@Composable
+private fun ActionButton(isEmpty: Boolean, canSend: Boolean, tight: Dp, onSend: () -> Unit, onDictate: () -> Unit, hazeState: HazeState) {
+    val colors = MaterialTheme.colorScheme
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val shape = RoundedCornerShape(topStart = tight, bottomStart = tight, topEnd = ROUND, bottomEnd = ROUND)
+    val enabled = isEmpty || canSend
+    val container by animateColorAsState(
+        when {
+            isEmpty -> colors.surfaceContainerHigh.copy(alpha = GLASS_ALPHA)
+            canSend -> colors.primary
+            else -> colors.onSurface.copy(alpha = DISABLED_CONTAINER_ALPHA)
+        },
+        effects,
+        label = "composer button",
+    )
+    val content by animateColorAsState(
+        when {
+            isEmpty -> colors.onSurface
+            canSend -> colors.onPrimary
+            else -> colors.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+        },
+        effects,
+        label = "composer icon",
+    )
+    Surface(
+        onClick = if (isEmpty) onDictate else onSend,
+        enabled = enabled,
+        shape = shape,
+        color = container,
+        contentColor = content,
+        modifier = Modifier.size(FIELD_HEIGHT).frosted(hazeState, shape),
+    ) {
+        val motion = MaterialTheme.motionScheme
+        AnimatedContent(
+            targetState = isEmpty,
+            transitionSpec = {
+                (scaleIn(motion.defaultSpatialSpec(), initialScale = POP_SCALE) + fadeIn(motion.defaultEffectsSpec()))
+                    .togetherWith(fadeOut(motion.fastEffectsSpec()))
+            },
+            contentAlignment = Alignment.Center,
+            label = "composer button icon",
+        ) { empty ->
+            Box(contentAlignment = Alignment.Center) {
+                if (empty) {
+                    Icon(Icons.Filled.Mic, contentDescription = stringResource(R.string.action_dictate))
+                } else {
+                    Icon(Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.action_send))
                 }
             }
         }
     }
 }
 
-private val BoxShape = RoundedCornerShape(28.dp)
+/** The field's and the button's height, and their round and tight corners. */
+internal val FIELD_HEIGHT = 60.dp
+internal val ROUND = 30.dp
+private val TIGHT = 12.dp
+private const val POP_SCALE = 0.6f
+private const val DISABLED_CONTAINER_ALPHA = 0.12f
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 @Composable
 private fun AttachmentPreview(uri: String, loader: ThumbnailLoader, onRemove: () -> Unit) {

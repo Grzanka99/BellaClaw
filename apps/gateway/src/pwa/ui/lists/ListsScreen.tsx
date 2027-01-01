@@ -17,6 +17,7 @@ import { SegmentedChoice } from "../components/SegmentedChoice";
 import { formatEndTime } from "../components/TimeFormat";
 import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
+import { motionSpec } from "../theme/MotionSpec";
 import { AddBar, ItemRow, type TListsEvents } from "./ListRows";
 import { EListDialog, type ListsState, type TListsUiState } from "./ListsState";
 import { ReorderState } from "./Reorder";
@@ -30,21 +31,6 @@ const SEGMENT_GAP = 4;
 const NARROWEST_SEGMENT = 12;
 // a new count grows out of a smaller, clear one
 const POP_FROM = 0.6;
-
-// A motion token of motion.css as Web Animations timing: its duration and spring curve. The served
-// CSS is minified, so a duration may come in seconds
-function motion(name: string): { duration: number; easing: string } {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  const space = value.search(/\s/);
-  const time = value.slice(0, space);
-  let duration = Number.parseFloat(time);
-
-  if (!time.endsWith("ms")) {
-    duration *= 1000;
-  }
-
-  return { duration, easing: value.slice(space).trim() };
-}
 
 // A row, closed and open: its height, paddings and one gap, so the rows after it slide instead of
 // jumping. A segment: its share of the width and one gap
@@ -107,8 +93,8 @@ function turn(element: HTMLElement, toOpen: boolean, onDone: () => void) {
     from = Object.fromEntries(Object.keys(from).map((name) => [name, now[name] ?? ""]));
   }
 
-  const spatial = motion("--spatial-default");
-  const effects = motion("--effects-default");
+  const spatial = motionSpec("--spatial-default");
+  const effects = motionSpec("--effects-default");
   element.animate(
     [
       { ...from, overflow: "clip" },
@@ -335,7 +321,7 @@ function ListBody({
   };
 
   useLayoutEffect(() => {
-    body.current?.animate({ opacity: [0, 1] }, motion("--effects-default"));
+    body.current?.animate({ opacity: [0, 1] }, motionSpec("--effects-default"));
   }, []);
 
   // each row and segment opens, closes or turns round as its row asks
@@ -391,7 +377,7 @@ function ListBody({
       if (before !== undefined && before !== top && key !== dragging.draggedId) {
         slot.animate(
           [{ translate: `0 ${before - top}px` }, { translate: "0 0" }],
-          motion("--spatial-default"),
+          motionSpec("--spatial-default"),
         );
       }
     }
@@ -503,8 +489,8 @@ function ListHero({
   useLayoutEffect(() => {
     if (done !== last.done) {
       last.done = done;
-      count.current?.animate({ scale: [POP_FROM, 1] }, motion("--spatial-default"));
-      count.current?.animate({ opacity: [0, 1] }, motion("--effects-default"));
+      count.current?.animate({ scale: [POP_FROM, 1] }, motionSpec("--spatial-default"));
+      count.current?.animate({ opacity: [0, 1] }, motionSpec("--effects-default"));
     }
   }, [done]);
 

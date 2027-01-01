@@ -3,8 +3,9 @@ import type { TOption } from "@bellaclaw/shared";
 import { flushSync, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import { isUnsaved, type TTodoItem } from "../../model/TodoList";
 import { strings } from "../../strings";
-import { EMPHASIZED } from "../chat/FoldingCard";
 import { Icon } from "../components/Icon";
+import { keepRendered } from "../components/keepRendered";
+import { motionSpec } from "../theme/MotionSpec";
 import type { TItemEdit } from "./ListsState";
 import type { TShownRow } from "./ShownRows";
 
@@ -107,8 +108,7 @@ export function ItemRow({
 
     if (Math.abs(dx) < DISMISS_DISTANCE) {
       element.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], {
-        duration: 200,
-        easing: EMPHASIZED,
+        ...motionSpec("--spatial-fast"),
       });
       return;
     }
@@ -117,8 +117,7 @@ export function ItemRow({
     element.animate(
       [{ transform: `translateX(${dx}px)` }, { transform: `translateX(${away}px)` }],
       {
-        duration: 200,
-        easing: EMPHASIZED,
+        ...motionSpec("--spatial-fast"),
         fill: "forwards",
       },
     ).onfinish = () => events.onDelete(item);
@@ -283,7 +282,10 @@ export function ItemRow({
           checked={item.done}
           disabled={unsaved}
           aria-label={item.text}
-          onChange={() => events.onToggle(item)}
+          onChange={(event: Event) => {
+            keepRendered(event);
+            events.onToggle(item);
+          }}
         />
         {text}
         <button

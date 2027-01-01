@@ -44,32 +44,6 @@ svg.icon.small {
   height: 18px;
 }
 
-/* ---------- Top app bar ---------- */
-.top-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 64px;
-  padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
-  color: var(--on-surface);
-}
-
-.top-bar-title {
-  flex: 1;
-  min-width: 0;
-  padding: 0 12px;
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: 400;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.top-bar.with-navigation .top-bar-title {
-  padding-left: 4px;
-}
-
 .icon-button {
   flex: none;
   display: inline-flex;
@@ -82,10 +56,6 @@ svg.icon.small {
   border-radius: 50%;
   background: none;
   color: var(--on-surface-variant);
-}
-
-.top-bar > .icon-button:first-child {
-  color: var(--on-surface);
 }
 
 .icon-button:active {

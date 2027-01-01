@@ -18,10 +18,10 @@ export type TResearchPhase =
   | { kind: "writing" }
   | { kind: "stopping" };
 
-// What BellaClaw's research pill shows. running: a run in progress since startedAt (epoch ms), its
+// What the research tile shows. running: a run in progress since startedAt (epoch ms), its
 // phase, the web pages read (sources) and its steps, oldest first. done: a run that posted its
 // answer answerMessageId after seconds, having read sources pages
-export type TResearchPillState =
+export type TResearchTileState =
   | {
       kind: "running";
       runId: string;
@@ -40,9 +40,9 @@ export type TResearchPillState =
       answerMessageId: TOption<string>;
     };
 
-// The pill of research: a running run, or a completed one not dismissed on this page. A run that
+// The tile of research: a running run, or a completed one not dismissed on this page. A run that
 // ended any other way shows nothing; its message in the chat says how it ended
-export function researchPill(research: TResearch): TOption<TResearchPillState> {
+export function researchTile(research: TResearch): TOption<TResearchTileState> {
   const run = research.run;
 
   if (run === undefined) {

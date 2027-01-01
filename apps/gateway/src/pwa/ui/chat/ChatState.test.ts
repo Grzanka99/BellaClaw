@@ -34,7 +34,7 @@ import { createPwaTest, modelAnswer, PASSWORD } from "../../test-utils";
 import { HomeState } from "../home/HomeState";
 import { chatRows, pendingSendKey, type TActivityRow } from "./ChatRows";
 import { ChatState, type TChatUiState } from "./ChatState";
-import type { TModelPickerState } from "./ModelPickerSheet";
+import type { TModelPickerState } from "./ModelPicker";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -95,7 +95,10 @@ function loaded(picker: TModelPickerState | undefined): TChatProvider[] {
 // opens chat's model picker and waits for its list
 async function openedPicker(chat: ChatState): Promise<TModelPickerState> {
   chat.openModelPicker();
-  const ui = await until(chat.uiState, (state) => loaded(state.picker).length > 0);
+  const ui = await until(
+    chat.uiState,
+    (state) => state.isPickerOpen && loaded(state.picker).length > 0,
+  );
 
   return ui.picker as TModelPickerState;
 }
@@ -1420,7 +1423,7 @@ describe("ChatViewModelTest", () => {
     expect(chat.uiState.value.mentions).toEqual([]);
   });
 
-  test("the picker lists every provider's models, and the pick is kept on the page and goes with the chat's sends", async () => {
+  test("the picker lists every provider's models, and a tap puts the pick on the chat, kept on the page and going with its sends", async () => {
     const { chats, sent, plainChat, screen } = await signedIn({ isCodexUsable: true });
     const chatId = await plainChat("k1");
     const chat = screen(chatId);
@@ -1445,7 +1448,6 @@ describe("ChatViewModelTest", () => {
     expect(glm.picker?.selection?.effort).toBe(EEffort.Low);
     expect(glm.picker?.efforts).toEqual([EEffort.Low, EEffort.High]);
     chat.onPickerEffort(EEffort.High);
-    chat.confirmModelPicker();
     const picked: TModelChoice = {
       providerId: "opencode-go",
       model: "glm-5",
@@ -1473,7 +1475,6 @@ describe("ChatViewModelTest", () => {
     const first = screen(firstId);
     await openedPicker(first);
     first.onPickerModel("opencode-go", "glm-5");
-    first.confirmModelPicker();
     await until(chats.chat(firstId), (lookup) => modelOf(lookup)?.model === "glm-5");
 
     const second = screen(secondId);
@@ -1488,40 +1489,54 @@ describe("ChatViewModelTest", () => {
     });
   });
 
-  test("a pick the list no longer allows stays on the chat, and the picker starts from a valid choice", async () => {
-    const { chats, chatModels, plainChat, screen } = await signedIn({ isCodexUsable: true });
+  test("a pick the list no longer offers shows nothing picked, and a tap on a model puts it on the chat and its sends", async () => {
+    const { chats, chatModels, plainChat, screen, sent } = await signedIn({ isCodexUsable: true });
     const chatId = await plainChat("k1");
     const chat = screen(chatId);
     await openedPicker(chat);
     chat.onPickerModel("openai-codex", "gpt-5.5");
+    // the effort is tapped once the pick shows
+    await until(chat.uiState, (ui) => ui.picker?.selection?.model === "gpt-5.5");
     chat.onPickerEffort(EEffort.Xhigh);
-    chat.confirmModelPicker();
     const codex: TModelChoice = {
       providerId: "openai-codex",
       model: "gpt-5.5",
       effort: EEffort.Xhigh,
     };
     await until(chats.chat(chatId), (lookup) => Bun.deepEquals(modelOf(lookup), codex));
-    await until(chat.uiState, (ui) => ui.picker === undefined);
+    chat.dismissModelPicker();
+    await until(chat.uiState, (ui) => !ui.isPickerOpen);
 
     chatModels.answer = { data: catalog() };
     chat.openModelPicker();
 
-    // Codex is no longer connected, so the picker leaves it out
+    // Codex is no longer connected, so the picker leaves it out and picks nothing, as the chat
+    // still holds Codex
     const reopened = await until(
       chat.uiState,
       (ui) =>
-        ui.picker !== undefined &&
+        ui.isPickerOpen &&
         JSON.stringify(loaded(ui.picker).map((provider) => provider.id)) === '["opencode-go"]',
     );
-    expect(reopened.picker?.selection).toEqual({
+    expect(reopened.picker?.selection).toBeUndefined();
+    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onPickerModel("opencode-go", "kimi-k3.1-pro");
+    const kimi: TModelChoice = {
       providerId: "opencode-go",
       model: "kimi-k3.1-pro",
       effort: EEffort.Medium,
-    });
+    };
+    const picked = await until(chat.uiState, (ui) => ui.picker?.selection !== undefined);
+    expect(picked.picker?.selection).toEqual(kimi);
     chat.dismissModelPicker();
-    await until(chat.uiState, (ui) => ui.picker === undefined);
-    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onDraftChange("Hi");
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.send();
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: "medium",
+    });
   });
 
   test("the picker shows the list it holds at once while reading it again", async () => {
@@ -1541,7 +1556,7 @@ describe("ChatViewModelTest", () => {
 
     chat.openModelPicker();
 
-    const shown = await until(chat.uiState, (ui) => ui.picker !== undefined);
+    const shown = await until(chat.uiState, (ui) => ui.isPickerOpen);
     expect(loaded(shown.picker).map((provider) => provider.id)).toEqual(["opencode-go"]);
     release();
     await until(chat.uiState, (ui) => loaded(ui.picker).length === 2);
@@ -2150,8 +2165,8 @@ describe("NewChatTest", () => {
     expect(opened.title).toBeUndefined();
     await openedPicker(chat);
     chat.onPickerModel("opencode-go", "glm-5");
-    chat.confirmModelPicker();
-    await until(chat.uiState, (ui) => ui.picker === undefined);
+    await until(chat.uiState, (ui) => ui.picker?.selection?.model === "glm-5");
+    chat.dismissModelPicker();
     chat.onDraftChange("Half a thought");
     await until(chat.uiState, (ui) => ui.canSend);
     expect(creates).toBe(0);

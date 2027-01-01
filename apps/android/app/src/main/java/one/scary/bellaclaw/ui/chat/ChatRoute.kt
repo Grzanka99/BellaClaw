@@ -110,7 +110,6 @@ fun ChatRoute(
             onModel = viewModel::onPickerModel,
             onEffort = viewModel::onPickerEffort,
             onRetry = viewModel::retryModelPicker,
-            onDone = viewModel::confirmModelPicker,
             onDismiss = viewModel::dismissModelPicker,
         ),
         thumbnailLoader = thumbnailLoader,

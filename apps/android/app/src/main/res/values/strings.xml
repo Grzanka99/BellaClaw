@@ -17,10 +17,11 @@
     <string name="action_retry">Retry</string>
 
     <string name="home_chats">Chats</string>
+    <string name="new_chat_greeting">Ask anything</string>
     <string name="new_chat_title">New chat</string>
 
     <string name="composer_hint_bellaclaw">Message BellaClaw</string>
-    <string name="composer_hint_chat">Ask anything</string>
+    <string name="composer_hint_chat">New message</string>
     <string name="composer_hint_bot">Message %1$s</string>
     <string name="action_bot_settings">Bot settings</string>
     <string name="attached_image">Attached image</string>
@@ -33,7 +34,6 @@
     <string name="dictation_language_current">Current language</string>
     <string name="error_dictation_language">Dictation isn\'t available in this language.</string>
     <string name="error_dictation">Dictation stopped. Try again.</string>
-    <string name="typing">Typing</string>
     <plurals name="activity_summary">
         <item quantity="one">%1$d step · %2$d s</item>
         <item quantity="other">%1$d steps · %2$d s</item>
@@ -50,14 +50,11 @@
     <string name="research_reading">Reading</string>
     <string name="research_read">Read</string>
     <string name="research_writing">Writing</string>
-    <string name="research_the_answer">the answer</string>
     <string name="research_stopping">Stopping…</string>
     <string name="research_quoted">“%1$s”</string>
     <string name="research_time">%1$d:%2$02d</string>
-    <string name="research_meta">%1$s\u00A0·\u00A0%2$d</string>
     <string name="research_separator">\u00A0·\u00A0</string>
-    <string name="research_answer_posted">Answer posted below</string>
-    <string name="research_elapsed">elapsed</string>
+    <string name="research_answer">Answer</string>
     <string name="research_cancel">Cancel research</string>
     <string name="research_show">Show the research</string>
     <string name="research_hide">Hide the research</string>
@@ -65,14 +62,6 @@
     <plurals name="research_sources">
         <item quantity="one">%1$d source</item>
         <item quantity="other">%1$d sources</item>
-    </plurals>
-    <plurals name="research_sources_read">
-        <item quantity="one">source read</item>
-        <item quantity="other">sources read</item>
-    </plurals>
-    <plurals name="research_steps">
-        <item quantity="one">step</item>
-        <item quantity="other">steps</item>
     </plurals>
     <plurals name="research_earlier">
         <item quantity="one">%1$d earlier step</item>
@@ -83,7 +72,8 @@
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
 
-    <string name="picker_title">Model for this chat</string>
+    <string name="picker_choose">Choose model</string>
+    <string name="picker_line">%1$s · %2$s</string>
     <string name="picker_no_provider">No provider is connected.</string>
     <string name="label_provider">Provider</string>
     <string name="label_model">Model</string>
@@ -220,7 +210,6 @@
     <string name="time_tomorrow">tomorrow %1$s</string>
     <string name="time_day">%1$s %2$s</string>
 
-    <string name="list_open">Open the list</string>
     <string name="list_until">Until %1$s</string>
     <string name="list_done_disappears">Done · disappears %1$s</string>
     <string name="list_count">%1$d/%2$d</string>
