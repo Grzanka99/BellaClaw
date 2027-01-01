@@ -113,17 +113,18 @@ describe("LogReader diagnostics", () => {
     if (result.success) {
       expect(result.data?.turnId).toBe("latest");
       expect(result.data?.latencyMs).toBeGreaterThanOrEqual(4);
-      expect(
-        result.data?.timeline.filter((item) => item.event.event === "model.request.completed"),
-      ).toHaveLength(2);
-      expect(
-        result.data?.timeline.filter((item) => item.event.event === "model.request.completed"),
-      ).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ startOffsetMs: 0 }),
-          expect.objectContaining({ startOffsetMs: 0 }),
-        ]),
-      );
+      const modelCalls =
+        result.data?.timeline.filter((item) => item.event.event === "model.request.completed") ??
+        [];
+      expect(modelCalls).toHaveLength(2);
+
+      for (const call of modelCalls) {
+        expect(call.startOffsetMs).toBe(Math.max(0, call.endOffsetMs - 100));
+      }
+
+      const latestStartMs = Math.max(...modelCalls.map((call) => call.startOffsetMs));
+      const earliestEndMs = Math.min(...modelCalls.map((call) => call.endOffsetMs));
+      expect(latestStartMs).toBeLessThan(earliestEndMs);
     }
     await context.reader.close();
   });
