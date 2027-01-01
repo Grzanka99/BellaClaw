@@ -1,7 +1,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useLayoutEffect, useState } from "hono/jsx/dom";
 import { useTimer } from "../components/useTimer";
-import { motionSpec } from "./MotionSpec";
+import { motionSpec } from "../theme/MotionSpec";
 
 // entering: drawn closed this once, then it opens; shown; leaving: closing, kept where it was
 export type TLeavingPhase = "entering" | "shown" | "leaving";

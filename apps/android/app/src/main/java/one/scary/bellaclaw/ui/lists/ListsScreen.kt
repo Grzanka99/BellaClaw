@@ -1,55 +1,71 @@
 package one.scary.bellaclaw.ui.lists
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.TodoItem
 import one.scary.bellaclaw.model.TodoList
-import one.scary.bellaclaw.ui.components.BackButton
-import one.scary.bellaclaw.ui.components.text
-import one.scary.bellaclaw.ui.components.formatEndTime
+import one.scary.bellaclaw.model.UNSAVED_ID_PREFIX
+import one.scary.bellaclaw.ui.components.InnerScreenHead
+import one.scary.bellaclaw.ui.components.SegmentedChoice
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
-import java.time.Instant
+
+/** Whether the last change of the rows' keys moved some of them, not only added or dropped some. */
+private class RowMoves {
+    private var keys = emptyList<String>()
+    private var moved = false
+
+    fun changed(now: List<String>): Boolean {
+        if (now != keys) {
+            val kept = now.filter { it in keys }
+            moved = kept != keys.filter { it in now }
+            keys = now
+        }
+        return moved
+    }
+}
 
 /** The events of the lists screen. */
 class ListsEvents(
@@ -70,49 +86,49 @@ class ListsEvents(
     val onDismissDialog: () -> Unit,
 )
 
-/** One list on its own screen: its progress, a chip per list when there are more, its items and a row to add one. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * One list on its own screen: the lists to pick from when there are more, its name and count, a segment per item, its
+ * rows, and the field to add one fixed at the bottom. The rows scroll under the add bar's fade.
+ */
 @Composable
 fun ListsScreen(state: ListsUiState, onBack: () -> Unit, events: ListsEvents, modifier: Modifier = Modifier) {
     val list = state.list
     Scaffold(
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton(onBack) },
-                title = { Text(list?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                actions = { if (list != null) ListMenu(events) },
-            )
-        },
+        topBar = { InnerScreenHead(onBack, actions = { if (list != null) ListMenu(events) }) },
     ) { padding ->
         if (list == null) {
             return@Scaffold
         }
-        val listState = rememberLazyListState()
-        val onMove by rememberUpdatedState(events.onMove)
-        val reorder = remember(listState) { ReorderState(listState) { id, index -> onMove(id, index) } }
-        val items = if (reorder.draggedId != null) reorder.order else list.items
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(padding).imePadding()) {
-            item(key = "header") {
-                ListHeader(list, state.lists, error = state.error?.text(), onSelect = events.onSelect)
+        val motion = MaterialTheme.motionScheme
+        var addBarHeight by remember { mutableIntStateOf(0) }
+        Box(modifier = Modifier.padding(top = padding.calculateTopPadding()).fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (state.lists.size > 1) {
+                    SegmentedChoice(
+                        options = state.lists.map { it.id },
+                        selected = list.id,
+                        name = stringResource(R.string.list_lists),
+                        label = { id -> state.lists.firstOrNull { it.id == id }?.name.orEmpty() },
+                        onSelect = events.onSelect,
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 18.dp),
+                    )
+                }
+                AnimatedContent(
+                    targetState = list.id,
+                    transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()) },
+                    label = "list",
+                ) { listId ->
+                    val shown = state.lists.firstOrNull { it.id == listId } ?: return@AnimatedContent
+                    ListBody(shown, state, events, bottom = addBarHeight)
+                }
             }
-            items(items, key = { it.id }) { item ->
-                val isDragged = reorder.draggedId == item.id
-                ItemRow(
-                    item = item,
-                    edit = state.editing?.takeIf { it.itemId == item.id },
-                    isDragged = isDragged,
-                    dragOffset = if (isDragged) reorder.offset else 0f,
-                    events = events,
-                    onDragStart = { reorder.start(item.id, list.items) },
-                    onDrag = reorder::drag,
-                    onDragEnd = reorder::end,
-                    modifier = if (isDragged) Modifier else Modifier.animateItem(),
-                )
-            }
-            item(key = "add") {
-                AddRow(draft = state.addDraft, onDraftChange = events.onAddDraftChange, onAdd = events.onAdd)
-            }
+            AddBar(
+                draft = state.addDraft,
+                onDraftChange = events.onAddDraftChange,
+                onAdd = events.onAdd,
+                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { addBarHeight = it.height },
+            )
         }
     }
     when (state.dialog) {
@@ -171,50 +187,70 @@ private fun ListMenu(events: ListsEvents) {
     }
 }
 
-/** "3 of 7 · until today 20:00", the progress bar, why the last change was not made, and a chip per list when there is more than one. */
+/**
+ * The list's top and its rows, [bottom] pixels of room under them for the field to add one, which rises with the
+ * keyboard. Rows that come, go or move slide, and their neighbours follow; the row being edited keeps clear of that field.
+ */
 @Composable
-private fun ListHeader(list: TodoList, lists: List<TodoList>, error: String?, onSelect: (String) -> Unit) {
-    val total = list.items.size
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        val endsAt = list.endsAt
-        Text(
-            text = if (endsAt == null) {
-                stringResource(R.string.list_progress, list.doneCount, total)
-            } else {
-                stringResource(R.string.list_progress_until, list.doneCount, total, formatEndTime(endsAt))
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        LinearProgressIndicator(
-            progress = { if (total == 0) 0f else list.doneCount.toFloat() / total },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        )
-        error?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+private fun ListBody(list: TodoList, state: ListsUiState, events: ListsEvents, bottom: Int) {
+    val listState = rememberLazyListState()
+    val onMove by rememberUpdatedState(events.onMove)
+    var rows by remember { mutableStateOf(shownRows(list.items)) }
+    val shown = remember(rows, list.items) { nextShownRows(rows, list.items) }
+    SideEffect { rows = shown }
+    val reorder = remember(listState) {
+        ReorderState(listState) { key, index -> rows.firstOrNull { it.key == key }?.let { onMove(it.item.id, index) } }
+    }
+    val ordered = if (reorder.draggedKey != null) reorder.order.mapNotNull { key -> shown.firstOrNull { it.key == key } } else shown
+    val live = ordered.filter { !it.isLeaving }
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    // Rows slide to new places only when the order changed: a row opening or closing moves its neighbours itself.
+    val moves = remember { RowMoves() }
+    val placement = if (moves.changed(live.map { it.key })) spring else null
+    // The list follows an item added here, which has no server id yet.
+    val added = live.lastOrNull()?.takeIf { it.isNew && it.item.id.startsWith(UNSAVED_ID_PREFIX) }?.key
+    LaunchedEffect(added) {
+        if (added != null) {
+            listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1)
         }
-        if (lists.size > 1) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 12.dp),
-            ) {
-                lists.forEach { other ->
-                    FilterChip(
-                        selected = other.id == list.id,
-                        onClick = { onSelect(other.id) },
-                        label = { Text(stringResource(R.string.list_chip, other.name, other.doneCount, other.items.size)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    )
-                }
-            }
+    }
+    val editedKey = state.editing?.let { edit -> shown.firstOrNull { it.item.id == edit.itemId }?.key }
+    LaunchedEffect(editedKey, bottom) {
+        val edited = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == editedKey } ?: return@LaunchedEffect
+        val hidden = edited.offset + edited.size - (listState.layoutInfo.viewportEndOffset - bottom)
+        if (hidden > 0) {
+            listState.scrollBy(hidden.toFloat())
+        }
+    }
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(bottom = with(LocalDensity.current) { bottom.toDp() }),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item(key = "hero") {
+            ListHero(list, shown, error = state.error)
+        }
+        itemsIndexed(ordered, key = { _, row -> row.key }) { index, row ->
+            val isDragged = reorder.draggedKey == row.key
+            ItemRow(
+                row = row,
+                hasRowBefore = ordered.subList(0, index).any { !it.isLeaving },
+                isFirst = live.firstOrNull() == row,
+                isLast = live.lastOrNull() == row,
+                finished = list.isFinished,
+                edit = state.editing?.takeIf { it.itemId == row.item.id },
+                isDragged = isDragged,
+                dragOffset = if (isDragged) reorder.offset else 0f,
+                events = events,
+                onDragStart = { reorder.start(row.key, live.map { it.key }) },
+                onDrag = reorder::drag,
+                onDragEnd = reorder::end,
+                onOpened = { rows = rows.opened(row.key) },
+                onClosed = { rows = rows.closed(row.key) },
+                modifier = Modifier.padding(horizontal = 12.dp).then(
+                    if (isDragged) Modifier else Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = placement),
+                ),
+            )
         }
     }
 }
