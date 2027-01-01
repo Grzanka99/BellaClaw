@@ -148,6 +148,7 @@ private fun AppRows(state: SettingsUiState, events: SettingsEvents) {
                 SegmentedChoice(
                     options = ThemeMode.entries,
                     selected = state.themeMode,
+                    name = stringResource(R.string.theme_title),
                     label = { stringResource(it.label) },
                     onSelect = events.onSelectThemeMode,
                 )

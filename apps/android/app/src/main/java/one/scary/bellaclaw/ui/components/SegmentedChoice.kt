@@ -25,11 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.filterNotNull
@@ -46,13 +46,14 @@ internal const val DISABLED_ALPHA = 0.38f
 /**
  * Connected buttons for one choice of [options]: 3 dp apart, the outer ends round. The [selected] one turns into a
  * primary pill and grows a little, with the fast spring; a tap on another calls [onSelect]. Choices that do not fit
- * the width keep their own widths and scroll sideways, the picked one in view.
+ * the width keep their own widths and scroll sideways, the picked one in view. Screen readers call the group [name].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun <T> SegmentedChoice(
     options: List<T>,
     selected: T,
+    name: String,
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
@@ -83,7 +84,10 @@ fun <T> SegmentedChoice(
             weight
         }
         Layout(
-            modifier = Modifier.horizontalScroll(scroll).selectableGroup(),
+            modifier = Modifier
+                .horizontalScroll(scroll)
+                .semantics { contentDescription = name }
+                .selectableGroup(),
             content = {
                 options.forEachIndexed { index, option ->
                     val isPicked = option == selected
@@ -119,7 +123,6 @@ fun <T> SegmentedChoice(
                             label(option),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight(550)),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -129,10 +132,10 @@ fun <T> SegmentedChoice(
             val natural = measurables.map { it.maxIntrinsicWidth(constraints.maxHeight) }
             val widths = fitWidths(natural, weights, room - gap * (measurables.size - 1)) ?: natural
             val placeables = measurables.mapIndexed { index, measurable ->
-                measurable.measure(Constraints.fixed(widths[index], measurable.minIntrinsicHeight(widths[index]).coerceAtLeast(48.dp.roundToPx())))
+                measurable.measure(Constraints.fixedWidth(widths[index]))
             }
-            val width = placeables.sumOf { it.width } + gap * (placeables.size - 1).coerceAtLeast(0)
-            val height = placeables.maxOfOrNull { it.height } ?: 0
+            val width = placeables.sumOf { it.width } + gap * (placeables.size - 1)
+            val height = placeables.maxOf { it.height }
             layout(width, height) {
                 var x = 0
                 val placed = ArrayList<IntRange>(placeables.size)
@@ -155,7 +158,7 @@ fun <T> SegmentedChoice(
  * A choice whose share would be too narrow keeps its natural width and the rest share what is left.
  */
 private fun fitWidths(natural: List<Int>, weights: List<Float>, room: Int): List<Int>? {
-    if (natural.sum() > room || natural.isEmpty()) {
+    if (natural.sum() > room) {
         return null
     }
     val fixed = BooleanArray(natural.size)

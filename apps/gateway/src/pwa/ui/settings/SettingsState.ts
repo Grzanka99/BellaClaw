@@ -93,7 +93,7 @@ export class SettingsState {
     server.refresh();
   }
 
-  // a theme change applies at once; there is no Save
+  // a theme change applies at once
   selectThemeMode(mode: EThemeMode) {
     this.#settings.setThemeMode(mode);
   }

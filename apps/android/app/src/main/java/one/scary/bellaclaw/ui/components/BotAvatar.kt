@@ -99,8 +99,11 @@ fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Bo
 /** The scale a new icon pops in from. */
 private const val POP_FROM = 0.6f
 
-/** A share of the accent in the tint over the surface, mixed in sRGB as the design's color-mix. */
-private const val TINT = 0.15f
+/**
+ * A share of the accent in the tint over the surface, mixed in sRGB as the design's color-mix; also an unpicked icon's
+ * in the icon grid.
+ */
+internal const val TINT = 0.15f
 
 @Composable
 private fun ShapeAvatar(

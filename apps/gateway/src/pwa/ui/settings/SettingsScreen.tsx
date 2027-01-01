@@ -81,7 +81,7 @@ export function SettingsScreen({
   return (
     <div class="screen">
       <InnerScreenHead onBack={onBack} />
-      <div class="screen-content settings">
+      <div class="screen-content">
         <InnerScreenTitle text={strings.settings_title} />
         <div class="settings-groups">
           <GroupedRows>

@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
+import one.scary.bellaclaw.ui.components.DISABLED_ALPHA
+import one.scary.bellaclaw.ui.components.TINT
 import one.scary.bellaclaw.ui.components.accent
 import one.scary.bellaclaw.ui.components.color
 import one.scary.bellaclaw.ui.components.imageVector
@@ -38,9 +40,6 @@ import one.scary.bellaclaw.ui.components.shape
 
 /** The picked icon grows by this much. */
 private const val PICKED_SCALE = 1.12f
-
-/** A share of the accent in an unpicked icon's tint over the surface, as on a read avatar. */
-private const val TINT = 0.15f
 
 /** What screen readers call each icon. */
 @get:StringRes
@@ -119,7 +118,7 @@ private fun IconChoice(icon: BotIcon, isPicked: Boolean, enabled: Boolean, onCli
                 if (enabled) {
                     1f
                 } else {
-                    0.38f
+                    DISABLED_ALPHA
                 },
             ),
         contentAlignment = Alignment.Center,

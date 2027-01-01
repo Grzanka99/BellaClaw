@@ -16,7 +16,7 @@ import { useStateValue } from "../../components/useStateValue";
 import type { ModelsState, TModelsUiState, TRoleRow } from "./ModelsState";
 
 // a role's effort label; undefined is the model's own default
-export function effortLabel(effort: TOption<EEffort>): string {
+function effortLabel(effort: TOption<EEffort>): string {
   if (effort === undefined) {
     return strings.effort_default;
   }
@@ -35,7 +35,7 @@ export function ModelsScreen({ state, onBack }: { state: ModelsState; onBack: ()
     content = <LoadFailedContent error={ui.loadError} onRetry={() => state.retry()} />;
   } else if (!ui.isLoading) {
     content = (
-      <div class="screen-content models">
+      <div class="screen-content">
         <InnerScreenTitle text={strings.models_title} />
         <div class="models-groups">
           <div class="models-provider">

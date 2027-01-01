@@ -61,10 +61,10 @@ class ModelsEvents(
 
 /** A role's effort label; null is the model's own default. */
 @StringRes
-fun effortLabel(effort: Effort?): Int = effort?.label ?: R.string.effort_default
+private fun effortLabel(effort: Effort?): Int = effort?.label ?: R.string.effort_default
 
 /** An option list this tall at most scrolls within itself. */
-private val MODEL_LIST_HEIGHT = 262.dp
+internal val MODEL_LIST_HEIGHT = 262.dp
 
 /** The provider as a segmented choice, then a row per role that unfolds in place to choose its model, effort and tier. */
 @Composable
@@ -88,6 +88,7 @@ fun ModelsScreen(state: ModelsUiState, events: ModelsEvents, modifier: Modifier 
                     SegmentedChoice(
                         options = state.providers,
                         selected = state.providerId,
+                        name = stringResource(R.string.label_provider),
                         label = { it },
                         onSelect = events.onSelectProvider,
                         enabled = !state.isChanging,
@@ -157,6 +158,7 @@ private fun RoleRowView(
         SegmentedChoice(
             options = row.efforts,
             selected = row.effort,
+            name = stringResource(R.string.label_effort),
             label = { stringResource(effortLabel(it)) },
             onSelect = { events.onEffort(row.role, it) },
             enabled = enabled,
@@ -165,6 +167,7 @@ private fun RoleRowView(
             SegmentedChoice(
                 options = ServiceTier.entries,
                 selected = row.serviceTier,
+                name = stringResource(R.string.label_service_tier),
                 label = { stringResource(it.label) },
                 onSelect = { events.onServiceTier(row.role, it) },
                 enabled = enabled,

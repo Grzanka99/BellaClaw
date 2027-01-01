@@ -1,4 +1,4 @@
-/* The settings screens: Models, Personality and a bot's settings. Sizes are the reference
+/* The settings screens: Settings, Models, Personality and a bot's settings. Sizes are the reference
    screenshots' dp. */
 
 /* ---------- Loading and load failure: centred in the screen ---------- */
@@ -519,10 +519,6 @@
 
 .text-field-input.multiline[rows="4"] {
   min-height: 128px;
-}
-
-.text-field-input.multiline[rows="5"] {
-  min-height: 152px;
 }
 
 /* the placeholder shows only in the focused field, where the label has left room for it */

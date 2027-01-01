@@ -1050,11 +1050,6 @@ svg.icon.small {
   color: var(--on-primary);
 }
 
-.segment > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .option-list {
   display: flex;
   flex-direction: column;

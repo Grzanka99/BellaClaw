@@ -55,7 +55,7 @@ class SettingsViewModel(
         serverRepository.refresh()
     }
 
-    /** A theme change applies at once; there is no Save. */
+    /** A theme change applies at once. */
     fun selectThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             settingsRepository.setThemeMode(mode)

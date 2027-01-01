@@ -63,6 +63,7 @@ import one.scary.bellaclaw.ui.components.UnfoldingRow
 import one.scary.bellaclaw.ui.components.groupedRowShape
 import one.scary.bellaclaw.ui.components.label
 import one.scary.bellaclaw.ui.components.text
+import one.scary.bellaclaw.ui.settings.models.MODEL_LIST_HEIGHT
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import one.scary.bellaclaw.ui.theme.emph
 import one.scary.bellaclaw.ui.theme.loud
@@ -82,9 +83,6 @@ class BotSettingsEvents(
 
 /** A name this long takes the smaller size, so it stays on one line. */
 private const val LONG_NAME = 15
-
-/** An option list this tall at most scrolls within itself. */
-private val MODEL_LIST_HEIGHT = 262.dp
 
 /**
  * New bot, or a bot's settings: its shape large, the name under it, the icons, instructions, description and the model
@@ -175,6 +173,7 @@ private fun BotFields(state: BotSettingsUiState, events: BotSettingsEvents) {
                         SegmentedChoice(
                             options = state.efforts,
                             selected = draft.effort,
+                            name = stringResource(R.string.label_effort),
                             label = { stringResource(it.label) },
                             onSelect = events.onEffortChange,
                             enabled = enabled,

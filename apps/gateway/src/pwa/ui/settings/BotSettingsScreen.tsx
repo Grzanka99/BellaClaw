@@ -94,7 +94,7 @@ function BotFields({ state, ui }: { state: BotSettingsState; ui: TBotSettingsUiS
 
   return (
     <>
-      <div class="screen-content bot-settings">
+      <div class="screen-content">
         <div class="bot-stage">
           <BotAvatar icon={draft.icon} />
           <input
