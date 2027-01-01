@@ -78,21 +78,24 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
             composable<HomeDestination> {}
             composable<BotSettingsDestination> { entry ->
                 val from = if (entry.toRoute<BotSettingsDestination>().chatId == null) OpenedFrom.NEW_BOT else OpenedFrom.BOT
-                GrowingScreen(from) {
+                GrowingScreen(from, isKept = { navController.holds(entry) }) {
                     BotSettingsRoute(onBack = { entry.onBack() }, onOpenChat = onOpenChat)
                 }
             }
             composable<ListsDestination> { entry ->
-                GrowingScreen(OpenedFrom.LIST) {
+                GrowingScreen(OpenedFrom.LIST, isKept = { navController.holds(entry) }) {
                     ListsRoute(
                         onBack = { entry.onBack() },
-                        // Not gated, like a missing chat: the pop is idempotent.
-                        onGone = { navController.popBackStack<ListsDestination>(inclusive = true) },
+                        // Not gated, like a missing chat: the pop is idempotent. The app closes it, so it fades.
+                        onGone = {
+                            origins.fadeNextClose()
+                            navController.popBackStack<ListsDestination>(inclusive = true)
+                        },
                     )
                 }
             }
             composable<SettingsDestination> { entry ->
-                GrowingScreen(OpenedFrom.SETTINGS) {
+                GrowingScreen(OpenedFrom.SETTINGS, isKept = { navController.holds(entry) }) {
                     SettingsRoute(
                         onBack = { entry.onBack() },
                         onOpenModels = { navController.ifOnTop(entry) { navController.navigate(ModelSettingsDestination) } },
@@ -102,17 +105,17 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
                 }
             }
             composable<ModelSettingsDestination> { entry ->
-                GrowingScreen(OpenedFrom.MODELS) {
+                GrowingScreen(OpenedFrom.MODELS, isKept = { navController.holds(entry) }) {
                     ModelsRoute(onBack = { entry.onBack() })
                 }
             }
             composable<PersonalityDestination> { entry ->
-                GrowingScreen(OpenedFrom.PERSONALITY) {
+                GrowingScreen(OpenedFrom.PERSONALITY, isKept = { navController.holds(entry) }) {
                     PersonalityRoute(onBack = { entry.onBack() })
                 }
             }
             composable<MemoriesDestination> { entry ->
-                GrowingScreen(OpenedFrom.MEMORIES) {
+                GrowingScreen(OpenedFrom.MEMORIES, isKept = { navController.holds(entry) }) {
                     MemoriesRoute(onBack = { entry.onBack() })
                 }
             }
@@ -135,6 +138,9 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
     }
     PendingLinkEffect(navController, hasPendingLink)
 }
+
+/** Whether [entry] is still on the back stack: its screen, leaving, goes under another rather than closing. */
+private fun NavController.holds(entry: NavBackStackEntry): Boolean = currentBackStack.value.any { it.id == entry.id }
 
 /** Runs [action] only while [entry] is the top of the back stack, also during its motion. */
 internal fun NavController.ifOnTop(entry: NavBackStackEntry, action: () -> Unit) {

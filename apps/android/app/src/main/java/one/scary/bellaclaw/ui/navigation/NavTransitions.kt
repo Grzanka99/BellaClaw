@@ -24,7 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -247,17 +250,23 @@ private class Reveal {
  * grows and back in as it shrinks, so at its smallest it looks exactly like the thing. The screen keeps its place and
  * size; only the clip moves. The back gesture shrinks it with the finger, and an interrupted motion turns round from
  * where it is. When the thing is not on screen, the screen fades instead. While it closes it takes no taps, but a tap
- * on the thing it shrinks into opens it again.
+ * on the thing it shrinks into opens it again. Covered by a screen opened from it, and uncovered again, it stays
+ * still: [isKept] tells whether it leaves under another screen rather than closing.
  */
 @Composable
-internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, content: @Composable () -> Unit) {
+internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () -> Boolean, content: @Composable () -> Unit) {
     val origins = checkNotNull(LocalScreenOrigins.current)
     val motion = MaterialTheme.motionScheme
     val reveal = remember { Reveal() }
+    var isOpened by rememberSaveable { mutableStateOf(false) }
+    val isUncovered = remember { isOpened }
+    SideEffect { isOpened = true }
     val start = remember { origins.takeOver(from, reveal) }
     DisposableEffect(Unit) {
         onDispose { origins.leave(from, reveal) }
     }
+    // Covered or uncovered, it does not move, so it adds nothing to the motion of the screen on top.
+    val isCovered = transition.targetState == EnterExitState.PostExit && isKept()
     val grown by transition.animateFloat(
         transitionSpec = {
             when {
@@ -269,9 +278,9 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, content: @C
         label = "screen grown",
     ) { state ->
         when (state) {
-            EnterExitState.PreEnter -> start
+            EnterExitState.PreEnter -> if (isUncovered) 1f else start
             EnterExitState.Visible -> 1f
-            EnterExitState.PostExit -> 0f
+            EnterExitState.PostExit -> if (isCovered) 1f else 0f
         }
     }
     val veil by transition.animateFloat(
@@ -285,9 +294,13 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, content: @C
         label = "screen veil",
     ) { state ->
         when (state) {
-            EnterExitState.PreEnter -> if (start > 0f) 0.5f else 1f
+            EnterExitState.PreEnter -> when {
+                isUncovered -> 0f
+                start > 0f -> 0.5f
+                else -> 1f
+            }
             EnterExitState.Visible -> 0f
-            EnterExitState.PostExit -> 1f
+            EnterExitState.PostExit -> if (isCovered) 0f else 1f
         }
     }
     val veilLayer = rememberGraphicsLayer()
@@ -302,8 +315,11 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, content: @C
                 if (reveal.motionTo != target) {
                     reveal.motionTo = target
                     reveal.origin = null
-                    // A screen shown without motion, as one restored, has nothing to grow from.
-                    reveal.isFaded = transition.currentState == target || (target == EnterExitState.PostExit && origins.takeFade())
+                    val isStill = if (target == EnterExitState.PostExit) isCovered else isUncovered
+                    // A screen shown without motion, as one restored, covered or uncovered, has nothing to grow from.
+                    reveal.isFaded = isStill ||
+                        transition.currentState == target ||
+                        (target == EnterExitState.PostExit && origins.takeFade())
                 }
                 // The screen under a closing one may take a few frames to lay its thing out: it is looked for until
                 // the veil starts to show.
