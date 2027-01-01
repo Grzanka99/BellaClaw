@@ -10,10 +10,10 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 | Package (`one.scary.bellaclaw.…`) | Holds |
 | --- | --- |
 | `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `AppUpdate`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, `Research`, `ResearchRun`, `ResearchStep`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
-| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (the latest research run of BellaClaw's chat and of each bot's, its cancel, and the Done pill dismissed on this phone), `FactsRepository` (the facts BellaClaw remembers about the account, read fresh for each visit, and a fact's forget). `ServerUrls.kt`: the server address rule and the login link parser. |
+| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (the latest research run of BellaClaw's chat and of each bot's, its cancel, and the Answer tile dismissed on this phone), `FactsRepository` (the facts BellaClaw remembers about the account, read fresh for each visit, and a fact's forget). `ServerUrls.kt`: the server address rule and the login link parser. |
 | `data.remote` | `ApiClient`, the one HTTP client of the gateway's app API (OkHttp, kotlinx.serialization JSON), its request and answer bodies (one file per area: `ApiBodies.kt`, `ChatBodies.kt` for conversations and the stream, `DeviceBodies.kt`, `SettingsBodies.kt`, `ListBodies.kt`, `ResearchBodies.kt`), and `ApiResult`. |
 | `data.push` | `PushRepository` (device registration, decrypted pushes as a flow), `PushNotifications` (a notification per push, behind the `Notifier` seam), the device keys (`loadDeviceKeys`, `DeviceKeys`), RFC 8291 decryption (`decryptPush`), `PushTokens` (FCM's token, `FirebasePushTokens`). |
-| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and per conversation, the research run whose Done pill was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes, and copies a pasted one (`ContentPickedImages`, on the `ContentResolver`). |
+| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and per conversation, the research run whose Answer tile was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes, and copies a pasted one (`ContentPickedImages`, on the `ContentResolver`). |
 | `ui.<feature>` | `signin`, `home`, `chat`, `lists`, `settings`, `settings.models`, `settings.personality`, `settings.theme`, `settings.memories`. `chat` also holds `Dictation`, speech to text on the phone's `SpeechRecognizer`, which `ChatRoute` creates along with the microphone permission request. |
 | `ui.components` | Composables and label mappings used by more than one feature. |
 | `ui.theme` | Colour schemes, extra colour tokens, typography, `BellaClawTheme`. |
@@ -356,9 +356,9 @@ sets `error` (the lists screen shows it under the progress until the next change
   through `ChatStore` until its last change moves past the one it had. The lists are shown at the time
   a minute ticker gives (`now`, which tests set), so a list leaves on time while the screen is open.
   Ordered by end, the nearest first, lists without an end last, then oldest first.
-- **The pill** (`ListPill`), BellaClaw's chat only, under its bar: the first list, its progress ring,
-  end and count, "+N" for the others; green (`ExtraColors.doneContainer`) once every item is ticked,
-  and only then swipeable. A tap opens the lists screen (`ListsDestination`) on that list.
+- **The tile** (`ListTile`), BellaClaw's chat only, in the live block under its bar: the first list, its progress
+  ring, end and count, "+N" for the others; green (`ExtraColors.doneContainer`) once every item is ticked, and only
+  then swipeable. A tap opens the lists screen (`ListsDestination`) on that list.
 - **The lists screen** (`ui.lists`): the picked list, else the first, and a chip per list when there are
   more; ticking, editing an item in place (a tap; Done or leaving the field saves a changed, non-blank
   text), adding (`Add…`), a swipe to delete an item, a drag handle to reorder (`ReorderState`: the
@@ -377,17 +377,15 @@ such chat) and a chat's `research` event have it read that chat's run again (`Ch
 `onResearchChanged`), and so does a `changed` of the chat's conversation while its held run completed without its
 answer, whose row is written after the run ends (`onResearchChatChanged`). Reads and the cancel go one request at a time, in the application scope.
 Cancel (`POST /api/conversations/{key}/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
-clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id per conversation), on this phone only.
+clears the mark and reads again. An Answer tile dismissed is remembered in `ChatStore` (one run id per conversation), on this phone only.
 
-- **What shows** (`researchPill`, BellaClaw's and the bots' chats, each its own run): a running run, its phase from its latest started step
+- **What shows** (`researchTile`, BellaClaw's and the bots' chats, each its own run): a running run, its phase from its latest started step
   (Starting with no step, Searching or Reading by tool, Writing while no tool runs, Stopping
   while cancelling); a completed run not dismissed, as Done. A run ended any other way shows nothing.
-- **The pill** (`ResearchPill`), under the list pill (a bot's chat: under its bar): a 40 dp strip that a tap unwraps into a card floating over
-  the conversation (the bar keeps the strip's height). One element morphs between strip, card and Done pill: one
-  `Transition` of its form drives every size, colour and fade, all moves 450 ms on `CubicBezierEasing(0.2, 0, 0, 1)`,
-  the fades linear as the design's CSS has them. An open card folds before it turns Done. It comes and goes folding up
-  (height, fade, rise, scale). Done: a tap scrolls to the answer, × or a swipe dismisses. Which run's card is open is
-  `ChatViewModel`'s screen state.
+- **The tile** (`ResearchTile`), beside the list tile in the live block (`LiveBlock`; a bot's chat: alone under its
+  bar): the thinking shape, the phase and the time; a tap unfolds the details (`ResearchDetails`: topic, steps,
+  Cancel) under the tiles. Done: the green Answer tile with time and sources; a tap scrolls to the answer, × or a
+  swipe dismisses. Which run's details are open is `ChatViewModel`'s screen state.
 
 ## In-app update
 

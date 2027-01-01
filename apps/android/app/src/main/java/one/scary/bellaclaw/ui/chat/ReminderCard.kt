@@ -68,13 +68,12 @@ fun ReminderStack(
     onToggle: () -> Unit,
     onSnooze: (Long) -> Unit,
     onDone: (Long) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
     val bottom by animateDpAsState(if (isLast) OUTER else INNER, motion.defaultSpatialSpec(), label = "reminders bottom")
     val items = rememberLeavingItems(reminders, key = { it.id }, shown = { index, _ -> index == 0 || isOpen })
     val lead = items.firstOrNull { it.isPresent }?.key
-    Column(modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(OUTER, OUTER, bottom, bottom))) {
+    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(OUTER, OUTER, bottom, bottom))) {
         var shownBefore = false
         items.forEach { item ->
             key(item.key) {
@@ -294,14 +293,6 @@ fun SnoozedReminderRow(reminder: Reminder, onDone: (Long) -> Unit, modifier: Mod
     }
 }
 
-/** The live block's corners: round outside, tight between its parts. */
-internal val OUTER = 28.dp
-internal val INNER = 8.dp
-
-/** The gap between the live block's parts. */
-internal val GAP = 3.dp
-
-private const val HALF_TURN = 180f
 private const val TONAL_ALPHA = 0.14f
 
 /** What a reminder row last showed while present: whether it led, and the "+N" it had. */

@@ -18,7 +18,7 @@ private val noEvents = LiveBlockEvents({}, {}, {}, {}, {}, {}, {}, {}, {})
 
 @Composable
 private fun LiveBlockPreview(
-    research: ResearchPillState?,
+    research: ResearchTileState?,
     isOpen: Boolean = false,
     lists: List<TodoList> = emptyList(),
     reminders: List<Reminder> = emptyList(),
@@ -41,9 +41,9 @@ private fun previewSteps(now: Instant): List<ResearchStep> {
     )
 }
 
-private fun previewRunning(phase: ResearchPhase, steps: List<ResearchStep> = emptyList()): ResearchPillState.Running {
+private fun previewRunning(phase: ResearchPhase, steps: List<ResearchStep> = emptyList()): ResearchTileState.Running {
     val now = Instant.now()
-    return ResearchPillState.Running("r1", "EU AI Act fines so far", phase, now.minusSeconds(134), 7, steps)
+    return ResearchTileState.Running("r1", "EU AI Act fines so far", phase, now.minusSeconds(134), 7, steps)
 }
 
 @Preview
@@ -73,7 +73,7 @@ private fun StoppingCardPreview() {
 @Preview
 @Composable
 private fun DonePreview() {
-    LiveBlockPreview(ResearchPillState.Done("r1", "EU AI Act fines so far", 400, 9, "42"))
+    LiveBlockPreview(ResearchTileState.Done("r1", "EU AI Act fines so far", 400, 9, "42"))
 }
 
 @Preview
@@ -93,7 +93,7 @@ private fun ListAndResearchPreview() {
 private fun RemindersPreview() {
     val now = Instant.now()
     LiveBlockPreview(
-        ResearchPillState.Done("r1", "EU AI Act fines so far", 400, 9, "42"),
+        ResearchTileState.Done("r1", "EU AI Act fines so far", 400, 9, "42"),
         lists = listOf(TodoList("l1", "Packing", null, now, listOf(TodoItem("4", "Charger", false)))),
         reminders = listOf(
             Reminder(1, "b", "Call the dentist", now, false),

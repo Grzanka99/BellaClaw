@@ -52,7 +52,6 @@
     <string name="research_reading">Czytanie</string>
     <string name="research_read">Przeczytano</string>
     <string name="research_writing">Pisanie</string>
-    <string name="research_the_answer">odpowiedzi</string>
     <string name="research_stopping">Zatrzymywanie…</string>
     <string name="research_quoted">„%1$s”</string>
     <string name="research_time">%1$d:%2$02d</string>

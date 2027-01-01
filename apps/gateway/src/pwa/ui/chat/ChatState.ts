@@ -24,7 +24,7 @@ import type { TTodoList } from "../../model/TodoList";
 import { activityRows, chatRows, type TChatRow } from "./ChatRows";
 import type { TModelPickerState } from "./ModelPicker";
 import { pickerSelection } from "./PickerSelection";
-import { researchPill, type TResearchPillState } from "./ResearchPillState";
+import { researchTile, type TResearchTileState } from "./ResearchTileState";
 
 const SETTLE_MS = 10_000;
 
@@ -33,11 +33,11 @@ const SETTLE_MS = 10_000;
 // as the bottom-up list lays it out, with a day row above each day's messages, the
 // live activity card while a reply is in progress, and first a row for each snoozed reminder. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
-// account's lists for BellaClaw's pill, the one it shows first. research: the research pill of
-// BellaClaw's or a bot's chat, under BellaClaw's lists pill; undefined when there is none to show.
-// isResearchOpen: whether it is unwrapped into its card. reminders: the chat's due reminders not
-// snoozed, by first fire: the first one's card is pinned under the pills; isRemindersOpen: whether
-// the reminders after the first show their cards too, only while there are two or more. attachments: the picked images, in pick order;
+// account's lists for BellaClaw's list tile, the one it shows first. research: the research tile of
+// BellaClaw's or a bot's chat, beside the list tile; undefined when there is none to show.
+// isResearchOpen: whether its details are open. reminders: the chat's due reminders not snoozed,
+// by first fire: the first one's row leads the live block; isRemindersOpen: whether the reminders
+// after the first show their rows too, only while there are two or more. attachments: the picked images, in pick order;
 // attachmentRefusal: why the last picked image was not attached, until another pick, a remove or a
 // send. picker: the model picker in the bar, open or not; only plain chats have one;
 // isPickerOpen: whether it shows under the bar.
@@ -60,7 +60,7 @@ export type TChatUiState = {
   isReadyToSend: boolean;
   canSend: boolean;
   lists: TTodoList[];
-  research: TOption<TResearchPillState>;
+  research: TOption<TResearchTileState>;
   isResearchOpen: boolean;
   reminders: TReminder[];
   isRemindersOpen: boolean;
@@ -70,7 +70,7 @@ export type TChatUiState = {
 
 // What only this screen knows: the draft, the picked images and why the last pick was refused, the
 // image open full screen, whether the model picker is open, by row key, whether each command card the reader
-// tapped is folded, the research run whose pill is unwrapped, and whether the reader opened the
+// tapped is folded, the research run whose details are open, and whether the reader opened the
 // reminders' stack
 type TLocalState = {
   draft: string;
@@ -350,11 +350,11 @@ export class ChatState {
 
         let commands: TCommandEntry[] = [];
         let mentions: TMention[] = [];
-        let pill: TOption<TResearchPillState>;
+        let pill: TOption<TResearchTileState>;
 
         if (kind !== "plain") {
           commands = chats.commands.value;
-          pill = researchPill(chatResearch.value);
+          pill = researchTile(chatResearch.value);
         }
 
         if (kind === "bellaclaw") {
@@ -486,7 +486,7 @@ export class ChatState {
     }
   }
 
-  // shows the cards of the reminders after the first, or folds them back under it
+  // shows the rows of the reminders after the first, or folds them back under it
   toggleReminders() {
     const isRemindersOpen = !this.uiState.value.isRemindersOpen;
     this.#local.update((local) => ({ ...local, isRemindersOpen }));
@@ -497,7 +497,7 @@ export class ChatState {
     this.#reminders.done(id);
   }
 
-  // hides the reminder id's card until its next fire
+  // hides the reminder id's row until its next fire
   snoozeReminder(id: number) {
     this.#reminders.snooze(id);
   }
@@ -533,17 +533,16 @@ export class ChatState {
     this.#local.update((local) => ({ ...local, isPickerOpen: false }));
   }
 
-  // stores change of the picker's selection on the chat, made valid for the model list. With no
-  // provider connected nothing is stored
+  // stores change of the picker's selection, which is valid already, on the chat, made valid for
+  // the model list. With no provider connected nothing is stored
   #applyPick(change: (selection: TModelChoice) => TModelChoice) {
-    const chatModels = this.#settings.settings.value.chatModels;
-    const selection = validSelection(this.uiState.value.picker?.selection, chatModels);
+    const selection = this.uiState.value.picker?.selection;
 
     if (selection === undefined) {
       return;
     }
 
-    const next = validSelection(change(selection), chatModels);
+    const next = validSelection(change(selection), this.#settings.settings.value.chatModels);
 
     if (next !== undefined) {
       this.#chats.setModel(this.#chatId, next);
@@ -568,7 +567,7 @@ export class ChatState {
     this.#lists.dismiss(list);
   }
 
-  // unwraps the research pill into its card, or folds it back
+  // opens the research tile's details, or folds them
   toggleResearch() {
     const runId = this.uiState.value.research?.runId;
 
@@ -596,7 +595,7 @@ export class ChatState {
     }
   }
 
-  // hides the research run runId's Done pill on this page
+  // hides the research run runId's Answer tile on this page
   dismissResearch(runId: string) {
     const key = this.#conversationKey.value;
 

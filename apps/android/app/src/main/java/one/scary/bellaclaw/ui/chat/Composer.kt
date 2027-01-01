@@ -345,7 +345,7 @@ private fun ActionButton(isEmpty: Boolean, canSend: Boolean, tight: Dp, onSend: 
 /** The field's and the button's height, and their round and tight corners. */
 internal val FIELD_HEIGHT = 60.dp
 internal val ROUND = 30.dp
-internal val TIGHT = 12.dp
+private val TIGHT = 12.dp
 private const val POP_SCALE = 0.6f
 private const val DISABLED_CONTAINER_ALPHA = 0.12f
 private const val DISABLED_CONTENT_ALPHA = 0.38f

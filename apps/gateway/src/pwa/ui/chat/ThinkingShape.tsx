@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "hono/jsx/dom";
 // The thinking gem: a shape that morphs gem, soft burst, four-sided cookie, pentagon over 2.6 s
 // while it turns once every 7.8 s, size px across. Still, or under reduced motion, a gem that holds.
 // It pauses while off screen
-export function ThinkingShape({ size, still = false }: { size: number; still?: boolean }) {
+export function ThinkingShape({ size, still }: { size: number; still: boolean }) {
   const shape = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {

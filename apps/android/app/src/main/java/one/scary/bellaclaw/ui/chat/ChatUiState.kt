@@ -51,15 +51,15 @@ data class ChatUiState(
     val isReadyToSend: Boolean = false,
     /** The language last picked for dictation, as a BCP 47 tag; null means the phone's language. */
     val dictationLanguage: String? = null,
-    /** The account's lists for BellaClaw's pill, the one it shows first. */
+    /** The account's lists for BellaClaw's list tile, the one it shows first. */
     val lists: List<TodoList> = emptyList(),
-    /** The research pill of BellaClaw's or a bot's chat, under the lists' one; null when there is none to show. */
-    val research: ResearchPillState? = null,
-    /** Whether the research pill is unwrapped into its card. */
+    /** The research tile of BellaClaw's or a bot's chat, beside the list tile; null when there is none to show. */
+    val research: ResearchTileState? = null,
+    /** Whether the research tile's details are open. */
     val isResearchOpen: Boolean = false,
-    /** The chat's due reminders not snoozed, by first fire: the first one's card is pinned under the pills. */
+    /** The chat's due reminders not snoozed, by first fire: the first one's row leads the live block. */
     val reminders: List<Reminder> = emptyList(),
-    /** Whether the reminders after the first show their cards too; only while there are two or more. */
+    /** Whether the reminders after the first show their rows too; only while there are two or more. */
     val isRemindersOpen: Boolean = false,
     /** The command catalog, in BellaClaw's and a bot's chat; empty until read. */
     val commands: List<CommandEntry> = emptyList(),

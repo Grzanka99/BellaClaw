@@ -50,7 +50,6 @@
     <string name="research_reading">Reading</string>
     <string name="research_read">Read</string>
     <string name="research_writing">Writing</string>
-    <string name="research_the_answer">the answer</string>
     <string name="research_stopping">Stopping…</string>
     <string name="research_quoted">“%1$s”</string>
     <string name="research_time">%1$d:%2$02d</string>

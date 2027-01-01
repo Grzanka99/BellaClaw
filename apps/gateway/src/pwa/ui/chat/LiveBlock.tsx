@@ -9,14 +9,14 @@ import { type TLeavingItem, useLeavingItems } from "./LeavingItems";
 import { ListTile } from "./ListTile";
 import { ReminderStack } from "./ReminderCard";
 import { ResearchDetails } from "./ResearchDetails";
-import type { TResearchPillState } from "./ResearchPillState";
 import { ResearchTile, useElapsedSeconds } from "./ResearchTile";
+import type { TResearchTileState } from "./ResearchTileState";
 
 // chat.css's corners of the live block
 const OUTER = "var(--outer)";
 const INNER = "var(--inner)";
 
-type TRunning = Extract<TResearchPillState, { kind: "running" }>;
+type TRunning = Extract<TResearchTileState, { kind: "running" }>;
 
 export type TLiveBlockEvents = {
   onOpenList: (listId: string) => void;
@@ -46,7 +46,7 @@ export function LiveBlock({
   lists: TTodoList[];
   reminders: TReminder[];
   isRemindersOpen: boolean;
-  research: TOption<TResearchPillState>;
+  research: TOption<TResearchTileState>;
   isResearchOpen: boolean;
   events: TLiveBlockEvents;
 }) {

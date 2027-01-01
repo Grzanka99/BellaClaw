@@ -57,17 +57,16 @@ import one.scary.bellaclaw.ui.theme.emph
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResearchTile(
-    pill: ResearchPillState,
-    running: ResearchPillState.Running?,
+    pill: ResearchTileState,
+    running: ResearchTileState.Running?,
     isOpen: Boolean,
     elapsedSeconds: Long,
     shape: Shape,
     onToggle: () -> Unit,
     onDismiss: (String) -> Unit,
     onOpenAnswer: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val done = pill as? ResearchPillState.Done
+    val done = pill as? ResearchTileState.Done
     val extra = BellaClawThemeTokens.extraColors
     val colors = MaterialTheme.colorScheme
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
@@ -80,7 +79,6 @@ fun ResearchTile(
             backgroundContent = {},
             gesturesEnabled = done != null,
             onDismiss = { onDismiss(pill.runId) },
-            modifier = modifier,
         ) {
             Surface(
                 onClick = {
@@ -115,7 +113,7 @@ fun ResearchTile(
 }
 
 @Composable
-private fun RunningContent(running: ResearchPillState.Running?, isOpen: Boolean, elapsedSeconds: Long) {
+private fun RunningContent(running: ResearchTileState.Running?, isOpen: Boolean, elapsedSeconds: Long) {
     val turn by animateFloatAsState(if (isOpen) HALF_TURN else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "research chevron")
     val label = stringResource(if (isOpen) R.string.research_hide else R.string.research_show)
     Row(
@@ -142,7 +140,7 @@ private fun RunningContent(running: ResearchPillState.Running?, isOpen: Boolean,
 }
 
 @Composable
-private fun DoneContent(done: ResearchPillState.Done, onDismiss: (String) -> Unit) {
+private fun DoneContent(done: ResearchTileState.Done, onDismiss: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -189,5 +187,4 @@ internal fun elapsedSeconds(startedAt: Instant?): Long {
     return Duration.between(startedAt, now).seconds.coerceAtLeast(0)
 }
 
-private const val HALF_TURN = 180f
 private const val META_ALPHA = 0.8f

@@ -5,11 +5,11 @@ import { EResearchStepState, type TResearchStep } from "../../model/Research";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
 import { useGrowWithContent } from "./Fold";
-import { type TResearchPillState, WEB_SEARCH } from "./ResearchPillState";
+import { type TResearchTileState, WEB_SEARCH } from "./ResearchTileState";
 
 const LATEST_STEPS = 4;
 
-type TRunning = Extract<TResearchPillState, { kind: "running" }>;
+type TRunning = Extract<TResearchTileState, { kind: "running" }>;
 
 // A search query, in quotes and italic
 function Query({ text }: { text: string }) {

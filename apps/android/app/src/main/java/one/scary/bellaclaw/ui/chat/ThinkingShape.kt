@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 
 /** Bella's gem and the three shapes it morphs through while she thinks. */
@@ -29,8 +28,9 @@ private const val INDICATOR_SHARE = 38f / 48f
  * still, as research that stops. The motion runs only while this is composed, so only on screen in a list.
  */
 @Composable
-fun ThinkingShape(size: Dp, modifier: Modifier = Modifier, still: Boolean = false, color: Color = MaterialTheme.colorScheme.primary) {
-    Box(contentAlignment = Alignment.Center, modifier = modifier.size(size)) {
+fun ThinkingShape(size: Dp, still: Boolean = false) {
+    val color = MaterialTheme.colorScheme.primary
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
         if (still) {
             Box(Modifier.size(size).clip(MaterialShapes.Gem.toShape()).background(color))
         } else {

@@ -56,10 +56,10 @@ internal val Tabular = TextStyle(fontFeatureSettings = "tnum")
  * unfolds them, and Cancel research, off while it stops.
  */
 @Composable
-internal fun ResearchDetails(pill: ResearchPillState.Running, shape: Shape, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ResearchDetails(pill: ResearchTileState.Running, shape: Shape, onCancel: () -> Unit) {
     // A step that arrives, or the older steps unfolding, grow the details rather than jump.
     val motion = MaterialTheme.motionScheme
-    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.animateContentSize(motion.defaultSpatialSpec())) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),

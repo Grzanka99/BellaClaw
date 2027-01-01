@@ -79,7 +79,7 @@ class ChatViewModel(
      * What only this screen knows besides the draft: the picked images and why the last pick was refused,
      * the image open full screen, whether the model picker is open. [cardFolds] holds,
      * by row key, whether each command card the reader tapped is folded. [openResearch] is the research run whose
-     * pill is unwrapped. [isRemindersOpen]: the reader opened the reminders' stack.
+     * details are open. [isRemindersOpen]: the reader opened the reminders' stack.
      */
     private data class LocalState(
         /** In pick order; one being checked shows meanwhile so it can be removed. */
@@ -210,7 +210,7 @@ class ChatViewModel(
         val (lists, research, reminders) = pills
         val due = reminders.filter { !it.isSnoozed }
         val snoozed = reminders.filter { it.isSnoozed }.reversed().map { ChatRow.Snoozed(it) }
-        val pill = if (chat.kind == ChatKind.PLAIN) null else researchPill(research)
+        val pill = if (chat.kind == ChatKind.PLAIN) null else researchTile(research)
         val (commands, mentions) = catalogs
         val picker = chat.picker?.let { stored ->
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
@@ -327,7 +327,7 @@ class ChatViewModel(
         listsRepository.dismiss(list)
     }
 
-    /** Unwraps the research pill into its card, or folds it back. */
+    /** Opens the research tile's details, or folds them. */
     fun toggleResearch() {
         val runId = uiState.value.research?.runId ?: return
         local.update { it.copy(openResearch = if (it.openResearch == runId) null else runId) }
@@ -338,12 +338,12 @@ class ChatViewModel(
         conversationKey.value?.let(researchRepository::cancel)
     }
 
-    /** Hides the research run [runId]'s Done pill on this phone. */
+    /** Hides the research run [runId]'s Answer tile on this phone. */
     fun dismissResearch(runId: String) {
         conversationKey.value?.let { researchRepository.dismiss(it, runId) }
     }
 
-    /** Shows the cards of the reminders after the first, or folds them back under it. */
+    /** Shows the rows of the reminders after the first, or folds them back under it. */
     fun toggleReminders() {
         val isOpen = uiState.value.isRemindersOpen
         local.update { it.copy(isRemindersOpen = !isOpen) }
@@ -407,11 +407,13 @@ class ChatViewModel(
         }
     }
 
-    /** Stores [change] of the picker's selection on the chat, made valid for the model list. With no provider connected nothing is stored. */
+    /**
+     * Stores [change] of the picker's selection, which is valid already, on the chat, made valid for the model list.
+     * With no provider connected nothing is stored.
+     */
     private fun applyPick(change: (ModelChoice) -> ModelChoice) {
-        val chatModels = settingsRepository.settings.value.chatModels
-        val selection = validSelection(uiState.value.picker?.selection, chatModels) ?: return
-        val next = validSelection(change(selection), chatModels) ?: return
+        val selection = uiState.value.picker?.selection ?: return
+        val next = validSelection(change(selection), settingsRepository.settings.value.chatModels) ?: return
         viewModelScope.launch { chatRepository.setModel(chatId.value, next) }
     }
 

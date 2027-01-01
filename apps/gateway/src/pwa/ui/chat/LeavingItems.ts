@@ -1,18 +1,20 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useLayoutEffect, useState } from "hono/jsx/dom";
 import { useTimer } from "../components/useTimer";
+import { motionSpec } from "./MotionSpec";
 
 // entering: drawn closed this once, then it opens; shown; leaving: closing, kept where it was
 export type TLeavingPhase = "entering" | "shown" | "leaving";
 
 export type TLeavingItem<T> = { key: string | number; value: T; phase: TLeavingPhase };
 
-// how long a part that goes stays drawn: the default spatial spring's 410 ms and a little
-export const LEAVE_MS = 450;
+// how long a part that goes stays drawn past the default spatial spring, which closes it
+const LEAVE_SLACK_MS = 40;
 
-// items, with each one that went kept where it was for LEAVE_MS, so it closes with its content in
-// view. One that comes after the first render is drawn closed once, then opens; one that comes back
-// while it closes opens from where it is
+// items, with each one that went kept where it was until its fold closed (the default spatial
+// spring and a little), so it closes with its content in view. One that comes after the first
+// render is drawn closed once, then opens; one that comes back while it closes opens from where
+// it is
 export function useLeavingItems<T>(
   items: T[],
   key: (item: T) => string | number,
@@ -28,6 +30,7 @@ export function useLeavingItems<T>(
   const [, setTick] = useState(0);
   const timer = useTimer();
   const now = Date.now();
+  const leaveMs = motionSpec("--spatial-default").duration + LEAVE_SLACK_MS;
   const known = new Set(memo.last.map((item) => item.key));
   const merged: TLeavingItem<T>[] = items.map((value) => {
     const itemKey = key(value);
@@ -54,7 +57,7 @@ export function useLeavingItems<T>(
 
     const since = memo.leftAt.get(old.key) ?? now;
 
-    if (now - since >= LEAVE_MS) {
+    if (now - since >= leaveMs) {
       memo.leftAt.delete(old.key);
       return;
     }
@@ -88,9 +91,7 @@ export function useLeavingItems<T>(
     if (firstLeft === undefined) {
       timer.stop();
     } else {
-      timer.start(Math.max(0, firstLeft + LEAVE_MS - Date.now()), () =>
-        setTick((tick) => tick + 1),
-      );
+      timer.start(Math.max(0, firstLeft + leaveMs - Date.now()), () => setTick((tick) => tick + 1));
     }
   });
 

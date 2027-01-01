@@ -44,7 +44,7 @@ import one.scary.bellaclaw.ui.theme.emph
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ListTile(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun ListTile(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit, onDismiss: () -> Unit) {
     key(list.id, list.isFinished) {
         val swipe = rememberSwipeToDismissBoxState()
         SwipeToDismissBox(
@@ -52,7 +52,6 @@ fun ListTile(list: TodoList, others: Int, shape: Shape, onOpen: () -> Unit, onDi
             backgroundContent = {},
             gesturesEnabled = list.isFinished,
             onDismiss = { onDismiss() },
-            modifier = modifier,
         ) {
             TileContent(list, others, shape, onOpen)
         }

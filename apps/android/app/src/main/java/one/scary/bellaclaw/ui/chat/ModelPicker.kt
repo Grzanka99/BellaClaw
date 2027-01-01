@@ -196,7 +196,6 @@ private fun ProviderModels(provider: ChatProvider, state: ModelPickerState, even
 
 private val MODEL_ROW = 50.dp
 private val MODELS_HEIGHT = 234.dp
-private const val HALF_TURN = 180f
 
 /** The picker panel's corners. */
 internal val PANEL_CORNER = 28.dp

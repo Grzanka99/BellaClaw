@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 
+/** A chevron's turn while its part is open. */
+internal const val HALF_TURN = 180f
+
 /**
  * A part that opens and closes from its top with the default spring, fading in as it opens, its content in view while
  * it closes. While it moves it is clipped with [bottom]-round bottom corners, the content's own, so its rounded bottom

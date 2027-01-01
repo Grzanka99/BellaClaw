@@ -23,11 +23,8 @@
   max-height: calc(var(--viewport-height, 100dvh) - var(--chat-composer-height) - 8px);
   margin: 0 auto;
   z-index: 2;
-}
-
-/* the bar and what hangs under it are one frosted glass, Haze's thin material; the live block or
-   the picker scrolls within the room left above the composer */
-.chat-header {
+  /* the bar and what hangs under it are one frosted glass, Haze's thin material; the live block
+     or the picker scrolls within the room left above the composer */
   padding: env(safe-area-inset-top) 0 8px;
   background: color-mix(in srgb, var(--surface) 60%, transparent);
   -webkit-backdrop-filter: blur(24px);
@@ -992,9 +989,6 @@ button.bubble {
 .composer-line {
   display: flex;
   align-items: flex-end;
-}
-
-.composer-line {
   padding-left: 6px;
 }
 
@@ -1307,20 +1301,17 @@ button.bubble {
   visibility: hidden;
 }
 
-/* the live block's parts fade in as they open and close with their content in view; the greeting
-   fades out as it goes */
-.live-fold.closed,
-.chat-greeting.closed {
-  opacity: 0;
-}
-
+/* the live block's parts fade in as they open and close with their content in view, turning
+   transparent once the fold's spring is over; the greeting fades out as it goes */
 .live-fold.closed {
+  opacity: 0;
   transition:
-    opacity 1ms 410ms,
+    opacity 1ms var(--spatial-default),
     visibility var(--spatial-default);
 }
 
 .chat-greeting.closed {
+  opacity: 0;
   transition:
     opacity var(--effects-fast),
     visibility var(--spatial-default);

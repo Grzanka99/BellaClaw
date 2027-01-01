@@ -17,7 +17,7 @@ class LeavingItem<T>(val key: Any, var value: T, val visible: MutableTransitionS
  * unless it was there at the first composition. The caller animates each by its [LeavingItem.visible].
  */
 @Composable
-fun <T> rememberLeavingItems(items: List<T>, key: (T) -> Any, shown: (Int, T) -> Boolean = { _, _ -> true }): List<LeavingItem<T>> {
+fun <T> rememberLeavingItems(items: List<T>, key: (T) -> Any, shown: (Int, T) -> Boolean): List<LeavingItem<T>> {
     val held = remember { LeavingItems<T>() }
     return held.update(items, key, shown)
 }

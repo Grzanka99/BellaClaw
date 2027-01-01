@@ -56,7 +56,7 @@ export function ChatScreen({
   const composer = useRef<HTMLDivElement>(null);
   const loader: TImageLoader = useMemo(() => (mediaId: string) => state.image(mediaId), []);
   const isViewing = ui.viewedImage !== undefined;
-  // the message the Done research pill was tapped to show, until the list scrolled to it
+  // the message the Answer tile was tapped to show, until the list scrolled to it
   const [jumpTo, setJumpTo] = useState<TOption<string>>(undefined);
 
   useEffect(() => state.open(), []);

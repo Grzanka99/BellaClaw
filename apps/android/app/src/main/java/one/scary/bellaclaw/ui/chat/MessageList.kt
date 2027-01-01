@@ -50,7 +50,7 @@ import one.scary.bellaclaw.ui.theme.loud
  * The conversation, newest at the bottom. [rows] come newest first. User messages are bubbles,
  * assistant replies plain full-width text.
  * A reply's activity card shows below the newest row while the reply is in progress and stays the same
- * item below the reply once it lands; rows fade in and out. A card opened or closed by a tap keeps its
+ * item below the reply once it lands. A card opened or closed by a tap keeps its
  * header in place and moves the rows below it instead.
  * A row that arrives at the bottom grows in, and a reply that takes the live card's place grows from its height. With
  * [showGreeting], a new chat's greeting stands at the bottom and shrinks away under the first message.
@@ -77,7 +77,7 @@ fun MessageList(
     jumpTo: String?,
     onJumped: () -> Unit,
     modifier: Modifier = Modifier,
-    showGreeting: Boolean = false,
+    showGreeting: Boolean,
 ) {
     val listState = rememberLazyListState()
     val arrivals = remember { Arrivals() }

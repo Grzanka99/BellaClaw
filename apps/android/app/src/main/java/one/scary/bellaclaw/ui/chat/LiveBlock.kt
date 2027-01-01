@@ -54,14 +54,14 @@ fun LiveBlock(
     lists: List<TodoList>,
     reminders: List<Reminder>,
     isRemindersOpen: Boolean,
-    research: ResearchPillState?,
+    research: ResearchTileState?,
     isResearchOpen: Boolean,
     events: LiveBlockEvents,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
     val list = lists.firstOrNull()
-    val running = research as? ResearchPillState.Running
+    val running = research as? ResearchTileState.Running
     // What was shown last stays while it leaves.
     val shownReminders = remember { Held(reminders) }.take(reminders.takeIf { it.isNotEmpty() })
     val shownList = remember { Held(list) }.take(list)
@@ -219,5 +219,12 @@ private class Held<T>(initial: T?) {
         return now ?: value
     }
 }
+
+/** The live block's corners: round outside, tight between its parts. */
+internal val OUTER = 28.dp
+internal val INNER = 8.dp
+
+/** The gap between the live block's parts. */
+internal val GAP = 3.dp
 
 private val TILE_HEIGHT = 56.dp

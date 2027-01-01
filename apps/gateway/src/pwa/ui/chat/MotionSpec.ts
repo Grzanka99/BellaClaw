@@ -8,7 +8,7 @@ export function motionSpec(token: string): { duration: number; easing: string } 
     .trim();
   const space = value.indexOf(" ");
   const time = value.slice(0, space);
-  // the browser gives it back in seconds
+  // the bundled CSS holds it in seconds (".41s"); motion.css writes milliseconds
   let duration = Number.parseFloat(time);
 
   if (!time.endsWith("ms")) {

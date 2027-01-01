@@ -30,7 +30,7 @@ type TMessageListProps = {
   jumpTo: TOption<string>;
   onJumped: () => void;
   // a new chat's greeting stands at the bottom
-  showGreeting?: boolean;
+  showGreeting: boolean;
 };
 
 // What the list knows of its scroll between draws: whether the reader is at the bottom, the
@@ -76,7 +76,7 @@ export function MessageList({
   mentions,
   jumpTo,
   onJumped,
-  showGreeting = false,
+  showGreeting,
 }: TMessageListProps) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);

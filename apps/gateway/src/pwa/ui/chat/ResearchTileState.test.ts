@@ -6,7 +6,7 @@ import {
   type TResearchRun,
   type TResearchStep,
 } from "../../model/Research";
-import { researchPill, type TResearchPhase, WEB_FETCH, WEB_SEARCH } from "./ResearchPillState";
+import { researchTile, type TResearchPhase, WEB_FETCH, WEB_SEARCH } from "./ResearchTileState";
 
 const START = 1_000_000;
 
@@ -37,7 +37,7 @@ function run(
 }
 
 function phaseOf(steps: TResearchStep[], isCancelling = false): TOption<TResearchPhase> {
-  const pill = researchPill({
+  const pill = researchTile({
     run: run(EResearchState.Running, steps),
     isCancelling,
     isDismissed: false,
@@ -50,7 +50,7 @@ function phaseOf(steps: TResearchStep[], isCancelling = false): TOption<TResearc
   return undefined;
 }
 
-describe("ResearchPillStateTest", () => {
+describe("ResearchTileStateTest", () => {
   test("a run without steps is starting", () => {
     expect(phaseOf([])).toEqual({ kind: "starting" });
   });
@@ -90,7 +90,7 @@ describe("ResearchPillStateTest", () => {
       step("s5", WEB_FETCH, "d.com", EResearchStepState.Started),
     ];
 
-    const pill = researchPill({
+    const pill = researchTile({
       run: run(EResearchState.Running, steps),
       isCancelling: false,
       isDismissed: false,
@@ -106,7 +106,7 @@ describe("ResearchPillStateTest", () => {
       START + 400_000,
     );
 
-    expect(researchPill({ run: completed, isCancelling: false, isDismissed: false })).toEqual({
+    expect(researchTile({ run: completed, isCancelling: false, isDismissed: false })).toEqual({
       kind: "done",
       runId: "r1",
       topic: "EU AI Act fines",
@@ -115,7 +115,7 @@ describe("ResearchPillStateTest", () => {
       answerMessageId: "42",
     });
     expect(
-      researchPill({ run: completed, isCancelling: false, isDismissed: true }),
+      researchTile({ run: completed, isCancelling: false, isDismissed: true }),
     ).toBeUndefined();
   });
 
@@ -127,7 +127,7 @@ describe("ResearchPillStateTest", () => {
       EResearchState.Interrupted,
     ]) {
       expect(
-        researchPill({
+        researchTile({
           run: run(state, [], START + 10_000),
           isCancelling: false,
           isDismissed: false,
@@ -136,7 +136,7 @@ describe("ResearchPillStateTest", () => {
     }
 
     expect(
-      researchPill({ run: undefined, isCancelling: false, isDismissed: false }),
+      researchTile({ run: undefined, isCancelling: false, isDismissed: false }),
     ).toBeUndefined();
   });
 });

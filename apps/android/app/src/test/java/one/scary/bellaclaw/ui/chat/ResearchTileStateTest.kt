@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class ResearchPillStateTest {
+class ResearchTileStateTest {
     private val start = Instant.ofEpochMilli(1_000_000)
 
     private fun step(id: String, tool: String, detail: String, state: ResearchStepState) =
@@ -20,8 +20,8 @@ class ResearchPillStateTest {
         ResearchRun("r1", "EU AI Act fines", state, start, endedAt, "42", steps)
 
     private fun phaseOf(vararg steps: ResearchStep, isCancelling: Boolean = false): ResearchPhase {
-        val pill = researchPill(Research(run(steps = steps.toList()), isCancelling = isCancelling))
-        return (pill as ResearchPillState.Running).phase
+        val pill = researchTile(Research(run(steps = steps.toList()), isCancelling = isCancelling))
+        return (pill as ResearchTileState.Running).phase
     }
 
     @Test
@@ -62,24 +62,24 @@ class ResearchPillStateTest {
             step("s5", WEB_FETCH, "d.com", ResearchStepState.STARTED),
         )
 
-        val pill = researchPill(Research(run(steps = steps)))
+        val pill = researchTile(Research(run(steps = steps)))
 
-        assertEquals(2, (pill as ResearchPillState.Running).sources)
+        assertEquals(2, (pill as ResearchTileState.Running).sources)
     }
 
     @Test
     fun aCompletedRunShowsDoneUntilDismissed() {
         val completed = run(ResearchState.COMPLETED, listOf(step("s1", WEB_FETCH, "a.com", ResearchStepState.COMPLETED)), start.plusSeconds(400))
 
-        assertEquals(ResearchPillState.Done("r1", "EU AI Act fines", 400, 1, "42"), researchPill(Research(completed)))
-        assertNull(researchPill(Research(completed, isDismissed = true)))
+        assertEquals(ResearchTileState.Done("r1", "EU AI Act fines", 400, 1, "42"), researchTile(Research(completed)))
+        assertNull(researchTile(Research(completed, isDismissed = true)))
     }
 
     @Test
     fun aRunEndedAnyOtherWayShowsNothing() {
         listOf(ResearchState.CUT_SHORT, ResearchState.FAILED, ResearchState.CANCELLED, ResearchState.INTERRUPTED).forEach { state ->
-            assertNull(researchPill(Research(run(state, endedAt = start.plusSeconds(10)))))
+            assertNull(researchTile(Research(run(state, endedAt = start.plusSeconds(10)))))
         }
-        assertNull(researchPill(Research()))
+        assertNull(researchTile(Research()))
     }
 }

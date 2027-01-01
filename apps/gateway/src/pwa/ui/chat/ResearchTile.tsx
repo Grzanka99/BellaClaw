@@ -4,12 +4,12 @@ import { useEffect, useRef, useState } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { Icon } from "../components/Icon";
 import { useTimer } from "../components/useTimer";
-import type { TResearchPhase, TResearchPillState } from "./ResearchPillState";
+import type { TResearchPhase, TResearchTileState } from "./ResearchTileState";
 import { useSwipeDismiss } from "./SwipeDismiss";
 import { ThinkingShape } from "./ThinkingShape";
 
-type TDone = Extract<TResearchPillState, { kind: "done" }>;
-type TRunning = Extract<TResearchPillState, { kind: "running" }>;
+type TDone = Extract<TResearchTileState, { kind: "done" }>;
+type TRunning = Extract<TResearchTileState, { kind: "running" }>;
 
 // The research in the live block. Running: the thinking gem, what it does in one word, the time
 // so far and a chevron; a tap opens or closes its details (onToggle). Done: green, "Answer" with
@@ -24,7 +24,7 @@ export function ResearchTile({
   onDismiss,
   onOpenAnswer,
 }: {
-  pill: TResearchPillState;
+  pill: TResearchTileState;
   running: TOption<TRunning>;
   isOpen: boolean;
   elapsedSeconds: number;
