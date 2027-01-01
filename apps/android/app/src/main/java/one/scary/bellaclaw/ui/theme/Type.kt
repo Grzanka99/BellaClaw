@@ -10,10 +10,9 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 
-/** Roboto Flex at [width] percent, one entry per weight from 100 to 1000, so every weight draws from the axis, never synthesised. */
-private fun robotoFlex(width: Float): FontFamily = FontFamily(
-    (1..10).map { step ->
-        val weight = step * 100
+/** Roboto Flex at [width] percent, one entry per weight drawn, so each draws from the axis at its exact value. */
+private fun robotoFlex(width: Float, weights: List<Int>): FontFamily = FontFamily(
+    weights.map { weight ->
         Font(
             R.font.roboto_flex,
             weight = FontWeight(weight),
@@ -23,9 +22,9 @@ private fun robotoFlex(width: Float): FontFamily = FontFamily(
 )
 
 /** The bundled Roboto Flex, cut to its weight and width axes, Latin and Latin Extended. */
-private val RobotoFlex = robotoFlex(100f)
-private val RobotoFlexLoud = robotoFlex(122f)
-private val RobotoFlexEmph = robotoFlex(108f)
+private val RobotoFlex = robotoFlex(100f, ((100..1000 step 100) + 550 + 650).sorted())
+private val RobotoFlexLoud = robotoFlex(122f, listOf(680))
+private val RobotoFlexEmph = robotoFlex(108f, listOf(620))
 
 private val LoudStyle = TextStyle(fontFamily = RobotoFlexLoud, fontWeight = FontWeight(680), letterSpacing = (-0.02).em)
 private val EmphStyle = TextStyle(fontFamily = RobotoFlexEmph, fontWeight = FontWeight(620), letterSpacing = (-0.005).em)
