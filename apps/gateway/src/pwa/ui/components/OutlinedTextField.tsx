@@ -15,8 +15,6 @@ type TOutlinedTextFieldProps = {
   readOnly?: boolean;
   // a multi-line field of at least this many lines, which grows with its text
   minLines?: number;
-  // shown in the empty field once it is focused
-  placeholder?: string;
 };
 
 // Material's outlined text field: the label sits inside while the field is empty and unfocused,
@@ -57,7 +55,7 @@ export function OutlinedTextField(props: TOutlinedTextFieldProps) {
             rows={props.minLines}
             name={props.name}
             value={props.value}
-            placeholder={props.placeholder ?? " "}
+            placeholder=" "
             disabled={props.enabled === false}
             readOnly={props.readOnly === true}
             aria-invalid={props.error !== undefined}

@@ -388,13 +388,3 @@
 .text-field-input.multiline[rows="4"] {
   min-height: 128px;
 }
-
-/* the placeholder shows only in the focused field, where the label has left room for it */
-.text-field-input.multiline::placeholder {
-  color: transparent;
-  font-style: italic;
-}
-
-.text-field-input.multiline:focus::placeholder {
-  color: var(--on-surface-variant);
-}
