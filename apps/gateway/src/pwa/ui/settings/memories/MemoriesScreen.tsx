@@ -2,8 +2,9 @@
 import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../../strings";
 import { webStrings } from "../../../webStrings";
-import { IconButton, TextButton } from "../../components/Buttons";
+import { TextButton } from "../../components/Buttons";
 import { Icon } from "../../components/Icon";
+import { InnerScreenHead, InnerScreenTitle } from "../../components/InnerScreenHead";
 import { LoadFailedContent, LoadingContent } from "../../components/LoadState";
 import { useStateValue } from "../../components/useStateValue";
 import { FactSheet } from "./FactSheet";
@@ -107,10 +108,8 @@ export function MemoriesScreen({ state, onBack }: { state: MemoriesState; onBack
 
   return (
     <div class="screen memories">
-      <header class="memories-bar">
-        <IconButton icon="arrow_back" label={strings.action_back} onClick={back} />
-        <h1 class="memories-title">{strings.memories_title}</h1>
-      </header>
+      <InnerScreenHead onBack={back} />
+      <InnerScreenTitle text={strings.memories_title} />
       {content}
       {ui.isConfirmingForget && (
         <div class="dialog-scrim">

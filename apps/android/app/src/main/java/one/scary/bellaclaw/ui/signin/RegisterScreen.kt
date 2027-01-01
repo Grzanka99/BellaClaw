@@ -1,5 +1,6 @@
 package one.scary.bellaclaw.ui.signin
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -9,7 +10,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.AccountError
-import one.scary.bellaclaw.ui.components.BackTopBar
+import one.scary.bellaclaw.ui.components.InnerScreenHead
+import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
 @Composable
@@ -26,7 +28,10 @@ fun RegisterScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            BackTopBar(stringResource(R.string.register_title), onBack)
+            Column {
+                InnerScreenHead(onBack)
+                InnerScreenTitle(stringResource(R.string.register_title))
+            }
         },
     ) { padding ->
         SignInColumn(padding) {

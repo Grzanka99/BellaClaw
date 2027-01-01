@@ -10,12 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,11 +23,14 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
-import one.scary.bellaclaw.ui.components.BackTopBar
+import one.scary.bellaclaw.ui.components.GroupedRow
+import one.scary.bellaclaw.ui.components.GroupedRows
+import one.scary.bellaclaw.ui.components.InnerScreenHead
+import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.components.LoadFailedContent
 import one.scary.bellaclaw.ui.components.LoadingContent
 import one.scary.bellaclaw.ui.components.SectionHeader
-import one.scary.bellaclaw.ui.components.TransparentListItemColors
+import one.scary.bellaclaw.ui.components.ToggleSwitch
 import one.scary.bellaclaw.ui.components.text
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
@@ -48,7 +48,7 @@ fun PersonalityScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            BackTopBar(stringResource(R.string.personality_title), onBack) {
+            InnerScreenHead(onBack) {
                 if (state.isSaving) {
                     CircularProgressIndicator(modifier = Modifier.padding(horizontal = 16.dp).size(20.dp), strokeWidth = 2.dp)
                 } else {
@@ -90,6 +90,7 @@ private fun PersonalityFields(
             .imePadding()
             .verticalScroll(rememberScrollState()),
     ) {
+        InnerScreenTitle(stringResource(R.string.personality_title))
         state.saveError?.let { error ->
             Text(
                 error.text(),
@@ -107,26 +108,28 @@ private fun PersonalityFields(
             minLines = 4,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
-        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp))
         SectionHeader(stringResource(R.string.home_chats))
-        ListItem(
-            headlineContent = { Text(stringResource(R.string.personality_use_in_chats)) },
-            supportingContent = {
-                if (state.useInChats) {
-                    Text(stringResource(R.string.personality_use_in_chats_on))
-                } else {
-                    Text(stringResource(R.string.personality_use_in_chats_off))
-                }
-            },
-            trailingContent = { Switch(checked = state.useInChats, onCheckedChange = null, enabled = enabled) },
-            colors = TransparentListItemColors,
-            modifier = Modifier.toggleable(
-                value = state.useInChats,
-                onValueChange = onUseInChatsChange,
-                enabled = enabled,
-                role = Role.Switch,
-            ),
-        )
+        GroupedRows(modifier = Modifier.padding(horizontal = 16.dp)) {
+            GroupedRow(
+                index = 0,
+                count = 1,
+                title = stringResource(R.string.personality_use_in_chats),
+                supporting = {
+                    if (state.useInChats) {
+                        Text(stringResource(R.string.personality_use_in_chats_on))
+                    } else {
+                        Text(stringResource(R.string.personality_use_in_chats_off))
+                    }
+                },
+                trailing = { ToggleSwitch(checked = state.useInChats, onCheckedChange = null, enabled = enabled) },
+                action = Modifier.toggleable(
+                    value = state.useInChats,
+                    onValueChange = onUseInChatsChange,
+                    enabled = enabled,
+                    role = Role.Switch,
+                ),
+            )
+        }
         OutlinedTextField(
             value = state.chats,
             onValueChange = onChatsChange,

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,13 +53,13 @@ import java.time.Instant
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Fact
 import one.scary.bellaclaw.model.FactLink
-import one.scary.bellaclaw.ui.components.BackButton
+import one.scary.bellaclaw.ui.components.InnerScreenHead
+import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.components.LoadFailedContent
 import one.scary.bellaclaw.ui.components.LoadingContent
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 
-private val TitleStyle = TextStyle(fontSize = 38.sp, lineHeight = 48.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.Medium)
 private val HintStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
 private val EmptyShape = RoundedCornerShape(topStartPercent = 50, topEndPercent = 30, bottomEndPercent = 50, bottomStartPercent = 30)
 private const val SHEET_MAX_FRACTION = 0.6f
@@ -114,9 +113,9 @@ fun MemoriesScreen(
 /** Back on its own row, then the large title. */
 @Composable
 private fun MemoriesTopBar(onBack: () -> Unit) {
-    Column(modifier = Modifier.statusBarsPadding().padding(start = 4.dp, bottom = 10.dp)) {
-        BackButton(onBack)
-        Text(stringResource(R.string.memories_title), style = TitleStyle, modifier = Modifier.padding(start = 18.dp))
+    Column {
+        InnerScreenHead(onBack)
+        InnerScreenTitle(stringResource(R.string.memories_title))
     }
 }
 

@@ -243,10 +243,6 @@
   padding: 0 16px;
 }
 
-.personality .divider.inset {
-  margin: 16px;
-}
-
 /* ---------- New bot and a bot's settings ---------- */
 .screen-content.bot-settings {
   display: flex;
@@ -338,57 +334,4 @@
 
 .text-field-supporting.help {
   color: var(--on-surface-variant);
-}
-
-.switch-row {
-  padding-right: 16px;
-}
-
-/* Material's switch: a small outlined thumb when off, a large one on the primary track when on */
-.switch {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 52px;
-  height: 32px;
-  margin: 0;
-  border: 2px solid var(--outline);
-  border-radius: 16px;
-  background: var(--surface-container-highest);
-  transition:
-    background 150ms,
-    border-color 150ms;
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--outline);
-  transition:
-    top 150ms,
-    left 150ms,
-    width 150ms,
-    height 150ms;
-}
-
-.switch:checked {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-
-.switch:checked::after {
-  top: 2px;
-  left: 22px;
-  width: 24px;
-  height: 24px;
-  background: var(--on-primary);
-}
-
-.switch:disabled {
-  opacity: 0.38;
 }

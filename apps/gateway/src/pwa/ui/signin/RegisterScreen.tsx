@@ -2,7 +2,7 @@
 import { useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { SubmitButton } from "../components/Buttons";
-import { BackTopBar } from "../components/TopBar";
+import { InnerScreenHead, InnerScreenTitle } from "../components/InnerScreenHead";
 import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { Form, RequestErrorText, SecretField, SignInColumn, UsernameField } from "./AccountFields";
@@ -15,7 +15,8 @@ export function RegisterScreen({ state, onBack }: { state: RegisterState; onBack
 
   return (
     <div ref={screen} class="screen fits-viewport">
-      <BackTopBar title={strings.register_title} onBack={onBack} />
+      <InnerScreenHead onBack={onBack} />
+      <InnerScreenTitle text={strings.register_title} />
       <SignInColumn>
         <p class="body-large">{strings.register_intro}</p>
         <Form onSubmit={() => state.register()}>

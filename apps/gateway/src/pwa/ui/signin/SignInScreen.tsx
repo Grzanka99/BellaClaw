@@ -4,9 +4,9 @@ import { useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
 import { loginLinkProblemText } from "../components/AccountErrors";
 import { OutlinedButton, SubmitButton, TextButton } from "../components/Buttons";
+import { InnerScreenTitle } from "../components/InnerScreenHead";
 import { Divider } from "../components/ListItem";
 import { OutlinedTextField } from "../components/OutlinedTextField";
-import { TopBar } from "../components/TopBar";
 import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { Form, RequestErrorText, SecretField, SignInColumn, UsernameField } from "./AccountFields";
@@ -30,8 +30,8 @@ export function SignInScreen({
   }
 
   return (
-    <div ref={screen} class="screen fits-viewport">
-      <TopBar title={strings.sign_in_title} />
+    <div ref={screen} class="screen fits-viewport sign-in">
+      <InnerScreenTitle text={strings.sign_in_title} />
       <SignInColumn>
         <p class="body-large">{strings.sign_in_intro}</p>
         <Form onSubmit={() => state.signIn()}>

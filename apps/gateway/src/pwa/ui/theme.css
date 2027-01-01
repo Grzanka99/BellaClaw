@@ -234,6 +234,11 @@ ol {
     calc(16px + env(safe-area-inset-left));
 }
 
+/* the first screen: its title has no Back above it */
+.screen.sign-in > .inner-screen-title {
+  margin-top: 28px;
+}
+
 /* a column shorter than its controls scrolls: they keep their size, the form's included */
 .sign-in-column > *,
 .sign-in-column > .contents > * {
