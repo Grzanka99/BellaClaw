@@ -126,19 +126,20 @@ export class ScreenMotion {
     const tapped = this.#origins.get(id);
     this.#origins.delete(id);
 
-    if (tapped !== undefined && top.contains(tapped)) {
-      tapped.focus({ preventScroll: true });
-    }
-
     // The uncovered screen's parts may turn visible with a transition (Fold), which starts on the
-    // next frame and shows on the one after; until then the screen stays open
+    // next frame and shows on the one after; until then the screen stays open, and what was tapped
+    // can take neither focus nor the closing screen
     this.#waiting = requestAnimationFrame(() => {
       this.#waiting = requestAnimationFrame(() => {
         this.#waiting = undefined;
         let origin: TOption<HTMLElement>;
 
-        if (!fades && tapped !== undefined && top.contains(tapped) && isWholeOnScreen(tapped)) {
-          origin = tapped;
+        if (tapped !== undefined && top.contains(tapped)) {
+          tapped.focus({ preventScroll: true });
+
+          if (!fades && isWholeOnScreen(tapped)) {
+            origin = tapped;
+          }
         }
 
         this.#shrink(layer, veil, origin, onDone);
