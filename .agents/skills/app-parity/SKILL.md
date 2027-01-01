@@ -53,6 +53,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Removed list rows fade out | Removed at once | Not built |
 | The drawer list's fading edges blur progressively; the conversation turns into the bar's frosted glass behind the composer | Gradient only, to the opaque background behind the composer | The user's decision |
 | A released drag settles with the finger's speed | Settles on the fixed 520 ms curve | A CSS transition takes no starting speed |
+| Only a touch on the moving chat page holds the layers | A touch on the drawer holds them too, and its tap or scroll still works | Compose gives a touch to one gesture, so a hold on the drawer would take its taps and scrolling |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
 | A selection's own drags never reach the drawer | While text is selected no drag moves the drawer, nor does one starting in the focused composer | The browser sends the page the selection's and the cursor's drags too |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |

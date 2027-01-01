@@ -8,6 +8,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,7 +57,8 @@ import one.scary.bellaclaw.ui.home.HomeRoute
  * with the drawer closed, and is then reported opened. Both layers draw behind the status bar.
  * A horizontal drag nothing inside took moves both layers with the finger, unless it starts in a system
  * gesture zone, which belongs to Back; on release the drawer settles by fling or by passing halfway. A touch on the
- * moving layers holds them, and a drag takes them on from there.
+ * moving chat page holds both layers, and a drag takes them on from there; the drawer's own taps and scrolling
+ * work while it moves.
  */
 @Composable
 internal fun DrawerHost(
@@ -77,7 +81,7 @@ internal fun DrawerHost(
     val gestureInsets = WindowInsets.systemGestures
     val flingVelocity = with(density) { 125.dp.toPx() }
     var isDragIgnored by remember { mutableStateOf(false) }
-    var hasDragMoved by remember { mutableStateOf(false) }
+    var isCaught by remember { mutableStateOf(false) }
     val isDrawerShown by remember { derivedStateOf { isDrawerOpen || progress.value > 0f } }
     val settle: (Boolean, Float) -> Unit = { open, velocity ->
         isDrawerOpen = open
@@ -120,27 +124,21 @@ internal fun DrawerHost(
             .draggable(
                 state = rememberDraggableState { delta ->
                     if (!isDragIgnored) {
-                        hasDragMoved = true
                         scope.launch { progress.snapTo((progress.value + delta / width).coerceIn(0f, 1f)) }
                     }
                 },
                 orientation = Orientation.Horizontal,
-                // A touch on the moving layers catches them at once, without waiting for the touch slop.
-                startDragImmediately = progress.isRunning,
                 onDragStarted = { start ->
                     isDragIgnored = start.x < gestureInsets.getLeft(density, layoutDirection) ||
                         start.x > width - gestureInsets.getRight(density, layoutDirection)
-                    hasDragMoved = false
                     if (!isDragIgnored) {
+                        isCaught = false
                         progress.stop()
                     }
                 },
                 onDragStopped = { velocity ->
                     if (!isDragIgnored) {
-                        if (!hasDragMoved) {
-                            // A touch that caught the layers and did not drag lets them go on where they were going.
-                            settle(isDrawerOpen, 0f)
-                        } else if (velocity > flingVelocity) {
+                        if (velocity > flingVelocity) {
                             settle(true, velocity)
                         } else if (velocity < -flingVelocity) {
                             settle(false, velocity)
@@ -177,7 +175,24 @@ internal fun DrawerHost(
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             modifier = Modifier
-                .graphicsLayer { translationX = size.width * progress.value },
+                .graphicsLayer { translationX = size.width * progress.value }
+                // A touch on the moving page holds it at once; lifted without a drag, it goes on where it was going.
+                .pointerInput(width) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        if (progress.isRunning) {
+                            isCaught = true
+                            scope.launch { progress.stop() }
+                        }
+                        do {
+                            val event = awaitPointerEvent()
+                        } while (event.changes.any { it.pressed })
+                        if (isCaught) {
+                            isCaught = false
+                            settle(isDrawerOpen, 0f)
+                        }
+                    }
+                },
         ) {
             composable<ChatDestination> {
                 ChatRoute(
