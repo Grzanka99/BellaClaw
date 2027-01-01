@@ -12,8 +12,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -58,42 +56,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import kotlin.math.abs
 
 /*
- * The sign-in graph's screen motion. Forward, the new screen slides in from the right over the old one, which
- * moves a quarter to the left (400 ms, emphasized decelerate); back is the reverse, a bit faster (300 ms,
- * standard). The back gesture moves the same way, following the finger.
- */
-private val forwardSpec = tween<IntOffset>(durationMillis = 400, easing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f))
-private val backSpec = tween<IntOffset>(durationMillis = 300, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f))
-
-// The back gesture seeks this by its progress, so a linear one keeps the screen under the finger.
-private val gestureSpec = tween<IntOffset>(durationMillis = 300, easing = LinearEasing)
-
-internal val enterSlide: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInHorizontally(forwardSpec) { it }
-}
-
-internal val exitSlide: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutHorizontally(forwardSpec) { -it / 4 }
-}
-
-internal val popEnterSlide: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
-    slideInHorizontally(backSpec) { -it / 4 }
-}
-
-internal val popExitSlide: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
-    slideOutHorizontally(backSpec) { it }
-}
-
-internal val predictivePopEnterSlide: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> EnterTransition = {
-    slideInHorizontally(gestureSpec) { -it / 4 }
-}
-
-internal val predictivePopExitSlide: AnimatedContentTransitionScope<NavBackStackEntry>.(Int) -> ExitTransition = {
-    slideOutHorizontally(gestureSpec) { it }
-}
-
-/*
- * The signed-in graph's screen motion. A screen grows out of the thing that was tapped and shrinks back into it
+ * The screen motion of both graphs. A screen grows out of the thing that was tapped and shrinks back into it
  * ([GrowingScreen]); the screen under it stays still. The login link's screen, which nothing on screen opens, fades.
  */
 private val linkFade = tween<Float>(durationMillis = 240, easing = FastOutSlowInEasing)
@@ -115,7 +78,7 @@ internal val screenExit: AnimatedContentTransitionScope<NavBackStackEntry>.() ->
 }
 
 /** The things a screen opens from. At most one of each is on screen. */
-enum class OpenedFrom { SETTINGS, LIST, NEW_BOT, BOT, MODELS, PERSONALITY, MEMORIES }
+enum class OpenedFrom { SETTINGS, LIST, NEW_BOT, BOT, MODELS, PERSONALITY, MEMORIES, CREATE_ACCOUNT }
 
 /** A thing a screen opens from, as last laid out and drawn, with its tap. */
 internal class Origin(val layer: GraphicsLayer) {
@@ -199,6 +162,7 @@ internal class ScreenOrigins {
 
     /** The thing [from], when it is on screen. */
     fun shown(from: OpenedFrom): Origin? = origins[from]?.takeIf { it.isShown }
+
 }
 
 /** How far a screen is grown, and how much of the thing it grows from still veils it. */
@@ -208,7 +172,7 @@ internal val LocalScreenOrigins = staticCompositionLocalOf<ScreenOrigins?> { nul
 
 /**
  * Makes this the thing the screen [from] opens from, drawn in [shape] on [color]; [onOpen] opens it, also when this
- * is tapped through the screen while it shrinks back into it. Outside the signed-in graph, as in previews, it does
+ * is tapped through the screen while it shrinks back into it. Outside the app's graphs, as in previews, it does
  * nothing.
  */
 @Composable
