@@ -38,7 +38,7 @@ export type TListsEvents = {
 // drag follows the pointer anywhere on the page. An item the server has not answered yet, or whose
 // row is closing, takes no tick, swipe or drag
 export function ItemRow({
-  row: shown,
+  row,
   isFirst,
   isLast,
   edit,
@@ -60,9 +60,10 @@ export function ItemRow({
   onDrag: (dy: number) => void;
   onDragEnd: () => void;
 }) {
-  const item = shown.item;
+  const item = row.item;
   const slot = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLDivElement>(null);
+  // the face of the row, which a swipe slides
+  const front = useRef<HTMLDivElement>(null);
   // the swipe under way; swiped: the last gesture was a swipe, so its click is no tap
   const [swipe] = useState<{
     current: TOption<{ pointerId: number; startX: number; startY: number; dx: number }>;
@@ -72,12 +73,12 @@ export function ItemRow({
 
   // a row back after a refused delete sits in place again
   useLayoutEffect(() => {
-    if (!shown.isLeaving) {
-      for (const animation of row.current?.getAnimations() ?? []) {
+    if (!row.isLeaving) {
+      for (const animation of front.current?.getAnimations() ?? []) {
         animation.cancel();
       }
     }
-  }, [shown.isLeaving]);
+  }, [row.isLeaving]);
 
   // a custom transform set through the CSSOM, which the CSP allows
   useLayoutEffect(() => {
@@ -95,7 +96,7 @@ export function ItemRow({
   }, [isDragged, dragOffset]);
 
   const settle = (dx: number) => {
-    const element = row.current;
+    const element = front.current;
     swipe.current = undefined;
     swipe.isSwiping = false;
 
@@ -123,7 +124,7 @@ export function ItemRow({
     ).onfinish = () => events.onDelete(item);
   };
 
-  const unsaved = isUnsaved(item) || shown.isLeaving;
+  const unsaved = isUnsaved(item) || row.isLeaving;
 
   const startDrag = (event: PointerEvent) => {
     const pointerId = event.pointerId;
@@ -189,7 +190,7 @@ export function ItemRow({
     <button
       class="list-row-text"
       type="button"
-      disabled={shown.isLeaving}
+      disabled={row.isLeaving}
       onClick={() => {
         // the editor is drawn and focused in the tap's own handler, else iPhone shows no keyboard
         flushSync(() => events.onStartEdit(item));
@@ -205,12 +206,12 @@ export function ItemRow({
   }
 
   return (
-    <div ref={slot} class={slotClasses} data-key={shown.key}>
+    <div ref={slot} class={slotClasses} data-key={row.key}>
       <span class="list-row-behind" aria-hidden="true">
         <Icon name="delete" />
       </span>
       <div
-        ref={row}
+        ref={front}
         class="list-row"
         onPointerDown={(event: PointerEvent) => {
           if (edit === undefined && !isDragged && !unsaved && swipe.current === undefined) {
@@ -225,7 +226,7 @@ export function ItemRow({
         }}
         onPointerMove={(event: PointerEvent) => {
           const current = swipe.current;
-          const element = row.current;
+          const element = front.current;
 
           if (current === undefined || current.pointerId !== event.pointerId || element === null) {
             return;

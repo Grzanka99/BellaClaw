@@ -311,7 +311,7 @@ function ListBody({
   const container = useRef<HTMLDivElement>(null);
   const [, setVersion] = useState(0);
   const [placed] = useState<{ tops: Map<string, number> }>(() => ({ tops: new Map() }));
-  const [motions] = useState(() => new WeakMap<Element, "open" | "opening" | "closing">());
+  const [motions] = useState(() => new WeakMap<Element, "open" | "closing">());
   rows.current = nextShownRows(rows.current, list.items);
   const shown = rows.current;
   const live = shown.filter((row) => !row.isLeaving);
@@ -342,9 +342,8 @@ function ListBody({
           motions.set(element, "closing");
           turn(element, false, () => update((it) => closed(it, row.key)));
         } else if (!row.isLeaving && (now === "closing" || (now === undefined && row.isNew))) {
-          motions.set(element, "opening");
+          motions.set(element, "open");
           turn(element, true, () => {
-            motions.set(element, "open");
             update((it) => opened(it, row.key));
 
             // a row added here comes into view
@@ -374,7 +373,7 @@ function ListBody({
       const before = placed.tops.get(key);
       tops.set(key, top);
 
-      if (before !== undefined && before !== top && key !== dragging.draggedId) {
+      if (before !== undefined && before !== top && key !== dragging.draggedKey) {
         slot.animate(
           [{ translate: `0 ${before - top}px` }, { translate: "0 0" }],
           motionSpec("--spatial-default"),
@@ -387,7 +386,7 @@ function ListBody({
 
   let ordered = shown;
 
-  if (dragging.draggedId !== undefined) {
+  if (dragging.draggedKey !== undefined) {
     ordered = dragging.order.flatMap((key) => shown.filter((row) => row.key === key));
   }
 
@@ -403,7 +402,7 @@ function ListBody({
       <ListHero list={list} rows={shown} error={ui.error} />
       <div ref={container} class="list-rows">
         {ordered.map((row) => {
-          const isDragged = dragging.draggedId === row.key;
+          const isDragged = dragging.draggedKey === row.key;
           let edit = ui.editing;
 
           if (edit?.itemId !== row.item.id) {
@@ -551,10 +550,10 @@ function ListHero({
       </div>
       <div class={`list-fold${error !== undefined ? " shown" : ""}`} aria-live="polite">
         <div>
-          <p class="body-medium error-text list-error">{error !== undefined && last.error}</p>
+          <p class="body-medium error-text list-error">{last.error}</p>
         </div>
       </div>
-      <div class={`list-fold${finished && end !== undefined ? " shown" : ""}`}>
+      <div class={`list-fold${finished ? " shown" : ""}`}>
         <div>
           <p class="list-finish">{last.finish}</p>
         </div>

@@ -6,8 +6,10 @@
 }
 
 /* the rows scroll under the add bar's fade */
+/* the add bar's fade lies over the last 28px, which a focused field keeps clear of */
 .list-body {
   padding-bottom: 40px;
+  scroll-padding-bottom: 28px;
 }
 
 .list-hero {
@@ -26,7 +28,6 @@
 }
 
 .list-hero-name h1 {
-  margin: 0;
   font-size: 32px;
   line-height: 38px;
 }
@@ -110,7 +111,6 @@
 }
 
 .list-error {
-  margin: 0;
   padding: 0 20px 14px;
 }
 
@@ -165,7 +165,6 @@
 .list-row-behind,
 .list-row {
   border-radius: var(--corner-top) var(--corner-top) var(--corner-bottom) var(--corner-bottom);
-  transition: border-radius var(--spatial-default);
 }
 
 /* a pixel inside the row, so its edges never show the red */
@@ -177,6 +176,7 @@
   justify-content: center;
   background: var(--error-container);
   color: var(--on-error-container);
+  transition: border-radius var(--spatial-default);
 }
 
 /* a vertical move scrolls the page; a sideways one swipes the row */

@@ -131,10 +131,10 @@ fun ItemRow(
     val opened by rememberUpdatedState(onOpened)
     val closed by rememberUpdatedState(onClosed)
     LaunchedEffect(shown.isIdle, shown.currentState) {
-        if (shown.isIdle && shown.currentState) {
-            opened()
-        } else if (shown.isIdle) {
+        if (shown.isIdle && !shown.currentState) {
             closed()
+        } else if (shown.isIdle && row.isNew) {
+            opened()
         }
     }
     val gap by animateDpAsState(if (hasRowBefore) ROW_GAP else 0.dp, motion.defaultSpatialSpec(), label = "row gap")

@@ -12,10 +12,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -56,8 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
-import one.scary.bellaclaw.R
+import java.time.Instant
 import kotlin.math.roundToInt
+import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.ui.components.formatEndTime
@@ -82,6 +83,17 @@ private val NARROWEST_SEGMENT = 12.dp
 fun ListHero(list: TodoList, rows: List<ShownRow>, error: AccountError?, modifier: Modifier = Modifier) {
     val motion = MaterialTheme.motionScheme
     val finished = list.isFinished
+    // The last lines shown, so they stay while they fold away.
+    val last = remember { LastLines() }
+    if (error != null) {
+        last.error = error
+    }
+    val disappearsAt = list.disappearsAt
+    if (finished && disappearsAt != null) {
+        last.disappearsAt = disappearsAt
+    }
+    val errorText = last.error?.text().orEmpty()
+    val finishText = last.disappearsAt?.let { stringResource(R.string.list_done_disappears, formatEndTime(it)) }.orEmpty()
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.Bottom,
@@ -112,21 +124,20 @@ fun ListHero(list: TodoList, rows: List<ShownRow>, error: AccountError?, modifie
             exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.defaultEffectsSpec()),
         ) {
             Text(
-                error?.text().orEmpty(),
+                errorText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             )
         }
-        val disappearsAt = list.disappearsAt
         AnimatedVisibility(
-            visible = finished && disappearsAt != null,
+            visible = finished,
             enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
             exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top) + fadeOut(motion.defaultEffectsSpec()),
         ) {
             val extra = BellaClawThemeTokens.extraColors
             Text(
-                disappearsAt?.let { stringResource(R.string.list_done_disappears, formatEndTime(it)) }.orEmpty(),
+                finishText,
                 style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight(550)),
                 color = extra.onDoneContainer,
                 modifier = Modifier
@@ -138,6 +149,11 @@ fun ListHero(list: TodoList, rows: List<ShownRow>, error: AccountError?, modifie
             )
         }
     }
+}
+
+private class LastLines {
+    var error: AccountError? = null
+    var disappearsAt: Instant? = null
 }
 
 /** "2/6": the ticked items large in the primary colour, the total smaller; a new count pops in. */

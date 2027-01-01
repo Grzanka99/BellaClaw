@@ -16,7 +16,7 @@ import androidx.compose.runtime.setValue
 class ReorderState(private val listState: LazyListState, private val onMove: (key: String, toIndex: Int) -> Unit) {
     var order by mutableStateOf(emptyList<String>())
         private set
-    var draggedId by mutableStateOf<String?>(null)
+    var draggedKey by mutableStateOf<String?>(null)
         private set
     var offset by mutableFloatStateOf(0f)
         private set
@@ -24,33 +24,33 @@ class ReorderState(private val listState: LazyListState, private val onMove: (ke
 
     fun start(key: String, keys: List<String>) {
         order = keys
-        draggedId = key
+        draggedKey = key
         offset = 0f
         startIndex = keys.indexOf(key)
     }
 
     fun drag(dy: Float) {
-        val id = draggedId ?: return
+        val key = draggedKey ?: return
         offset += dy
         val visible = listState.layoutInfo.visibleItemsInfo
-        val current = visible.firstOrNull { it.key == id } ?: return
+        val current = visible.firstOrNull { it.key == key } ?: return
         val center = (current.offset + offset + current.size / 2).toInt()
         val target = visible.firstOrNull { info ->
-            info.key != id && info.key in order && center in info.offset until info.offset + info.size
+            info.key != key && info.key in order && center in info.offset until info.offset + info.size
         } ?: return
-        val from = order.indexOf(id)
+        val from = order.indexOf(key)
         val to = order.indexOf(target.key)
         order = order.toMutableList().apply { add(to, removeAt(from)) }
         offset += current.offset - target.offset
     }
 
     fun end() {
-        val id = draggedId ?: return
-        val index = order.indexOf(id)
-        draggedId = null
+        val key = draggedKey ?: return
+        val index = order.indexOf(key)
+        draggedKey = null
         offset = 0f
         if (index != startIndex) {
-            onMove(id, index)
+            onMove(key, index)
         }
     }
 }

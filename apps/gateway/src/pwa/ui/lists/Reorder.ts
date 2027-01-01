@@ -1,11 +1,11 @@
 import type { TOption } from "@bellaclaw/shared";
 import { MutableState } from "../../data/State";
 
-// order: the rows' keys as dragged so far; draggedId: the row being dragged, drawn offset off its
+// order: the rows' keys as dragged so far; draggedKey: the key of the row being dragged, drawn offset off its
 // place
-export type TReorder = { order: string[]; draggedId: TOption<string>; offset: number };
+export type TReorder = { order: string[]; draggedKey: TOption<string>; offset: number };
 
-const IDLE: TReorder = { order: [], draggedId: undefined, offset: 0 };
+const IDLE: TReorder = { order: [], draggedKey: undefined, offset: 0 };
 
 // Drag to reorder the rows of a list, by their keys. The dragged row's place follows from how far the finger has
 // moved and the rows as they were when the drag started: it has passed a row below once its centre
@@ -17,7 +17,7 @@ export class ReorderState {
   readonly state = new MutableState<TReorder>(IDLE);
   readonly #onMove: (key: string, toIndex: number) => void;
   // the rows when the drag started: their order, heights by key, and tops
-  #items: string[] = [];
+  #keys: string[] = [];
   #heights: ReadonlyMap<string, number> = new Map();
   #tops: number[] = [];
   #startIndex = -1;
@@ -30,56 +30,56 @@ export class ReorderState {
 
   // heights: each row's height, by key
   start(key: string, keys: string[], heights: ReadonlyMap<string, number>) {
-    this.#items = keys;
+    this.#keys = keys;
     this.#heights = heights;
     this.#tops = this.#topsOf(keys);
     this.#startIndex = keys.indexOf(key);
     this.#moved = 0;
-    this.state.value = { order: keys, draggedId: key, offset: 0 };
+    this.state.value = { order: keys, draggedKey: key, offset: 0 };
   }
 
   drag(dy: number) {
-    const draggedId = this.state.value.draggedId;
-    const dragged = this.#items[this.#startIndex];
+    const draggedKey = this.state.value.draggedKey;
+    const dragged = this.#keys[this.#startIndex];
 
-    if (draggedId === undefined || dragged === undefined) {
+    if (draggedKey === undefined || dragged === undefined) {
       return;
     }
 
     this.#moved += dy;
     const from = this.#startIndex;
     const top = (this.#tops[from] ?? 0) + this.#moved;
-    const center = top + (this.#heights.get(draggedId) ?? 0) / 2;
+    const center = top + (this.#heights.get(draggedKey) ?? 0) / 2;
     let to = from;
 
-    for (const [index, item] of this.#items.entries()) {
-      const itemTop = this.#tops[index] ?? 0;
+    for (const [index, key] of this.#keys.entries()) {
+      const keyTop = this.#tops[index] ?? 0;
 
-      if (index > from && center >= itemTop) {
+      if (index > from && center >= keyTop) {
         to += 1;
-      } else if (index < from && center < itemTop + (this.#heights.get(item) ?? 0)) {
+      } else if (index < from && center < keyTop + (this.#heights.get(key) ?? 0)) {
         to -= 1;
       }
     }
 
-    const order = this.#items.filter((item) => item !== dragged);
+    const order = this.#keys.filter((key) => key !== dragged);
     order.splice(to, 0, dragged);
 
     // the row stays under the finger at its new place
-    this.state.value = { order, draggedId, offset: top - (this.#topsOf(order)[to] ?? 0) };
+    this.state.value = { order, draggedKey, offset: top - (this.#topsOf(order)[to] ?? 0) };
   }
 
   end() {
-    const { order, draggedId } = this.state.value;
+    const { order, draggedKey } = this.state.value;
 
-    if (draggedId === undefined) {
+    if (draggedKey === undefined) {
       return;
     }
 
-    const index = order.indexOf(draggedId);
+    const index = order.indexOf(draggedKey);
 
     if (index !== this.#startIndex) {
-      this.#onMove(draggedId, index);
+      this.#onMove(draggedKey, index);
     }
 
     this.state.value = IDLE;

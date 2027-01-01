@@ -1,9 +1,7 @@
 package one.scary.bellaclaw.ui.lists
 
 import one.scary.bellaclaw.model.TodoItem
-
-/** The id prefix of an item added in the app until the server's answer gives it one. */
-internal const val UNSAVED_ID_PREFIX = "pending-"
+import one.scary.bellaclaw.model.UNSAVED_ID_PREFIX
 
 /**
  * A row on screen. [key] stays while the row shows, even when the server gives an added item its id. [isLeaving]: its
