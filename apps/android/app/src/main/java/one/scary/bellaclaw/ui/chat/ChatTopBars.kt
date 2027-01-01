@@ -34,6 +34,8 @@ import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.BotAvatar
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 import one.scary.bellaclaw.ui.theme.emph
 
@@ -64,6 +66,7 @@ fun BotTopBar(
             modifier = Modifier
                 .weight(1f, fill = false)
                 .clip(RoundedCornerShape(24.dp))
+                .screenOrigin(OpenedFrom.BOT, RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surface, onOpenSettings)
                 .clickable(role = Role.Button, onClickLabel = settings, onClick = onOpenSettings)
                 .padding(end = 6.dp),
         ) {

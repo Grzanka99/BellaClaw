@@ -69,6 +69,8 @@ import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.model.ChatIcon
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.components.imageVector
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
 /**
@@ -181,7 +183,8 @@ fun HomeDrawer(
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(start = BUTTON_MARGIN, bottom = navigationBar + BUTTON_MARGIN),
+                    .padding(start = BUTTON_MARGIN, bottom = navigationBar + BUTTON_MARGIN)
+                    .screenOrigin(OpenedFrom.SETTINGS, CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, onOpenSettings),
             ) {
                 Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
             }

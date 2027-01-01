@@ -43,8 +43,11 @@ import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.components.SegmentedChoice
 import one.scary.bellaclaw.ui.components.ToggleSwitch
 import one.scary.bellaclaw.ui.components.TonalButton
+import one.scary.bellaclaw.ui.components.groupedRowShape
 import one.scary.bellaclaw.ui.components.label
 import one.scary.bellaclaw.ui.components.text
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
 class SettingsEvents(
@@ -103,6 +106,7 @@ private fun BellaClawRows(state: SettingsUiState, events: SettingsEvents) {
             },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenModels),
+            modifier = Modifier.screenOrigin(OpenedFrom.MODELS, groupedRowShape(0, 3), MaterialTheme.colorScheme.surfaceContainer, events.onOpenModels),
         )
         GroupedRow(
             index = 1,
@@ -122,6 +126,7 @@ private fun BellaClawRows(state: SettingsUiState, events: SettingsEvents) {
             },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenPersonality),
+            modifier = Modifier.screenOrigin(OpenedFrom.PERSONALITY, groupedRowShape(1, 3), MaterialTheme.colorScheme.surfaceContainer, events.onOpenPersonality),
         )
         GroupedRow(
             index = 2,
@@ -131,6 +136,7 @@ private fun BellaClawRows(state: SettingsUiState, events: SettingsEvents) {
             supporting = { Text(stringResource(R.string.memories_summary)) },
             trailing = { Chevron() },
             action = Modifier.clickable(onClick = events.onOpenMemories),
+            modifier = Modifier.screenOrigin(OpenedFrom.MEMORIES, groupedRowShape(2, 3), MaterialTheme.colorScheme.surfaceContainer, events.onOpenMemories),
         )
     }
 }

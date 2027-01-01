@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.ui.components.formatEndTime
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 import one.scary.bellaclaw.ui.theme.emph
 
@@ -73,7 +75,10 @@ private fun TileContent(list: TodoList, others: Int, shape: Shape, onOpen: () ->
         shape = shape,
         color = container,
         contentColor = content,
-        modifier = Modifier.fillMaxSize().semantics { contentDescription = "${list.name}, $progress" },
+        modifier = Modifier
+            .fillMaxSize()
+            .screenOrigin(OpenedFrom.LIST, shape, container, onOpen)
+            .semantics { contentDescription = "${list.name}, $progress" },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
