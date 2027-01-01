@@ -5,6 +5,8 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -79,6 +81,19 @@ class NewChatTest {
 
         assertEquals("""{"provider":"opencode-go","model":"glm-5","effort":"low"}""", takeSend().getValue("model").toString())
         assertEquals(1, gateway.createdChats)
+    }
+
+    @Test
+    fun `only New chat opens as new, and an existing chat never does, even while its history loads`() = runTest {
+        gateway.addChat("plain:ada:k1", "Kotlin")
+        gateway.addRow("plain:ada:k1", "user", "Hi")
+        val repository = repository()
+
+        val existing = newChat(repository, SavedStateHandle(), "plain:ada:k1")
+        val loading = existing.uiState.takeWhile { it.messages().isEmpty() }.toList()
+        assertTrue(loading.none { it.isNewChat })
+        val fresh = newChat(repository, SavedStateHandle(), newChatId())
+        assertTrue(fresh.uiState.first { it.kind == ChatKind.PLAIN }.isNewChat)
     }
 
     @Test

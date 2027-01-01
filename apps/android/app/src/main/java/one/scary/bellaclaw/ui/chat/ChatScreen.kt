@@ -191,7 +191,7 @@ fun ChatScreen(
                 onJumped = { jumpTo = null },
                 modifier = Modifier.hazeSource(hazeState),
                 insets = padding,
-                showGreeting = state.kind == ChatKind.PLAIN && state.isReadyToSend && state.rows.isEmpty(),
+                showGreeting = state.isNewChat && state.rows.isEmpty(),
             )
             // From the composer's top down to the screen's edge the conversation eases into the bar's frosted glass,
             // blur and tint together; above the composer it stays sharp.
