@@ -1281,32 +1281,6 @@ button.bubble {
   letter-spacing: 0.1px;
 }
 
-/* ---------- Effort chips: wrapping onto more lines ---------- */
-.filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.filter-chip {
-  height: 32px;
-  padding: 0 16px;
-  border: 1px solid var(--outline-variant);
-  border-radius: 8px;
-  background: none;
-  color: var(--on-surface-variant);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  letter-spacing: 0.1px;
-}
-
-.filter-chip[aria-pressed="true"] {
-  border-color: transparent;
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-}
-
 /* ---------- The live block: what runs, one connected group under the bar ---------- */
 /* 3 px gaps, round outer corners and tight inner ones; solid fills. A part that comes or goes
    opens or closes with its gap, its content in view */

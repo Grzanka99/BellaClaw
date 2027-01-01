@@ -209,8 +209,7 @@ ol {
 }
 
 /* A screen with a text field fits the visual viewport, which the keyboard shrinks on iPhone without
-   moving the layout; a relative offset, not a transform, keeps fixed layers (a dropdown's
-   dismissal) on the page */
+   moving the layout; a relative offset, not a transform, keeps fixed layers on the page */
 .screen.fits-viewport {
   top: var(--viewport-top, 0px);
   height: var(--viewport-height, 100%);
