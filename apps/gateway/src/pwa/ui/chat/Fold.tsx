@@ -100,7 +100,8 @@ export function useGrowWithContent(ref: { current: HTMLElement | null }) {
   useLayoutEffect(() => {
     const element = ref.current;
 
-    if (element === null) {
+    // hono runs a new part's layout effects before it is in the page, where it measures 0 high
+    if (element === null || !element.isConnected) {
       return;
     }
 

@@ -39,15 +39,16 @@ export function ActivityCard({ rows, seconds, sentAt, isLive, onTap }: TActivity
     liveClasses += " hidden";
   }
 
-  // both faces take the same place, so one fades into the other
+  // both faces take the same place, so one fades into the other; the hidden one is left out of the
+  // card's name
   const summary = (
     <>
-      <span class={liveClasses} inert={!isLive}>
+      <span class={liveClasses} aria-hidden={String(!isLive)}>
         <ThinkingShape size={40} still={!isLive} />
         <span class="activity-thinking">{strings.activity_thinking}</span>
         <FoldChevron expanded={expanded} label={label} />
       </span>
-      <span class={doneClasses} inert={isLive}>
+      <span class={doneClasses} aria-hidden={String(isLive)}>
         <Icon name="auto_awesome" filled={true} />
         <span class="activity-summary">
           {strings.activity_summary(steps, steps, seconds)}

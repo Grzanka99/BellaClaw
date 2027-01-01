@@ -74,13 +74,13 @@ data class ChatUiState(
 sealed interface ChatRow {
     val key: String
 
-    /** Keyed by [firstMessageId], the oldest message of its section, since one date can head two sections. */
-    data class Day(val date: LocalDate, val firstMessageId: String) : ChatRow {
-        override val key: String = "day-$firstMessageId"
+    /** Keyed by [firstRowId], the [rowId] of the oldest message of its section, since one date can head two sections. */
+    data class Day(val date: LocalDate, val firstRowId: String) : ChatRow {
+        override val key: String = "day-$firstRowId"
     }
 
     data class Item(val message: Message, val repeat: Boolean) : ChatRow {
-        override val key: String = "message-${message.id}"
+        override val key: String = "message-${rowId(message)}"
     }
 
     /** A snoozed reminder at the end of the chat, drawn from its state until its next fire. */

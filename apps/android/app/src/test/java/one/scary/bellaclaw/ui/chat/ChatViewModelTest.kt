@@ -412,6 +412,24 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `a sent message keeps its key once the server has it`() = runTest {
+        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
+        viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
+
+        viewModel.onDraftChange("Ship it")
+        viewModel.send()
+
+        val pending = viewModel.uiState.first { state -> state.messages().any { it.sendState == SendState.PENDING } }
+        val body = takeSend()
+        gateway.addRow(BELLA_KEY, "user", "Ship it", clientMessageId = body.clientMessageId())
+        gateway.push("changed", """{"conversationKey":"$BELLA_KEY","revision":1,"rewriteRevision":0}""")
+
+        // History's row, with the server's id, in place of the sent copy.
+        val stored = viewModel.uiState.first { state -> state.messages().singleOrNull()?.let { it.id != body.clientMessageId() } == true }
+        assertEquals(pending.rows.map { it.key }, stored.rows.map { it.key })
+    }
+
+    @Test
     fun `a reply's live card shows its steps as they run and end, and stays the same card below the reply`() = runTest {
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
