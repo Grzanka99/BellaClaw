@@ -140,7 +140,7 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
  * Whether another entry is on top of [entry]: its screen, leaving, goes under that one rather than closing. During a
  * back gesture the entry is still on top.
  */
-private fun NavController.isUnderTop(entry: NavBackStackEntry): Boolean {
+internal fun NavController.isUnderTop(entry: NavBackStackEntry): Boolean {
     val stack = currentBackStack.value
     return stack.lastOrNull()?.id != entry.id && stack.any { it.id == entry.id }
 }

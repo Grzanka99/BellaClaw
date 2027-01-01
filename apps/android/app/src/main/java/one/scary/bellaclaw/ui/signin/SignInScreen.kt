@@ -3,6 +3,7 @@ package one.scary.bellaclaw.ui.signin
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -20,6 +21,8 @@ import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.LoginLinkProblem
 import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.components.label
+import one.scary.bellaclaw.ui.navigation.OpenedFrom
+import one.scary.bellaclaw.ui.navigation.screenOrigin
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
 @Composable
@@ -45,7 +48,13 @@ fun SignInScreen(
             SecretField(state.password, onPasswordChange, stringResource(R.string.label_password), enabled = !state.isLoading)
             RequestErrorText(state.error)
             SubmitButton(stringResource(R.string.action_sign_in), onSignIn, state.canSignIn, state.isLoading)
-            TextButton(onClick = onCreateAccount, enabled = !state.isLoading, modifier = Modifier.fillMaxWidth()) {
+            TextButton(
+                onClick = onCreateAccount,
+                enabled = !state.isLoading,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .screenOrigin(OpenedFrom.CREATE_ACCOUNT, CircleShape, MaterialTheme.colorScheme.background, onCreateAccount),
+            ) {
                 Text(stringResource(R.string.action_go_to_create_account))
             }
             HorizontalDivider()
