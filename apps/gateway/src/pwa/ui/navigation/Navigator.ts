@@ -53,6 +53,9 @@ export class Navigator<T extends TNavEntry> {
   // the screen index a close heads for: a sheet's entries sit on their screen's index, so a step
   // by screens can land above it
   #closingTo: TOption<number>;
+  // app Backs whose history step has not arrived; reopens: a tap turned the last one's screen round
+  #backs = 0;
+  #reopens = false;
 
   // start: the graph's first screen. onPop: runs for each screen the history popped. A graph starts
   // fresh, so the screens another graph left in the history leave it
@@ -92,7 +95,14 @@ export class Navigator<T extends TNavEntry> {
     if (transition === undefined) {
       this.#push(entry, false);
     } else if (transition.direction === "back" && transition.leaving.name === entry.name) {
-      this.#push(transition.leaving, false);
+      if (this.#backs > 0 && !this.#reopens) {
+        // its history step is still on the way: the entry stays, and the step is undone on arrival
+        this.#reopens = true;
+        this.stack.value = [...stack, transition.leaving];
+        this.transition.value = { direction: "forward", leaving: from, fades: false };
+      } else {
+        this.#push(transition.leaving, false);
+      }
     }
   }
 
@@ -101,12 +111,20 @@ export class Navigator<T extends TNavEntry> {
     this.#push(entry, true);
   }
 
-  // also while the screen opens, which then turns round
+  // also while the screen opens, which then turns round. The screen closes at once; the history,
+  // whose popstate WebKit delivers late, follows
   back(from: T) {
     const stack = this.stack.value;
 
     if (stack[stack.length - 1] === from && this.transition.value?.direction !== "back") {
-      history.back();
+      if (this.#reopens) {
+        this.#reopens = false;
+      } else {
+        this.#backs += 1;
+        history.back();
+      }
+
+      this.#pop(stack.length - 2, false);
     }
   }
 
@@ -160,6 +178,18 @@ export class Navigator<T extends TNavEntry> {
     const target = historyIndex(event.state);
     const closes = this.#closingTo !== undefined;
 
+    // an app Back's step, whose screen already closed
+    if (this.#backs > 0) {
+      this.#backs -= 1;
+
+      if (this.#reopens) {
+        this.#reopens = false;
+        history.forward();
+      }
+
+      return;
+    }
+
     // a close landed on a sheet's entry above where it heads: on back past it
     if (this.#closingTo !== undefined) {
       if (target > this.#closingTo) {
@@ -176,6 +206,11 @@ export class Navigator<T extends TNavEntry> {
       return;
     }
 
+    this.#pop(target, closes);
+  };
+
+  #pop(target: number, fades: boolean) {
+    const stack = this.stack.value;
     const popped = stack.slice(target + 1);
     const leaving = popped[popped.length - 1];
 
@@ -184,7 +219,7 @@ export class Navigator<T extends TNavEntry> {
     }
 
     this.stack.value = stack.slice(0, target + 1);
-    this.transition.value = { direction: "back", leaving, fades: closes };
+    this.transition.value = { direction: "back", leaving, fades };
 
     // Back from the start leaves the app
     if (target === 0) {
@@ -197,5 +232,5 @@ export class Navigator<T extends TNavEntry> {
     for (const entry of popped) {
       this.#onPop(entry);
     }
-  };
+  }
 }
