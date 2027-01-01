@@ -5,6 +5,8 @@
    import of ./ui/App then fails to resolve */
 @import "../fonts/fonts.css";
 @import "./theme/tokens.css";
+@import "./theme/motion.css";
+@import "./theme/shapes.css";
 @import "./theme/components.css";
 @import "./theme/chat.css";
 @import "./theme/settings.css";

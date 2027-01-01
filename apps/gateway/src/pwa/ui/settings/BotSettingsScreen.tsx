@@ -104,7 +104,6 @@ function BotFields({ state, ui }: { state: BotSettingsState; ui: TBotSettingsUiS
         />
         <BotIconGrid
           selected={draft.icon}
-          position={ui.position}
           enabled={enabled}
           onSelect={(icon) => state.onIconChange(icon)}
         />

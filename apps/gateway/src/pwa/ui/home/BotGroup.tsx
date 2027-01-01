@@ -1,7 +1,8 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
+import type { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { BotAvatar, botColors, Dot, type TAvatarColor } from "../components/BellaClawAvatar";
+import { BellaClawAvatar, BotAvatar } from "../components/BotAvatar";
 import { Icon } from "../components/Icon";
 import { plainText } from "../components/StyledText";
 import type { THomeUiState } from "./HomeState";
@@ -51,8 +52,6 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
       </div>
       <BotCard
         name={strings.bellaclaw_name}
-        icon="smart_toy"
-        color="primary"
         lastMessage={state.bellaClaw.lastMessage}
         isUnread={state.bellaClaw.isUnread}
         isSelected={frontChatId === state.bellaClaw.id}
@@ -65,7 +64,6 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
           key={bot.id}
           name={bot.name}
           icon={bot.icon}
-          color={botColors(index)}
           lastMessage={bot.lastMessage}
           isUnread={bot.isUnread}
           isSelected={frontChatId === bot.id}
@@ -83,8 +81,8 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
 
 type TBotCardProps = {
   name: string;
-  icon: string;
-  color: TAvatarColor;
+  // undefined: BellaClaw's
+  icon?: EBotIcon;
   lastMessage: TOption<string>;
   isUnread: boolean;
   isSelected: boolean;
@@ -94,12 +92,11 @@ type TBotCardProps = {
   onClick: () => void;
 };
 
-// A card in the group pinned under the title: avatar, name, last message, and a dot while it is
-// unread and not in front. It shrinks with --k
+// A card in the group pinned under the title: avatar, name and last message. Its avatar is filled
+// while it is unread and not in front. It shrinks with --k
 function BotCard({
   name,
   icon,
-  color,
   lastMessage,
   isUnread,
   isSelected,
@@ -121,6 +118,19 @@ function BotCard({
     classes += " selected";
   }
 
+  const isFilled = isUnread && !isSelected;
+  let label: TOption<string>;
+
+  if (isFilled) {
+    label = strings.unread;
+  }
+
+  let avatar = <BellaClawAvatar filled={isFilled} label={label} />;
+
+  if (icon !== undefined) {
+    avatar = <BotAvatar icon={icon} filled={isFilled} label={label} />;
+  }
+
   let current: TOption<"page">;
 
   if (isSelected) {
@@ -129,14 +139,13 @@ function BotCard({
 
   return (
     <button class={classes} type="button" aria-current={current} onClick={onClick}>
-      <BotAvatar icon={icon} color={color} />
+      {avatar}
       <span class="bot-card-text">
         <span class="bot-card-name">{name}</span>
         {lastMessage !== undefined && (
           <span class="bot-card-message">{plainText(lastMessage)}</span>
         )}
       </span>
-      {isUnread && !isSelected && <Dot label={strings.unread} />}
     </button>
   );
 }

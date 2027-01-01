@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -41,7 +40,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -54,10 +52,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.model.BotIcon
+import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.BotAvatar
-import one.scary.bellaclaw.ui.components.botColors
-import one.scary.bellaclaw.ui.components.Dot
-import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.components.styledText
 
 /** A card is 76 dp at the top of the list and 48 dp once shrunk; cards are 2 dp apart, the group has 12 dp under it. */
@@ -99,9 +96,7 @@ fun BotGroup(
         Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(CARD_GAP)) {
             BotCard(
                 name = stringResource(R.string.bellaclaw_name),
-                icon = Icons.Filled.SmartToy,
-                avatarColor = colors.primary,
-                avatarContentColor = colors.onPrimary,
+                icon = null,
                 lastMessage = state.bellaClaw.lastMessage,
                 isUnread = state.bellaClaw.isUnread,
                 isSelected = frontChatId == state.bellaClaw.id,
@@ -111,12 +106,9 @@ fun BotGroup(
                 onClick = { onOpenChat(state.bellaClaw.id) },
             )
             state.bots.forEachIndexed { index, bot ->
-                val (avatarColor, avatarContentColor) = botColors(index)
                 BotCard(
                     name = bot.name,
-                    icon = bot.icon.imageVector,
-                    avatarColor = avatarColor,
-                    avatarContentColor = avatarContentColor,
+                    icon = bot.icon,
                     lastMessage = bot.lastMessage,
                     isUnread = bot.isUnread,
                     isSelected = frontChatId == bot.id,
@@ -277,16 +269,15 @@ private fun mixSrgb(from: Color, to: Color, fraction: Float): Color = Color(
 )
 
 /**
- * A card at [index] of [count]. With [shrink] it goes from 76 to 48 dp, its avatar from 40 to 24 dp and its name from
+ * A card at [index] of [count], with BellaClaw's avatar when [icon] is null. Its avatar is filled while it is unread and
+ * not in front. With [shrink] it goes from 76 to 48 dp, its avatar from 40 to 24 dp and its name from
  * 18 to 15 sp, and its last message fades out. The group's outer corners go from 24 to 18 dp, its inner ones stay
  * 4 dp; a selected card keeps its place in the group's shape.
  */
 @Composable
 private fun BotCard(
     name: String,
-    icon: ImageVector,
-    avatarColor: Color,
-    avatarContentColor: Color,
+    icon: BotIcon?,
     lastMessage: String?,
     isUnread: Boolean,
     isSelected: Boolean,
@@ -301,6 +292,7 @@ private fun BotCard(
     val bottom = if (index == count - 1) outer else inner
     val shape = RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)
     val unread = stringResource(R.string.unread)
+    val isFilled = isUnread && !isSelected
     SegmentedListItem(
         selected = isSelected,
         onClick = onClick,
@@ -310,18 +302,15 @@ private fun BotCard(
         contentPadding = PaddingValues(start = 16.dp, end = 20.dp),
         leadingContent = {
             // The item puts 12 dp after it; the design has 16 dp at full size.
-            BotAvatar(
-                icon = icon,
-                color = avatarColor,
-                contentColor = avatarContentColor,
-                size = 40.dp - 16.dp * shrink,
-                modifier = Modifier.padding(end = 4.dp * (1f - shrink)),
-            )
-        },
-        trailingContent = if (isUnread && !isSelected) {
-            { Dot(MaterialTheme.colorScheme.primary, Modifier.semantics { contentDescription = unread }) }
-        } else {
-            null
+            val size = 40.dp - 16.dp * shrink
+            val avatarModifier = Modifier
+                .padding(end = 4.dp * (1f - shrink))
+                .then(if (isFilled) Modifier.semantics { contentDescription = unread } else Modifier)
+            if (icon == null) {
+                BellaClawAvatar(size = size, modifier = avatarModifier, filled = isFilled)
+            } else {
+                BotAvatar(icon = icon, size = size, modifier = avatarModifier, filled = isFilled)
+            }
         },
         supportingContent = lastMessage?.let { text ->
             {

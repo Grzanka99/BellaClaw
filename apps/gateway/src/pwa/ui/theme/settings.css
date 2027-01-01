@@ -268,7 +268,7 @@
   gap: 8px;
 }
 
-/* an unpicked icon; the picked one takes its bot's avatar colours */
+/* an unpicked icon; the picked one is filled with its accent */
 .bot-icon {
   position: relative;
   display: flex;
@@ -278,6 +278,11 @@
   border-radius: 50%;
   background: var(--surface-container-high);
   color: var(--on-surface-variant);
+}
+
+.bot-icon.picked {
+  background: var(--accent);
+  color: var(--surface);
 }
 
 /* the radio is the cell's input; the cell draws it */

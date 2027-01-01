@@ -132,7 +132,6 @@ export function ChatScreen({
         <BotTopBar
           name={ui.title ?? ""}
           icon={ui.botIcon}
-          position={ui.botPosition}
           isStreamOpen={ui.isStreamOpen}
           onOpenMenu={onOpenMenu}
           onOpenSettings={() => onOpenBotSettings(state.chatId.value)}

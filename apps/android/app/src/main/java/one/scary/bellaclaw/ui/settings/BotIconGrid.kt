@@ -22,20 +22,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
-import one.scary.bellaclaw.ui.components.botColors
+import one.scary.bellaclaw.ui.components.accent
+import one.scary.bellaclaw.ui.components.color
 import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.components.outlinedImageVector
 
-/** The twelve icons in rows of six round buttons under their label; the [selected] one is filled, in the bot's colour by [position]. */
+/** The twelve icons in rows of six round buttons under their label; the [selected] one is filled, in its accent. */
 @Composable
 fun BotIconGrid(
     selected: BotIcon,
-    position: Int,
     enabled: Boolean,
     onSelect: (BotIcon) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (pickedColor, pickedContentColor) = botColors(position)
+    val pickedColor = selected.accent.color()
+    val pickedContentColor = MaterialTheme.colorScheme.surface
     Column(modifier = modifier) {
         Text(
             stringResource(R.string.label_icon),

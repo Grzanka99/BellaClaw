@@ -171,7 +171,7 @@ describe("SettingsViewModelTest", () => {
       data: { conversationKey: key("new-1"), createdAt: 1_000 },
     });
 
-    const empty = await waitFor(state.uiState, (it) => !it.isLoading && it.position === 1);
+    const empty = await waitFor(state.uiState, (it) => !it.isLoading);
     expect(empty.draft).toEqual({
       name: "",
       icon: EBotIcon.BakeryDining,
@@ -254,7 +254,6 @@ describe("SettingsViewModelTest", () => {
 
     const shown = await waitFor(state.uiState, (it) => !it.isLoading);
     expect(shown.title).toBe("Promotion detector");
-    expect(shown.position).toBe(1);
     expect(shown.draft.icon).toBe(EBotIcon.Sell);
     expect(shown.draft.description).toBe("Cooking without gluten.");
     expect(shown.canSave).toBe(false);

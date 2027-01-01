@@ -108,7 +108,7 @@ private fun BotFields(state: BotSettingsUiState, events: BotSettingsEvents, modi
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        BotIconGrid(selected = draft.icon, position = state.position, enabled = enabled, onSelect = events.onIconChange)
+        BotIconGrid(selected = draft.icon, enabled = enabled, onSelect = events.onIconChange)
         // A stored bot's model the provider no longer lists still shows, by its id.
         OptionDropdown(
             label = stringResource(R.string.label_model),
@@ -190,7 +190,6 @@ private fun NewBotPreview() {
             state = BotSettingsUiState(
                 isLoading = false,
                 draft = BotDraft(name = "Fitness coach", icon = BotIcon.FITNESS_CENTER, model = "kimi-k3.1-pro"),
-                position = 2,
                 models = previewModels,
             ),
             events = previewEvents,

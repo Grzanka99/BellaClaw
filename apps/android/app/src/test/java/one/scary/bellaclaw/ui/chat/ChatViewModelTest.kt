@@ -517,7 +517,6 @@ class ChatViewModelTest {
         val state = viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
         assertEquals(ChatKind.BOT, state.kind)
         assertEquals(BotIcon.BAKERY_DINING, state.botIcon)
-        assertEquals(1, state.botPosition)
 
         viewModel.onDraftChange("Soup tonight?")
         viewModel.send()

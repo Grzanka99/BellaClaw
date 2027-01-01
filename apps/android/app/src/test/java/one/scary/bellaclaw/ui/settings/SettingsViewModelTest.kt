@@ -194,7 +194,7 @@ class SettingsViewModelTest {
     fun `a new bot starts from Main's model and is created once its three texts are filled`() = runTest {
         val viewModel = botSettings(null) { addBot("agent:ada:cook", "Cook", createdAt = 1) }
 
-        val empty = viewModel.uiState.first { !it.isLoading && it.position == 1 }
+        val empty = viewModel.uiState.first { !it.isLoading }
         assertEquals(BotDraft(providerId = "opencode-go", model = "kimi-k3.1-pro", effort = Effort.MEDIUM), empty.draft)
         assertFalse(empty.canSave)
         viewModel.onNameChange("Fitness coach")
@@ -268,7 +268,6 @@ class SettingsViewModelTest {
 
         val shown = viewModel.uiState.first { !it.isLoading }
         assertEquals("Promotion detector", shown.title)
-        assertEquals(1, shown.position)
         assertEquals(BotIcon.SELL, shown.draft.icon)
         assertEquals("Plans meals.", shown.draft.description)
         assertFalse(shown.canSave)

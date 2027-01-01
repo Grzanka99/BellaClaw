@@ -114,12 +114,12 @@ class ChatViewModel(
         // One subscription: each opens the chat and reads its history.
         val messages = chatRepository.messages(id).shareIn(viewModelScope, SharingStarted.WhileSubscribed(), replay = 1)
         combine(
-            combine(chatRepository.chat(id), chatRepository.bots, ::Pair),
+            chatRepository.chat(id),
             messages,
             turns(id, messages),
             chatRepository.isStreamOpen,
             chatRepository.canSend(id),
-        ) { (chat, bots), messages, turns, streamOpen, isReadyToSend ->
+        ) { chat, messages, turns, streamOpen, isReadyToSend ->
             val (kind, title) = when (chat) {
                 null -> return@combine ChatUiState(isMissing = true)
                 is BellaClawChat -> ChatKind.BELLACLAW to null
@@ -142,7 +142,6 @@ class ChatViewModel(
                 kind = kind,
                 title = title,
                 botIcon = if (chat is Bot) chat.icon else null,
-                botPosition = bots.indexOfFirst { it.id == chat.id }.coerceAtLeast(0),
                 rows = live + rows,
                 isStreamOpen = streamOpen,
                 isReadyToSend = isReadyToSend,

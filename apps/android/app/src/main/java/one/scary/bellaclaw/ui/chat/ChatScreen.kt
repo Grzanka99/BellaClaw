@@ -90,7 +90,6 @@ fun ChatScreen(
                             BotTopBar(
                                 name = state.title.orEmpty(),
                                 icon = botIcon,
-                                position = state.botPosition,
                                 isStreamOpen = state.isStreamOpen,
                                 onOpenMenu = onOpenMenu,
                                 onOpenSettings = onOpenBotSettings,

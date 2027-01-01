@@ -26,8 +26,6 @@ data class ChatUiState(
     val title: String? = null,
     /** A bot's icon, null in any other chat. */
     val botIcon: BotIcon? = null,
-    /** A bot's place among the bots, oldest first, which picks its avatar's colour. */
-    val botPosition: Int = 0,
     /**
      * The conversation newest first, as the bottom-up list lays it out, with a day row above each day's
      * messages, the live activity card while a reply is in progress, and first a row for each snoozed reminder.

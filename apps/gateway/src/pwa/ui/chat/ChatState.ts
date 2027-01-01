@@ -29,9 +29,7 @@ import { researchPill, type TResearchPillState } from "./ResearchPillState";
 const SETTLE_MS = 10_000;
 
 // kind is plain and title undefined while a plain chat waits for the list; a bot's title is its
-// name. botIcon: a bot's icon, undefined in any other chat. botPosition: a bot's place among the
-// bots, oldest first, which picks its avatar's colour. rows: the conversation
-// newest first, as the bottom-up list lays it out, with a day row above each day's messages, the
+// name. botIcon: a bot's icon, undefined in any other chat. rows: the conversation newest first, as the bottom-up list lays it out, with a day row above each day's messages, the
 // live activity card while a reply is in progress, and first a row for each snoozed reminder. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
 // account's lists for BellaClaw's pill, the one it shows first. research: the research pill of
@@ -48,7 +46,6 @@ export type TChatUiState = {
   kind: "bellaclaw" | "plain" | "bot";
   title: TOption<string>;
   botIcon: TOption<EBotIcon>;
-  botPosition: number;
   rows: TChatRow[];
   isStreamOpen: boolean;
   draft: string;
@@ -288,7 +285,6 @@ export class ChatState {
     this.uiState = derived(
       [
         lookup,
-        chats.bots,
         chatRowsState,
         chats.isStreamOpen,
         lists.lists,
@@ -307,7 +303,6 @@ export class ChatState {
         let kind: TChatUiState["kind"] = "plain";
         let title: TOption<string>;
         let botIcon: TOption<EBotIcon>;
-        let botPosition = 0;
 
         if (chat.kind === "found") {
           const found = chat.chat;
@@ -320,10 +315,6 @@ export class ChatState {
             kind = "bot";
             title = found.name;
             botIcon = found.icon;
-            botPosition = Math.max(
-              0,
-              chats.bots.value.findIndex((bot) => bot.id === found.id),
-            );
           }
         }
 
@@ -383,7 +374,6 @@ export class ChatState {
           kind,
           title,
           botIcon,
-          botPosition,
           rows: [...snoozed, ...rows],
           isStreamOpen: chats.isStreamOpen.value,
           draft: local.draft,

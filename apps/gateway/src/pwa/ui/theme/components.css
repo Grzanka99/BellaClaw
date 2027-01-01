@@ -736,6 +736,22 @@ svg.icon.small {
   );
 }
 
+/* A bot's accent follows its icon; Bella's and the rest are primary */
+.accent-primary {
+  --accent: var(--primary);
+}
+.accent-amber {
+  --accent: var(--amber);
+}
+.accent-lake {
+  --accent: var(--lake);
+}
+.accent-iris {
+  --accent: var(--iris);
+}
+
+/* A bot is a shape with an icon (shapes.css). Filled with its accent while unread, tinted once
+   read; a new shape morphs from the old, colours change without bounce */
 .bot-avatar {
   flex: none;
   display: flex;
@@ -743,25 +759,18 @@ svg.icon.small {
   justify-content: center;
   width: 56px;
   height: 56px;
-  border-radius: 50%;
+  clip-path: var(--shape);
+  background: var(--accent);
+  color: var(--surface);
+  transition:
+    clip-path var(--spatial-slow),
+    background-color var(--effects-default),
+    color var(--effects-default);
 }
 
-.bot-avatar.primary,
-.bot-icon.primary {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.bot-avatar.secondary,
-.bot-icon.secondary {
-  background: var(--secondary);
-  color: var(--on-secondary);
-}
-
-.bot-avatar.tertiary,
-.bot-icon.tertiary {
-  background: var(--tertiary);
-  color: var(--on-tertiary);
+.bot-avatar.tinted {
+  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
+  color: var(--accent);
 }
 
 .bot-avatar .icon {

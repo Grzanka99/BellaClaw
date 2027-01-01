@@ -2,9 +2,9 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
-import { Dot } from "../components/BellaClawAvatar";
 import { IconButton } from "../components/Buttons";
 import { CHAT_ICON_SYMBOLS } from "../components/ChatIcons";
+import { Dot } from "../components/Dot";
 import { Icon } from "../components/Icon";
 import { useStateValue } from "../components/useStateValue";
 import { BotGroup, CARD_SHRINK, PLUS_GONE } from "./BotGroup";

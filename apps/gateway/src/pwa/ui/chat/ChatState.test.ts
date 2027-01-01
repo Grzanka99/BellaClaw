@@ -1056,7 +1056,6 @@ describe("ChatViewModelTest", () => {
     const state = await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
     expect(state.kind).toBe("bot");
     expect(state.botIcon).toBe(EBotIcon.BakeryDining);
-    expect(state.botPosition).toBe(1);
 
     chat.onDraftChange("Soup tonight?");
     chat.send();

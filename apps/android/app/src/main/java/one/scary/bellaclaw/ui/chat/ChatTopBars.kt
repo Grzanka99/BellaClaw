@@ -24,8 +24,6 @@ import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.BotAvatar
-import one.scary.bellaclaw.ui.components.botColors
-import one.scary.bellaclaw.ui.components.imageVector
 import one.scary.bellaclaw.ui.components.Dot
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
 
@@ -51,26 +49,24 @@ fun BellaClawTopBar(isStreamOpen: Boolean, onOpenMenu: () -> Unit) {
 }
 
 /**
- * A bot's bar, as BellaClaw's with the bot's avatar (its [icon], in the colour of its [position]) and [name], and the stream
- * dot before the settings button.
+ * A bot's bar, as BellaClaw's with the bot's avatar (its [icon]'s shape and accent) and [name], and the stream dot before
+ * the settings button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BotTopBar(
     name: String,
     icon: BotIcon,
-    position: Int,
     isStreamOpen: Boolean,
     onOpenMenu: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    val (color, contentColor) = botColors(position)
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         navigationIcon = { MenuButton(onOpenMenu) },
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                BotAvatar(icon.imageVector, color, contentColor, size = 40.dp)
+                BotAvatar(icon, size = 40.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

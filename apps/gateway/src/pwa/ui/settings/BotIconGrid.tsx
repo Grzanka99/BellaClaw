@@ -2,19 +2,17 @@
 import { useId } from "hono/jsx/dom";
 import { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { botColors } from "../components/BellaClawAvatar";
+import { accentClass } from "../components/BotAvatar";
 import { Icon } from "../components/Icon";
 
 // The twelve icons in rows of six round buttons under their label; the selected one is filled, in
-// the bot's colour by position
+// its accent
 export function BotIconGrid({
   selected,
-  position,
   enabled,
   onSelect,
 }: {
   selected: EBotIcon;
-  position: number;
   enabled: boolean;
   onSelect: (icon: EBotIcon) => void;
 }) {
@@ -31,7 +29,7 @@ export function BotIconGrid({
           let classes = "bot-icon";
 
           if (isPicked) {
-            classes += ` ${botColors(position)}`;
+            classes += ` picked ${accentClass(icon)}`;
           }
 
           return (
