@@ -557,8 +557,8 @@ picker.
 - A new chat is created by its first send. Until then it makes no request.
 - Drafts, picked images, pending sends, each plain chat's model and the model used last live in
   memory only, and go with a reload. Nothing of them is stored in the browser.
-- Back closes an open sheet first: the model picker, the role editor on Models and the Add to Home
-  Screen sheet each push a history entry of their own on the screen's.
+- Back closes an open sheet first: the model picker and the Add to Home Screen sheet each push a
+  history entry of their own on the screen's.
 - The chat screen fits the visual viewport, so the composer stays above the keyboard on iPhone too,
   and the conversation keeps its bottom row in view when the viewport or the composer changes.
 
