@@ -63,7 +63,7 @@ export function NavHost<T extends TNavEntry>({ navigator, render }: TNavHostProp
     };
 
     if (transition.direction === "forward") {
-      motion.open(layer, veil, below, moving.id, transition.fades, done);
+      motion.open(layer, veil, moving.id, transition.fades, done);
     } else {
       motion.close(layer, veil, below, moving.id, transition.fades, done);
     }

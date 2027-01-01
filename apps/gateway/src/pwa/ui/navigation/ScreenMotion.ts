@@ -3,7 +3,6 @@ import { motionSpec } from "../chat/MotionSpec";
 
 // the whole screen as a clip, so the clip can grow from a box and shrink back into it
 const FULL = "inset(0px round 0px)";
-const TAPPABLE = "button, a, [role='button']";
 // What a copy takes from each part of what was tapped: its size and all that it inherits or can
 // take from rules naming the thing's ancestors; the rest its classes give it
 const LOOK = [
@@ -29,14 +28,11 @@ const LOOK = [
   "border-bottom-left-radius",
   "background-color",
   "color",
-  "fill",
-  "stroke",
   "opacity",
   "font-family",
   "font-size",
   "font-weight",
   "font-stretch",
-  "font-style",
   "font-variation-settings",
   "letter-spacing",
   "line-height",
@@ -60,22 +56,15 @@ export class ScreenMotion {
   #waiting: TOption<number>;
 
   onClick = (event: Event) => {
-    const element = event.target instanceof Element ? event.target.closest(TAPPABLE) : null;
+    const element = event.target instanceof Element ? event.target.closest("button") : null;
 
     if (element instanceof HTMLElement) {
       this.#tapped = { element, isWhole: isWholeOnScreen(element) };
     }
   };
 
-  // layer: the opening screen's, with its veil; below: the screen it opens over
-  open(
-    layer: HTMLElement,
-    veil: HTMLElement,
-    below: HTMLElement,
-    id: number,
-    fades: boolean,
-    onDone: () => void,
-  ) {
+  // layer: the opening screen's, with its veil
+  open(layer: HTMLElement, veil: HTMLElement, id: number, fades: boolean, onDone: () => void) {
     const tapped = this.#tapped;
     this.#tapped = undefined;
 
@@ -89,7 +78,7 @@ export class ScreenMotion {
 
     let origin: TOption<HTMLElement>;
 
-    if (!fades && tapped !== undefined && below.contains(tapped.element)) {
+    if (!fades && tapped !== undefined) {
       this.#origins.set(id, tapped.element);
 
       if (tapped.isWhole) {
@@ -207,14 +196,8 @@ function finish(moves: Animation[], then: () => void) {
 // where a screen is right now, so it can turn round from there
 function stop(layer: HTMLElement, veil: HTMLElement): TLook {
   const computed = getComputedStyle(layer);
-  let clip = computed.clipPath;
-
-  if (clip === "none") {
-    clip = FULL;
-  }
-
   const look = {
-    clip,
+    clip: computed.clipPath,
     opacity: Number(computed.opacity),
     veil: Number(getComputedStyle(veil).opacity),
   };
@@ -310,8 +293,6 @@ function dress(veil: HTMLElement, element: HTMLElement, layer: HTMLElement) {
     top: `${at.top - frame.top}px`,
     margin: "0",
     transform: "none",
-    translate: "none",
-    scale: "none",
     boxShadow: "none",
   });
   veil.style.background = surface(element);
@@ -358,12 +339,17 @@ function alpha(colour: string): number {
   return 1;
 }
 
-// Screen readers and the keyboard start at the opened screen's title
+// Screen readers and the keyboard start at the opened screen's title, else at its first button
+// (Back), never at a field, which would open the keyboard; the veil's copy is no part of the screen
 function focusTitle(layer: HTMLElement) {
-  const title = layer.querySelector("h1");
+  const title = layer.querySelector(":scope > :not(.nav-veil) h1");
 
   if (title instanceof HTMLElement) {
     title.tabIndex = -1;
     title.focus({ preventScroll: true });
+  } else {
+    layer
+      .querySelector<HTMLElement>(":scope > :not(.nav-veil) button")
+      ?.focus({ preventScroll: true });
   }
 }
