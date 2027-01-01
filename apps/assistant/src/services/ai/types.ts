@@ -5,6 +5,7 @@ export enum EAiProvider {
   Openrouter = "openrouter",
   Ollama = "ollama",
   OpencodeGo = "opencode-go",
+  Anthropic = "anthropic",
 }
 
 export const SAiProvider = z.enum(EAiProvider);

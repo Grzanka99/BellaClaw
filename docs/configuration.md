@@ -28,6 +28,7 @@ BellaClaw.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | — | Required when the active provider is `openrouter`. |
+| `ANTHROPIC_API_KEY` | — | Required when the active provider is `anthropic`: a Claude Console API key, never a Claude subscription token. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL. |
 | `BELLACLAW_EMBEDDING_BASE_URL` | `http://localhost:11434` | Ollama server for embeddings; Compose uses `http://ollama:11434`. |
 | `BELLACLAW_EMBEDDING_MODEL` | `embeddinggemma-2:270m` | Ollama embedding model. Must return 768 dimensions. |
@@ -40,6 +41,11 @@ The default provider is `opencode-go`. You can ask BellaClaw in chat to switch b
 - `openai-codex`
 - `openrouter`
 - `ollama`
+- `anthropic`
+
+`anthropic` runs on an API key of a Claude Console organization. A Claude Max or Ultra plan's
+monthly API credits pay for it once that organization is linked in claude.ai under
+Settings > Billing > API credits.
 
 `opencode-go` and `openai-codex` use subscription OAuth instead of API keys. Log in from any
 activated chat or from the app. `!ai-auth` needs `BELLACLAW_ACTIVATION_TOKEN`, because the login

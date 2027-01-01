@@ -14,7 +14,11 @@ import { AgentHarness } from "../ai/agent-harness";
 import { TurnSteering } from "../ai/agent-harness/steering";
 import type { TAgentBlock, TMainAgentRunResult } from "../ai/agent-harness/types";
 import { LlmClient, type TLlmModelConfig } from "../ai/llm";
-import { checkAiModelChoice, EAiModelChoiceProblem } from "../ai/providers/registry";
+import {
+  checkAiModelChoice,
+  describeAiProviderError,
+  EAiModelChoiceProblem,
+} from "../ai/providers/registry";
 import { EModelPurpose, ERole, SAiProvider } from "../ai/types";
 import { logHandlerStarted, startHandlerSpan, startMemorySaveSpan } from "../app-logger/operations";
 import { startSpan } from "../app-logger/span";
@@ -933,12 +937,20 @@ export class MessageHandler {
       if (aiRes === undefined || aiRes.text === undefined) {
         this.logger.warning("handleTurn: AI returned no final response");
         let fallback = FAILED_REPLY;
+        const failed = aiRes?.messages.at(-1);
+        let providerProblem: TOption<string>;
+
+        if (failed?.role === "assistant" && failed.errorMessage !== undefined) {
+          providerProblem = describeAiProviderError(failed.provider, failed.errorMessage);
+        }
 
         // NOTE: a plain chat's provider comes from its message and an agent's from its settings,
         // so the diagnosis, which switches the owner's provider, is not requested; the app learns
         // at send time that a provider cannot be used
         if (unavailable !== undefined) {
           fallback = unavailable;
+        } else if (providerProblem !== undefined) {
+          fallback = providerProblem;
         } else if (kind === EConversationKind.Bella) {
           const diagnosed = await ctx.request(
             EEventType.AiAuthDiagnoseRequested,

@@ -21,7 +21,7 @@
     - language — conversation language for replies (e.g. Polish, English).
     - assistantName — the assistant's display name.
     - preferredReplyLength — preferred reply length (e.g. "1-3 sentences").
-    - aiProvider — one of: openai-codex, openrouter, ollama, opencode-go.
+    - aiProvider — one of: openai-codex, openrouter, ollama, opencode-go, anthropic.
     - aiModel — exact Pi model ID from the active provider, or from aiProvider when both are supplied.
     - aiModelPurpose — Utility, Main, Specialist, SpecialistAccurate, or ScheduledTask. Defaults to Main for model/effort operations.
     - aiReasoningEffort — off, minimal, low, medium, high, xhigh, or max.

@@ -1317,6 +1317,39 @@ describe("MessageHandler", () => {
     ]);
   });
 
+  test("replies that the Anthropic credit ran out when the model request fails for it", async () => {
+    const chatId = "discord:anthropic-credit";
+    const { internals } = await setupHandler(chatId, "unused");
+    internals.ai.runMain = mock(async (args: Parameters<AgentHarness["runMain"]>[0]) => ({
+      text: undefined,
+      iterations: 1,
+      toolCallCount: 0,
+      stopReason: "error",
+      messages: [
+        { role: "user", content: args.prompt, timestamp: Date.now() },
+        {
+          ...fauxAssistantMessage("", { stopReason: "error" }),
+          provider: EAiProvider.Anthropic,
+          errorMessage:
+            '400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}',
+        },
+      ],
+      steered: [],
+    }));
+
+    await turn(chatId, "hello");
+
+    const reply =
+      "The Anthropic API credit has run out. It comes back with the next monthly credit, or buy credits in the Claude Console.";
+    expect(await payloadsOf(EEventType.ReplyReady)).toEqual([
+      {
+        ...testMessageOrigin(chatId, EMessagePlatform.Discord),
+        text: reply,
+        display: { text: reply },
+      },
+    ]);
+  });
+
   test("a redelivered turn.requested with a stored turn.started sends the interrupted reply without the model", async () => {
     const chatId = `discord:interrupted-${crypto.randomUUID()}`;
     (SettingsService as unknown as { _instance: unknown })._instance = {

@@ -31,7 +31,8 @@ const SUpdateSettingsArgs = {
     ),
     aiProvider: opt(
       oneOf(Object.values(EAiProvider), {
-        description: "Active AI provider: openai-codex, openrouter, ollama, or opencode-go",
+        description:
+          "Active AI provider: openai-codex, openrouter, ollama, opencode-go, or anthropic",
       }),
     ),
     aiModel: opt(
