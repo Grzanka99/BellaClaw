@@ -26,6 +26,9 @@ const fakeHistory = {
   back() {
     fakeHistory.go(-1);
   },
+  forward() {
+    fakeHistory.go(1);
+  },
   go(delta: number) {
     page.index += delta;
     setTimeout(() => {
@@ -149,7 +152,6 @@ describe("Navigator", () => {
     });
 
     navigator.back(settings);
-    await popped();
     expect(navigator.stack.value).toEqual([home]);
     expect(navigator.transition.value).toEqual({
       direction: "back",
@@ -159,7 +161,14 @@ describe("Navigator", () => {
 
     navigator.push(home, { id: 3, name: "settings" });
     expect(navigator.stack.value).toEqual([home, settings]);
+    await popped();
+    await popped();
     expect(page.index).toBe(1);
+
+    navigator.endTransition();
+    fakeHistory.back();
+    await popped();
+    expect(navigator.stack.value).toEqual([home]);
   });
 
   test("a screen the app opens or closes by itself fades", async () => {
