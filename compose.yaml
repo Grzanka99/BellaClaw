@@ -24,7 +24,7 @@ services:
     working_dir: /app/apps/assistant
     # NOTE: the updater migrates before it recreates this container; migrating here as well keeps a
     # manual `bun run server:update` on the host working
-    command: ["sh", "-c", "bun scripts/migrate.ts && exec bun src/index.ts"]
+    command: ["sh", "-c", "bun scripts/migrate.ts && exec bun --aot-program-file dist/index.aot"]
     volumes:
       - bellaclaw-data:/app-data
       - ./.secrets:/app/.secrets
@@ -49,7 +49,7 @@ services:
       - BELLACLAW_LOG_VIEWER_HOSTNAME=0.0.0.0
       - LOG_CHATID_HMAC_KEY=${LOG_CHATID_HMAC_KEY:-}
     working_dir: /app/apps/log-viewer
-    command: ["bun", "src/index.ts"]
+    command: ["bun", "--aot-program-file", "dist/index.aot"]
     ports:
       - "0.0.0.0:8989:8989"
     volumes:
@@ -71,7 +71,7 @@ services:
     depends_on:
       - bellaclaw
     working_dir: /app/apps/gateway
-    command: ["bun", "src/index.ts"]
+    command: ["bun", "--aot-program-file", "dist/index.aot"]
     ports:
       - "127.0.0.1:8988:8988"
     volumes:
@@ -92,9 +92,9 @@ services:
       - XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}
       - BELLACLAW_UPDATER_DIR=/app-data/updater
       - BELLACLAW_AUTO_UPDATE=${BELLACLAW_AUTO_UPDATE:-}
-    # NOTE: without --no-env-file Bun loads the checkout's .env at start, and Compose run in here
+    # NOTE: the build turns off loading .env: this would be the checkout's, and Compose run in here
     # would prefer those values to the file an update script has since changed
-    command: ["bun", "--no-env-file", "/app/apps/updater/src/index.ts"]
+    command: ["bun", "--aot-program-file", "/app/apps/updater/dist/index.aot"]
     volumes:
       - ${XDG_RUNTIME_DIR}/podman/podman.sock:${XDG_RUNTIME_DIR}/podman/podman.sock
       - ${PWD}:${PWD}

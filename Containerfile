@@ -28,4 +28,18 @@ RUN bun install --frozen-lockfile
 
 COPY . .
 
+# NOTE: compiled in place, so a program still finds the files it reads from the checkout, such as the
+# PWA's sources. pi-ai loads its OAuth modules by a computed path the compiler cannot follow, so they
+# are entry points of the assistant: without them a provider login fails at run time
+RUN compile() { \
+        app="$1"; \
+        shift; \
+        bun compile --compile-in-place --no-compile-runtime --no-compile-autoload-dotenv \
+            "apps/$app/src/index.ts" "$@" --outfile "apps/$app/dist/index.aot"; \
+    } \
+    && compile assistant node_modules/@earendil-works/pi-ai/dist/auth/oauth/*.js \
+    && compile gateway \
+    && compile log-viewer \
+    && compile updater
+
 CMD ["bun", "run", "start"]

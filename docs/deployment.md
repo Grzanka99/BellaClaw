@@ -6,6 +6,11 @@ and optional Signal sidecar.
 The repository builds one image. Compose starts the assistant, viewer and gateway as separate
 workspace commands. The assistant and viewer mount the same behavior-log volume.
 
+The image build compiles the assistant, viewer, gateway and updater with Bun AOT to
+`apps/<app>/dist/index.aot`, and the containers run those files. Scripts, `bun run start` and
+`bun run dev` run from source. A package that imports a file by a computed path needs that file as
+an extra entry point in `Containerfile`; the build only warns (`TS100064`).
+
 ## First Deployment
 
 Run every command on the server, as the user that runs the containers, from the checkout root. The
