@@ -128,7 +128,7 @@ internal class Origin(val layer: GraphicsLayer) {
     val isShown: Boolean
         get() {
             val coordinates = coordinates?.takeIf { it.isAttached } ?: return false
-            if (layer.isReleased || coordinates.size.width == 0 || coordinates.size.height == 0) {
+            if (coordinates.size.width == 0 || coordinates.size.height == 0) {
                 return false
             }
             val size = coordinates.size.toSize()
@@ -145,7 +145,7 @@ internal class Origin(val layer: GraphicsLayer) {
 internal class ScreenOrigins {
     private val origins = HashMap<OpenedFrom, Origin>()
     private val screens = HashMap<OpenedFrom, Any>()
-    private val grown = HashMap<OpenedFrom, Float>()
+    private val progress = HashMap<OpenedFrom, Progress>()
     private var isNextCloseFaded = false
 
     fun register(from: OpenedFrom, origin: Origin) {
@@ -158,27 +158,30 @@ internal class ScreenOrigins {
         }
     }
 
-    /** [screen] opens from [from]: it starts as far grown as one still closing there, which then shows no more. */
-    fun takeOver(from: OpenedFrom, screen: Any): Float {
+    /**
+     * [screen] opens from [from]: it starts as far grown, and as veiled, as one still closing there, which then shows
+     * no more; with none, it is null.
+     */
+    fun takeOver(from: OpenedFrom, screen: Any): Progress? {
         isNextCloseFaded = false
-        val start = if (screens[from] != null) (grown[from] ?: 0f).coerceIn(0f, 1f) else 0f
+        val start = progress[from]?.let { Progress(it.grown.coerceIn(0f, 1f), it.veil) }
         screens[from] = screen
-        grown[from] = start
+        progress.remove(from)
         return start
     }
 
     fun isShowing(from: OpenedFrom, screen: Any): Boolean = screens[from] === screen
 
-    fun report(from: OpenedFrom, screen: Any, fraction: Float) {
+    fun report(from: OpenedFrom, screen: Any, grown: Float, veil: Float) {
         if (screens[from] === screen) {
-            grown[from] = fraction
+            progress[from] = Progress(grown, veil)
         }
     }
 
     fun leave(from: OpenedFrom, screen: Any) {
         if (screens[from] === screen) {
             screens.remove(from)
-            grown.remove(from)
+            progress.remove(from)
         }
     }
 
@@ -197,6 +200,9 @@ internal class ScreenOrigins {
     /** The thing [from], when it is on screen. */
     fun shown(from: OpenedFrom): Origin? = origins[from]?.takeIf { it.isShown }
 }
+
+/** How far a screen is grown, and how much of the thing it grows from still veils it. */
+internal data class Progress(val grown: Float, val veil: Float)
 
 internal val LocalScreenOrigins = staticCompositionLocalOf<ScreenOrigins?> { null }
 
@@ -251,10 +257,11 @@ private class Reveal {
  * size; only the clip moves. The back gesture shrinks it with the finger, and an interrupted motion turns round from
  * where it is. When the thing is not on screen, the screen fades instead. While it closes it takes no taps, but a tap
  * on the thing it shrinks into opens it again. Covered by a screen opened from it, and uncovered again, it stays
- * still: [isKept] tells whether it leaves under another screen rather than closing.
+ * still: [isUnderTop] tells whether another screen is on top of it, so it leaves under that one rather than closing,
+ * also by a back gesture.
  */
 @Composable
-internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () -> Boolean, content: @Composable () -> Unit) {
+internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isUnderTop: () -> Boolean, content: @Composable () -> Unit) {
     val origins = checkNotNull(LocalScreenOrigins.current)
     val motion = MaterialTheme.motionScheme
     val reveal = remember { Reveal() }
@@ -266,7 +273,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
         onDispose { origins.leave(from, reveal) }
     }
     // Covered or uncovered, it does not move, so it adds nothing to the motion of the screen on top.
-    val isCovered = transition.targetState == EnterExitState.PostExit && isKept()
+    val isCovered = transition.targetState == EnterExitState.PostExit && isUnderTop()
     val grown by transition.animateFloat(
         transitionSpec = {
             when {
@@ -278,7 +285,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
         label = "screen grown",
     ) { state ->
         when (state) {
-            EnterExitState.PreEnter -> if (isUncovered) 1f else start
+            EnterExitState.PreEnter -> if (isUncovered) 1f else start?.grown ?: 0f
             EnterExitState.Visible -> 1f
             EnterExitState.PostExit -> if (isCovered) 1f else 0f
         }
@@ -294,11 +301,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
         label = "screen veil",
     ) { state ->
         when (state) {
-            EnterExitState.PreEnter -> when {
-                isUncovered -> 0f
-                start > 0f -> 0.5f
-                else -> 1f
-            }
+            EnterExitState.PreEnter -> if (isUncovered) 0f else start?.veil ?: 1f
             EnterExitState.Visible -> 0f
             EnterExitState.PostExit -> if (isCovered) 0f else 1f
         }
@@ -327,7 +330,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                     reveal.origin = origins.shown(from)
                     reveal.isFaded = reveal.origin == null && (target != EnterExitState.PostExit || veil > 0f)
                 }
-                origins.report(from, reveal, grown)
+                origins.report(from, reveal, grown, veil)
                 val origin = reveal.origin
                 val own = reveal.coordinates
                 val source = origin?.coordinates
@@ -336,7 +339,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                 } else if (origin == null) {
                     alpha = 1f - veil
                     clip = false
-                } else if (own != null && own.isAttached && source != null && source.isAttached && grown < 1f) {
+                } else if (own != null && source != null && source.isAttached && grown < 1f) {
                     alpha = 1f
                     clip = true
                     shape = revealShape(own.localBoundingBoxOf(source, clipBounds = false), origin.shape, source, grown, size, this)
@@ -350,7 +353,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                 val origin = reveal.origin
                 val own = reveal.coordinates
                 val source = origin?.coordinates
-                if (origin == null || veil <= 0f || origin.layer.isReleased || own == null || source == null || !own.isAttached || !source.isAttached) {
+                if (origin == null || veil <= 0f || own == null || source == null || !source.isAttached) {
                     return@drawWithContent
                 }
                 drawRect(origin.color.copy(alpha = origin.color.alpha * veil))
@@ -374,7 +377,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                             val origin = reveal.origin ?: return@detectTapGestures
                             val own = reveal.coordinates ?: return@detectTapGestures
                             val source = origin.coordinates ?: return@detectTapGestures
-                            if (own.isAttached && source.isAttached && own.localBoundingBoxOf(source, clipBounds = false).contains(position)) {
+                            if (source.isAttached && own.localBoundingBoxOf(source, clipBounds = false).contains(position)) {
                                 origin.onOpen()
                             }
                         }
