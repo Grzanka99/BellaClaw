@@ -93,12 +93,10 @@
     <string name="service_tier_priority">Priority</string>
 
     <string name="settings_title">Settings</string>
-    <string name="settings_app">App</string>
     <string name="settings_loading">Loading…</string>
     <string name="settings_load_failed">Couldn\'t load the settings</string>
     <string name="models_title">Models</string>
     <string name="models_summary">%1$s · %2$s</string>
-    <string name="models_roles">Roles</string>
     <string name="models_verifying">Checking the change with the provider. This can take a few minutes.</string>
     <string name="model_and_effort">%1$s · %2$s</string>
     <string name="model_effort_and_tier">%1$s · %2$s · %3$s</string>
@@ -139,11 +137,9 @@
     <string name="memories_empty_text">As we chat, things I learn about you will appear here.</string>
 
     <string name="theme_title">Theme</string>
-    <string name="theme_mode">Mode</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="theme_summary_dynamic">%1$s · Dynamic color</string>
     <string name="theme_dynamic_color">Dynamic color</string>
     <string name="theme_dynamic_color_summary">Colors from your wallpaper</string>
 
@@ -160,9 +156,7 @@
     <string name="channel_bellaclaw">BellaClaw</string>
     <string name="channel_chats">Chats</string>
 
-    <string name="account_title">Account</string>
     <string name="sign_out">Sign out</string>
-    <string name="sign_out_summary">End this session on the server</string>
 
     <string name="sign_in_title">Sign in</string>
     <string name="sign_in_intro">Sign in to your BellaClaw server.</string>
@@ -232,7 +226,6 @@
     <string name="list_delete">Delete</string>
     <string name="list_delete_title">Delete “%1$s”?</string>
     <string name="list_delete_text">The list and its items are deleted for good, for Bella too.</string>
-    <string name="action_create">Create</string>
     <string name="label_name">Name</string>
     <string name="label_icon">Icon</string>
     <string name="bot_instructions_label">System instruction</string>
@@ -241,6 +234,19 @@
     <string name="bot_description_help">One line the other assistants see about this bot</string>
     <string name="bot_delete">Delete bot</string>
     <string name="bot_delete_text">Its chat and history are deleted for good. Its reminders keep running and arrive in BellaClaw\'s chat.</string>
+    <string name="bot_create">Create bot</string>
+    <string name="bot_icon_bakery_dining">Food</string>
+    <string name="bot_icon_sell">Deals</string>
+    <string name="bot_icon_fitness_center">Training</string>
+    <string name="bot_icon_savings">Money</string>
+    <string name="bot_icon_school">Study</string>
+    <string name="bot_icon_pets">Pets</string>
+    <string name="bot_icon_music_note">Music</string>
+    <string name="bot_icon_lightbulb">Ideas</string>
+    <string name="bot_icon_code">Code</string>
+    <string name="bot_icon_flight">Travel</string>
+    <string name="bot_icon_science">Science</string>
+    <string name="bot_icon_local_florist">Plants</string>
     <string name="list_finished_title">%1$s · %2$d/%2$d</string>
     <string name="list_finished_text">Finished %1$s</string>
     <string name="reminder_snooze">Snooze</string>

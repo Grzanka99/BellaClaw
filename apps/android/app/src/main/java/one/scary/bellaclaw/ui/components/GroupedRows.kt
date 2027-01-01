@@ -42,7 +42,7 @@ fun GroupedRows(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 /** The shape of the row at [index] of [count] in a group: the group's outer corners 24 dp, the rest 8 dp. */
-private fun groupedRowShape(index: Int, count: Int): Shape {
+internal fun groupedRowShape(index: Int, count: Int): Shape {
     val top = if (index == 0) OUTER else INNER
     val bottom = if (index == count - 1) OUTER else INNER
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)

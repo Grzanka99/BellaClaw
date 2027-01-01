@@ -6,43 +6,31 @@ import one.scary.bellaclaw.model.Effort
 import one.scary.bellaclaw.model.ModelRole
 import one.scary.bellaclaw.model.ServiceTier
 
-/** [model] is the model's name; [effort] null is the model's own default. */
+/**
+ * A role as the server has it: its [model] by id with its [modelName], its [effort] (null: the model's own default) and
+ * [serviceTier], and what its row offers: [efforts], the model's own default (null) then those the model supports, and
+ * the tier only when [showsServiceTier].
+ */
 data class RoleRow(
     val role: ModelRole,
     val model: String,
+    val modelName: String,
     val effort: Effort?,
     val serviceTier: ServiceTier,
+    val efforts: List<Effort?>,
+    val showsServiceTier: Boolean,
 )
-
-/** The role sheet's unsaved choice of one of [models] by id; Save sends it, Reset restores the provider's default. */
-data class RoleEditorState(
-    val role: ModelRole,
-    val models: List<AiModel>,
-    val model: String,
-    val effort: Effort?,
-    val serviceTier: ServiceTier,
-) {
-    val selectedModel: AiModel?
-        get() = models.firstOrNull { it.id == model }
-
-    /** The model's own default (null), then the efforts the model supports. */
-    val efforts: List<Effort?>
-        get() = listOf(null) + selectedModel?.efforts.orEmpty()
-
-    /** The service tier is offered only for a model that supports one. */
-    val showsServiceTier: Boolean
-        get() = selectedModel?.supportsServiceTier == true
-}
 
 data class ModelsUiState(
     val isLoading: Boolean = true,
     val loadError: AccountError? = null,
     val providers: List<String> = emptyList(),
     val providerId: String = "",
+    /** The provider's models, which every role's row offers. */
+    val models: List<AiModel> = emptyList(),
     val roles: List<RoleRow> = emptyList(),
     /** True while the server verifies a change; the screen takes no other. */
     val isChanging: Boolean = false,
     /** Why the server refused the last change. */
     val changeError: AccountError? = null,
-    val editor: RoleEditorState? = null,
 )

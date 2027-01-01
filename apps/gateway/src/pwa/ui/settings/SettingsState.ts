@@ -33,9 +33,10 @@ export type TSettingsUiState = {
 
 type TSignOut = { isRunning: boolean; error: TOption<TAccountError> };
 
-// Settings: summaries of the models and the personality, the theme and notifications rows, the
-// account and the server, read again as Settings opens.
+// Settings: summaries of the models and the personality, the theme chosen in its row,
+// notifications, the account and the server, read again as Settings opens.
 export class SettingsState {
+  readonly #settings: SettingsRepository;
   readonly #accounts: AccountRepository;
   readonly #push: PushRepository;
   readonly #server: ServerRepository;
@@ -49,6 +50,7 @@ export class SettingsState {
     push: PushRepository,
     server: ServerRepository,
   ) {
+    this.#settings = settings;
     this.#accounts = accounts;
     this.#push = push;
     this.#server = server;
@@ -89,6 +91,11 @@ export class SettingsState {
       }),
     );
     server.refresh();
+  }
+
+  // a theme change applies at once
+  selectThemeMode(mode: EThemeMode) {
+    this.#settings.setThemeMode(mode);
   }
 
   updateServer() {

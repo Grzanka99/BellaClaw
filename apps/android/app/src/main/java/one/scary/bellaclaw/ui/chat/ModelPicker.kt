@@ -37,8 +37,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -151,9 +149,9 @@ private fun PickerContent(providers: List<ChatProvider>, state: ModelPickerState
     SegmentedChoice(
         options = providers,
         selected = provider,
+        name = providerName,
         label = { it.id },
         onSelect = { chosenId = it.id },
-        modifier = Modifier.semantics { contentDescription = providerName },
     )
     key(provider.id) {
         ProviderModels(provider, state, events)
@@ -164,9 +162,9 @@ private fun PickerContent(providers: List<ChatProvider>, state: ModelPickerState
         SegmentedChoice(
             options = state.efforts,
             selected = selection.effort,
+            name = name,
             label = { stringResource(it.label) },
             onSelect = events.onEffort,
-            modifier = Modifier.semantics { contentDescription = name },
         )
     }
 }

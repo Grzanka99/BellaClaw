@@ -57,7 +57,6 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | A selection's own drags never reach the drawer | While text is selected no drag moves the drawer, nor does one starting in the focused composer | The browser sends the page the selection's and the cursor's drags too |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
-| The role editor closes on a drag down | A sheet's handle is only drawn: the scrim and Back close the role editor, Back and its buttons the Add to Home Screen sheet | Not built |
 | A fact's long text, scrolled to its top, closes the sheet on a drag down | A fact's long text only scrolls; a drag down on the rest of the sheet closes it | A scrolling element does not hand its overscroll to the page |
 | Screen readers step through the memory cloud with the canvas's Next and Previous actions | A hidden slider steps through the facts | Each platform's own means; the web has no custom actions |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |

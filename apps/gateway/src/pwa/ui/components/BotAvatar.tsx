@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
+import { useLayoutEffect, useRef } from "hono/jsx/dom";
 import { EBotIcon } from "../../model/Chat";
 import { Icon } from "./Icon";
 
@@ -58,9 +59,27 @@ function ShapeAvatar({
     role = "img";
   }
 
+  // a new icon pops in: it grows out of a smaller, clear one
+  const avatar = useRef<HTMLSpanElement>(null);
+  const shown = useRef(icon);
+
+  // before paint, so the new glyph never shows at full size first
+  useLayoutEffect(() => {
+    const glyph = avatar.current?.firstElementChild;
+
+    if (shown.current === icon || glyph === null || glyph === undefined) {
+      return;
+    }
+
+    shown.current = icon;
+    glyph.classList.remove("pop");
+    void avatar.current?.offsetWidth;
+    glyph.classList.add("pop");
+  }, [icon]);
+
   return (
     // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is img whenever the label is set
-    <span class={all} role={role} aria-label={label}>
+    <span ref={avatar} class={all} role={role} aria-label={label}>
       <Icon name={icon} filled />
     </span>
   );
@@ -71,7 +90,8 @@ export function BellaClawAvatar(props: TAvatarProps) {
   return <ShapeAvatar {...props} classes="shape-gem accent-primary" icon="smart_toy" />;
 }
 
-// A bot's avatar: its icon's shape and accent. A new icon morphs the shape into its own
+// A bot's avatar: its icon's shape and accent. A new icon morphs the shape into its own and pops
+// in
 export function BotAvatar({ icon, ...props }: TAvatarProps & { icon: EBotIcon }) {
   return (
     <ShapeAvatar {...props} classes={`${shapeClass(icon)} ${accentClass(icon)}`} icon={icon} />

@@ -1,9 +1,11 @@
 package one.scary.bellaclaw.ui.settings.personality
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -70,7 +72,10 @@ fun PersonalityScreen(
                 onBellaClawChange = onBellaClawChange,
                 onUseInChatsChange = onUseInChatsChange,
                 onChatsChange = onChatsChange,
-                modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+                // Only the head's height: the fields scroll under the navigation bar, and above the keyboard.
+                modifier = Modifier
+                    .padding(top = padding.calculateTopPadding())
+                    .consumeWindowInsets(PaddingValues(top = padding.calculateTopPadding())),
             )
         }
     }
@@ -88,7 +93,8 @@ private fun PersonalityFields(
     Column(
         modifier = modifier
             .imePadding()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rememberScrollState())
+            .navigationBarsPadding(),
     ) {
         InnerScreenTitle(stringResource(R.string.personality_title))
         state.saveError?.let { error ->

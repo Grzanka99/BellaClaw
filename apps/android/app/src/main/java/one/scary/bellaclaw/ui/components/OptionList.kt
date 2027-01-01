@@ -98,6 +98,7 @@ private fun Option(text: String, isPicked: Boolean, isFirst: Boolean, isLast: Bo
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .clip(RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom))
             .background(container)
             .selectable(selected = isPicked, enabled = enabled, role = Role.RadioButton, onClick = onClick)

@@ -13,7 +13,6 @@ import one.scary.bellaclaw.ui.settings.SettingsRoute
 import one.scary.bellaclaw.ui.settings.memories.MemoriesRoute
 import one.scary.bellaclaw.ui.settings.models.ModelsRoute
 import one.scary.bellaclaw.ui.settings.personality.PersonalityRoute
-import one.scary.bellaclaw.ui.settings.theme.ThemeSettingsRoute
 import one.scary.bellaclaw.ui.signin.LinkRoute
 
 /**
@@ -67,7 +66,6 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
                 onOpenModels = { entry.ifResumed { navController.navigate(ModelSettingsDestination) } },
                 onOpenPersonality = { entry.ifResumed { navController.navigate(PersonalityDestination) } },
                 onOpenMemories = { entry.ifResumed { navController.navigate(MemoriesDestination) } },
-                onOpenTheme = { entry.ifResumed { navController.navigate(ThemeDestination) } },
             )
         }
         composable<ModelSettingsDestination> { entry ->
@@ -78,9 +76,6 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
         }
         composable<MemoriesDestination> { entry ->
             MemoriesRoute(onBack = { entry.onBack() })
-        }
-        composable<ThemeDestination> { entry ->
-            ThemeSettingsRoute(onBack = { entry.onBack() })
         }
         composable<LinkDestination> {
             LinkRoute(onClose = { navController.popBackStack<LinkDestination>(inclusive = true) })

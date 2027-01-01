@@ -278,10 +278,6 @@ svg.icon.small {
   background: var(--outline-variant);
 }
 
-.divider.inset {
-  margin: 8px 16px;
-}
-
 .list-item {
   display: flex;
   align-items: center;
@@ -297,35 +293,6 @@ svg.icon.small {
 
 .list-item.clickable:active:not([disabled]) {
   background: color-mix(in srgb, var(--on-surface) 10%, transparent);
-}
-
-.list-item-leading,
-.list-item-trailing {
-  flex: none;
-  display: flex;
-  color: var(--on-surface-variant);
-}
-
-.list-item-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.list-item-headline {
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.list-item-supporting {
-  color: var(--on-surface-variant);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.list-item:has(.list-item-supporting) {
-  min-height: 72px;
 }
 
 .radio {
@@ -777,6 +744,25 @@ svg.icon.small {
   font-size: 28px;
 }
 
+/* a new icon pops in: it grows out of a smaller, clear one */
+.bot-avatar .icon.pop {
+  animation:
+    icon-pop var(--spatial-default),
+    icon-fade var(--effects-default);
+}
+
+@keyframes icon-pop {
+  from {
+    scale: 0.6;
+  }
+}
+
+@keyframes icon-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* an outline the font lacks follows the font size, as a glyph does */
 .bot-avatar svg.icon {
   width: 1em;
@@ -916,6 +902,94 @@ svg.icon.small {
   line-height: 19px;
 }
 
+/* a row that unfolds in place: the value folds away as the content unfolds under the head, and
+   the content stays in view while the row closes over it */
+.grouped-row.unfolding-row {
+  display: block;
+  padding: 0;
+  transition: background-color var(--effects-default);
+}
+
+.grouped-row.unfolding-row.open {
+  background: var(--surface-container-high);
+}
+
+.unfolding-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 16px 10px 20px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.unfolding-head > .icon {
+  transition: rotate var(--spatial-default);
+}
+
+.unfolding-row.open .unfolding-head > .icon {
+  rotate: 180deg;
+}
+
+.unfolding-value,
+.unfolding-fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--spatial-default);
+}
+
+.unfolding-value > span {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.unfolding-fold > div {
+  min-height: 0;
+}
+
+.unfolding-value {
+  transition:
+    grid-template-rows var(--spatial-default),
+    opacity var(--effects-fast);
+}
+
+.unfolding-row.open .unfolding-value {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+/* hidden once folded, so its controls leave the tab order; visible all through a fold. The fold
+   clips, not its track: a track under 1fr grows slower than the fold around it */
+.unfolding-fold {
+  overflow: hidden;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows var(--spatial-default),
+    visibility 410ms linear;
+}
+
+.unfolding-row:not(.open) .unfolding-fold {
+  visibility: hidden;
+}
+
+.unfolding-row.open .unfolding-fold {
+  grid-template-rows: 1fr;
+}
+
+.unfolding-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 2px 12px 14px;
+}
+
 /* ---------- Choices: connected segments and an option list ---------- */
 /* the radio is the segment's or the option's input; the label draws it */
 .segment input,
@@ -929,16 +1003,19 @@ svg.icon.small {
   opacity: 0;
 }
 
+/* choices that do not fit keep their own widths and scroll sideways */
 .segmented-choice {
   display: flex;
   gap: 3px;
   width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .segment {
   position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 0 0;
+  min-width: max-content;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -971,11 +1048,6 @@ svg.icon.small {
   border-radius: 24px;
   background: var(--primary);
   color: var(--on-primary);
-}
-
-.segment > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .option-list {

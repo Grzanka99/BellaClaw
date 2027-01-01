@@ -24,6 +24,7 @@ import one.scary.bellaclaw.model.Server
 import one.scary.bellaclaw.model.ServerUpdate
 import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.model.ThemeMode
+import one.scary.bellaclaw.model.ThemeSettings
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.collectIn
 import org.junit.Assert.assertEquals
@@ -64,6 +65,22 @@ class SettingsViewModelTest {
         assertEquals(Loadable.Loaded(ModelsSummary("opencode-go", "Kimi K3.1 Pro")), state.models)
         assertEquals(Loadable.Loaded(true), state.personalityInChats)
         assertEquals(ThemeMode.DARK, state.themeMode)
+    }
+
+    @Test
+    fun `the theme applies at once and survives a restart`() = runTest {
+        val store = gateway.signedInStore()
+        val viewModel = viewModel(store)
+        assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+        assertFalse(viewModel.uiState.value.dynamicColor)
+
+        viewModel.selectThemeMode(ThemeMode.DARK)
+        viewModel.setDynamicColor(true)
+
+        val state = viewModel.uiState.first { it.dynamicColor }
+        assertEquals(ThemeMode.DARK, state.themeMode)
+        val restarted = gateway.settingsRepository(store, backgroundScope)
+        assertEquals(ThemeSettings(ThemeMode.DARK, dynamicColor = true), restarted.settings.value.theme)
     }
 
     @Test
