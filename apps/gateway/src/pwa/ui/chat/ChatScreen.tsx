@@ -12,11 +12,10 @@ import type { ChatState } from "./ChatState";
 import { BellaClawTopBar, BotTopBar, PlainChatTopBar } from "./ChatTopBars";
 import { Composer } from "./Composer";
 import { Fold } from "./Fold";
-import { useLeavingItems } from "./LeavingItems";
 import { LiveBlock } from "./LiveBlock";
 import { ImageViewer, type TImageLoader } from "./MessageImages";
 import { MessageList } from "./MessageList";
-import { ModelPickerPanel, type TModelPickerState } from "./ModelPicker";
+import { ModelPickerPanel } from "./ModelPicker";
 import { NotificationAskCard } from "./NotificationAskCard";
 import type { NotificationAskState } from "./NotificationAskState";
 
@@ -57,14 +56,6 @@ export function ChatScreen({
   const composer = useRef<HTMLDivElement>(null);
   const loader: TImageLoader = useMemo(() => (mediaId: string) => state.image(mediaId), []);
   const isViewing = ui.viewedImage !== undefined;
-  // the open picker, kept while it folds away
-  let openPicker: TOption<TModelPickerState>;
-
-  if (ui.isPickerOpen) {
-    openPicker = ui.picker;
-  }
-
-  const pickerPart = useLeavingItems(partOf(openPicker), () => "picker")[0];
   // the message the Done research pill was tapped to show, until the list scrolled to it
   const [jumpTo, setJumpTo] = useState<TOption<string>>(undefined);
 
@@ -163,9 +154,9 @@ export function ChatScreen({
   }
 
   let under: Child;
-  const picker = pickerPart?.value;
+  const picker = ui.picker;
 
-  if (ui.picker === undefined) {
+  if (picker === undefined) {
     let lists: TTodoList[] = [];
 
     if (ui.kind === "bellaclaw") {
@@ -192,18 +183,16 @@ export function ChatScreen({
         }}
       />
     );
-  } else if (picker !== undefined) {
-    // the picker's content stays while it folds away
+  } else {
     under = (
       <div class="picker-scroll">
-        <Fold open={pickerPart?.phase === "shown"} classes="picker-fold">
+        <Fold open={ui.isPickerOpen} bottom="28px" classes="picker-fold">
           <ModelPickerPanel
             state={picker}
             events={{
               onModel: (providerId, model) => state.onPickerModel(providerId, model),
               onEffort: (effort) => state.onPickerEffort(effort),
               onRetry: () => state.retryModelPicker(),
-              onDismiss: () => state.dismissModelPicker(),
             }}
           />
         </Fold>
@@ -272,13 +261,4 @@ export function ChatScreen({
       )}
     </div>
   );
-}
-
-// the picker as the one item of a list while it is open
-function partOf(picker: TOption<TModelPickerState>): TModelPickerState[] {
-  if (picker === undefined) {
-    return [];
-  }
-
-  return [picker];
 }

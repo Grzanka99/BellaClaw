@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
-import { useLayoutEffect, useRef } from "hono/jsx/dom";
+import { useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import type { TReminder } from "../../model/Reminder";
 import type { TTodoList } from "../../model/TodoList";
 import { Fold } from "./Fold";
@@ -12,8 +12,9 @@ import { ResearchDetails } from "./ResearchDetails";
 import type { TResearchPillState } from "./ResearchPillState";
 import { ResearchTile, useElapsedSeconds } from "./ResearchTile";
 
-const OUTER = "28px";
-const INNER = "8px";
+// chat.css's corners of the live block
+const OUTER = "var(--outer)";
+const INNER = "var(--inner)";
 
 type TRunning = Extract<TResearchPillState, { kind: "running" }>;
 
@@ -66,7 +67,14 @@ export function LiveBlock({
     useLeavingItems(partOf(research !== undefined, research), () => "research"),
   );
   const detailsPart = first(useLeavingItems(partOf(hasDetails, running), () => "details"));
-  const elapsed = useElapsedSeconds(running?.startedAt);
+  // the last run shown running, for the research tile's running face while it fades away
+  const [held] = useState<{ running: TOption<TRunning> }>(() => ({ running: undefined }));
+
+  if (running !== undefined) {
+    held.running = running;
+  }
+
+  const elapsed = useElapsedSeconds(held.running?.startedAt);
 
   const open = pick(hasDetails, INNER, OUTER);
   const top = pick(hasReminders, INNER, OUTER);
@@ -91,6 +99,7 @@ export function LiveBlock({
   if (heldList !== undefined) {
     listTile = (
       <ListTile
+        key={heldList.id}
         list={heldList}
         others={Math.max(0, lists.length - 1)}
         onOpen={() => events.onOpenList(heldList.id)}
@@ -106,6 +115,7 @@ export function LiveBlock({
     researchTile = (
       <ResearchTile
         pill={heldResearch}
+        running={held.running}
         isOpen={isResearchOpen}
         elapsedSeconds={elapsed}
         onToggle={events.onToggleResearch}
@@ -122,6 +132,7 @@ export function LiveBlock({
       {reminderPart !== undefined && (
         <Fold
           open={reminderPart.phase === "shown"}
+          bottom={pick(hasTiles, INNER, OUTER)}
           classes={pick(hasTiles, "live-fold gap-below", "live-fold")}
         >
           <ReminderStack
@@ -135,7 +146,7 @@ export function LiveBlock({
         </Fold>
       )}
       {tilesPart !== undefined && (
-        <Fold open={tilesPart.phase === "shown"} classes="live-fold">
+        <Fold open={tilesPart.phase === "shown"} bottom={open} classes="live-fold">
           <div
             class={pick(
               listPart !== undefined && researchPart !== undefined,
@@ -153,7 +164,7 @@ export function LiveBlock({
         </Fold>
       )}
       {detailsPart !== undefined && heldRunning !== undefined && (
-        <Fold open={detailsPart.phase === "shown"} classes="live-fold gap-above">
+        <Fold open={detailsPart.phase === "shown"} bottom={OUTER} classes="live-fold gap-above">
           <ResearchDetails
             pill={heldRunning}
             isOpen={hasDetails}

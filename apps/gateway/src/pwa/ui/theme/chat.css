@@ -1295,7 +1295,9 @@ button.bubble {
 .fold {
   flex: none;
   overflow: hidden;
+  border-radius: 0 0 var(--fold-bottom) var(--fold-bottom);
   transition:
+    border-radius var(--spatial-default),
     opacity var(--effects-default),
     visibility var(--spatial-default);
 }
@@ -1472,7 +1474,7 @@ button.bubble {
 .live-tiles {
   container-type: inline-size;
   display: flex;
-  height: 56px;
+  min-height: 56px;
 }
 
 .live-slot {
@@ -1513,7 +1515,7 @@ button.bubble {
 
 .live-tile {
   min-width: 0;
-  height: 56px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   overflow: hidden;
@@ -1554,7 +1556,7 @@ button.bubble {
 /* the list: its ring with the count, its name and end, "+N"; green once every item is ticked */
 .list-tile {
   gap: 10px;
-  padding: 0 16px 0 8px;
+  padding: 6px 16px 6px 8px;
   background: var(--primary-container);
   color: var(--on-primary-container);
   --ring: var(--primary);
@@ -1616,7 +1618,7 @@ button.bubble {
 .research-face {
   grid-area: 1 / 1;
   min-width: 0;
-  height: 56px;
+  min-height: 56px;
   display: flex;
   align-items: center;
   transition: opacity var(--effects-default);
@@ -1630,7 +1632,7 @@ button.bubble {
 
 .research-face.running {
   gap: 5px;
-  padding: 0 9px;
+  padding: 6px 9px;
   border: 0;
   background: none;
   color: inherit;
@@ -1671,11 +1673,11 @@ button.bubble {
 .research-answer {
   flex: 1;
   min-width: 0;
-  height: 56px;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 0 0 14px;
+  padding: 4px 0 4px 14px;
   border: 0;
   background: none;
   color: inherit;
@@ -1841,7 +1843,7 @@ button.bubble {
 }
 
 .picker-fold {
-  padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+  margin: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
 }
 
 .model-picker {

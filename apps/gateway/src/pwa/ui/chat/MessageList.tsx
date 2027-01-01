@@ -10,7 +10,6 @@ import { ActivityCard } from "./ActivitySteps";
 import { pendingSendKey, type TChatRow } from "./ChatRows";
 import { CommandCard } from "./CommandCard";
 import { Fold } from "./Fold";
-import { useLeavingItems } from "./LeavingItems";
 import type { TImageLoader } from "./MessageImages";
 import { MessageItem, ScheduledRepeat } from "./MessageItem";
 import { motionSpec } from "./MotionSpec";
@@ -103,14 +102,6 @@ export function MessageList({
   const pendingKey = pendingSendKey(rows);
 
   noteArrivals(view, rows, showGreeting);
-  // the greeting stays while it shrinks away under the first message
-  let greetings: boolean[] = [];
-
-  if (showGreeting) {
-    greetings = [true];
-  }
-
-  const greeting = useLeavingItems(greetings, () => "greeting");
 
   const remember = (element: HTMLElement) => {
     const live = content.current?.querySelector(":scope > .live-activity");
@@ -341,13 +332,10 @@ export function MessageList({
             </div>
           );
         })}
-        {greeting.map((item) => {
-          return (
-            <Fold key={item.key} open={item.phase === "shown"} classes="chat-greeting">
-              <h2 class="loud">{strings.new_chat_greeting}</h2>
-            </Fold>
-          );
-        })}
+        {/* the greeting stays while it shrinks away under the first message */}
+        <Fold open={showGreeting} bottom="0px" classes="chat-greeting">
+          <h2 class="loud">{strings.new_chat_greeting}</h2>
+        </Fold>
       </div>
     </div>
   );

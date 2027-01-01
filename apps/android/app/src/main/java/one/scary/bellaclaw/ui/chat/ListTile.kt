@@ -79,7 +79,7 @@ private fun TileContent(list: TodoList, others: Int, shape: Shape, onOpen: () ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+            modifier = Modifier.padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
         ) {
             ProgressRing(list.doneCount, list.items.size, ring, container)
             Column(modifier = Modifier.weight(1f)) {

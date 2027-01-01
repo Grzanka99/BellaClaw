@@ -1,11 +1,7 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.EaseIn
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -124,13 +120,11 @@ fun ChatScreen(
                 Spacer(Modifier.height(4.dp))
                 val picker = state.picker
                 if (picker != null) {
-                    val motion = MaterialTheme.motionScheme
                     // The picker's content stays while it folds away.
-                    AnimatedVisibility(
+                    Fold(
                         visible = state.isPickerOpen,
-                        enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
-                        exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-                        modifier = Modifier.weight(1f, fill = false),
+                        bottom = PANEL_CORNER,
+                        modifier = Modifier.weight(1f, fill = false).padding(horizontal = 12.dp),
                     ) {
                         ModelPickerPanel(picker, pickerEvents, Modifier.verticalScroll(rememberScrollState()))
                     }

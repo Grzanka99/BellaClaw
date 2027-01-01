@@ -1,11 +1,8 @@
 package one.scary.bellaclaw.ui.chat
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
@@ -74,13 +70,13 @@ fun LiveBlock(
     val hasReminders = reminders.isNotEmpty()
     val hasTiles = list != null || research != null
     val hasDetails = running != null && isResearchOpen
-    val elapsed = elapsedSeconds(running?.startedAt)
+    // The last run shown running, for the research tile's running face while it fades away.
+    val elapsed = elapsedSeconds(shownRunning?.startedAt)
+    // Each part's bottom corners, which clip it while it opens or closes.
+    val remindersBottom = corner(if (hasTiles) INNER else OUTER)
+    val tilesBottom = corner(if (hasDetails) INNER else OUTER)
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        AnimatedVisibility(
-            visible = hasReminders,
-            enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-        ) {
+        Fold(visible = hasReminders, bottom = remindersBottom) {
             val gap by animateDpAsState(if (hasTiles) GAP else 0.dp, motion.defaultSpatialSpec(), label = "reminders gap")
             Column {
                 ReminderStack(
@@ -94,11 +90,7 @@ fun LiveBlock(
                 Spacer(Modifier.height(gap))
             }
         }
-        AnimatedVisibility(
-            visible = hasTiles,
-            enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-        ) {
+        Fold(visible = hasTiles, bottom = tilesBottom) {
             val listShown = animateFloatAsState(if (list != null) 1f else 0f, motion.defaultSpatialSpec(), label = "list tile")
             val researchShown = animateFloatAsState(if (research != null) 1f else 0f, motion.defaultSpatialSpec(), label = "research tile")
             val open = if (hasDetails) INNER else OUTER
@@ -125,6 +117,7 @@ fun LiveBlock(
                     {
                         ResearchTile(
                             pill = pill,
+                            running = shownRunning,
                             isOpen = isResearchOpen,
                             elapsedSeconds = elapsed,
                             shape = researchShape,
@@ -136,11 +129,7 @@ fun LiveBlock(
                 },
             )
         }
-        AnimatedVisibility(
-            visible = hasDetails,
-            enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) + fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-        ) {
+        Fold(visible = hasDetails, bottom = OUTER) {
             Column {
                 Spacer(Modifier.height(GAP))
                 shownRunning?.let { pill ->
@@ -152,8 +141,9 @@ fun LiveBlock(
 }
 
 /**
- * The two tiles side by side, 56 dp tall, 3 dp apart, each as wide as its share of [first] and [second] (how much each
- * shows, 0 to 1). A tile that comes or goes keeps the width it has when shown and is clipped to its slot.
+ * The two tiles side by side, 3 dp apart, each as wide as its share of [first] and [second] (how much each shows, 0 to
+ * 1). Both are as tall as the taller one's content at its shown width, 56 dp at least, so a large font grows them. A tile
+ * that comes or goes keeps the width it has when shown and is clipped to its slot.
  */
 @Composable
 private fun TileRow(first: State<Float>, second: State<Float>, firstTile: (@Composable () -> Unit)?, secondTile: (@Composable () -> Unit)?) {
@@ -164,10 +154,9 @@ private fun TileRow(first: State<Float>, second: State<Float>, firstTile: (@Comp
             TileSlot({ first.value }, { natural[0] }) { firstTile?.invoke() }
             TileSlot({ second.value }, { natural[1] }) { secondTile?.invoke() }
         },
-        modifier = Modifier.fillMaxWidth().height(TILE_HEIGHT),
+        modifier = Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
     ) { measurables, constraints ->
         val width = constraints.maxWidth
-        val height = constraints.maxHeight
         val a = first.value.coerceIn(0f, 1f)
         val b = second.value.coerceIn(0f, 1f)
         val fullGap = GAP.roundToPx()
@@ -177,6 +166,13 @@ private fun TileRow(first: State<Float>, second: State<Float>, firstTile: (@Comp
         val secondWidth = if (total == 0f) 0 else (width - gap - firstWidth).roundToInt().coerceAtLeast(0)
         natural[0] = if (b > 0f) (width - fullGap) / 2 else width
         natural[1] = if (a > 0f) (width - fullGap) / 2 else width
+        var height = TILE_HEIGHT.roundToPx()
+        if (a > 0f) {
+            height = max(height, measurables[0].maxIntrinsicHeight(natural[0]))
+        }
+        if (b > 0f) {
+            height = max(height, measurables[1].maxIntrinsicHeight(natural[1]))
+        }
         val firstSlot = measurables[0].measure(Constraints.fixed(firstWidth, height))
         val secondSlot = measurables[1].measure(Constraints.fixed(secondWidth, height))
         layout(width, height) {
@@ -197,8 +193,8 @@ private fun TileSlot(shown: () -> Float, natural: () -> Int, content: @Composabl
             }
             .layout { measurable, constraints ->
                 val width = if (shown() < 1f) max(constraints.maxWidth, natural()) else constraints.maxWidth
-                val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(0, 0) }
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) { placeable.placeRelative(0, 0) }
             },
     ) {
         content()

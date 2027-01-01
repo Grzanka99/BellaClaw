@@ -9,12 +9,15 @@ import { useSwipeDismiss } from "./SwipeDismiss";
 import { ThinkingShape } from "./ThinkingShape";
 
 type TDone = Extract<TResearchPillState, { kind: "done" }>;
+type TRunning = Extract<TResearchPillState, { kind: "running" }>;
 
 // The research in the live block. Running: the thinking gem, what it does in one word, the time
 // so far and a chevron; a tap opens or closes its details (onToggle). Done: green, "Answer" with
-// its time and sources; a tap opens the answer (onOpenAnswer), and × or a swipe dismisses it
+// its time and sources; a tap opens the answer (onOpenAnswer), and × or a swipe dismisses it.
+// running: the last run shown running, kept while its face fades into the done one
 export function ResearchTile({
   pill,
+  running,
   isOpen,
   elapsedSeconds,
   onToggle,
@@ -22,6 +25,7 @@ export function ResearchTile({
   onOpenAnswer,
 }: {
   pill: TResearchPillState;
+  running: TOption<TRunning>;
   isOpen: boolean;
   elapsedSeconds: number;
   onToggle: () => void;
@@ -46,11 +50,7 @@ export function ResearchTile({
     classes += " open";
   }
 
-  let phase: TOption<TResearchPhase>;
-
-  if (pill.kind === "running") {
-    phase = pill.phase;
-  }
+  const phase: TOption<TResearchPhase> = running?.phase;
 
   let chevronLabel = strings.research_show;
 

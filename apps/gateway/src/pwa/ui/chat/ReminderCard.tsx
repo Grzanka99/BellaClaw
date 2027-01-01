@@ -74,6 +74,7 @@ export function ReminderStack({
           <Fold
             key={item.key}
             open={item.phase === "shown" && (item.key === lead || isOpen)}
+            bottom="0px"
             classes={rowClasses}
           >
             <ReminderRow

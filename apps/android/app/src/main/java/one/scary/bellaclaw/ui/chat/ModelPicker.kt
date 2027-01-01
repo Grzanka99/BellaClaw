@@ -117,8 +117,7 @@ fun ModelPickerPanel(state: ModelPickerState, events: ModelPickerEvents, modifie
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(PANEL_CORNER))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(12.dp),
     ) {
@@ -198,3 +197,6 @@ private fun ProviderModels(provider: ChatProvider, state: ModelPickerState, even
 private val MODEL_ROW = 50.dp
 private val MODELS_HEIGHT = 234.dp
 private const val HALF_TURN = 180f
+
+/** The picker panel's corners. */
+internal val PANEL_CORNER = 28.dp

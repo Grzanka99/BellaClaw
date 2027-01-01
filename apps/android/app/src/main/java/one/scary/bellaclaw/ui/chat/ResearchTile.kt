@@ -52,11 +52,13 @@ import one.scary.bellaclaw.ui.theme.emph
  * The research as a tile of the live block. Running: the thinking shape, the phase and the time, and a chevron; a tap
  * ([onToggle]) unfolds the details under the tiles while [isOpen]. Done: a green Answer tile with the time and the
  * sources; a tap scrolls to the answer ([onOpenAnswer]), and its cross or a swipe dismisses it ([onDismiss]).
+ * [running]: the last run shown running, kept while its face fades into the done one.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ResearchTile(
     pill: ResearchPillState,
+    running: ResearchPillState.Running?,
     isOpen: Boolean,
     elapsedSeconds: Long,
     shape: Shape,
@@ -102,7 +104,7 @@ fun ResearchTile(
                     label = "research tile",
                 ) { shown ->
                     if (shown == null) {
-                        RunningContent(pill as? ResearchPillState.Running, isOpen, elapsedSeconds)
+                        RunningContent(running, isOpen, elapsedSeconds)
                     } else {
                         DoneContent(shown, onDismiss)
                     }
@@ -119,7 +121,7 @@ private fun RunningContent(running: ResearchPillState.Running?, isOpen: Boolean,
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp).semantics(mergeDescendants = true) { contentDescription = label },
+        modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp, vertical = 6.dp).semantics(mergeDescendants = true) { contentDescription = label },
     ) {
         ThinkingShape(size = 28.dp, still = running?.phase == ResearchPhase.Stopping)
         Text(
@@ -141,7 +143,7 @@ private fun RunningContent(running: ResearchPillState.Running?, isOpen: Boolean,
 
 @Composable
 private fun DoneContent(done: ResearchPillState.Done, onDismiss: (String) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxSize().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp)) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(R.string.research_answer),

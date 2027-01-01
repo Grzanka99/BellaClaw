@@ -6,17 +6,25 @@ import { motionSpec } from "./MotionSpec";
 
 // A part that opens and closes: its height follows its content's with the default spring, clipping
 // it, so the content stays in view while it closes. One that turns round mid-way moves on from
-// where it is. classes name its look; closed is added while it is shut
+// where it is. bottom: the content's bottom corners, which the clip follows, so its rounded bottom
+// edge shows the whole way. classes name its look; closed is added while it is shut
 export function Fold({
   open,
+  bottom,
   classes,
   children,
 }: {
   open: boolean;
+  bottom: string;
   classes: string;
   children: Child;
 }) {
   const fold = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    fold.current?.style.setProperty("--fold-bottom", bottom);
+  }, [bottom]);
+
   const [memo] = useState<{ open: boolean; running: TOption<Animation> }>(() => ({
     open,
     running: undefined,

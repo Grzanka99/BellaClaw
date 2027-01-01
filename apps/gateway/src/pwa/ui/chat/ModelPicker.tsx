@@ -23,7 +23,6 @@ export type TModelPickerEvents = {
   onModel: (providerId: string, model: string) => void;
   onEffort: (effort: EEffort) => void;
   onRetry: () => void;
-  onDismiss: () => void;
 };
 
 // The model line under a plain chat's title: the chat's model and effort, or "Choose model" while
