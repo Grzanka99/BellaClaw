@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -47,12 +48,13 @@ import one.scary.bellaclaw.ui.chat.ChatViewModel
 import one.scary.bellaclaw.ui.home.HomeRoute
 
 /**
- * The main screen: the chat in front, the drawer underneath. Opening slides the chat off to the end while the
- * drawer grows to full size; closing runs it back. The chats have their own graph, BellaClaw at its start and
+ * The main screen: the chat in front, the drawer underneath. Opening pushes the chat off to the end while the
+ * drawer grows to full size and fades in; closing runs it back. The chats have their own graph, BellaClaw at its start and
  * at most one plain chat above it, so Back from a plain chat lands on BellaClaw. [chatToOpen] is put in front
  * with the drawer closed, and is then reported opened. Both layers draw behind the status bar.
  * A horizontal drag nothing inside took moves both layers with the finger, unless it starts in a system
- * gesture zone, which belongs to Back; on release the drawer settles by fling or by passing halfway.
+ * gesture zone, which belongs to Back; on release the drawer settles by fling or by passing halfway. A touch on the
+ * moving layers holds them, and a drag takes them on from there.
  */
 @Composable
 internal fun DrawerHost(
@@ -67,14 +69,15 @@ internal fun DrawerHost(
     var isDrawerOpen by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (isDrawerOpen) 1f else 0f).apply { updateBounds(0f, 1f) } }
     val scope = rememberCoroutineScope()
-    // Material's slow spatial spring: MaterialTheme.motionScheme is internal in this Material 3.
-    val spec = spring<Float>(dampingRatio = 0.9f, stiffness = 300f)
+    // The design's push: the page covers the screen, so it never bounces, which would show what is behind its edge.
+    val spec = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 260f)
     val width = LocalWindowInfo.current.containerSize.width.toFloat()
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
     val gestureInsets = WindowInsets.systemGestures
     val flingVelocity = with(density) { 125.dp.toPx() }
     var isDragIgnored by remember { mutableStateOf(false) }
+    var hasDragMoved by remember { mutableStateOf(false) }
     val isDrawerShown by remember { derivedStateOf { isDrawerOpen || progress.value > 0f } }
     val settle: (Boolean, Float) -> Unit = { open, velocity ->
         isDrawerOpen = open
@@ -117,17 +120,27 @@ internal fun DrawerHost(
             .draggable(
                 state = rememberDraggableState { delta ->
                     if (!isDragIgnored) {
+                        hasDragMoved = true
                         scope.launch { progress.snapTo((progress.value + delta / width).coerceIn(0f, 1f)) }
                     }
                 },
                 orientation = Orientation.Horizontal,
+                // A touch on the moving layers catches them at once, without waiting for the touch slop.
+                startDragImmediately = progress.isRunning,
                 onDragStarted = { start ->
                     isDragIgnored = start.x < gestureInsets.getLeft(density, layoutDirection) ||
                         start.x > width - gestureInsets.getRight(density, layoutDirection)
+                    hasDragMoved = false
+                    if (!isDragIgnored) {
+                        progress.stop()
+                    }
                 },
                 onDragStopped = { velocity ->
                     if (!isDragIgnored) {
-                        if (velocity > flingVelocity) {
+                        if (!hasDragMoved) {
+                            // A touch that caught the layers and did not drag lets them go on where they were going.
+                            settle(isDrawerOpen, 0f)
+                        } else if (velocity > flingVelocity) {
                             settle(true, velocity)
                         } else if (velocity < -flingVelocity) {
                             settle(false, velocity)
@@ -149,9 +162,10 @@ internal fun DrawerHost(
                 onClose = { settle(false, 0f) },
                 modifier = Modifier
                     .graphicsLayer {
-                        val scale = 0.96f + 0.04f * progress.value
+                        val scale = 0.94f + 0.06f * progress.value
                         scaleX = scale
                         scaleY = scale
+                        alpha = progress.value
                     }
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .windowInsetsPadding(WindowInsets.statusBars),
