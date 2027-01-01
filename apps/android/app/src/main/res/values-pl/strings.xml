@@ -112,12 +112,10 @@
     <string name="service_tier_priority">Priorytetowy</string>
 
     <string name="settings_title">Ustawienia</string>
-    <string name="settings_app">Aplikacja</string>
     <string name="settings_loading">Wczytywanie…</string>
     <string name="settings_load_failed">Nie udało się wczytać ustawień</string>
     <string name="models_title">Modele</string>
     <string name="models_summary">%1$s · %2$s</string>
-    <string name="models_roles">Role</string>
     <string name="models_verifying">Sprawdzanie zmiany u dostawcy. To może potrwać kilka minut.</string>
     <string name="model_and_effort">%1$s · %2$s</string>
     <string name="model_effort_and_tier">%1$s · %2$s · %3$s</string>
@@ -158,11 +156,9 @@
     <string name="memories_empty_text">Gdy będziemy rozmawiać, pojawi się tu to, czego się o Tobie dowiem.</string>
 
     <string name="theme_title">Motyw</string>
-    <string name="theme_mode">Tryb</string>
     <string name="theme_system">Systemowy</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
-    <string name="theme_summary_dynamic">%1$s · Dynamiczne kolory</string>
     <string name="theme_dynamic_color">Dynamiczne kolory</string>
     <string name="theme_dynamic_color_summary">Kolory z tapety</string>
 
@@ -181,7 +177,6 @@
 
     <string name="account_title">Konto</string>
     <string name="sign_out">Wyloguj się</string>
-    <string name="sign_out_summary">Zakończ tę sesję na serwerze</string>
 
     <string name="sign_in_title">Zaloguj się</string>
     <string name="sign_in_intro">Zaloguj się na swoim serwerze BellaClaw.</string>

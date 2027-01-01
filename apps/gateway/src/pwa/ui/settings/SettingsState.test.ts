@@ -92,6 +92,18 @@ describe("SettingsViewModelTest", () => {
     expect(ui.themeMode).toBe(EThemeMode.Dark);
   });
 
+  test("the theme applies at once and survives a restart", async () => {
+    const pwa = createPwaTest();
+    const app = await pwa.startSignedIn();
+    const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
+    expect(state.uiState.value.themeMode).toBe(EThemeMode.System);
+
+    state.selectThemeMode(EThemeMode.Dark);
+
+    expect(state.uiState.value.themeMode).toBe(EThemeMode.Dark);
+    expect(pwa.start().settings.settings.value.theme).toEqual({ mode: EThemeMode.Dark });
+  });
+
   test("signing out drops the account's settings and keeps the theme", async () => {
     const pwa = createPwaTest();
     const app = await pwa.startSignedIn();

@@ -17,10 +17,11 @@ import one.scary.bellaclaw.data.SettingsRepository
 import one.scary.bellaclaw.data.UpdateRepository
 import one.scary.bellaclaw.model.AccountError
 import one.scary.bellaclaw.model.ModelRole
+import one.scary.bellaclaw.model.ThemeMode
 import one.scary.bellaclaw.ui.appContainer
 
 class SettingsViewModel(
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val accountRepository: AccountRepository,
     private val updateRepository: UpdateRepository,
     private val serverRepository: ServerRepository,
@@ -52,6 +53,19 @@ class SettingsViewModel(
     init {
         updateRepository.check()
         serverRepository.refresh()
+    }
+
+    /** A theme change applies at once; there is no Save. */
+    fun selectThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            settingsRepository.setThemeMode(mode)
+        }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setDynamicColor(enabled)
+        }
     }
 
     fun updateServer() {

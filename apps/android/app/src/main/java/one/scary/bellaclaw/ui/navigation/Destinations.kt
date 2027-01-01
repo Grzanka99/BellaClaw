@@ -29,9 +29,6 @@ data object PersonalityDestination
 data object MemoriesDestination
 
 @Serializable
-data object ThemeDestination
-
-@Serializable
 data object SignInDestination
 
 /** [serverUrl]: the address typed on the sign-in screen, to start from. */

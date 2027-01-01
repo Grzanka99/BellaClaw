@@ -278,10 +278,6 @@ svg.icon.small {
   background: var(--outline-variant);
 }
 
-.divider.inset {
-  margin: 8px 16px;
-}
-
 .list-item {
   display: flex;
   align-items: center;
@@ -297,35 +293,6 @@ svg.icon.small {
 
 .list-item.clickable:active:not([disabled]) {
   background: color-mix(in srgb, var(--on-surface) 10%, transparent);
-}
-
-.list-item-leading,
-.list-item-trailing {
-  flex: none;
-  display: flex;
-  color: var(--on-surface-variant);
-}
-
-.list-item-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.list-item-headline {
-  font-size: 16px;
-  line-height: 24px;
-}
-
-.list-item-supporting {
-  color: var(--on-surface-variant);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.list-item:has(.list-item-supporting) {
-  min-height: 72px;
 }
 
 .radio {
