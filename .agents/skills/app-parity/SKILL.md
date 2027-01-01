@@ -46,7 +46,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Theme and the research runs whose Done pills were dismissed kept across sign-out; a deleted conversation's run dropped | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id, per chat); sign-out or a session the server ends clears it, theme back to System; a deleted conversation's run stays until then | Sign-out clears site data |
 | A session that ends shows sign-in | The page reloads, unless a login link waits: then it stays on the link's signed-out step | Leaves nothing of the session in memory |
 | Session read from disk at start | The network error as a snackbar while the server is unreachable and the session unknown | Only the server knows the session |
-| Dictation, mic button | None | The browser's speech API sends audio to Google or Apple |
+| Dictation: an empty composer shows the mic in Send's place | None: an empty composer shows Send, off | The browser's speech API sends audio to Google or Apple |
 | Dynamic color | None | Reads the Android wallpaper |
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
@@ -57,7 +57,7 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | A selection's own drags never reach the drawer | While text is selected no drag moves the drawer, nor does one starting in the focused composer | The browser sends the page the selection's and the cursor's drags too |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
-| Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
+| The role editor closes on a drag down | A sheet's handle is only drawn: the scrim and Back close the role editor, Back and its buttons the Add to Home Screen sheet | Not built |
 | A fact's long text, scrolled to its top, closes the sheet on a drag down | A fact's long text only scrolls; a drag down on the rest of the sheet closes it | A scrolling element does not hand its overscroll to the page |
 | Screen readers step through the memory cloud with the canvas's Next and Previous actions | A hidden slider steps through the facts | Each platform's own means; the web has no custom actions |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |
