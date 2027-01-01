@@ -19,9 +19,9 @@ private val LocalStaticColors = staticCompositionLocalOf { LightColors }
 private val LocalAccentColors = staticCompositionLocalOf { LightAccentColors }
 
 /**
- * The app's colours, Roboto Flex type and Material 3 Expressive motion: springs fast (0.6, 800) for buttons, switches and
- * ticks, default (0.8, 380) for tiles, rows and what unfolds, slow (0.8, 200) for a screen that opens, as
- * `MaterialTheme.motionScheme`'s spatial specs; colour and opacity take its effects specs, which never bounce.
+ * The app's colours, Roboto Flex type and Material 3 Expressive motion. `MaterialTheme.motionScheme`'s spatial specs move
+ * things: fast for buttons, switches and ticks, default for tiles, rows and what unfolds, slow for a screen that opens.
+ * Colour and opacity take its effects specs, which never bounce.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

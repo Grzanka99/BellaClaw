@@ -2,7 +2,7 @@
 
 type TTonalButtonProps = {
   text: string;
-  onClick?: () => void;
+  onClick: () => void;
   enabled?: boolean;
 };
 

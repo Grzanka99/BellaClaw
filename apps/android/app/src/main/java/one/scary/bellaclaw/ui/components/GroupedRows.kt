@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 private val OUTER = 24.dp
 private val INNER = 8.dp
 
-/** A group of rows, 3 dp apart, with 18 dp under it. Give each row its place with [groupedRowShape] or [GroupedRow]'s index. */
+/** A group of rows, 3 dp apart, with 18 dp under it. Give each [GroupedRow] its index and the count. */
 @Composable
 fun GroupedRows(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -42,7 +42,7 @@ fun GroupedRows(modifier: Modifier = Modifier, content: @Composable ColumnScope.
 }
 
 /** The shape of the row at [index] of [count] in a group: the group's outer corners 24 dp, the rest 8 dp. */
-fun groupedRowShape(index: Int, count: Int): Shape {
+private fun groupedRowShape(index: Int, count: Int): Shape {
     val top = if (index == 0) OUTER else INNER
     val bottom = if (index == count - 1) OUTER else INNER
     return RoundedCornerShape(topStart = top, topEnd = top, bottomStart = bottom, bottomEnd = bottom)

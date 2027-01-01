@@ -164,9 +164,7 @@ describe("SettingsViewModelTest", () => {
   });
 
   test("a new bot starts from Main's model and is created once its three texts are filled", async () => {
-    const { pwa, key, state } = await botSettings(undefined, async ({ addBot }) => {
-      await addBot("cook", "Cook", 1);
-    });
+    const { pwa, key, state } = await botSettings(undefined);
     pwa.gateway.assistant.internalApi.createAgent = async () => ({
       data: { conversationKey: key("new-1"), createdAt: 1_000 },
     });
@@ -248,7 +246,6 @@ describe("SettingsViewModelTest", () => {
 
   test("a bot's settings save once something changed", async () => {
     const { pwa, key, state } = await botSettings("promo", async ({ addBot }) => {
-      await addBot("cook", "Cook", 1);
       await addBot("promo", "Promotion detector", 2, EAgentIcon.Sell);
     });
 

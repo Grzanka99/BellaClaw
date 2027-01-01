@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appMediaTable,
-  conversationsTable,
   cronEngineJobsTable,
-  EAgentIcon,
   ECronJobStatus,
   ECronJobType,
   EResearchState,
@@ -1043,14 +1041,8 @@ describe("ChatViewModelTest", () => {
 
   test("a bot's chat shows under its name and icon and its sends name no model", async () => {
     const { chats, database, owner, accountId, sent, screen } = await signedIn();
-    const promo = `agent:${accountId}:promo`;
     const key = `agent:${accountId}:cook`;
-    await database.createAgent(promo, owner, "Promotion detector");
     await database.createAgent(key, owner, "Cook");
-    await database.db
-      .update(conversationsTable)
-      .set({ icon: EAgentIcon.Sell, createdAt: new Date(400) })
-      .where(eq(conversationsTable.conversationKey, promo));
     await chats.refreshList();
     const chat = screen(key);
     const state = await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);

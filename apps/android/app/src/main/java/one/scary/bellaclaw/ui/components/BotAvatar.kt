@@ -81,8 +81,8 @@ fun BotAccent.color(): Color {
 
 /** BellaClaw's avatar: the gem with her icon, in primary. */
 @Composable
-fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = true, iconSize: Dp = size / 2) {
-    ShapeAvatar(MaterialShapes.Gem, Icons.Filled.SmartToy, MaterialTheme.colorScheme.primary, filled, size, iconSize, modifier)
+fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
+    ShapeAvatar(MaterialShapes.Gem, Icons.Filled.SmartToy, MaterialTheme.colorScheme.primary, filled, size, modifier)
 }
 
 /**
@@ -91,8 +91,8 @@ fun BellaClawAvatar(size: Dp, modifier: Modifier = Modifier, filled: Boolean = t
  * shape into its own.
  */
 @Composable
-fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true, iconSize: Dp = size / 2) {
-    ShapeAvatar(icon.shape, icon.imageVector, icon.accent.color(), filled, size, iconSize, modifier)
+fun BotAvatar(icon: BotIcon, size: Dp, modifier: Modifier = Modifier, filled: Boolean = true) {
+    ShapeAvatar(icon.shape, icon.imageVector, icon.accent.color(), filled, size, modifier)
 }
 
 /** A share of the accent in the tint over the surface, mixed in sRGB as the design's color-mix. */
@@ -105,16 +105,11 @@ private fun ShapeAvatar(
     accent: Color,
     filled: Boolean,
     size: Dp,
-    iconSize: Dp,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
     val surface = MaterialTheme.colorScheme.surface
-    val tint = Color(
-        red = surface.red + (accent.red - surface.red) * TINT,
-        green = surface.green + (accent.green - surface.green) * TINT,
-        blue = surface.blue + (accent.blue - surface.blue) * TINT,
-    )
+    val tint = mixSrgb(surface, accent, TINT)
     val container by animateColorAsState(if (filled) accent else tint, motion.defaultEffectsSpec(), label = "avatar")
     val content by animateColorAsState(if (filled) surface else accent, motion.defaultEffectsSpec(), label = "avatar icon")
     val shape = rememberMorphShape(polygon)
@@ -125,7 +120,7 @@ private fun ShapeAvatar(
             .background(container),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(iconSize))
+        Icon(imageVector = icon, contentDescription = null, tint = content, modifier = Modifier.size(size / 2))
     }
 }
 

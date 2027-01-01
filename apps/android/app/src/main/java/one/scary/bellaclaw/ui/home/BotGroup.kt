@@ -55,6 +55,7 @@ import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.BotIcon
 import one.scary.bellaclaw.ui.components.BellaClawAvatar
 import one.scary.bellaclaw.ui.components.BotAvatar
+import one.scary.bellaclaw.ui.components.mixSrgb
 import one.scary.bellaclaw.ui.components.styledText
 
 /** A card is 76 dp at the top of the list and 48 dp once shrunk; cards are 2 dp apart, the group has 12 dp under it. */
@@ -259,14 +260,6 @@ private fun Liquid(shrink: Float, drop: Drop, cardColor: Color, modifier: Modifi
             },
     )
 }
-
-/** sRGB component mix, as the design's CSS color-mix does (Compose's lerp mixes in Oklab). */
-private fun mixSrgb(from: Color, to: Color, fraction: Float): Color = Color(
-    red = from.red + (to.red - from.red) * fraction,
-    green = from.green + (to.green - from.green) * fraction,
-    blue = from.blue + (to.blue - from.blue) * fraction,
-    alpha = from.alpha + (to.alpha - from.alpha) * fraction,
-)
 
 /**
  * A card at [index] of [count], with BellaClaw's avatar when [icon] is null. Its avatar is filled while it is unread and

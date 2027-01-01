@@ -1,4 +1,5 @@
 /** @jsxImportSource hono/jsx/dom */
+import type { TOption } from "@bellaclaw/shared";
 import { EBotIcon } from "../../model/Chat";
 import { Icon } from "./Icon";
 
@@ -51,17 +52,18 @@ function ShapeAvatar({
     all += " tinted";
   }
 
-  const face = <Icon name={icon} filled />;
+  let role: TOption<string>;
 
   if (label !== undefined) {
-    return (
-      <span class={all} role="img" aria-label={label}>
-        {face}
-      </span>
-    );
+    role = "img";
   }
 
-  return <span class={all}>{face}</span>;
+  return (
+    // biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is img whenever the label is set
+    <span class={all} role={role} aria-label={label}>
+      <Icon name={icon} filled />
+    </span>
+  );
 }
 
 // BellaClaw's avatar: the gem with her icon, in primary

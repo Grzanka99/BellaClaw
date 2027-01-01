@@ -192,7 +192,7 @@ class SettingsViewModelTest {
 
     @Test
     fun `a new bot starts from Main's model and is created once its three texts are filled`() = runTest {
-        val viewModel = botSettings(null) { addBot("agent:ada:cook", "Cook", createdAt = 1) }
+        val viewModel = botSettings(null)
 
         val empty = viewModel.uiState.first { !it.isLoading }
         assertEquals(BotDraft(providerId = "opencode-go", model = "kimi-k3.1-pro", effort = Effort.MEDIUM), empty.draft)
@@ -262,7 +262,6 @@ class SettingsViewModelTest {
     @Test
     fun `a bot's settings save once something changed`() = runTest {
         val viewModel = botSettings("agent:ada:promo") {
-            addBot("agent:ada:cook", "Cook", createdAt = 1)
             addBot("agent:ada:promo", "Promotion detector", createdAt = 2, icon = "sell")
         }
 

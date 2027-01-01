@@ -511,7 +511,6 @@ class ChatViewModelTest {
 
     @Test
     fun `a bot's chat shows under its name and icon and its sends name no model`() = runTest {
-        gateway.addBot("agent:ada:promo", "Promotion detector", createdAt = 1, icon = "sell")
         gateway.addBot("agent:ada:cook", "Cook", createdAt = 2)
         val viewModel = viewModel("agent:ada:cook", repository())
         val state = viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
