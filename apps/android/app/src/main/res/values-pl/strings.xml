@@ -252,7 +252,6 @@
     <string name="list_delete">Usuń</string>
     <string name="list_delete_title">Usunąć „%1$s”?</string>
     <string name="list_delete_text">Lista i jej pozycje zostaną usunięte na zawsze, także dla Belli.</string>
-    <string name="action_create">Utwórz</string>
     <string name="label_name">Nazwa</string>
     <string name="label_icon">Ikona</string>
     <string name="bot_instructions_label">Instrukcja systemowa</string>
@@ -261,6 +260,19 @@
     <string name="bot_description_help">Jedna linijka, którą widzą o tym bocie inni asystenci</string>
     <string name="bot_delete">Usuń bota</string>
     <string name="bot_delete_text">Jego czat i historia zostaną usunięte na zawsze. Przypomnienia działają dalej i trafiają do czatu BellaClaw.</string>
+    <string name="bot_create">Utwórz bota</string>
+    <string name="bot_icon_bakery_dining">Jedzenie</string>
+    <string name="bot_icon_sell">Okazje</string>
+    <string name="bot_icon_fitness_center">Trening</string>
+    <string name="bot_icon_savings">Pieniądze</string>
+    <string name="bot_icon_school">Szkoła</string>
+    <string name="bot_icon_pets">Zwierzęta</string>
+    <string name="bot_icon_music_note">Muzyka</string>
+    <string name="bot_icon_lightbulb">Pomysły</string>
+    <string name="bot_icon_code">Kod</string>
+    <string name="bot_icon_flight">Podróże</string>
+    <string name="bot_icon_science">Nauka</string>
+    <string name="bot_icon_local_florist">Rośliny</string>
     <string name="list_finished_title">%1$s · %2$d/%2$d</string>
     <string name="list_finished_text">Ukończono o %1$s</string>
     <string name="reminder_snooze">Odłóż</string>
