@@ -17,10 +17,11 @@
     <string name="action_retry">Spróbuj ponownie</string>
 
     <string name="home_chats">Czaty</string>
+    <string name="new_chat_greeting">Zapytaj o cokolwiek</string>
     <string name="new_chat_title">Nowy czat</string>
 
     <string name="composer_hint_bellaclaw">Napisz do BellaClaw</string>
-    <string name="composer_hint_chat">Zapytaj o cokolwiek</string>
+    <string name="composer_hint_chat">Nowa wiadomość</string>
     <string name="composer_hint_bot">Napisz do %1$s</string>
     <string name="action_bot_settings">Ustawienia bota</string>
     <string name="attached_image">Dołączony obraz</string>
@@ -33,7 +34,6 @@
     <string name="dictation_language_current">Bieżący język</string>
     <string name="error_dictation_language">Dyktowanie nie jest dostępne w tym języku.</string>
     <string name="error_dictation">Dyktowanie przerwane. Spróbuj ponownie.</string>
-    <string name="typing">Pisze</string>
     <plurals name="activity_summary">
         <item quantity="one">%1$d krok · %2$d s</item>
         <item quantity="few">%1$d kroki · %2$d s</item>
@@ -56,10 +56,8 @@
     <string name="research_stopping">Zatrzymywanie…</string>
     <string name="research_quoted">„%1$s”</string>
     <string name="research_time">%1$d:%2$02d</string>
-    <string name="research_meta">%1$s\u00A0·\u00A0%2$d</string>
     <string name="research_separator">\u00A0·\u00A0</string>
-    <string name="research_answer_posted">Odpowiedź poniżej</string>
-    <string name="research_elapsed">czas</string>
+    <string name="research_answer">Odpowiedź</string>
     <string name="research_cancel">Zatrzymaj badanie</string>
     <string name="research_show">Pokaż badanie</string>
     <string name="research_hide">Ukryj badanie</string>
@@ -69,18 +67,6 @@
         <item quantity="few">%1$d źródła</item>
         <item quantity="many">%1$d źródeł</item>
         <item quantity="other">%1$d źródła</item>
-    </plurals>
-    <plurals name="research_sources_read">
-        <item quantity="one">źródło</item>
-        <item quantity="few">źródła</item>
-        <item quantity="many">źródeł</item>
-        <item quantity="other">źródła</item>
-    </plurals>
-    <plurals name="research_steps">
-        <item quantity="one">krok</item>
-        <item quantity="few">kroki</item>
-        <item quantity="many">kroków</item>
-        <item quantity="other">kroku</item>
     </plurals>
     <plurals name="research_earlier">
         <item quantity="one">%1$d wcześniejszy krok</item>
@@ -93,7 +79,8 @@
     <string name="day_today">Dzisiaj</string>
     <string name="day_yesterday">Wczoraj</string>
 
-    <string name="picker_title">Model dla tego czatu</string>
+    <string name="picker_choose">Wybierz model</string>
+    <string name="picker_line">%1$s · %2$s</string>
     <string name="picker_no_provider">Nie połączono żadnego dostawcy.</string>
     <string name="label_provider">Dostawca</string>
     <string name="label_model">Model</string>
@@ -236,7 +223,6 @@
     <string name="time_tomorrow">jutro %1$s</string>
     <string name="time_day">%1$s %2$s</string>
 
-    <string name="list_open">Otwórz listę</string>
     <string name="list_until">Termin: %1$s</string>
     <string name="list_done_disappears">Gotowe · zniknie %1$s</string>
     <string name="list_count">%1$d/%2$d</string>

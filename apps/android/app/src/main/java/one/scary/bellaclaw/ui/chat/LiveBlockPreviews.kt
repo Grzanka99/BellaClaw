@@ -6,17 +6,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
+import one.scary.bellaclaw.model.Reminder
 import one.scary.bellaclaw.model.ResearchStep
 import one.scary.bellaclaw.model.ResearchStepState
+import one.scary.bellaclaw.model.TodoItem
+import one.scary.bellaclaw.model.TodoList
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
+private val noEvents = LiveBlockEvents({}, {}, {}, {}, {}, {}, {}, {}, {})
+
 @Composable
-private fun ResearchPillPreview(pill: ResearchPillState, isOpen: Boolean = false) {
+private fun LiveBlockPreview(
+    research: ResearchPillState?,
+    isOpen: Boolean = false,
+    lists: List<TodoList> = emptyList(),
+    reminders: List<Reminder> = emptyList(),
+) {
     BellaClawTheme {
         Surface {
-            ResearchPill(pill, isOpen, rememberHazeState(), {}, {}, {}, {}, { 0 }, Modifier.padding(top = 8.dp))
+            LiveBlock(lists, reminders, false, research, isOpen, noEvents, Modifier.padding(vertical = 8.dp))
         }
     }
 }
@@ -40,29 +49,55 @@ private fun previewRunning(phase: ResearchPhase, steps: List<ResearchStep> = emp
 @Preview
 @Composable
 private fun StartingStripPreview() {
-    ResearchPillPreview(previewRunning(ResearchPhase.Starting))
+    LiveBlockPreview(previewRunning(ResearchPhase.Starting))
 }
 
 @Preview
 @Composable
 private fun SearchingStripPreview() {
-    ResearchPillPreview(previewRunning(ResearchPhase.Searching("AI Act enforcement fines 2026")))
+    LiveBlockPreview(previewRunning(ResearchPhase.Searching("AI Act enforcement fines 2026")))
 }
 
 @Preview(heightDp = 640)
 @Composable
 private fun OpenCardPreview() {
-    ResearchPillPreview(previewRunning(ResearchPhase.Reading("reuters.com"), previewSteps(Instant.now())), isOpen = true)
+    LiveBlockPreview(previewRunning(ResearchPhase.Reading("reuters.com"), previewSteps(Instant.now())), isOpen = true)
 }
 
 @Preview(heightDp = 640)
 @Composable
 private fun StoppingCardPreview() {
-    ResearchPillPreview(previewRunning(ResearchPhase.Stopping, previewSteps(Instant.now())), isOpen = true)
+    LiveBlockPreview(previewRunning(ResearchPhase.Stopping, previewSteps(Instant.now())), isOpen = true)
 }
 
 @Preview
 @Composable
 private fun DonePreview() {
-    ResearchPillPreview(ResearchPillState.Done("r1", "EU AI Act fines so far", 400, 9, "42"))
+    LiveBlockPreview(ResearchPillState.Done("r1", "EU AI Act fines so far", 400, 9, "42"))
+}
+
+@Preview
+@Composable
+private fun ListAndResearchPreview() {
+    val now = Instant.now()
+    LiveBlockPreview(
+        previewRunning(ResearchPhase.Searching("AI Act enforcement fines 2026")),
+        lists = listOf(
+            TodoList("l1", "Shopping", now.plusSeconds(3_600), now, listOf(TodoItem("1", "Milk", true), TodoItem("2", "Bread", false))),
+        ),
+    )
+}
+
+@Preview(heightDp = 400)
+@Composable
+private fun RemindersPreview() {
+    val now = Instant.now()
+    LiveBlockPreview(
+        ResearchPillState.Done("r1", "EU AI Act fines so far", 400, 9, "42"),
+        lists = listOf(TodoList("l1", "Packing", null, now, listOf(TodoItem("4", "Charger", false)))),
+        reminders = listOf(
+            Reminder(1, "b", "Call the dentist", now, false),
+            Reminder(2, "b", "Pick up the parcel from the post office before it closes at six", now, false),
+        ),
+    )
 }

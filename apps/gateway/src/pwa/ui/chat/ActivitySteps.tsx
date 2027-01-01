@@ -9,7 +9,7 @@ import { Icon } from "../components/Icon";
 import { formatTime } from "../components/TimeFormat";
 import type { TActivityRow } from "./ChatRows";
 import { EMPHASIZED, FoldChevron, FoldingCard, ROW_SHOWING } from "./FoldingCard";
-import { TypingIndicator } from "./TypingIndicator";
+import { ThinkingShape } from "./ThinkingShape";
 
 type TActivityCardProps = {
   rows: TActivityRow[];
@@ -19,8 +19,8 @@ type TActivityCardProps = {
   onTap: () => void;
 };
 
-// A reply's activity in one card, folded until tapped. While isLive its header shows the typing dots
-// and its rows come as they happen; done, the header shows the step count and seconds
+// A reply's activity in one card, folded until tapped. While isLive its header shows Bella's thinking
+// gem and its rows come as they happen; done, the header shows the step count and seconds
 export function ActivityCard({ rows, seconds, sentAt, isLive, onTap }: TActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
   let label = strings.activity_show;
@@ -29,23 +29,32 @@ export function ActivityCard({ rows, seconds, sentAt, isLive, onTap }: TActivity
     label = strings.activity_hide;
   }
 
-  let status: Child = <TypingIndicator />;
+  const steps = rows.filter((row) => row.kind === "step").length;
+  let liveClasses = "activity-face";
+  let doneClasses = "activity-face";
 
-  if (!isLive) {
-    const steps = rows.filter((row) => row.kind === "step").length;
-    status = (
-      <span>
-        {strings.activity_summary(steps, steps, seconds)}
-        {sentAt !== undefined && ` · ${formatTime(sentAt)}`}
-      </span>
-    );
+  if (isLive) {
+    doneClasses += " hidden";
+  } else {
+    liveClasses += " hidden";
   }
 
+  // both faces take the same place, so one fades into the other
   const summary = (
-    <span class="activity-summary">
-      {status}
-      {isLive && <FoldChevron expanded={expanded} label={label} />}
-    </span>
+    <>
+      <span class={liveClasses} inert={!isLive}>
+        <ThinkingShape size={40} still={!isLive} />
+        <span class="activity-thinking">{strings.activity_thinking}</span>
+        <FoldChevron expanded={expanded} label={label} />
+      </span>
+      <span class={doneClasses} inert={isLive}>
+        <Icon name="auto_awesome" filled={true} />
+        <span class="activity-summary">
+          {strings.activity_summary(steps, steps, seconds)}
+          {sentAt !== undefined && ` · ${formatTime(sentAt)}`}
+        </span>
+      </span>
+    </>
   );
 
   return (
@@ -56,12 +65,7 @@ export function ActivityCard({ rows, seconds, sentAt, isLive, onTap }: TActivity
         onTap();
         setExpanded(!expanded);
       }}
-      header={
-        <span class="activity-header">
-          <Icon name="auto_awesome" />
-          {summary}
-        </span>
-      }
+      header={<span class="activity-header">{summary}</span>}
       body={
         <div class="activity-rows">
           {rows.map((row, index) => (

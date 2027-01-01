@@ -77,8 +77,7 @@ class ChatViewModel(
 ) : ViewModel() {
     /**
      * What only this screen knows besides the draft: the picked images and why the last pick was refused,
-     * the image open full screen, whether the picker is open and
-     * its selection as last set; the picker shows it made valid for the model list. [cardFolds] holds,
+     * the image open full screen, whether the model picker is open. [cardFolds] holds,
      * by row key, whether each command card the reader tapped is folded. [openResearch] is the research run whose
      * pill is unwrapped. [isRemindersOpen]: the reader opened the reminders' stack.
      */
@@ -88,7 +87,6 @@ class ChatViewModel(
         val attachmentRefusal: ImageRefusal? = null,
         val viewedImage: MessageImage? = null,
         val isPickerOpen: Boolean = false,
-        val pickerSelection: ModelChoice? = null,
         val cardFolds: Map<String, Boolean> = emptyMap(),
         val openResearch: String? = null,
         val isRemindersOpen: Boolean = false,
@@ -142,6 +140,8 @@ class ChatViewModel(
                 kind = kind,
                 title = title,
                 botIcon = if (chat is Bot) chat.icon else null,
+                // The chat's own pick, made valid for the model list below.
+                picker = if (chat is PlainChat) ModelPickerState(Loadable.Loading, chat.model) else null,
                 rows = live + rows,
                 isStreamOpen = streamOpen,
                 isReadyToSend = isReadyToSend,
@@ -212,11 +212,9 @@ class ChatViewModel(
         val snoozed = reminders.filter { it.isSnoozed }.reversed().map { ChatRow.Snoozed(it) }
         val pill = if (chat.kind == ChatKind.PLAIN) null else researchPill(research)
         val (commands, mentions) = catalogs
-        val picker = if (local.isPickerOpen) {
+        val picker = chat.picker?.let { stored ->
             val usable = settings.chatModels.map { providers -> providers.filter { it.isUsable } }
-            ModelPickerState(usable, validSelection(local.pickerSelection, settings.chatModels))
-        } else {
-            null
+            ModelPickerState(usable, validSelection(stored.selection, settings.chatModels))
         }
         // A card the reader tapped keeps their choice; any other folds once its run finishes.
         val rows = chat.rows.map { row ->
@@ -234,6 +232,7 @@ class ChatViewModel(
             isCheckingAttachment = local.attachments.any { it.image == null },
             viewedImage = local.viewedImage,
             picker = picker,
+            isPickerOpen = picker != null && local.isPickerOpen,
             dictationLanguage = dictationLanguage,
             lists = lists.orEmpty(),
             research = pill,
@@ -376,15 +375,10 @@ class ChatViewModel(
         chatRepository.loadOlder(chatId.value)
     }
 
-    /** Opens the picker on the chat's model and reads the model list again, and the account's models if they failed. */
+    /** Opens the picker in the bar and reads the model list again, and the account's models if they failed. */
     fun openModelPicker() {
         settingsRepository.reloadChatModels(refresh = true)
-        viewModelScope.launch {
-            val chat = chatRepository.chat(chatId.value).first()
-            if (chat is PlainChat) {
-                local.update { it.copy(isPickerOpen = true, pickerSelection = chat.model) }
-            }
-        }
+        local.update { it.copy(isPickerOpen = true) }
     }
 
     /** Reads the model list again after it failed. */
@@ -392,30 +386,18 @@ class ChatViewModel(
         settingsRepository.reloadChatModels(refresh = true)
     }
 
-    /** Picks [model] of [providerId]; the effort stays if the model supports it. */
+    /** Puts [model] of [providerId] on the chat; the effort stays if the model supports it. */
     fun onPickerModel(providerId: String, model: String) {
-        updatePicker { it.copy(providerId = providerId, model = model) }
+        applyPick { it.copy(providerId = providerId, model = model) }
     }
 
+    /** Puts [effort] on the chat's model. */
     fun onPickerEffort(effort: Effort) {
-        updatePicker { it.copy(effort = effort) }
-    }
-
-    fun confirmModelPicker() {
-        // With no provider connected there is nothing to store: Done just closes.
-        val selection = validSelection(local.value.pickerSelection, settingsRepository.settings.value.chatModels)
-        if (selection == null) {
-            dismissModelPicker()
-            return
-        }
-        viewModelScope.launch {
-            chatRepository.setModel(chatId.value, selection)
-            local.update { it.copy(isPickerOpen = false, pickerSelection = null) }
-        }
+        applyPick { it.copy(effort = effort) }
     }
 
     fun dismissModelPicker() {
-        local.update { it.copy(isPickerOpen = false, pickerSelection = null) }
+        local.update { it.copy(isPickerOpen = false) }
     }
 
     /** A new chat closed for good without a send keeps no pick. */
@@ -425,10 +407,12 @@ class ChatViewModel(
         }
     }
 
-    /** Changes the selection the picker shows. */
-    private fun updatePicker(change: (ModelChoice) -> ModelChoice) {
+    /** Stores [change] of the picker's selection on the chat, made valid for the model list. With no provider connected nothing is stored. */
+    private fun applyPick(change: (ModelChoice) -> ModelChoice) {
         val chatModels = settingsRepository.settings.value.chatModels
-        local.update { state -> state.copy(pickerSelection = validSelection(state.pickerSelection, chatModels)?.let(change)) }
+        val selection = validSelection(uiState.value.picker?.selection, chatModels) ?: return
+        val next = validSelection(change(selection), chatModels) ?: return
+        viewModelScope.launch { chatRepository.setModel(chatId.value, next) }
     }
 
     private fun validSelection(selection: ModelChoice?, chatModels: Loadable<List<ChatProvider>>): ModelChoice? =

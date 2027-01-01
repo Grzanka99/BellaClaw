@@ -22,7 +22,7 @@ import type { TReminder } from "../../model/Reminder";
 import { mapLoadable, type TLoadable } from "../../model/Settings";
 import type { TTodoList } from "../../model/TodoList";
 import { activityRows, chatRows, type TChatRow } from "./ChatRows";
-import type { TModelPickerState } from "./ModelPickerSheet";
+import type { TModelPickerState } from "./ModelPicker";
 import { pickerSelection } from "./PickerSelection";
 import { researchPill, type TResearchPillState } from "./ResearchPillState";
 
@@ -39,7 +39,8 @@ const SETTLE_MS = 10_000;
 // snoozed, by first fire: the first one's card is pinned under the pills; isRemindersOpen: whether
 // the reminders after the first show their cards too, only while there are two or more. attachments: the picked images, in pick order;
 // attachmentRefusal: why the last picked image was not attached, until another pick, a remove or a
-// send. picker: the open model picker; only plain chats have one.
+// send. picker: the model picker in the bar, open or not; only plain chats have one;
+// isPickerOpen: whether it shows under the bar.
 // isReadyToSend: the chat's conversation is known and, for a plain chat, its model; until then
 // nothing can be sent. commands: the command catalog, in BellaClaw's and a bot's chat; mentions: the
 // contacts to mention, in BellaClaw's chat only; both empty until read
@@ -54,6 +55,7 @@ export type TChatUiState = {
   attachmentRefusal: TOption<EImageRefusal>;
   viewedImage: TOption<TMessageImage>;
   picker: TOption<TModelPickerState>;
+  isPickerOpen: boolean;
   isMissing: boolean;
   isReadyToSend: boolean;
   canSend: boolean;
@@ -67,8 +69,7 @@ export type TChatUiState = {
 };
 
 // What only this screen knows: the draft, the picked images and why the last pick was refused, the
-// image open full screen, whether the picker is open and its selection as last set (the picker
-// shows it made valid for the model list), by row key, whether each command card the reader
+// image open full screen, whether the model picker is open, by row key, whether each command card the reader
 // tapped is folded, the research run whose pill is unwrapped, and whether the reader opened the
 // reminders' stack
 type TLocalState = {
@@ -77,7 +78,6 @@ type TLocalState = {
   attachmentRefusal: TOption<EImageRefusal>;
   viewedImage: TOption<TMessageImage>;
   isPickerOpen: boolean;
-  pickerSelection: TOption<TModelChoice>;
   cardFolds: ReadonlyMap<string, boolean>;
   openResearch: TOption<string>;
   isRemindersOpen: boolean;
@@ -204,7 +204,6 @@ export class ChatState {
   readonly #conversationKey: TState<TOption<string>>;
   readonly #settings: SettingsRepository;
   readonly #chatId: string;
-  readonly #lookup: ReturnType<ChatRepository["chat"]>;
   readonly #messages: TState<TMessage[]>;
   readonly #typing: TState<boolean>;
   readonly #steps: TState<TActivityStep[]>;
@@ -219,7 +218,6 @@ export class ChatState {
     attachmentRefusal: undefined,
     viewedImage: undefined,
     isPickerOpen: false,
-    pickerSelection: undefined,
     cardFolds: new Map(),
     openResearch: undefined,
     isRemindersOpen: false,
@@ -248,7 +246,6 @@ export class ChatState {
     this.#typing = chats.isTyping(chatId);
     this.#steps = chats.liveSteps(chatId);
     const lookup = chats.chat(chatId);
-    this.#lookup = lookup;
     this.chatId = derived([lookup], () => {
       if (lookup.value.kind === "found") {
         return lookup.value.chat.id;
@@ -304,6 +301,8 @@ export class ChatState {
         let kind: TChatUiState["kind"] = "plain";
         let title: TOption<string>;
         let botIcon: TOption<EBotIcon>;
+        // the chat's own pick, made valid for the model list
+        let stored: TOption<TModelChoice>;
 
         if (chat.kind === "found") {
           const found = chat.chat;
@@ -312,6 +311,7 @@ export class ChatState {
             kind = "bellaclaw";
           } else if (found.kind === "plain") {
             title = found.title;
+            stored = found.model;
           } else {
             kind = "bot";
             title = found.name;
@@ -330,9 +330,9 @@ export class ChatState {
 
         let picker: TOption<TModelPickerState>;
 
-        if (local.isPickerOpen) {
+        if (kind === "plain") {
           const chatModels = settings.settings.value.chatModels;
-          const selection = validSelection(local.pickerSelection, chatModels);
+          const selection = validSelection(stored, chatModels);
           const providers = mapLoadable(chatModels, (list) =>
             list.filter((provider) => provider.isUsable),
           );
@@ -382,6 +382,7 @@ export class ChatState {
           attachmentRefusal: local.attachmentRefusal,
           viewedImage: local.viewedImage,
           picker,
+          isPickerOpen: picker !== undefined && local.isPickerOpen,
           isMissing: chat.kind === "missing",
           isReadyToSend: canSend.value,
           canSend: canSend.value && (local.draft.trim() !== "" || local.attachments.length > 0),
@@ -506,16 +507,11 @@ export class ChatState {
     this.#chats.retry(this.#chatId, messageId);
   }
 
-  // opens the picker on the chat's model and reads the model list again, and the account's models
-  // if they failed
+  // opens the picker in the bar and reads the model list again, and the account's models if they
+  // failed
   openModelPicker() {
     this.#settings.reloadChatModels(true);
-    const lookup = this.#lookup.value;
-
-    if (lookup.kind === "found" && lookup.chat.kind === "plain") {
-      const model = lookup.chat.model;
-      this.#local.update((local) => ({ ...local, isPickerOpen: true, pickerSelection: model }));
-    }
+    this.#local.update((local) => ({ ...local, isPickerOpen: true }));
   }
 
   // reads the model list again after it failed
@@ -523,46 +519,35 @@ export class ChatState {
     this.#settings.reloadChatModels(true);
   }
 
-  // picks model of providerId; the effort stays if the model supports it
+  // puts model of providerId on the chat; the effort stays if the model supports it
   onPickerModel(providerId: string, model: string) {
-    this.#updatePicker((selection) => ({ ...selection, providerId, model }));
+    this.#applyPick((selection) => ({ ...selection, providerId, model }));
   }
 
+  // puts effort on the chat's model
   onPickerEffort(effort: EEffort) {
-    this.#updatePicker((selection) => ({ ...selection, effort }));
-  }
-
-  confirmModelPicker() {
-    const selection = validSelection(
-      this.#local.value.pickerSelection,
-      this.#settings.settings.value.chatModels,
-    );
-
-    // with no provider connected there is nothing to store: Done just closes
-    if (selection !== undefined) {
-      this.#chats.setModel(this.#chatId, selection);
-    }
-
-    this.dismissModelPicker();
+    this.#applyPick((selection) => ({ ...selection, effort }));
   }
 
   dismissModelPicker() {
-    this.#local.update((local) => ({ ...local, isPickerOpen: false, pickerSelection: undefined }));
+    this.#local.update((local) => ({ ...local, isPickerOpen: false }));
   }
 
-  // changes the selection the picker shows
-  #updatePicker(change: (selection: TModelChoice) => TModelChoice) {
+  // stores change of the picker's selection on the chat, made valid for the model list. With no
+  // provider connected nothing is stored
+  #applyPick(change: (selection: TModelChoice) => TModelChoice) {
     const chatModels = this.#settings.settings.value.chatModels;
-    this.#local.update((local) => {
-      const selection = validSelection(local.pickerSelection, chatModels);
-      let next: TOption<TModelChoice>;
+    const selection = validSelection(this.uiState.value.picker?.selection, chatModels);
 
-      if (selection !== undefined) {
-        next = change(selection);
-      }
+    if (selection === undefined) {
+      return;
+    }
 
-      return { ...local, pickerSelection: next };
-    });
+    const next = validSelection(change(selection), chatModels);
+
+    if (next !== undefined) {
+      this.#chats.setModel(this.#chatId, next);
+    }
   }
 
   // the image mediaId of this chat; undefined when there is none to show now

@@ -21,9 +21,10 @@ const en = {
   action_reset_default: `Reset to default`,
   action_retry: `Retry`,
   home_chats: `Chats`,
+  new_chat_greeting: `Ask anything`,
   new_chat_title: `New chat`,
   composer_hint_bellaclaw: `Message BellaClaw`,
-  composer_hint_chat: `Ask anything`,
+  composer_hint_chat: `New message`,
   composer_hint_bot: (p1: string) => `Message ${p1}`,
   action_bot_settings: `Bot settings`,
   attached_image: `Attached image`,
@@ -36,7 +37,6 @@ const en = {
   dictation_language_current: `Current language`,
   error_dictation_language: `Dictation isn't available in this language.`,
   error_dictation: `Dictation stopped. Try again.`,
-  typing: `Typing`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (EN_PLURAL_RULES.select(quantity) === "one") {
       return `${p1} step · ${p2} s`;
@@ -60,10 +60,8 @@ const en = {
   research_stopping: `Stopping…`,
   research_quoted: (p1: string) => `“${p1}”`,
   research_time: (p1: number, p2: number) => `${p1}:${String(p2).padStart(2, "0")}`,
-  research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
   research_separator: ` · `,
-  research_answer_posted: `Answer posted below`,
-  research_elapsed: `elapsed`,
+  research_answer: `Answer`,
   research_cancel: `Cancel research`,
   research_show: `Show the research`,
   research_hide: `Hide the research`,
@@ -74,20 +72,6 @@ const en = {
     }
 
     return `${p1} sources`;
-  },
-  research_sources_read: (quantity: number): string => {
-    if (EN_PLURAL_RULES.select(quantity) === "one") {
-      return `source read`;
-    }
-
-    return `sources read`;
-  },
-  research_steps: (quantity: number): string => {
-    if (EN_PLURAL_RULES.select(quantity) === "one") {
-      return `step`;
-    }
-
-    return `steps`;
   },
   research_earlier: (quantity: number, p1: number): string => {
     if (EN_PLURAL_RULES.select(quantity) === "one") {
@@ -100,7 +84,8 @@ const en = {
   command_hide: `Hide result`,
   day_today: `Today`,
   day_yesterday: `Yesterday`,
-  picker_title: `Model for this chat`,
+  picker_choose: `Choose model`,
+  picker_line: (p1: string, p2: string) => `${p1} · ${p2}`,
   picker_no_provider: `No provider is connected.`,
   label_provider: `Provider`,
   label_model: `Model`,
@@ -232,7 +217,6 @@ const en = {
   time_today: (p1: string) => `today ${p1}`,
   time_tomorrow: (p1: string) => `tomorrow ${p1}`,
   time_day: (p1: string, p2: string) => `${p1} ${p2}`,
-  list_open: `Open the list`,
   list_until: (p1: string) => `Until ${p1}`,
   list_done_disappears: (p1: string) => `Done · disappears ${p1}`,
   list_count: (p1: number, p2: number) => `${p1}/${p2}`,
@@ -288,9 +272,10 @@ const pl: typeof en = {
   action_reset_default: `Przywróć domyślne`,
   action_retry: `Spróbuj ponownie`,
   home_chats: `Czaty`,
+  new_chat_greeting: `Zapytaj o cokolwiek`,
   new_chat_title: `Nowy czat`,
   composer_hint_bellaclaw: `Napisz do BellaClaw`,
-  composer_hint_chat: `Zapytaj o cokolwiek`,
+  composer_hint_chat: `Nowa wiadomość`,
   composer_hint_bot: (p1: string) => `Napisz do ${p1}`,
   action_bot_settings: `Ustawienia bota`,
   attached_image: `Dołączony obraz`,
@@ -303,7 +288,6 @@ const pl: typeof en = {
   dictation_language_current: `Bieżący język`,
   error_dictation_language: `Dyktowanie nie jest dostępne w tym języku.`,
   error_dictation: `Dyktowanie przerwane. Spróbuj ponownie.`,
-  typing: `Pisze`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
       return `${p1} krok · ${p2} s`;
@@ -335,10 +319,8 @@ const pl: typeof en = {
   research_stopping: `Zatrzymywanie…`,
   research_quoted: (p1: string) => `„${p1}”`,
   research_time: (p1: number, p2: number) => `${p1}:${String(p2).padStart(2, "0")}`,
-  research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
   research_separator: ` · `,
-  research_answer_posted: `Odpowiedź poniżej`,
-  research_elapsed: `czas`,
+  research_answer: `Odpowiedź`,
   research_cancel: `Zatrzymaj badanie`,
   research_show: `Pokaż badanie`,
   research_hide: `Ukryj badanie`,
@@ -357,36 +339,6 @@ const pl: typeof en = {
     }
 
     return `${p1} źródła`;
-  },
-  research_sources_read: (quantity: number): string => {
-    if (PL_PLURAL_RULES.select(quantity) === "one") {
-      return `źródło`;
-    }
-
-    if (PL_PLURAL_RULES.select(quantity) === "few") {
-      return `źródła`;
-    }
-
-    if (PL_PLURAL_RULES.select(quantity) === "many") {
-      return `źródeł`;
-    }
-
-    return `źródła`;
-  },
-  research_steps: (quantity: number): string => {
-    if (PL_PLURAL_RULES.select(quantity) === "one") {
-      return `krok`;
-    }
-
-    if (PL_PLURAL_RULES.select(quantity) === "few") {
-      return `kroki`;
-    }
-
-    if (PL_PLURAL_RULES.select(quantity) === "many") {
-      return `kroków`;
-    }
-
-    return `kroku`;
   },
   research_earlier: (quantity: number, p1: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
@@ -407,7 +359,8 @@ const pl: typeof en = {
   command_hide: `Ukryj wynik`,
   day_today: `Dzisiaj`,
   day_yesterday: `Wczoraj`,
-  picker_title: `Model dla tego czatu`,
+  picker_choose: `Wybierz model`,
+  picker_line: (p1: string, p2: string) => `${p1} · ${p2}`,
   picker_no_provider: `Nie połączono żadnego dostawcy.`,
   label_provider: `Dostawca`,
   label_model: `Model`,
@@ -539,7 +492,6 @@ const pl: typeof en = {
   time_today: (p1: string) => `dziś ${p1}`,
   time_tomorrow: (p1: string) => `jutro ${p1}`,
   time_day: (p1: string, p2: string) => `${p1} ${p2}`,
-  list_open: `Otwórz listę`,
   list_until: (p1: string) => `Termin: ${p1}`,
   list_done_disappears: (p1: string) => `Gotowe · zniknie ${p1}`,
   list_count: (p1: number, p2: number) => `${p1}/${p2}`,

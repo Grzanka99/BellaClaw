@@ -68,8 +68,8 @@ class NewChatTest {
         viewModel.openModelPicker()
         viewModel.uiState.first { it.picker?.providers is Loadable.Loaded }
         viewModel.onPickerModel("opencode-go", "glm-5")
-        viewModel.confirmModelPicker()
-        viewModel.uiState.first { it.picker == null }
+        viewModel.uiState.first { it.picker?.selection?.model == "glm-5" }
+        viewModel.dismissModelPicker()
         viewModel.onDraftChange("Half a thought")
 
         val restored = newChat(repository(), savedStateHandle, chatId)

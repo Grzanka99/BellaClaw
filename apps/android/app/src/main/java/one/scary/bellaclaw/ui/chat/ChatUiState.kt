@@ -41,8 +41,10 @@ data class ChatUiState(
     val isCheckingAttachment: Boolean = false,
     /** The image open full screen, or null. */
     val viewedImage: MessageImage? = null,
-    /** The open model picker, or null when it is closed. Only plain chats have one. */
+    /** The model picker in the bar, open or not; only plain chats have one. */
     val picker: ModelPickerState? = null,
+    /** Whether the model picker shows under the bar. */
+    val isPickerOpen: Boolean = false,
     /** True when no chat has this screen's id; BellaClaw's chat then takes its place. */
     val isMissing: Boolean = false,
     /** Whether the chat's conversation is known and, for a plain chat, its model; until then nothing can be sent. */
@@ -138,9 +140,9 @@ sealed interface ActivityRow {
 }
 
 /**
- * The picker's providers usable now, of the last list read while it is read again, and its unsaved [selection],
- * one of their usable models at an effort it supports (null while the list is not loaded or none is
- * usable). Done stores it on the chat.
+ * The picker's providers usable now, of the last list read while it is read again, and the chat's model as
+ * [selection], made one of their usable models at an effort it supports (null while the list is not loaded or none
+ * is usable). A tap stores a new one on the chat.
  */
 data class ModelPickerState(
     val providers: Loadable<List<ChatProvider>>,
