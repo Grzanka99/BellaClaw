@@ -4,8 +4,8 @@ import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messag
 import { ANTHROPIC_MODELS } from "@earendil-works/pi-ai/providers/anthropic.models";
 
 // NOTE: API key only. Pi's own Anthropic provider also takes a Claude subscription login and other
-// ANTHROPIC_* credentials, which Anthropic forbids third-party apps to use. Requests carry the key
-// from ANTHROPIC_API_KEY, so nothing else is resolved
+// ANTHROPIC_* credentials, which Anthropic forbids third-party apps to use. A request without a key
+// of its own, as compaction sends, gets ANTHROPIC_API_KEY
 export function anthropicProvider(): Provider<"anthropic-messages"> {
   return createProvider({
     id: "anthropic",
@@ -14,13 +14,10 @@ export function anthropicProvider(): Provider<"anthropic-messages"> {
     auth: {
       apiKey: {
         name: "Anthropic API key",
-        resolve: async ({ credential }) => {
-          if (credential?.key === undefined) {
-            return undefined;
-          }
-
-          return { auth: { apiKey: credential.key }, source: "ANTHROPIC_API_KEY" };
-        },
+        resolve: async ({ credential }) => ({
+          auth: { apiKey: credential?.key ?? getAnthropicApiKey() },
+          source: "ANTHROPIC_API_KEY",
+        }),
       },
     },
     models: Object.values(ANTHROPIC_MODELS),

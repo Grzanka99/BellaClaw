@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, type Mock, spyOn, test } from "bun:test";
 import type { Context, Message } from "@earendil-works/pi-ai";
 import { restoreEnv } from "../../../lib/test-utils/env";
+import { DefaultConfigRecord, EConfigKey } from "../../settings/schema";
 import { LlmClient } from "../llm";
 import { EAiProvider, EModelPurpose } from "../types";
-import { describeAiProviderError, getAiModelConfig } from "./registry";
+import { aiModels, describeAiProviderError, getAiModelConfig } from "./registry";
 
 const ORIGINAL_API_KEY = Bun.env.ANTHROPIC_API_KEY;
 const ORIGINAL_AUTH_TOKEN = Bun.env.ANTHROPIC_AUTH_TOKEN;
@@ -145,6 +146,19 @@ describe("Anthropic provider", () => {
     expect(effort).toEqual({ role: "system", content: [], output_config: { effort: "medium" } });
   });
 
+  test("a request without a key of its own, as compaction sends, carries ANTHROPIC_API_KEY", async () => {
+    fetchMock.mockImplementation(async () => textReply("Summary."));
+
+    const reply = await aiModels.completeSimple(
+      getAiModelConfig(EAiProvider.Anthropic, EModelPurpose.Utility).model,
+      { systemPrompt: "Summarize.", messages: [{ role: "user", content: "Hi", timestamp: 1 }] },
+      { cacheRetention: "none" },
+    );
+
+    expect(reply.stopReason).toBe("stop");
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).get("x-api-key")).toBe(API_KEY);
+  });
+
   test("replays its own thinking in a tool loop and takes over another provider's history", async () => {
     fetchMock.mockImplementation(async () => textReply("Done."));
 
@@ -227,5 +241,19 @@ describe("Anthropic provider", () => {
     expect(problems[2]).toContain("credit has run out");
     expect(problems[3]).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+
+  test("a switch to Anthropic with a rejected key names the key", async () => {
+    fetchMock.mockImplementation(async () =>
+      apiError(401, "authentication_error", "invalid x-api-key"),
+    );
+
+    const problem = await LlmClient.instance.verifySettings(
+      { ...DefaultConfigRecord, [EConfigKey.AiProvider]: EAiProvider.Anthropic },
+      [EModelPurpose.Utility, EModelPurpose.Main],
+      { turnId: "test", chatId: undefined, platform: undefined },
+    );
+
+    expect(problem).toContain("rejected the API key");
   });
 });
