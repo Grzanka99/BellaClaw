@@ -73,6 +73,16 @@ export function pendingSendKey(rows: TChatRow[]): TOption<string> {
   )?.key;
 }
 
+// message's id in its rows, the same for its pending and stored copies: the author and client
+// message id of a send from the app or a confidential reply to one, else its id
+function rowId(message: TMessage): string {
+  if (message.clientMessageId === undefined) {
+    return message.id;
+  }
+
+  return `${message.author}-${message.clientMessageId}`;
+}
+
 // messages (oldest first) as list rows, newest first, with a day row above each day's messages and
 // an activity card below each reply that took steps, keyed by activityKeys for its first step's
 // start when it has one there. The rows of a command's run are one command card where its first
@@ -110,7 +120,7 @@ export function chatRows(
 
     if (date !== day) {
       day = date;
-      rows.push({ kind: "day", key: `day-${message.id}`, day: date });
+      rows.push({ kind: "day", key: `day-${rowId(message)}`, day: date });
     }
 
     if (message.command !== undefined) {
@@ -130,7 +140,7 @@ export function chatRows(
       previous?.kind === "item" &&
       previous.message.scheduled &&
       previous.message.text === message.text;
-    rows.push({ kind: "item", key: `message-${message.id}`, message, repeat });
+    rows.push({ kind: "item", key: `message-${rowId(message)}`, message, repeat });
 
     if (message.steps.length > 0) {
       const start = Math.min(...message.steps.map((step) => step.startedAt));

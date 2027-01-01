@@ -1042,6 +1042,31 @@ describe("ChatViewModelTest", () => {
     );
   });
 
+  test("a sent message keeps its key once the server has it", async () => {
+    const { bella, addRow, changed, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isStreamOpen);
+
+    chat.onDraftChange("Ship it");
+    chat.send();
+
+    const pending = await until(chat.uiState, (ui) =>
+      messages(ui).some((message) => message.sendState === ESendState.Pending),
+    );
+    const body = await sent(1);
+    await addRow(bella, "user", "Ship it", { clientMessageId: body.clientMessageId });
+    await changed();
+
+    // history's row, with the server's id, in place of the sent copy
+    const stored = await until(chat.uiState, (ui) => {
+      const message = messages(ui)[0];
+      return (
+        messages(ui).length === 1 && message !== undefined && message.id !== body.clientMessageId
+      );
+    });
+    expect(stored.rows.map((row) => row.key)).toEqual(pending.rows.map((row) => row.key));
+  });
+
   test("a bot's chat shows under its name and icon and its sends name no model", async () => {
     const { chats, database, owner, accountId, sent, screen } = await signedIn();
     const key = `agent:${accountId}:cook`;
