@@ -2205,6 +2205,25 @@ describe("NewChatTest", () => {
     expect(creates).toBe(1);
   });
 
+  test("only New chat opens as new, and an existing chat never does, even while its history loads", async () => {
+    const test = await signedIn();
+    const chatId = await test.plainChat("k1");
+    await test.addRow(chatId, "user", "Hi");
+
+    const existing = test.screen(chatId);
+    const loading: boolean[] = [];
+    const stop = existing.uiState.subscribe(() => {
+      if (messages(existing.uiState.value).length === 0) {
+        loading.push(existing.uiState.value.isNewChat);
+      }
+    });
+    loading.push(existing.uiState.value.isNewChat);
+    await until(existing.uiState, (ui) => messages(ui).length === 1);
+    stop();
+    expect(loading).not.toContain(true);
+    expect(test.screen(newChatId()).uiState.value.isNewChat).toBe(true);
+  });
+
   test("the first send shows at once, creates the chat, then sends, and the screen and the drawer then have that chat", async () => {
     const test = await signedIn();
     const key = `plain:${test.accountId}:a`;

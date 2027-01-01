@@ -230,7 +230,7 @@ export function ChatScreen({
         mentions={ui.mentions}
         jumpTo={jumpTo}
         onJumped={() => setJumpTo(undefined)}
-        showGreeting={ui.kind === "plain" && ui.isReadyToSend && ui.rows.length === 0}
+        showGreeting={ui.isNewChat && ui.rows.length === 0}
       />
       <div ref={composer} class="composer">
         <Composer

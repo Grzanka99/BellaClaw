@@ -139,6 +139,7 @@ class ChatViewModel(
             ChatUiState(
                 kind = kind,
                 title = title,
+                isNewChat = isNewChatId(id),
                 botIcon = if (chat is Bot) chat.icon else null,
                 // The chat's own pick, shown below while the model list offers it.
                 picker = if (chat is PlainChat) ModelPickerState(Loadable.Loading, chat.model) else null,

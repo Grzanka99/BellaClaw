@@ -24,6 +24,8 @@ data class ChatUiState(
     val kind: ChatKind = ChatKind.PLAIN,
     /** Null for BellaClaw and for a new plain chat; a bot's name. */
     val title: String? = null,
+    /** Whether this is New chat, not created yet: the only chat that opens with the greeting. */
+    val isNewChat: Boolean = false,
     /** A bot's icon, null in any other chat. */
     val botIcon: BotIcon? = null,
     /**

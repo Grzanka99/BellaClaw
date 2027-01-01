@@ -29,7 +29,7 @@ import { researchTile, type TResearchTileState } from "./ResearchTileState";
 const SETTLE_MS = 10_000;
 
 // kind is plain and title undefined while a plain chat waits for the list; a bot's title is its
-// name. botIcon: a bot's icon, undefined in any other chat. rows: the conversation newest first,
+// name. isNewChat: this is New chat, not created yet, the only chat that opens with the greeting. botIcon: a bot's icon, undefined in any other chat. rows: the conversation newest first,
 // as the bottom-up list lays it out, with a day row above each day's messages, the
 // live activity card while a reply is in progress, and first a row for each snoozed reminder. viewedImage: the image open full
 // screen. isMissing: no chat has this screen's id; BellaClaw's chat then takes its place. lists: the
@@ -47,6 +47,7 @@ const SETTLE_MS = 10_000;
 export type TChatUiState = {
   kind: "bellaclaw" | "plain" | "bot";
   title: TOption<string>;
+  isNewChat: boolean;
   botIcon: TOption<EBotIcon>;
   rows: TChatRow[];
   isStreamOpen: boolean;
@@ -393,6 +394,7 @@ export class ChatState {
         return {
           kind,
           title,
+          isNewChat: isNewChatId(this.#chatId),
           botIcon,
           rows: [...snoozed, ...rows],
           isStreamOpen: chats.isStreamOpen.value,
