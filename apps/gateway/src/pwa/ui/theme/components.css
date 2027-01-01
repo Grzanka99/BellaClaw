@@ -791,6 +791,354 @@ svg.icon.small {
   background: var(--primary);
 }
 
+/* ---------- Inner screens: head, large title, grouped rows ---------- */
+/* a tonal round Back, then the screen's actions at the end */
+.inner-screen-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
+  color: var(--on-surface);
+}
+
+.inner-screen-head-space {
+  flex: 1;
+}
+
+.head-back {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
+  transition: border-radius var(--spatial-fast);
+}
+
+.head-back:active {
+  border-radius: 12px;
+}
+
+.inner-screen-title {
+  flex: none;
+  margin: 4px calc(16px + env(safe-area-inset-right)) 20px calc(16px + env(safe-area-inset-left));
+  font-size: 42px;
+  line-height: 46px;
+  overflow-wrap: anywhere;
+}
+
+.grouped-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 18px;
+}
+
+.grouped-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface-container);
+  color: var(--on-surface);
+  font: inherit;
+  text-align: left;
+}
+
+.grouped-row:first-child {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+
+.grouped-row:last-child {
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+
+.grouped-row:has(> .segmented-choice) {
+  padding-bottom: 14px;
+}
+
+.grouped-row.clickable:active:not([disabled]) {
+  background-image: linear-gradient(
+    color-mix(in srgb, currentColor 10%, transparent),
+    color-mix(in srgb, currentColor 10%, transparent)
+  );
+}
+
+.grouped-row-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+}
+
+.grouped-row-badge {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+.grouped-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.grouped-row-title {
+  font-weight: 500;
+  line-height: 22px;
+}
+
+.grouped-row-supporting {
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 19px;
+}
+
+/* ---------- Choices: connected segments and an option list ---------- */
+/* the radio is the segment's or the option's input; the label draws it */
+.segment input,
+.option input,
+.toggle-switch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+.segmented-choice {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+}
+
+.segment {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    border-radius var(--spatial-fast),
+    flex-grow var(--spatial-fast),
+    background-color var(--effects-default),
+    color var(--effects-default);
+}
+
+.segment:first-child {
+  border-radius: 24px 8px 8px 24px;
+}
+
+.segment:last-child {
+  border-radius: 8px 24px 24px 8px;
+}
+
+.segment.picked {
+  flex-grow: 1.16;
+  border-radius: 24px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.segment > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: var(--surface-container-highest);
+  color: var(--on-surface);
+  font-weight: 500;
+  transition:
+    border-radius var(--spatial-fast),
+    background-color var(--effects-default),
+    color var(--effects-default);
+}
+
+.option:first-child {
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+.option:last-child {
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+.option.picked {
+  border-radius: 25px;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.option-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.option .icon {
+  opacity: 0;
+  transition: opacity var(--effects-default);
+}
+
+.option.picked .icon {
+  opacity: 1;
+}
+
+.segment:has(input:focus-visible),
+.option:has(input:focus-visible),
+.toggle-switch:has(input:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.segment:has(input:disabled),
+.option:has(input:disabled) {
+  opacity: 0.38;
+}
+
+/* ---------- Tonal button and switch ---------- */
+.tonal-button {
+  flex: none;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-radius var(--spatial-fast);
+}
+
+.tonal-button:active:not([disabled]) {
+  border-radius: 12px;
+}
+
+.tonal-button[disabled] {
+  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+/* Material's switch: a small outlined thumb when off, a large one with a tick on the primary track
+   when on; the thumb moves with the fast spring */
+.toggle-switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border: 2px solid var(--outline);
+  border-radius: 16px;
+  background: var(--surface-container-highest);
+  transition:
+    background-color var(--effects-fast),
+    border-color var(--effects-fast);
+}
+
+.toggle-switch::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--outline);
+  transition:
+    top var(--spatial-fast),
+    left var(--spatial-fast),
+    width var(--spatial-fast),
+    height var(--spatial-fast),
+    background-color var(--effects-fast);
+}
+
+.toggle-switch .icon {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: 26px;
+  font-size: 16px;
+  color: var(--primary);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--effects-fast);
+}
+
+.toggle-switch svg.icon {
+  width: 16px;
+  height: 16px;
+}
+
+.toggle-switch:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.toggle-switch:has(input:checked)::after {
+  top: 2px;
+  left: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--on-primary);
+}
+
+.toggle-switch:has(input:checked) .icon {
+  opacity: 1;
+}
+
+.toggle-switch:has(input:disabled) {
+  opacity: 0.38;
+}
+
 /* ---------- Install card (Chrome) and Add to Home Screen sheet (Safari on iPhone) ---------- */
 .install-card {
   display: flex;

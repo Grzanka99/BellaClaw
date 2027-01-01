@@ -3,7 +3,6 @@ package one.scary.bellaclaw.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.SystemUpdate
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.AppUpdate
+import one.scary.bellaclaw.ui.components.TonalButton
 import one.scary.bellaclaw.ui.components.TransparentListItemColors
 
 /** The app's version and its update: checking, up to date, the Update button, downloading, or failed (a tap retries). */
@@ -37,7 +37,7 @@ fun UpdateRow(versionName: String, update: AppUpdate, onUpdate: () -> Unit, onRe
         },
         leadingContent = { Icon(Icons.Outlined.SystemUpdate, contentDescription = null) },
         trailingContent = if (update is AppUpdate.Available) {
-            { FilledTonalButton(onClick = onUpdate) { Text(stringResource(R.string.update_to, update.versionName)) } }
+            { TonalButton(stringResource(R.string.update_to, update.versionName), onUpdate) }
         } else {
             null
         },
