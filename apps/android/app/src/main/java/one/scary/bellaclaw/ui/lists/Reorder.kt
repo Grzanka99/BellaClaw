@@ -6,16 +6,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import one.scary.bellaclaw.model.TodoItem
 
 /**
- * Drag to reorder the items of a lazy list on [listState]. While a row is dragged, [order] is the items as
+ * Drag to reorder the rows of a lazy list on [listState], by their keys. While a row is dragged, [order] is the keys as
  * dragged so far and the row is drawn [offset] off its place; it changes places with a row once its centre
  * enters that row. On release [onMove] gets the row's new index, if it moved.
  */
 @Stable
-class ReorderState(private val listState: LazyListState, private val onMove: (itemId: String, toIndex: Int) -> Unit) {
-    var order by mutableStateOf(emptyList<TodoItem>())
+class ReorderState(private val listState: LazyListState, private val onMove: (key: String, toIndex: Int) -> Unit) {
+    var order by mutableStateOf(emptyList<String>())
         private set
     var draggedId by mutableStateOf<String?>(null)
         private set
@@ -23,11 +22,11 @@ class ReorderState(private val listState: LazyListState, private val onMove: (it
         private set
     private var startIndex = -1
 
-    fun start(itemId: String, items: List<TodoItem>) {
-        order = items
-        draggedId = itemId
+    fun start(key: String, keys: List<String>) {
+        order = keys
+        draggedId = key
         offset = 0f
-        startIndex = items.indexOfFirst { it.id == itemId }
+        startIndex = keys.indexOf(key)
     }
 
     fun drag(dy: Float) {
@@ -37,17 +36,17 @@ class ReorderState(private val listState: LazyListState, private val onMove: (it
         val current = visible.firstOrNull { it.key == id } ?: return
         val center = (current.offset + offset + current.size / 2).toInt()
         val target = visible.firstOrNull { info ->
-            info.key != id && order.any { it.id == info.key } && center in info.offset until info.offset + info.size
+            info.key != id && info.key in order && center in info.offset until info.offset + info.size
         } ?: return
-        val from = order.indexOfFirst { it.id == id }
-        val to = order.indexOfFirst { it.id == target.key }
+        val from = order.indexOf(id)
+        val to = order.indexOf(target.key)
         order = order.toMutableList().apply { add(to, removeAt(from)) }
         offset += current.offset - target.offset
     }
 
     fun end() {
         val id = draggedId ?: return
-        val index = order.indexOfFirst { it.id == id }
+        val index = order.indexOf(id)
         draggedId = null
         offset = 0f
         if (index != startIndex) {

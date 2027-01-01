@@ -236,9 +236,9 @@
     <string name="list_count">%1$d/%2$d</string>
     <string name="list_more">+%1$d</string>
     <string name="list_progress">%1$d z %2$d</string>
-    <string name="list_progress_until">%1$d z %2$d · termin: %3$s</string>
     <string name="list_add">Dodaj…</string>
-    <string name="list_chip">%1$s %2$d/%3$d</string>
+    <string name="list_add_button">Dodaj</string>
+    <string name="list_lists">Listy</string>
     <string name="list_reorder">Przeciągnij, aby zmienić kolejność</string>
     <string name="list_actions">Opcje listy</string>
     <string name="list_rename">Zmień nazwę</string>

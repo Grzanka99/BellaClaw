@@ -1,13 +1,13 @@
 import type { TOption } from "@bellaclaw/shared";
 import { MutableState } from "../../data/State";
-import type { TTodoItem } from "../../model/TodoList";
 
-// order: the items as dragged so far; draggedId: the row being dragged, drawn offset off its place
-export type TReorder = { order: TTodoItem[]; draggedId: TOption<string>; offset: number };
+// order: the rows' keys as dragged so far; draggedId: the row being dragged, drawn offset off its
+// place
+export type TReorder = { order: string[]; draggedId: TOption<string>; offset: number };
 
 const IDLE: TReorder = { order: [], draggedId: undefined, offset: 0 };
 
-// Drag to reorder the rows of a list. The dragged row's place follows from how far the finger has
+// Drag to reorder the rows of a list, by their keys. The dragged row's place follows from how far the finger has
 // moved and the rows as they were when the drag started: it has passed a row below once its centre
 // is past that row's top, and a row above once its centre is above that row's bottom. So the same
 // distance always gives the same place, a drag past either end lands at that end, and a finger
@@ -15,27 +15,27 @@ const IDLE: TReorder = { order: [], draggedId: undefined, offset: 0 };
 // gets the row's new index, if it moved.
 export class ReorderState {
   readonly state = new MutableState<TReorder>(IDLE);
-  readonly #onMove: (itemId: string, toIndex: number) => void;
-  // the rows when the drag started: their order, heights by item id, and tops
-  #items: TTodoItem[] = [];
+  readonly #onMove: (key: string, toIndex: number) => void;
+  // the rows when the drag started: their order, heights by key, and tops
+  #items: string[] = [];
   #heights: ReadonlyMap<string, number> = new Map();
   #tops: number[] = [];
   #startIndex = -1;
   // how far the finger has moved since the drag started
   #moved = 0;
 
-  constructor(onMove: (itemId: string, toIndex: number) => void) {
+  constructor(onMove: (key: string, toIndex: number) => void) {
     this.#onMove = onMove;
   }
 
-  // heights: each row's height, by item id
-  start(itemId: string, items: TTodoItem[], heights: ReadonlyMap<string, number>) {
-    this.#items = items;
+  // heights: each row's height, by key
+  start(key: string, keys: string[], heights: ReadonlyMap<string, number>) {
+    this.#items = keys;
     this.#heights = heights;
-    this.#tops = this.#topsOf(items);
-    this.#startIndex = items.findIndex((item) => item.id === itemId);
+    this.#tops = this.#topsOf(keys);
+    this.#startIndex = keys.indexOf(key);
     this.#moved = 0;
-    this.state.value = { order: items, draggedId: itemId, offset: 0 };
+    this.state.value = { order: keys, draggedId: key, offset: 0 };
   }
 
   drag(dy: number) {
@@ -57,7 +57,7 @@ export class ReorderState {
 
       if (index > from && center >= itemTop) {
         to += 1;
-      } else if (index < from && center < itemTop + (this.#heights.get(item.id) ?? 0)) {
+      } else if (index < from && center < itemTop + (this.#heights.get(item) ?? 0)) {
         to -= 1;
       }
     }
@@ -76,7 +76,7 @@ export class ReorderState {
       return;
     }
 
-    const index = order.findIndex((item) => item.id === draggedId);
+    const index = order.indexOf(draggedId);
 
     if (index !== this.#startIndex) {
       this.#onMove(draggedId, index);
@@ -86,12 +86,12 @@ export class ReorderState {
   }
 
   // each row's top in order, from the first row's
-  #topsOf(order: TTodoItem[]): number[] {
+  #topsOf(order: string[]): number[] {
     let top = 0;
 
-    return order.map((item) => {
+    return order.map((key) => {
       const itemTop = top;
-      top += this.#heights.get(item.id) ?? 0;
+      top += this.#heights.get(key) ?? 0;
 
       return itemTop;
     });

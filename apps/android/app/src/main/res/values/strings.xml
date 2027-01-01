@@ -226,9 +226,9 @@
     <string name="list_count">%1$d/%2$d</string>
     <string name="list_more">+%1$d</string>
     <string name="list_progress">%1$d of %2$d</string>
-    <string name="list_progress_until">%1$d of %2$d · until %3$s</string>
     <string name="list_add">Add…</string>
-    <string name="list_chip">%1$s %2$d/%3$d</string>
+    <string name="list_add_button">Add</string>
+    <string name="list_lists">Lists</string>
     <string name="list_reorder">Drag to reorder</string>
     <string name="list_actions">List actions</string>
     <string name="list_rename">Rename</string>
