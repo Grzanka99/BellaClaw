@@ -1,5 +1,6 @@
 /** @jsxImportSource hono/jsx/dom */
 import { useEffect, useId, useRef } from "hono/jsx/dom";
+import { keepRendered } from "./keepRendered";
 
 type TSegmentedChoiceProps<T> = {
   options: T[];
@@ -58,7 +59,10 @@ export function SegmentedChoice<T>({
               name={id}
               checked={isPicked}
               disabled={enabled === false}
-              onChange={() => onSelect(option)}
+              onChange={(event: Event) => {
+                keepRendered(event);
+                onSelect(option);
+              }}
             />
             <span>{label(option)}</span>
           </label>

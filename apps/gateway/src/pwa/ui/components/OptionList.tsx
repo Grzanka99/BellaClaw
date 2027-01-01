@@ -2,6 +2,7 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useId } from "hono/jsx/dom";
 import { Icon } from "./Icon";
+import { keepRendered } from "./keepRendered";
 
 type TOptionListProps<T> = {
   options: T[];
@@ -42,7 +43,10 @@ export function OptionList<T>({
               name={id}
               checked={isPicked}
               disabled={enabled === false}
-              onChange={() => onSelect(option)}
+              onChange={(event: Event) => {
+                keepRendered(event);
+                onSelect(option);
+              }}
             />
             <span class="option-text">{label(option)}</span>
             <Icon name="check" />

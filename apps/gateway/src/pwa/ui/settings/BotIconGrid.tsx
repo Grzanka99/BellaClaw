@@ -4,6 +4,7 @@ import { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
 import { accentClass, shapeClass } from "../components/BotAvatar";
 import { Icon } from "../components/Icon";
+import { keepRendered } from "../components/keepRendered";
 
 // what screen readers call each icon
 const ICON_LABELS: Record<EBotIcon, string> = {
@@ -51,7 +52,10 @@ export function BotIconGrid({
               checked={icon === selected}
               disabled={!enabled}
               aria-label={ICON_LABELS[icon]}
-              onChange={() => onSelect(icon)}
+              onChange={(event: Event) => {
+                keepRendered(event);
+                onSelect(icon);
+              }}
             />
             <Icon name={icon} filled />
           </label>

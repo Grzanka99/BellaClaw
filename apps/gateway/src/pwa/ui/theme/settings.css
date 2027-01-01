@@ -312,9 +312,14 @@
   outline-offset: 2px;
 }
 
-/* room under the rows for the fixed main button */
+/* a field's caret scrolls clear of the main button's fade */
+.screen-content:has(+ .bot-cta) {
+  scroll-padding-bottom: 36px;
+}
+
+/* room under the rows to scroll clear of the main button's fade */
 .bot-groups {
-  padding: 0 16px 130px;
+  padding: 0 16px 36px;
 }
 
 .bot-icon-grid {
