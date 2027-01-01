@@ -11,8 +11,9 @@ import { OptionList } from "../components/OptionList";
 import { SegmentedChoice } from "../components/SegmentedChoice";
 
 // The picker's providers usable now, of the last list read while it is read again, and the chat's
-// model, one of their usable models at an effort it supports (undefined while the list is not
-// loaded or none is usable); efforts: the ones that model supports
+// model, the one its sends use, while one of their usable models offers it at its effort (undefined
+// while the list is not loaded or the chat's model is not offered, so nothing shows as picked);
+// efforts: the ones that model supports
 export type TModelPickerState = {
   providers: TLoadable<TChatProvider[]>;
   selection: TOption<TModelChoice>;
@@ -26,7 +27,7 @@ export type TModelPickerEvents = {
 };
 
 // The model line under a plain chat's title: the chat's model and effort, or "Choose model" while
-// the picker is open or no model is known yet. A tap opens or closes the picker
+// the picker is open or no offered model is picked. A tap opens or closes the picker
 export function ModelLine({
   picker,
   isOpen,

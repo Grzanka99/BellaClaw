@@ -1489,8 +1489,8 @@ describe("ChatViewModelTest", () => {
     });
   });
 
-  test("a pick the list no longer allows stays on the chat, and the picker starts from a valid choice", async () => {
-    const { chats, chatModels, plainChat, screen } = await signedIn({ isCodexUsable: true });
+  test("a pick the list no longer offers shows nothing picked, and a tap on a model puts it on the chat and its sends", async () => {
+    const { chats, chatModels, plainChat, screen, sent } = await signedIn({ isCodexUsable: true });
     const chatId = await plainChat("k1");
     const chat = screen(chatId);
     await openedPicker(chat);
@@ -1510,21 +1510,33 @@ describe("ChatViewModelTest", () => {
     chatModels.answer = { data: catalog() };
     chat.openModelPicker();
 
-    // Codex is no longer connected, so the picker leaves it out
+    // Codex is no longer connected, so the picker leaves it out and picks nothing, as the chat
+    // still holds Codex
     const reopened = await until(
       chat.uiState,
       (ui) =>
         ui.isPickerOpen &&
         JSON.stringify(loaded(ui.picker).map((provider) => provider.id)) === '["opencode-go"]',
     );
-    expect(reopened.picker?.selection).toEqual({
+    expect(reopened.picker?.selection).toBeUndefined();
+    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onPickerModel("opencode-go", "kimi-k3.1-pro");
+    const kimi: TModelChoice = {
       providerId: "opencode-go",
       model: "kimi-k3.1-pro",
       effort: EEffort.Medium,
-    });
+    };
+    const picked = await until(chat.uiState, (ui) => ui.picker?.selection !== undefined);
+    expect(picked.picker?.selection).toEqual(kimi);
     chat.dismissModelPicker();
-    await until(chat.uiState, (ui) => !ui.isPickerOpen);
-    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onDraftChange("Hi");
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.send();
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: "medium",
+    });
   });
 
   test("the picker shows the list it holds at once while reading it again", async () => {

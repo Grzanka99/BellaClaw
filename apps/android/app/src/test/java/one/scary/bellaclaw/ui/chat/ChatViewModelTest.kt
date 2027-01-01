@@ -881,7 +881,7 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a pick the list no longer allows stays on the chat, and the picker starts from a valid choice`() = runTest {
+    fun `a pick the list no longer offers shows nothing picked, and a tap on a model puts it on the chat and its sends`() = runTest {
         testServer.route("GET", "/api/models", 200, chatModelsAnswer(codexReason = null))
         val repository = repository()
         val viewModel = kotlinChat(repository)
@@ -898,12 +898,17 @@ class ChatViewModelTest {
         testServer.route("GET", "/api/models", 200, chatModelsAnswer())
         viewModel.openModelPicker()
 
-        // Codex is no longer connected, so the picker leaves it out.
+        // Codex is no longer connected, so the picker leaves it out and picks nothing, as the chat still holds Codex.
         val reopened = viewModel.uiState.first { state -> state.picker.loaded()?.map { it.id } == listOf("opencode-go") }.picker!!
-        assertEquals(ModelChoice("opencode-go", "kimi-k3.1-pro", Effort.MEDIUM), reopened.selection)
-        viewModel.dismissModelPicker()
-        viewModel.uiState.first { !it.isPickerOpen }
+        assertNull(reopened.selection)
         assertEquals(codex, (repository.chat("plain:ada:k1").first() as PlainChat).model)
+        viewModel.onPickerModel("opencode-go", "kimi-k3.1-pro")
+        val kimi = ModelChoice("opencode-go", "kimi-k3.1-pro", Effort.MEDIUM)
+        assertEquals(kimi, viewModel.uiState.first { it.picker?.selection != null }.picker?.selection)
+        viewModel.dismissModelPicker()
+        viewModel.onDraftChange("Hi")
+        viewModel.send()
+        assertEquals("""{"provider":"opencode-go","model":"kimi-k3.1-pro","effort":"medium"}""", takeSend().getValue("model").toString())
     }
 
     @Test

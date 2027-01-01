@@ -134,13 +134,14 @@ export function formatElapsed(seconds: number): string {
   return strings.research_time(Math.floor(seconds / 60), seconds % 60);
 }
 
-// The seconds since startedAt (epoch ms), ticking every second; 0 without a start
-export function useElapsedSeconds(startedAt: TOption<number>): number {
+// The seconds since startedAt (epoch ms), ticking every second while isTicking, else the last time
+// shown; 0 without a start
+export function useElapsedSeconds(startedAt: TOption<number>, isTicking: boolean): number {
   const [now, setNow] = useState(Date.now());
   const timer = useTimer();
 
   useEffect(() => {
-    if (startedAt === undefined) {
+    if (startedAt === undefined || !isTicking) {
       timer.stop();
       return;
     }
@@ -155,7 +156,7 @@ export function useElapsedSeconds(startedAt: TOption<number>): number {
     return () => {
       timer.stop();
     };
-  }, [startedAt]);
+  }, [startedAt, isTicking]);
 
   if (startedAt === undefined) {
     return 0;

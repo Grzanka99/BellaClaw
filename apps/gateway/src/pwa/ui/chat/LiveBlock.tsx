@@ -3,7 +3,7 @@ import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import type { TReminder } from "../../model/Reminder";
-import type { TTodoList } from "../../model/TodoList";
+import { isFinished, type TTodoList } from "../../model/TodoList";
 import { Fold } from "./Fold";
 import { type TLeavingItem, useLeavingItems } from "./LeavingItems";
 import { ListTile } from "./ListTile";
@@ -67,14 +67,15 @@ export function LiveBlock({
     useLeavingItems(partOf(research !== undefined, research), () => "research"),
   );
   const detailsPart = first(useLeavingItems(partOf(hasDetails, running), () => "details"));
-  // the last run shown running, for the research tile's running face while it fades away
+  // the last run shown running, for the research tile's running face while it fades away; its
+  // clock stops with it
   const [held] = useState<{ running: TOption<TRunning> }>(() => ({ running: undefined }));
 
   if (running !== undefined) {
     held.running = running;
   }
 
-  const elapsed = useElapsedSeconds(held.running?.startedAt);
+  const elapsed = useElapsedSeconds(held.running?.startedAt, running !== undefined);
 
   const open = pick(hasDetails, INNER, OUTER);
   const top = pick(hasReminders, INNER, OUTER);
@@ -99,7 +100,7 @@ export function LiveBlock({
   if (heldList !== undefined) {
     listTile = (
       <ListTile
-        key={heldList.id}
+        key={`${heldList.id}-${isFinished(heldList)}`}
         list={heldList}
         others={Math.max(0, lists.length - 1)}
         onOpen={() => events.onOpenList(heldList.id)}

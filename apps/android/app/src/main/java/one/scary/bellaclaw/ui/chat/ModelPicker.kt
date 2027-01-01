@@ -59,7 +59,7 @@ class ModelPickerEvents(
 
 /**
  * The model line under a plain chat's title: the chat's model and effort, or "Choose model" while the picker is open
- * or no model is known yet. A tap opens or closes the picker with [onToggle].
+ * or no offered model is picked. A tap opens or closes the picker with [onToggle].
  */
 @Composable
 fun ModelLine(picker: ModelPickerState, isOpen: Boolean, onToggle: () -> Unit) {

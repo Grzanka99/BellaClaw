@@ -172,11 +172,11 @@ private fun phaseWord(phase: ResearchPhase?): String = when (phase) {
     ResearchPhase.Starting, null -> stringResource(R.string.research_starting)
 }
 
-/** The seconds since [startedAt], ticking every second; 0 without a start. */
+/** The seconds since [startedAt], ticking every second while [isTicking], else the last time shown; 0 without a start. */
 @Composable
-internal fun elapsedSeconds(startedAt: Instant?): Long {
-    val now by produceState(Instant.now(), startedAt) {
-        while (startedAt != null) {
+internal fun elapsedSeconds(startedAt: Instant?, isTicking: Boolean): Long {
+    val now by produceState(Instant.now(), startedAt, isTicking) {
+        while (startedAt != null && isTicking) {
             value = Instant.now()
             delay(1_000 - Duration.between(startedAt, value).toMillis().mod(1_000L))
         }
