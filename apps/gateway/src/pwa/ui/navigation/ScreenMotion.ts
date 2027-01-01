@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { motionSpec } from "../chat/MotionSpec";
+import { motionSpec } from "../theme/MotionSpec";
 
 // the whole screen as a clip, so the clip can grow from a box and shrink back into it
 const FULL = "inset(0px round 0px)";
