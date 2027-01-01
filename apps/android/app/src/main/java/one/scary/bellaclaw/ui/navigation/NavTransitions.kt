@@ -182,12 +182,12 @@ internal class ScreenOrigins {
         }
     }
 
-    /** The next screen to close fades instead of shrinking: something else, a notification, closes it. */
+    /** The next screen to close fades instead of shrinking: the app closes it, for a notification or a list gone. */
     fun fadeNextClose() {
         isNextCloseFaded = true
     }
 
-    /** Whether the screen closing now fades, and it only: something else, a notification, closes it. */
+    /** Whether the screen closing now fades, and it only: the app closes it. */
     fun takeFade(): Boolean {
         val isFaded = isNextCloseFaded
         isNextCloseFaded = false
@@ -334,7 +334,7 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                 if (!origins.isShowing(from, reveal)) {
                     alpha = 0f
                 } else if (origin == null) {
-                    alpha = (1f - veil).coerceIn(0f, 1f)
+                    alpha = 1f - veil
                     clip = false
                 } else if (own != null && own.isAttached && source != null && source.isAttached && grown < 1f) {
                     alpha = 1f
@@ -353,11 +353,11 @@ internal fun AnimatedVisibilityScope.GrowingScreen(from: OpenedFrom, isKept: () 
                 if (origin == null || veil <= 0f || origin.layer.isReleased || own == null || source == null || !own.isAttached || !source.isAttached) {
                     return@drawWithContent
                 }
-                drawRect(origin.color.copy(alpha = origin.color.alpha * veil.coerceAtMost(1f)))
+                drawRect(origin.color.copy(alpha = origin.color.alpha * veil))
                 val at = own.localBoundingBoxOf(source, clipBounds = false).topLeft
                 veilLayer.record { drawLayer(origin.layer) }
                 veilLayer.topLeft = IntOffset(at.x.toInt(), at.y.toInt())
-                veilLayer.alpha = veil.coerceIn(0f, 1f)
+                veilLayer.alpha = veil
                 drawLayer(veilLayer)
             },
     ) {
@@ -396,9 +396,9 @@ private fun revealShape(box: Rect, shape: Shape, source: LayoutCoordinates, grow
     } else {
         listOf(0f, 0f, 0f, 0f)
     }
-    val scale = if (sourceSize.width > 0f) box.width / sourceSize.width else 1f
+    val scale = box.width / sourceSize.width
     val rect = lerp(box, Rect(Offset.Zero, size), grown)
-    val shrink = (1f - grown).coerceIn(0f, 1f) * scale
+    val shrink = (1f - grown) * scale
     return RevealShape(rect, corners[0] * shrink, corners[1] * shrink, corners[2] * shrink, corners[3] * shrink)
 }
 

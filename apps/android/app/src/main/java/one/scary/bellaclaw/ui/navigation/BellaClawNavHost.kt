@@ -63,7 +63,6 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
     CompositionLocalProvider(LocalScreenOrigins provides origins) {
         val backStack by navController.currentBackStack.collectAsState()
         val home = backStack.firstOrNull { it.destination.hasRoute<HomeDestination>() }
-        val top = backStack.lastOrNull()
         NavHost(
             navController = navController,
             modifier = Modifier.zIndex(1f),
@@ -124,7 +123,7 @@ fun BellaClawNavHost(hasPendingLink: Boolean, chatToOpen: String?, onOpenChat: (
             }
         }
         if (home != null) {
-            HomeUnderScreens(home, top ?: home) {
+            HomeUnderScreens(home, backStack.last()) {
                 DrawerHost(
                     chatToOpen = chatToOpen,
                     onChatOpened = onChatOpened,
@@ -203,9 +202,7 @@ private class HomeLifecycle(private val entry: NavBackStackEntry) : LifecycleOwn
 
     fun stop() {
         entry.lifecycle.removeObserver(observer)
-        if (registry.currentState != Lifecycle.State.INITIALIZED) {
-            registry.currentState = Lifecycle.State.DESTROYED
-        }
+        registry.currentState = Lifecycle.State.DESTROYED
     }
 
     private fun update() {
