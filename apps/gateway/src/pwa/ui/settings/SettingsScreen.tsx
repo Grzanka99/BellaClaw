@@ -60,18 +60,6 @@ export function SettingsScreen({
     modelsSummary = strings.models_summary(ui.models.value.provider, ui.models.value.mainModel);
   }
 
-  let personalitySummary = strings.settings_loading;
-
-  if (ui.personalityInChats.kind === "failed") {
-    personalitySummary = accountErrorText(ui.personalityInChats.error);
-  } else if (ui.personalityInChats.kind === "loaded") {
-    personalitySummary = strings.personality_summary_separate;
-
-    if (ui.personalityInChats.value) {
-      personalitySummary = strings.personality_summary_shared;
-    }
-  }
-
   let notificationsSummary: Child = NOTIFICATIONS_SUMMARIES[ui.notifications];
 
   if (ui.notifications === EPushState.Off && ui.notificationsError !== undefined) {
@@ -95,14 +83,12 @@ export function SettingsScreen({
             <GroupedRow
               icon="face"
               title={strings.personality_title}
-              supporting={personalitySummary}
               trailing={chevron}
               onClick={onOpenPersonality}
             />
             <GroupedRow
               icon="hub"
               title={strings.memories_title}
-              supporting={strings.memories_summary}
               trailing={chevron}
               onClick={onOpenMemories}
             />

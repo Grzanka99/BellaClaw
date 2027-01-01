@@ -40,7 +40,6 @@ fun SignInScreen(
         topBar = { InnerScreenTitle(stringResource(R.string.sign_in_title), Modifier.statusBarsPadding().padding(top = 24.dp)) },
     ) { padding ->
         SignInColumn(padding) {
-            Text(stringResource(R.string.sign_in_intro), style = MaterialTheme.typography.bodyLarge)
             ServerUrlField(state.serverUrl, onServerUrlChange, state.error, enabled = !state.isLoading)
             UsernameField(state.username, onUsernameChange, enabled = !state.isLoading)
             SecretField(state.password, onPasswordChange, stringResource(R.string.label_password), enabled = !state.isLoading)

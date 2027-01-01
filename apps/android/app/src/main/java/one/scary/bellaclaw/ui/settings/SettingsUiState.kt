@@ -11,7 +11,6 @@ data class ModelsSummary(val provider: String, val mainModel: String)
 
 data class SettingsUiState(
     val models: Loadable<ModelsSummary> = Loadable.Loading,
-    val personalityInChats: Loadable<Boolean> = Loadable.Loading,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val username: String = "",

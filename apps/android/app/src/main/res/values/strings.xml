@@ -106,19 +106,11 @@
     <string name="role_scheduled_task">Scheduled Task</string>
 
     <string name="personality_title">Personality</string>
-    <string name="personality_summary_shared">BellaClaw\'s personality is used in chats too</string>
-    <string name="personality_summary_separate">Chats use their own personality</string>
     <string name="personality_bellaclaw_label">BellaClaw\'s personality</string>
     <string name="personality_use_in_chats">Use BellaClaw\'s personality in chats</string>
-    <string name="personality_use_in_chats_on">Quick chats start from BellaClaw\'s personality</string>
-    <string name="personality_use_in_chats_off">Off: chats use only the text below</string>
     <string name="personality_chats_label">Chats personality</string>
-    <string name="personality_chats_placeholder">Empty = plain assistant, no personality</string>
-    <string name="personality_chats_help_on">Added after BellaClaw\'s personality. Optional.</string>
-    <string name="personality_chats_help_off">Replaces BellaClaw\'s personality in chats. Optional.</string>
 
     <string name="memories_title">Memories</string>
-    <string name="memories_summary">What BellaClaw remembers about you</string>
     <string name="memories_load_failed">Couldn\'t load memories</string>
     <string name="memories_cloud">Memory cloud. Drag to spin, pinch to zoom, tap a dot to read a memory.</string>
     <string name="memories_next">Next memory</string>
@@ -131,19 +123,16 @@
     <string name="memories_forgetting">Forgetting</string>
     <string name="memories_forget_failed">Couldn\'t forget this fact. Try again.</string>
     <string name="memories_forget_title">Forget this fact?</string>
-    <string name="memories_forget_text">BellaClaw will forget this fact. Your messages stay.</string>
+    <string name="memories_forget_text">Your messages stay.</string>
     <string name="memories_empty_title">No memories yet</string>
-    <string name="memories_empty_text">As we chat, things I learn about you will appear here.</string>
 
     <string name="theme_title">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="theme_dynamic_color">Dynamic color</string>
-    <string name="theme_dynamic_color_summary">Colors from your wallpaper</string>
 
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_summary">Open Android notification settings</string>
     <string name="app_version">Version %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_up_to_date">Up to date</string>
@@ -158,7 +147,6 @@
     <string name="sign_out">Sign out</string>
 
     <string name="sign_in_title">Sign in</string>
-    <string name="sign_in_intro">Sign in to your BellaClaw server.</string>
     <string name="label_server_url">Server address</string>
     <string name="hint_server_url">https://bellaclaw.example.com</string>
     <string name="label_username">Username</string>
@@ -172,7 +160,6 @@
     <string name="label_login_code">Login code</string>
     <string name="action_use_code">Use code</string>
     <string name="register_title">Create account</string>
-    <string name="register_intro">Create an account with the activation code of your server.</string>
 
     <string name="link_title">Sign in from a chat</string>
     <string name="link_confirm">This link is for the server:</string>

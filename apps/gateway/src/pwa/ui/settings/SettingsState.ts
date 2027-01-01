@@ -17,7 +17,6 @@ export type TModelsSummary = { provider: string; mainModel: string };
 // row opened the Add to Home Screen steps
 export type TSettingsUiState = {
   models: TLoadable<TModelsSummary>;
-  personalityInChats: TLoadable<boolean>;
   themeMode: EThemeMode;
   notifications: EPushState;
   // why turning notifications on failed; a tap on the row tries again
@@ -33,7 +32,7 @@ export type TSettingsUiState = {
 
 type TSignOut = { isRunning: boolean; error: TOption<TAccountError> };
 
-// Settings: summaries of the models and the personality, the theme chosen in its row,
+// Settings: the models' summary, the theme chosen in its row,
 // notifications, the account and the server, read again as Settings opens.
 export class SettingsState {
   readonly #settings: SettingsRepository;
@@ -75,10 +74,6 @@ export class SettingsState {
 
           return { provider: models.providerId, mainModel };
         }),
-        personalityInChats: mapLoadable(
-          settings.settings.value.personality,
-          (personality) => personality.useInChats,
-        ),
         themeMode: settings.settings.value.theme.mode,
         notifications: push.state.value,
         notificationsError: push.registrationError.value,

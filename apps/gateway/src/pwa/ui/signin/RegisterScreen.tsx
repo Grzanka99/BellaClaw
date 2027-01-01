@@ -18,7 +18,6 @@ export function RegisterScreen({ state, onBack }: { state: RegisterState; onBack
       <InnerScreenHead onBack={onBack} />
       <InnerScreenTitle text={strings.register_title} />
       <SignInColumn>
-        <p class="body-large">{strings.register_intro}</p>
         <Form onSubmit={() => state.register()}>
           <UsernameField
             value={ui.username}

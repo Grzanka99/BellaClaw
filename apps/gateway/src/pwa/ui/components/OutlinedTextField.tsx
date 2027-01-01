@@ -17,8 +17,6 @@ type TOutlinedTextFieldProps = {
   minLines?: number;
   // shown in the empty field once it is focused
   placeholder?: string;
-  // shown under the field when there is no error
-  supporting?: string;
 };
 
 // Material's outlined text field: the label sits inside while the field is empty and unfocused,
@@ -39,13 +37,6 @@ export function OutlinedTextField(props: TOutlinedTextFieldProps) {
     supporting = (
       <p class="text-field-supporting" id={describedBy}>
         {props.error}
-      </p>
-    );
-  } else if (props.supporting !== undefined) {
-    describedBy = `${id}-supporting`;
-    supporting = (
-      <p class="text-field-supporting help" id={describedBy}>
-        {props.supporting}
       </p>
     );
   }

@@ -53,17 +53,16 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `summarises provider, main model, personality and theme once they load`() = runTest {
+    fun `summarises provider, main model and theme once they load`() = runTest {
         val store = gateway.signedInStore()
         val repository = gateway.settingsRepository(store, backgroundScope)
         val viewModel = viewModel(store, repository)
         assertEquals(Loadable.Loading, viewModel.uiState.value.models)
 
         repository.setThemeMode(ThemeMode.DARK)
-        val state = viewModel.uiState.first { it.models is Loadable.Loaded && it.personalityInChats is Loadable.Loaded }
+        val state = viewModel.uiState.first { it.models is Loadable.Loaded }
 
         assertEquals(Loadable.Loaded(ModelsSummary("opencode-go", "Kimi K3.1 Pro")), state.models)
-        assertEquals(Loadable.Loaded(true), state.personalityInChats)
         assertEquals(ThemeMode.DARK, state.themeMode)
     }
 
@@ -89,7 +88,7 @@ class SettingsViewModelTest {
         val repository = gateway.settingsRepository(store, backgroundScope)
         val viewModel = viewModel(store, repository)
         repository.setThemeMode(ThemeMode.DARK)
-        viewModel.uiState.first { it.models is Loadable.Loaded && it.personalityInChats is Loadable.Loaded }
+        repository.settings.first { it.models is Loadable.Loaded && it.personality is Loadable.Loaded }
         gateway.route("POST", "/api/logout", 200, """{"ok":true}""")
 
         viewModel.signOut()

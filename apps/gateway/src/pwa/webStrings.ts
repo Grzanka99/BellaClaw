@@ -3,7 +3,6 @@ import { language } from "./strings";
 
 const en = {
   install_title: "Install BellaClaw",
-  install_text: "Opens in its own window, starts faster and can show notifications.",
   install_action: "Install",
   home_screen_title: "Add to Home Screen",
   home_screen_text: "On iPhone, notifications work only once BellaClaw is on the Home Screen.",
@@ -13,7 +12,6 @@ const en = {
   home_screen_step_add: "Add to Home Screen",
   home_screen_step_open: "Open BellaClaw from the Home Screen",
   notification_ask_title: "Get replies and reminders",
-  notification_ask_text: "Notifications arrive even when BellaClaw is closed.",
   notification_ask_turn_on: "Turn on",
   notifications_on: "On",
   notifications_off: "Off",
@@ -50,8 +48,6 @@ const en = {
 
 const pl: typeof en = {
   install_title: "Zainstaluj BellaClaw",
-  install_text:
-    "Otwiera się we własnym oknie, uruchamia się szybciej i może pokazywać powiadomienia.",
   install_action: "Zainstaluj",
   home_screen_title: "Dodaj do ekranu początkowego",
   home_screen_text:
@@ -62,8 +58,6 @@ const pl: typeof en = {
   home_screen_step_add: "Do ekranu początkowego",
   home_screen_step_open: "Otwórz BellaClaw z ekranu początkowego",
   notification_ask_title: "Odbieraj odpowiedzi i przypomnienia",
-  notification_ask_text:
-    "Powiadomienia przychodzą nawet wtedy, gdy aplikacja BellaClaw jest zamknięta.",
   notification_ask_turn_on: "Włącz",
   notifications_on: "Włączone",
   notifications_off: "Wyłączone",

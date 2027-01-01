@@ -99,7 +99,6 @@ export function MemoriesScreen({ state, onBack }: { state: MemoriesState; onBack
           <Icon name="psychology" />
         </div>
         <h2>{strings.memories_empty_title}</h2>
-        <p>{strings.memories_empty_text}</p>
       </div>
     );
   } else if (!ui.isLoading) {

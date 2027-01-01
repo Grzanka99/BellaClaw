@@ -1249,7 +1249,6 @@ svg.icon.small {
 .install-card-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: 12px;
 }
 
 .sheet-scrim {

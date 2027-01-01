@@ -246,18 +246,10 @@
 }
 
 .memories-empty h2 {
-  margin: 26px 0 8px;
+  margin: 26px 0 0;
   font-size: 24px;
   line-height: 32px;
   font-weight: 500;
-}
-
-.memories-empty p {
-  max-width: 260px;
-  margin: 0;
-  color: var(--on-surface-variant);
-  font-size: 16px;
-  line-height: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

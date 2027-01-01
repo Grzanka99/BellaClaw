@@ -398,7 +398,3 @@
 .text-field-input.multiline:focus::placeholder {
   color: var(--on-surface-variant);
 }
-
-.text-field-supporting.help {
-  color: var(--on-surface-variant);
-}

@@ -21,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import one.scary.bellaclaw.R
@@ -120,13 +119,6 @@ private fun PersonalityFields(
                 index = 0,
                 count = 1,
                 title = stringResource(R.string.personality_use_in_chats),
-                supporting = {
-                    if (state.useInChats) {
-                        Text(stringResource(R.string.personality_use_in_chats_on))
-                    } else {
-                        Text(stringResource(R.string.personality_use_in_chats_off))
-                    }
-                },
                 trailing = { ToggleSwitch(checked = state.useInChats, onCheckedChange = null, enabled = enabled) },
                 action = Modifier.toggleable(
                     value = state.useInChats,
@@ -141,16 +133,6 @@ private fun PersonalityFields(
             onValueChange = onChatsChange,
             enabled = enabled,
             label = { Text(stringResource(R.string.personality_chats_label)) },
-            placeholder = {
-                Text(stringResource(R.string.personality_chats_placeholder), fontStyle = FontStyle.Italic)
-            },
-            supportingText = {
-                if (state.useInChats) {
-                    Text(stringResource(R.string.personality_chats_help_on))
-                } else {
-                    Text(stringResource(R.string.personality_chats_help_off))
-                }
-            },
             minLines = 3,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
