@@ -21,10 +21,9 @@ const en = {
   action_reset_default: `Reset to default`,
   action_retry: `Retry`,
   home_chats: `Chats`,
-  new_chat_greeting: `Ask anything`,
   new_chat_title: `New chat`,
   composer_hint_bellaclaw: `Message BellaClaw`,
-  composer_hint_chat: `New message`,
+  composer_hint_chat: `Ask anything`,
   composer_hint_bot: (p1: string) => `Message ${p1}`,
   action_bot_settings: `Bot settings`,
   attached_image: `Attached image`,
@@ -37,6 +36,7 @@ const en = {
   dictation_language_current: `Current language`,
   error_dictation_language: `Dictation isn't available in this language.`,
   error_dictation: `Dictation stopped. Try again.`,
+  typing: `Typing`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (EN_PLURAL_RULES.select(quantity) === "one") {
       return `${p1} step · ${p2} s`;
@@ -56,11 +56,14 @@ const en = {
   research_reading: `Reading`,
   research_read: `Read`,
   research_writing: `Writing`,
+  research_the_answer: `the answer`,
   research_stopping: `Stopping…`,
   research_quoted: (p1: string) => `“${p1}”`,
   research_time: (p1: number, p2: number) => `${p1}:${String(p2).padStart(2, "0")}`,
+  research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
   research_separator: ` · `,
-  research_answer: `Answer`,
+  research_answer_posted: `Answer posted below`,
+  research_elapsed: `elapsed`,
   research_cancel: `Cancel research`,
   research_show: `Show the research`,
   research_hide: `Hide the research`,
@@ -71,6 +74,20 @@ const en = {
     }
 
     return `${p1} sources`;
+  },
+  research_sources_read: (quantity: number): string => {
+    if (EN_PLURAL_RULES.select(quantity) === "one") {
+      return `source read`;
+    }
+
+    return `sources read`;
+  },
+  research_steps: (quantity: number): string => {
+    if (EN_PLURAL_RULES.select(quantity) === "one") {
+      return `step`;
+    }
+
+    return `steps`;
   },
   research_earlier: (quantity: number, p1: number): string => {
     if (EN_PLURAL_RULES.select(quantity) === "one") {
@@ -83,8 +100,7 @@ const en = {
   command_hide: `Hide result`,
   day_today: `Today`,
   day_yesterday: `Yesterday`,
-  picker_choose: `Choose model`,
-  picker_line: (p1: string, p2: string) => `${p1} · ${p2}`,
+  picker_title: `Model for this chat`,
   picker_no_provider: `No provider is connected.`,
   label_provider: `Provider`,
   label_model: `Model`,
@@ -102,10 +118,12 @@ const en = {
   service_tier_flex: `Flex`,
   service_tier_priority: `Priority`,
   settings_title: `Settings`,
+  settings_app: `App`,
   settings_loading: `Loading…`,
   settings_load_failed: `Couldn't load the settings`,
   models_title: `Models`,
   models_summary: (p1: string, p2: string) => `${p1} · ${p2}`,
+  models_roles: `Roles`,
   models_verifying: `Checking the change with the provider. This can take a few minutes.`,
   model_and_effort: (p1: string, p2: string) => `${p1} · ${p2}`,
   model_effort_and_tier: (p1: string, p2: string, p3: string) => `${p1} · ${p2} · ${p3}`,
@@ -115,10 +133,18 @@ const en = {
   role_specialist_accurate: `Specialist Accurate`,
   role_scheduled_task: `Scheduled Task`,
   personality_title: `Personality`,
+  personality_summary_shared: `BellaClaw's personality is used in chats too`,
+  personality_summary_separate: `Chats use their own personality`,
   personality_bellaclaw_label: `BellaClaw's personality`,
   personality_use_in_chats: `Use BellaClaw's personality in chats`,
+  personality_use_in_chats_on: `Quick chats start from BellaClaw's personality`,
+  personality_use_in_chats_off: `Off: chats use only the text below`,
   personality_chats_label: `Chats personality`,
+  personality_chats_placeholder: `Empty = plain assistant, no personality`,
+  personality_chats_help_on: `Added after BellaClaw's personality. Optional.`,
+  personality_chats_help_off: `Replaces BellaClaw's personality in chats. Optional.`,
   memories_title: `Memories`,
+  memories_summary: `What BellaClaw remembers about you`,
   memories_load_failed: `Couldn't load memories`,
   memories_cloud: `Memory cloud. Drag to spin, pinch to zoom, tap a dot to read a memory.`,
   memories_next: `Next memory`,
@@ -131,14 +157,19 @@ const en = {
   memories_forgetting: `Forgetting`,
   memories_forget_failed: `Couldn't forget this fact. Try again.`,
   memories_forget_title: `Forget this fact?`,
-  memories_forget_text: `Your messages stay.`,
+  memories_forget_text: `BellaClaw will forget this fact. Your messages stay.`,
   memories_empty_title: `No memories yet`,
+  memories_empty_text: `As we chat, things I learn about you will appear here.`,
   theme_title: `Theme`,
+  theme_mode: `Mode`,
   theme_system: `System`,
   theme_light: `Light`,
   theme_dark: `Dark`,
+  theme_summary_dynamic: (p1: string) => `${p1} · Dynamic color`,
   theme_dynamic_color: `Dynamic color`,
+  theme_dynamic_color_summary: `Colors from your wallpaper`,
   notifications_title: `Notifications`,
+  notifications_summary: `Open Android notification settings`,
   app_version: (p1: string) => `Version ${p1}`,
   update_checking: `Checking for updates…`,
   update_up_to_date: `Up to date`,
@@ -149,8 +180,11 @@ const en = {
   server_update: `Update`,
   channel_bellaclaw: `BellaClaw`,
   channel_chats: `Chats`,
+  account_title: `Account`,
   sign_out: `Sign out`,
+  sign_out_summary: `End this session on the server`,
   sign_in_title: `Sign in`,
+  sign_in_intro: `Sign in to your BellaClaw server.`,
   label_server_url: `Server address`,
   hint_server_url: `https://bellaclaw.example.com`,
   label_username: `Username`,
@@ -164,6 +198,7 @@ const en = {
   label_login_code: `Login code`,
   action_use_code: `Use code`,
   register_title: `Create account`,
+  register_intro: `Create an account with the activation code of your server.`,
   link_title: `Sign in from a chat`,
   link_confirm: `This link is for the server:`,
   link_confirm_help: `Continue only if you asked for this link in your own chat and you trust this server.`,
@@ -197,14 +232,15 @@ const en = {
   time_today: (p1: string) => `today ${p1}`,
   time_tomorrow: (p1: string) => `tomorrow ${p1}`,
   time_day: (p1: string, p2: string) => `${p1} ${p2}`,
+  list_open: `Open the list`,
   list_until: (p1: string) => `Until ${p1}`,
   list_done_disappears: (p1: string) => `Done · disappears ${p1}`,
   list_count: (p1: number, p2: number) => `${p1}/${p2}`,
   list_more: (p1: number) => `+${p1}`,
   list_progress: (p1: number, p2: number) => `${p1} of ${p2}`,
+  list_progress_until: (p1: number, p2: number, p3: string) => `${p1} of ${p2} · until ${p3}`,
   list_add: `Add…`,
-  list_add_button: `Add`,
-  list_lists: `Lists`,
+  list_chip: (p1: string, p2: number, p3: number) => `${p1} ${p2}/${p3}`,
   list_reorder: `Drag to reorder`,
   list_actions: `List actions`,
   list_rename: `Rename`,
@@ -212,6 +248,7 @@ const en = {
   list_delete: `Delete`,
   list_delete_title: (p1: string) => `Delete “${p1}”?`,
   list_delete_text: `The list and its items are deleted for good, for Bella too.`,
+  action_create: `Create`,
   label_name: `Name`,
   label_icon: `Icon`,
   bot_instructions_label: `System instruction`,
@@ -220,19 +257,6 @@ const en = {
   bot_description_help: `One line the other assistants see about this bot`,
   bot_delete: `Delete bot`,
   bot_delete_text: `Its chat and history are deleted for good. Its reminders keep running and arrive in BellaClaw's chat.`,
-  bot_create: `Create bot`,
-  bot_icon_bakery_dining: `Food`,
-  bot_icon_sell: `Deals`,
-  bot_icon_fitness_center: `Training`,
-  bot_icon_savings: `Money`,
-  bot_icon_school: `Study`,
-  bot_icon_pets: `Pets`,
-  bot_icon_music_note: `Music`,
-  bot_icon_lightbulb: `Ideas`,
-  bot_icon_code: `Code`,
-  bot_icon_flight: `Travel`,
-  bot_icon_science: `Science`,
-  bot_icon_local_florist: `Plants`,
   list_finished_title: (p1: string, p2: number) => `${p1} · ${p2}/${p2}`,
   list_finished_text: (p1: string) => `Finished ${p1}`,
   reminder_snooze: `Snooze`,
@@ -264,10 +288,9 @@ const pl: typeof en = {
   action_reset_default: `Przywróć domyślne`,
   action_retry: `Spróbuj ponownie`,
   home_chats: `Czaty`,
-  new_chat_greeting: `Zapytaj o cokolwiek`,
   new_chat_title: `Nowy czat`,
   composer_hint_bellaclaw: `Napisz do BellaClaw`,
-  composer_hint_chat: `Nowa wiadomość`,
+  composer_hint_chat: `Zapytaj o cokolwiek`,
   composer_hint_bot: (p1: string) => `Napisz do ${p1}`,
   action_bot_settings: `Ustawienia bota`,
   attached_image: `Dołączony obraz`,
@@ -280,6 +303,7 @@ const pl: typeof en = {
   dictation_language_current: `Bieżący język`,
   error_dictation_language: `Dyktowanie nie jest dostępne w tym języku.`,
   error_dictation: `Dyktowanie przerwane. Spróbuj ponownie.`,
+  typing: `Pisze`,
   activity_summary: (quantity: number, p1: number, p2: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
       return `${p1} krok · ${p2} s`;
@@ -307,11 +331,14 @@ const pl: typeof en = {
   research_reading: `Czytanie`,
   research_read: `Przeczytano`,
   research_writing: `Pisanie`,
+  research_the_answer: `odpowiedzi`,
   research_stopping: `Zatrzymywanie…`,
   research_quoted: (p1: string) => `„${p1}”`,
   research_time: (p1: number, p2: number) => `${p1}:${String(p2).padStart(2, "0")}`,
+  research_meta: (p1: string, p2: number) => `${p1} · ${p2}`,
   research_separator: ` · `,
-  research_answer: `Odpowiedź`,
+  research_answer_posted: `Odpowiedź poniżej`,
+  research_elapsed: `czas`,
   research_cancel: `Zatrzymaj badanie`,
   research_show: `Pokaż badanie`,
   research_hide: `Ukryj badanie`,
@@ -330,6 +357,36 @@ const pl: typeof en = {
     }
 
     return `${p1} źródła`;
+  },
+  research_sources_read: (quantity: number): string => {
+    if (PL_PLURAL_RULES.select(quantity) === "one") {
+      return `źródło`;
+    }
+
+    if (PL_PLURAL_RULES.select(quantity) === "few") {
+      return `źródła`;
+    }
+
+    if (PL_PLURAL_RULES.select(quantity) === "many") {
+      return `źródeł`;
+    }
+
+    return `źródła`;
+  },
+  research_steps: (quantity: number): string => {
+    if (PL_PLURAL_RULES.select(quantity) === "one") {
+      return `krok`;
+    }
+
+    if (PL_PLURAL_RULES.select(quantity) === "few") {
+      return `kroki`;
+    }
+
+    if (PL_PLURAL_RULES.select(quantity) === "many") {
+      return `kroków`;
+    }
+
+    return `kroku`;
   },
   research_earlier: (quantity: number, p1: number): string => {
     if (PL_PLURAL_RULES.select(quantity) === "one") {
@@ -350,8 +407,7 @@ const pl: typeof en = {
   command_hide: `Ukryj wynik`,
   day_today: `Dzisiaj`,
   day_yesterday: `Wczoraj`,
-  picker_choose: `Wybierz model`,
-  picker_line: (p1: string, p2: string) => `${p1} · ${p2}`,
+  picker_title: `Model dla tego czatu`,
   picker_no_provider: `Nie połączono żadnego dostawcy.`,
   label_provider: `Dostawca`,
   label_model: `Model`,
@@ -369,10 +425,12 @@ const pl: typeof en = {
   service_tier_flex: `Flex`,
   service_tier_priority: `Priorytetowy`,
   settings_title: `Ustawienia`,
+  settings_app: `Aplikacja`,
   settings_loading: `Wczytywanie…`,
   settings_load_failed: `Nie udało się wczytać ustawień`,
   models_title: `Modele`,
   models_summary: (p1: string, p2: string) => `${p1} · ${p2}`,
+  models_roles: `Role`,
   models_verifying: `Sprawdzanie zmiany u dostawcy. To może potrwać kilka minut.`,
   model_and_effort: (p1: string, p2: string) => `${p1} · ${p2}`,
   model_effort_and_tier: (p1: string, p2: string, p3: string) => `${p1} · ${p2} · ${p3}`,
@@ -382,10 +440,18 @@ const pl: typeof en = {
   role_specialist_accurate: `Specjalista dokładny`,
   role_scheduled_task: `Zaplanowane zadanie`,
   personality_title: `Osobowość`,
+  personality_summary_shared: `Osobowość BellaClaw działa też w czatach`,
+  personality_summary_separate: `Czaty mają własną osobowość`,
   personality_bellaclaw_label: `Osobowość BellaClaw`,
   personality_use_in_chats: `Używaj osobowości BellaClaw w czatach`,
+  personality_use_in_chats_on: `Szybkie czaty korzystają z osobowości BellaClaw`,
+  personality_use_in_chats_off: `Wyłączone: czaty używają tylko tekstu poniżej`,
   personality_chats_label: `Osobowość w czatach`,
+  personality_chats_placeholder: `Puste = zwykły asystent, bez osobowości`,
+  personality_chats_help_on: `Dodawana po osobowości BellaClaw. Opcjonalna.`,
+  personality_chats_help_off: `Zastępuje osobowość BellaClaw w czatach. Opcjonalna.`,
   memories_title: `Pamięć`,
+  memories_summary: `Co BellaClaw o Tobie pamięta`,
   memories_load_failed: `Nie udało się wczytać pamięci`,
   memories_cloud: `Chmura wspomnień. Przeciągnij, by obrócić, zsuń lub rozsuń palce, by przybliżyć, dotknij kropki, by przeczytać wspomnienie.`,
   memories_next: `Następne wspomnienie`,
@@ -398,14 +464,19 @@ const pl: typeof en = {
   memories_forgetting: `Zapominanie`,
   memories_forget_failed: `Nie udało się zapomnieć tego faktu. Spróbuj ponownie.`,
   memories_forget_title: `Zapomnieć ten fakt?`,
-  memories_forget_text: `Twoje wiadomości zostaną.`,
+  memories_forget_text: `BellaClaw zapomni ten fakt. Twoje wiadomości zostaną.`,
   memories_empty_title: `Nic tu jeszcze nie ma`,
+  memories_empty_text: `Gdy będziemy rozmawiać, pojawi się tu to, czego się o Tobie dowiem.`,
   theme_title: `Motyw`,
+  theme_mode: `Tryb`,
   theme_system: `Systemowy`,
   theme_light: `Jasny`,
   theme_dark: `Ciemny`,
+  theme_summary_dynamic: (p1: string) => `${p1} · Dynamiczne kolory`,
   theme_dynamic_color: `Dynamiczne kolory`,
+  theme_dynamic_color_summary: `Kolory z tapety`,
   notifications_title: `Powiadomienia`,
+  notifications_summary: `Otwórz ustawienia powiadomień Androida`,
   app_version: (p1: string) => `Wersja ${p1}`,
   update_checking: `Sprawdzanie aktualizacji…`,
   update_up_to_date: `Aktualna`,
@@ -416,8 +487,11 @@ const pl: typeof en = {
   server_update: `Aktualizuj`,
   channel_bellaclaw: `BellaClaw`,
   channel_chats: `Czaty`,
+  account_title: `Konto`,
   sign_out: `Wyloguj się`,
+  sign_out_summary: `Zakończ tę sesję na serwerze`,
   sign_in_title: `Zaloguj się`,
+  sign_in_intro: `Zaloguj się na swoim serwerze BellaClaw.`,
   label_server_url: `Adres serwera`,
   hint_server_url: `https://bellaclaw.example.com`,
   label_username: `Nazwa użytkownika`,
@@ -431,6 +505,7 @@ const pl: typeof en = {
   label_login_code: `Kod logowania`,
   action_use_code: `Użyj kodu`,
   register_title: `Utwórz konto`,
+  register_intro: `Utwórz konto, używając kodu aktywacyjnego swojego serwera.`,
   link_title: `Logowanie z czatu`,
   link_confirm: `Ten link prowadzi do serwera:`,
   link_confirm_help: `Kontynuuj tylko, jeśli prośba o ten link wyszła od Ciebie, w Twoim czacie, i ufasz temu serwerowi.`,
@@ -464,14 +539,15 @@ const pl: typeof en = {
   time_today: (p1: string) => `dziś ${p1}`,
   time_tomorrow: (p1: string) => `jutro ${p1}`,
   time_day: (p1: string, p2: string) => `${p1} ${p2}`,
+  list_open: `Otwórz listę`,
   list_until: (p1: string) => `Termin: ${p1}`,
   list_done_disappears: (p1: string) => `Gotowe · zniknie ${p1}`,
   list_count: (p1: number, p2: number) => `${p1}/${p2}`,
   list_more: (p1: number) => `+${p1}`,
   list_progress: (p1: number, p2: number) => `${p1} z ${p2}`,
+  list_progress_until: (p1: number, p2: number, p3: string) => `${p1} z ${p2} · termin: ${p3}`,
   list_add: `Dodaj…`,
-  list_add_button: `Dodaj`,
-  list_lists: `Listy`,
+  list_chip: (p1: string, p2: number, p3: number) => `${p1} ${p2}/${p3}`,
   list_reorder: `Przeciągnij, aby zmienić kolejność`,
   list_actions: `Opcje listy`,
   list_rename: `Zmień nazwę`,
@@ -479,6 +555,7 @@ const pl: typeof en = {
   list_delete: `Usuń`,
   list_delete_title: (p1: string) => `Usunąć „${p1}”?`,
   list_delete_text: `Lista i jej pozycje zostaną usunięte na zawsze, także dla Belli.`,
+  action_create: `Utwórz`,
   label_name: `Nazwa`,
   label_icon: `Ikona`,
   bot_instructions_label: `Instrukcja systemowa`,
@@ -487,19 +564,6 @@ const pl: typeof en = {
   bot_description_help: `Jedna linijka, którą widzą o tym bocie inni asystenci`,
   bot_delete: `Usuń bota`,
   bot_delete_text: `Jego czat i historia zostaną usunięte na zawsze. Przypomnienia działają dalej i trafiają do czatu BellaClaw.`,
-  bot_create: `Utwórz bota`,
-  bot_icon_bakery_dining: `Jedzenie`,
-  bot_icon_sell: `Okazje`,
-  bot_icon_fitness_center: `Trening`,
-  bot_icon_savings: `Pieniądze`,
-  bot_icon_school: `Szkoła`,
-  bot_icon_pets: `Zwierzęta`,
-  bot_icon_music_note: `Muzyka`,
-  bot_icon_lightbulb: `Pomysły`,
-  bot_icon_code: `Kod`,
-  bot_icon_flight: `Podróże`,
-  bot_icon_science: `Nauka`,
-  bot_icon_local_florist: `Rośliny`,
   list_finished_title: (p1: string, p2: number) => `${p1} · ${p2}/${p2}`,
   list_finished_text: (p1: string) => `Ukończono o ${p1}`,
   reminder_snooze: `Odłóż`,

@@ -1,182 +1,112 @@
-/* ---------- Lists: the lists to pick from, a list's name and count, a segment per item, its rows
-   and the field to add one ---------- */
-.list-picker {
-  flex: none;
-  padding: 0 calc(12px + env(safe-area-inset-right)) 18px calc(12px + env(safe-area-inset-left));
+/* ---------- Lists: one list's progress, chips, items and the row to add one ---------- */
+.list-header {
+  padding: 8px 16px;
 }
 
-/* the rows scroll under the add bar's fade */
-/* the add bar's fade lies over the last 28px, which a focused field keeps clear of */
-.list-body {
-  padding-bottom: 40px;
-  scroll-padding-bottom: 28px;
-}
-
-.list-hero {
+/* Material's determinate linear progress: the active part, a gap, and the track with its stop dot.
+   --progress (0 to 1) is set through the CSSOM */
+.list-progress {
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 0 20px;
-  margin-bottom: 18px;
+  height: 4px;
+  margin-top: 8px;
 }
 
-.list-hero-name {
-  flex: 1;
-  min-width: 0;
-  padding-bottom: 8px;
-  overflow-wrap: anywhere;
-}
-
-.list-hero-name h1 {
-  font-size: 32px;
-  line-height: 38px;
-}
-
-.list-count {
-  flex: none;
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.list-count-done {
-  font-size: 84px;
-  line-height: 76px;
-  letter-spacing: -0.05em;
-  color: var(--primary);
-}
-
-.list-count-total {
-  font-size: 36px;
-  line-height: 40px;
-  letter-spacing: -0.02em;
-  color: var(--on-surface-variant);
-}
-
-/* a segment per row; one grows tall and fills when its item is ticked */
-.list-segments {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 20px;
-  margin: 0 20px 24px;
-}
-
-.list-segment {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 8px;
-  border-radius: 10px;
-  background: var(--surface-container-highest);
-  transition:
-    height var(--spatial-fast),
-    background-color var(--effects-default);
-}
-
-.list-segment.on {
-  height: 20px;
+.list-progress-active {
+  flex: 0 0 calc(var(--progress, 0) * 100%);
+  border-radius: 2px;
   background: var(--primary);
 }
 
-.finished .list-segment.on {
-  background: var(--on-done-container);
+.list-progress-track {
+  position: relative;
+  flex: 1;
+  margin-left: 4px;
+  border-radius: 2px;
+  background: var(--secondary-container);
 }
 
-/* segments too narrow to read join into one bar */
-.list-segments.bar {
-  gap: 0;
-  border-radius: 10px;
-  overflow: hidden;
+.list-progress-track::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--primary);
 }
 
-.list-segments.bar .list-segment {
-  border-radius: 0;
+.list-progress.empty .list-progress-active {
+  display: none;
 }
 
-/* a line that unfolds under the segments: why the last change was not made, or when a finished
-   list disappears */
-.list-fold {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows var(--spatial-default);
+.list-progress.empty .list-progress-track {
+  margin-left: 0;
 }
 
-.list-fold.shown {
-  grid-template-rows: 1fr;
-}
-
-.list-fold > * {
-  min-height: 0;
-  overflow: hidden;
+.list-progress.full .list-progress-track {
+  display: none;
 }
 
 .list-error {
-  padding: 0 20px 14px;
+  margin-top: 8px;
 }
 
-.list-finish {
-  margin: 0 12px 14px;
-  padding: 12px 18px;
-  border-radius: 22px;
-  background: var(--done-container);
-  color: var(--on-done-container);
+.list-chips {
+  display: flex;
+  gap: 8px;
+  padding-top: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* 32 tall in a 48 touch target, as Compose lays a chip out */
+.list-chip {
+  flex: none;
+  height: 32px;
+  margin: 8px 0;
+  padding: 0 16px;
+  border: 1px solid var(--outline-variant);
+  border-radius: 8px;
+  background: none;
+  color: var(--on-surface-variant);
   font-size: 14px;
   line-height: 20px;
-  font-weight: 550;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
 }
 
+.list-chip.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* the rows' box, which their offsetTop is measured from */
 .list-rows {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 0 12px;
 }
 
 /* an item's place: the swipe's red behind the row, and the row lifted while it is dragged */
 .list-row-slot {
   position: relative;
-  flex: none;
-  --corner-top: 8px;
-  --corner-bottom: 8px;
-}
-
-.list-row-slot.first {
-  --corner-top: 28px;
-}
-
-.list-row-slot.last {
-  --corner-bottom: 28px;
-}
-
-.list-row-slot.done {
-  --corner-top: 32px;
-  --corner-bottom: 32px;
+  overflow: hidden;
 }
 
 .list-row-slot.dragged {
   z-index: 1;
-}
-
-.list-row-slot.dragged .list-row {
   box-shadow: 0 4px 8px color-mix(in srgb, var(--scrim) 24%, transparent);
 }
 
-.list-row-behind,
-.list-row {
-  border-radius: var(--corner-top) var(--corner-top) var(--corner-bottom) var(--corner-bottom);
-}
-
-/* a pixel inside the row, so its edges never show the red */
 .list-row-behind {
   position: absolute;
-  inset: 1px;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--error-container);
   color: var(--on-error-container);
-  transition: border-radius var(--spatial-default);
 }
 
 /* a vertical move scrolls the page; a sideways one swipes the row */
@@ -184,99 +114,27 @@
   position: relative;
   display: flex;
   align-items: center;
-  min-height: 64px;
-  padding: 0 6px;
-  background: var(--surface-container);
-  color: var(--on-surface);
+  min-height: 56px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface);
   touch-action: pan-y;
-  transition:
-    border-radius var(--spatial-default),
-    background-color var(--effects-default),
-    color var(--effects-default);
-}
-
-.list-row-slot.done .list-row {
-  background: var(--surface-container-low);
-  color: var(--on-surface-variant);
-}
-
-.finished .list-row-slot.done .list-row {
-  background: var(--done-container);
-  color: var(--on-done-container);
-}
-
-/* the round mark: a ring of the outline, that turns into a filled cookie with a tick */
-.list-tick {
-  appearance: none;
-  position: relative;
-  flex: none;
-  width: 48px;
-  height: 48px;
-  margin: 0;
-  border: 0;
-  background: none;
-}
-
-.list-tick::before {
-  content: "";
-  position: absolute;
-  inset: 8px;
-  clip-path: var(--shape-circle);
-  background: radial-gradient(
-    circle closest-side,
-    var(--surface-container) 82%,
-    var(--outline) 84%
-  );
-  transition: clip-path var(--spatial-fast);
-}
-
-.list-tick:checked::before {
-  clip-path: var(--shape-cookie9);
-  background: var(--primary);
-}
-
-.finished .list-tick:checked::before {
-  background: var(--on-done-container);
-}
-
-/* the tick, drawn as two borders */
-.list-tick:checked::after {
-  content: "";
-  position: absolute;
-  left: 21px;
-  top: 17px;
-  width: 5px;
-  height: 10px;
-  border: solid var(--on-primary);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
-}
-
-.finished .list-tick:checked::after {
-  border-color: var(--done-container);
 }
 
 .list-row-text {
   flex: 1;
   min-width: 0;
-  padding: 12px 0 12px 6px;
+  padding: 16px 0;
   border: 0;
   background: none;
-  color: inherit;
-  font-size: 17px;
-  line-height: 24px;
+  color: var(--on-surface);
   text-align: left;
   overflow-wrap: anywhere;
 }
 
-/* the strike runs through the text from its start, line by line */
-.list-row-text span {
-  background: linear-gradient(currentColor, currentColor) 0 55% / 0 2px no-repeat;
-  transition: background-size var(--effects-slow);
-}
-
-.list-row-slot.done .list-row-text span {
-  background-size: 100% 2px;
+.list-row-text.done {
+  color: var(--on-surface-variant);
+  text-decoration: line-through;
 }
 
 /* the page never scrolls under a drag that starts here */
@@ -290,13 +148,48 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--outline);
+  color: var(--on-surface-variant);
   touch-action: none;
   cursor: grab;
 }
 
 .list-row-slot.dragged .list-row-handle {
   cursor: grabbing;
+}
+
+/* Material's checkbox: an 18 box drawn in its 48 target, the tick drawn as two borders */
+.checkbox {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  margin: 0;
+}
+
+.checkbox::before {
+  content: "";
+  position: absolute;
+  inset: 15px;
+  border: 2px solid var(--on-surface-variant);
+  border-radius: 2px;
+}
+
+.checkbox:checked::before {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 21px;
+  top: 17px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-primary);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .list-text-field {
@@ -316,76 +209,20 @@
 
 .list-row-edit {
   flex: 1;
-  padding: 20px 0 20px 6px;
-  font-size: 17px;
-  line-height: 24px;
+  padding: 16px 0;
 }
 
-/* the field to add an item, fixed at the bottom over a fade of the screen's colour; while
-   something is typed both round off and the button fills */
-.list-add-bar {
-  flex: none;
-  position: relative;
-  z-index: 1;
-  display: flex;
-  gap: 6px;
-  margin-top: -28px;
-  padding: 28px calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
-    calc(12px + env(safe-area-inset-left));
-  background: linear-gradient(transparent, var(--background) 34%);
-  pointer-events: none;
-}
-
-.list-add-bar > * {
-  pointer-events: auto;
-}
-
-.list-add-field {
-  flex: 1;
-  min-width: 0;
+.list-add {
   display: flex;
   align-items: center;
-  height: 60px;
+  min-height: 56px;
   padding: 0 16px;
-  border-radius: 30px 12px 12px 30px;
-  background: var(--surface-container-high);
-  transition: border-radius var(--spatial-default);
+  color: var(--on-surface-variant);
 }
 
-.list-add-field:focus-within {
-  box-shadow: inset 0 0 0 2px var(--primary);
-}
-
-.list-add-field .list-text-field {
+.list-add .list-text-field {
   flex: 1;
-  height: 100%;
-}
-
-.list-add-button {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: 60px;
-  padding: 0;
-  border: 0;
-  border-radius: 12px 30px 30px 12px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  transition:
-    border-radius var(--spatial-default),
-    background-color var(--effects-default),
-    color var(--effects-default);
-}
-
-.list-add-bar.typing .list-add-field {
-  border-radius: 30px;
-}
-
-.list-add-bar.typing .list-add-button {
-  border-radius: 30px;
-  background: var(--primary);
-  color: var(--on-primary);
+  margin-left: 16px;
 }
 
 /* ---------- The list's menu, under its button ---------- */

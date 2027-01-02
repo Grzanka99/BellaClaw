@@ -44,6 +44,32 @@ svg.icon.small {
   height: 18px;
 }
 
+/* ---------- Top app bar ---------- */
+.top-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 calc(4px + env(safe-area-inset-right)) 0 calc(4px + env(safe-area-inset-left));
+  color: var(--on-surface);
+}
+
+.top-bar-title {
+  flex: 1;
+  min-width: 0;
+  padding: 0 12px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar.with-navigation .top-bar-title {
+  padding-left: 4px;
+}
+
 .icon-button {
   flex: none;
   display: inline-flex;
@@ -56,6 +82,10 @@ svg.icon.small {
   border-radius: 50%;
   background: none;
   color: var(--on-surface-variant);
+}
+
+.top-bar > .icon-button:first-child {
+  color: var(--on-surface);
 }
 
 .icon-button:active {
@@ -248,42 +278,173 @@ svg.icon.small {
   background: var(--outline-variant);
 }
 
-/* ---------- The drawer: the bot group pinned at the top of a list of 54 px pills, Close with
-   Settings and New chat floating over its bottom. --k runs from 0 (full cards) to 1 (one-line
-   cards) as the list scrolls 28 px per card; --cards is the group's number of cards; --fade is how
-   far the list has gone under the cards since, up to 40 px ---------- */
-.home-drawer {
-  position: relative;
-  height: 100%;
-  padding: calc(env(safe-area-inset-top) + 8px) env(safe-area-inset-right) 0
-    env(safe-area-inset-left);
+.divider.inset {
+  margin: 8px 16px;
 }
 
-/* the list runs on under the home indicator, with room at the bottom for the floating buttons */
-.drawer-list {
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 24px 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--on-surface);
+  text-align: left;
+}
+
+.list-item.clickable:active:not([disabled]) {
+  background: color-mix(in srgb, var(--on-surface) 10%, transparent);
+}
+
+.list-item-leading,
+.list-item-trailing {
+  flex: none;
+  display: flex;
+  color: var(--on-surface-variant);
+}
+
+.list-item-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list-item-headline {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.list-item-supporting {
+  color: var(--on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.list-item:has(.list-item-supporting) {
+  min-height: 72px;
+}
+
+.radio {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  border: 2px solid var(--on-surface-variant);
+  border-radius: 50%;
+}
+
+.radio:checked {
+  border-color: var(--primary);
+}
+
+.radio:checked::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* ---------- The drawer: the bot group pinned over the top of a list of 56 px pills, Settings
+   and New chat floating over its bottom. --k runs from 0 (full cards) to 1 (one-line cards) over
+   the list's first 120 px of scroll, or 28 px per card when that is more; --cards is the group's
+   number of cards ---------- */
+.home-drawer {
   --k: 0;
   --cards: 1;
-  --fade: 0px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+}
+
+.drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 64px;
+  padding: 0 4px 0 28px;
+}
+
+.drawer-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the list runs on under the home indicator */
+.drawer-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* room at the bottom for the floating buttons */
+.drawer-list {
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 12px calc(92px + env(safe-area-inset-bottom));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+/* the group and its fade, held at the list's top; they take no room */
+.drawer-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+/* room at the top for the full cards, 2 px apart, and 12 px under them */
+.drawer-items {
+  padding-top: calc(78px * var(--cards) + 10px);
+}
+
+/* nothing of the list shows above the group's bottom; below it the list fades in over
+   40 px * --k: the drawer's background over the items, as the list is on nothing else.
+   Taps pass through it to the items */
+.drawer-top-fade {
+  --visible-top: calc((78px - 28px * var(--k)) * var(--cards) + 10px);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(var(--visible-top) + 40px * var(--k));
+  background: linear-gradient(
+    to bottom,
+    var(--surface-container-low) var(--visible-top),
+    transparent
+  );
+  pointer-events: none;
 }
 
 .drawer-item {
   display: flex;
   align-items: center;
-  gap: 16px;
-  width: 100%;
-  min-height: 54px;
-  padding: 6px 16px;
+  gap: 12px;
+  width: calc(100% - 24px);
+  height: 56px;
+  margin: 0 12px;
+  padding: 0 24px 0 16px;
   border: 0;
-  border-radius: 27px;
+  border-radius: 9999px;
   background: none;
   color: var(--on-surface);
-  font-size: 16px;
-  line-height: 24px;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 400;
+  letter-spacing: 0.1px;
   text-align: left;
 }
 
@@ -291,26 +452,13 @@ svg.icon.small {
   background: color-mix(in srgb, var(--on-surface) 10%, transparent);
 }
 
+/* a chat's item keeps the chat's own colours, selected or not */
 .drawer-item.selected {
-  background: var(--primary-container);
-  color: var(--on-primary-container);
+  background: var(--secondary-container);
 }
 
-.drawer-item.unread {
-  font-weight: 600;
-}
-
-.drawer-item-icon {
-  display: flex;
+.drawer-item .icon {
   color: var(--on-surface-variant);
-}
-
-.drawer-item.unread .drawer-item-icon {
-  color: var(--primary);
-}
-
-.drawer-item.selected .drawer-item-icon {
-  color: inherit;
 }
 
 .drawer-item-label {
@@ -322,58 +470,36 @@ svg.icon.small {
 }
 
 .drawer-section {
-  padding: 26px 16px 8px;
+  padding: 18px 28px 8px;
   color: var(--on-surface-variant);
   font-size: 14px;
   line-height: 20px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: 0.1px;
 }
 
-/* The bot cards, 3 px apart, 8 px inner corners, the group's outer ones 28 px. The group holds
-   its place at the list's top on the drawer's background, and gives the room its cards lose to
-   the space under it, so the list under it moves one for one with the group's bottom. Below it
-   the list fades in over --fade. --last-card is the last card's colour, which the drop
-   takes, and --last-outer and --last-half its bottom corner and half its height */
+/* the bot cards: 2 px apart, 4 px inner corners, the group's outer corners 24 px to 18 px; a
+   selected card keeps its place in the group's shape. --last-card is the last card's colour,
+   which the drop takes */
 .drawer-bots {
   --last-card: var(--surface-container-high);
-  --last-outer: 28px;
-  --last-half: calc(38px - 14px * var(--k));
   --drop: color-mix(
     in srgb,
-    var(--primary),
+    var(--secondary-container),
     var(--last-card) clamp(0%, calc(100% * var(--k) / 0.35), 100%)
   );
-  position: sticky;
+  position: absolute;
   top: 0;
-  z-index: 1;
+  left: 16px;
+  right: 16px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  margin-bottom: calc(28px * var(--cards) * var(--k));
-  background: var(--surface-container-low);
+  gap: 2px;
   isolation: isolate;
 }
 
-.drawer-bots::after {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  top: 100%;
-  left: -12px;
-  right: -12px;
-  height: var(--fade);
-  background: linear-gradient(var(--surface-container-low), transparent);
-  pointer-events: none;
-}
-
 .drawer-bots.last-selected {
-  --last-card: var(--primary-container);
-  --last-outer: 38px;
-}
-
-.drawer-bots.bella-only {
-  --last-outer: 42px;
-  --last-half: calc(42px - 14px * var(--k));
+  --last-card: var(--secondary-container);
 }
 
 .bot-liquid-filter {
@@ -386,27 +512,26 @@ svg.icon.small {
    grows back, and the drop, blurred and cut at an alpha of 10/24, so the two merge on a neck with
    crisp edges. The blur wears a round corner down more than a straight edge, so the copy's corner
    at the drop is tighter while the neck is out and would otherwise notch the card's edge. It
-   reaches 24 px past the group's end and 40 px below it, so the drop has room. It fades in over
+   reaches 24 px past the group's end and 32 px below it, so the drop has room. It fades in over
    --k 0 to 0.05, so the neck grows from the first pixels of scroll */
 .bot-liquid {
   position: absolute;
   top: 0;
   left: 0;
   right: -24px;
-  bottom: -40px;
+  bottom: -32px;
   filter: url(#bot-liquid);
   pointer-events: none;
   opacity: min(1, calc(var(--k) * 20));
 }
 
 .bot-liquid-card {
-  --corner: min(var(--last-outer), var(--last-half));
   position: absolute;
   left: 1px;
   right: 25px;
-  bottom: 41px;
+  bottom: 33px;
   height: 39px;
-  border-radius: 0 0 calc(var(--corner) - 3px + 2px * var(--k)) calc(var(--corner) - 1px);
+  border-radius: 0 0 calc(18px - 1px * var(--k)) calc(23px - 6px * var(--k));
   background: var(--last-card);
 }
 
@@ -414,8 +539,8 @@ svg.icon.small {
 .bot-liquid-drop,
 .new-bot {
   position: absolute;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--drop);
   transform: translate(
@@ -426,34 +551,35 @@ svg.icon.small {
 }
 
 .bot-liquid-drop {
-  right: 20px;
-  bottom: 22px;
+  right: 16px;
+  bottom: 18px;
 }
 
-/* the New bot plus: centred 20 px in from the group's end and 6 px above its bottom, cut out of
-   the drawer's background by a ring, 5 px thinning by 30 px per unit of --k, whose last 2 px fade
+/* the New bot plus: centred 10 px in from the group's end and 4 px above its bottom, cut out of
+   the drawer's background by a ring, 4 px thinning by 30 px per unit of --k, whose last 2 px fade
    out so it never thins to a hairline. It fades out once the liquid holds an identical drop, and
    takes no tap once gone */
 .new-bot {
   z-index: 2;
-  right: -4px;
-  bottom: -18px;
+  right: -8px;
+  bottom: -14px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   border: 0;
-  color: var(--on-primary);
-  box-shadow: 0 0 0 max(0px, calc(5px - 30px * var(--k)))
+  color: var(--on-secondary-container);
+  box-shadow: 0 0 0 max(0px, calc(4px - 30px * var(--k)))
     color-mix(
       in srgb,
-      var(--surface-container-low) clamp(0%, calc((5 - 30 * var(--k)) * 50%), 100%),
+      var(--surface-container-low) clamp(0%, calc((4 - 30 * var(--k)) * 50%), 100%),
       transparent
     );
   opacity: clamp(0, calc((0.38 - var(--k)) * 30), 1);
 }
 
 .new-bot .icon {
+  font-size: 20px;
   opacity: max(0, 1 - 4 * var(--k));
 }
 
@@ -461,59 +587,37 @@ svg.icon.small {
   visibility: hidden;
 }
 
-/* A card grows with its text; with --k it gives up 28 px, its avatar half its size and its last
-   message, which fades out. BellaClaw's is taller, with a larger avatar and a loud name */
 .bot-card {
-  --d: 52px;
   position: relative;
   z-index: 1;
+  --outer: calc(24px - 6px * var(--k));
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: calc(16px - 4px * var(--k));
   width: 100%;
-  min-height: calc(76px - 28px * var(--k));
-  padding: 6px 18px 6px 14px;
+  height: calc(76px - 28px * var(--k));
+  padding: 0 20px 0 16px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 4px;
   background: var(--surface-container-high);
   color: var(--on-surface);
   text-align: left;
-  transition:
-    border-radius var(--spatial-default),
-    background-color var(--effects-default),
-    color var(--effects-default);
+  overflow: hidden;
 }
 
-.bot-card.bella {
-  --d: 56px;
-  min-height: calc(84px - 28px * var(--k));
+.bot-card.first {
+  border-top-left-radius: var(--outer);
+  border-top-right-radius: var(--outer);
 }
 
-.bot-card:first-of-type {
-  border-top-left-radius: 28px;
-  border-top-right-radius: 28px;
-}
-
-/* the last card leaves room for the plus */
-.bot-card:has(+ .new-bot) {
-  border-bottom-left-radius: 28px;
-  border-bottom-right-radius: 28px;
-  padding-right: 52px;
-}
-
-.bot-card.bella:has(+ .new-bot) {
-  border-radius: 42px;
-  padding-right: 40px;
+.bot-card.last {
+  border-bottom-left-radius: var(--outer);
+  border-bottom-right-radius: var(--outer);
 }
 
 .bot-card.selected {
-  border-radius: 38px;
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-}
-
-.bot-card.bella.selected {
-  border-radius: 42px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
 }
 
 .bot-card:active {
@@ -523,25 +627,13 @@ svg.icon.small {
   );
 }
 
-/* BellaClaw's avatar sits 2 px into the gaps either side, so every name starts at one line */
 .bot-card .bot-avatar {
-  width: calc(var(--d) * (1 - 0.5 * var(--k)));
-  height: calc(var(--d) * (1 - 0.5 * var(--k)));
-  margin-inline: calc((52px - var(--d)) / 2 * (1 - 0.5 * var(--k)));
+  width: calc(40px - 16px * var(--k));
+  height: calc(40px - 16px * var(--k));
 }
 
 .bot-card .bot-avatar .icon {
-  font-size: calc(var(--d) / 2 * (1 - 0.35 * var(--k)));
-}
-
-.bot-card.bella .bot-avatar.tinted {
-  background: color-mix(in srgb, var(--primary) 23%, var(--surface));
-}
-
-/* on the primary container a tint would vanish, so the read avatar of the chat in front is the
-   surface with the icon in the accent */
-.bot-card.selected .bot-avatar.tinted {
-  background: var(--surface);
+  font-size: calc(20px - 8px * var(--k));
 }
 
 .bot-card-text {
@@ -559,36 +651,21 @@ svg.icon.small {
 }
 
 .bot-card-name {
-  font-size: 17px;
-  line-height: 22px;
-  font-weight: 500;
-}
-
-.bot-card-name.loud {
-  font-size: calc(20px - 2px * var(--k));
-  line-height: 1.2;
-}
-
-.bot-card.unread .bot-card-name:not(.loud) {
-  font-weight: 700;
+  font-size: calc(18px - 3px * var(--k));
+  line-height: 24px;
 }
 
 .bot-card-message {
-  max-height: calc(19px * (1 - var(--k)));
+  max-height: calc(20px * (1 - var(--k)));
   color: var(--on-surface-variant);
   font-size: 14px;
-  line-height: 19px;
+  line-height: 20px;
+  letter-spacing: 0.25px;
   opacity: max(0, 1 - 2 * var(--k));
 }
 
-.bot-card.unread .bot-card-message {
-  color: var(--on-surface);
-  font-weight: 500;
-}
-
 .bot-card.selected .bot-card-message {
-  color: inherit;
-  opacity: calc(0.8 * max(0, 1 - 2 * var(--k)));
+  color: var(--on-secondary-container);
 }
 
 /* behind the floating buttons the list fades into the drawer's background, solid over the last
@@ -613,64 +690,44 @@ svg.icon.small {
   );
 }
 
-/* Close and Settings, one connected pair, at the start; New chat at the end */
-.drawer-foot {
+/* Settings, round, at the start; New chat, the extended floating button, at the end. One shadow:
+   Material's level 3, the Android app's floating-button elevation */
+.drawer-settings,
+.drawer-new-chat {
   position: absolute;
-  left: calc(16px + env(safe-area-inset-left));
-  right: calc(16px + env(safe-area-inset-right));
   bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  pointer-events: none;
-}
-
-.drawer-foot > * {
-  pointer-events: auto;
-}
-
-.drawer-close,
-.drawer-settings {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 60px;
-  height: 60px;
+  z-index: 2;
+  height: 56px;
   border: 0;
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-}
-
-.drawer-close {
-  border-radius: 30px 10px 10px 30px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.3),
+    0 4px 8px 3px rgba(0, 0, 0, 0.15);
 }
 
 .drawer-settings {
-  border-radius: 10px 30px 30px 10px;
+  left: 16px;
+  width: 56px;
+  border-radius: 50%;
+  background: var(--surface-container-high);
+  color: var(--on-surface);
 }
 
 .drawer-new-chat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 60px;
-  margin-left: auto;
-  padding: 0 24px 0 20px;
-  border: 0;
-  border-radius: 20px;
-  background: var(--primary);
-  color: var(--on-primary);
-  font-size: 16px;
-  line-height: 24px;
-  transition: border-radius var(--spatial-fast);
+  right: 16px;
+  gap: 12px;
+  padding: 0 20px 0 16px;
+  border-radius: 16px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.1px;
 }
 
-.drawer-new-chat:active {
-  border-radius: 30px;
-}
-
-.drawer-close:active,
 .drawer-settings:active,
 .drawer-new-chat:active {
   background-image: linear-gradient(
@@ -679,22 +736,6 @@ svg.icon.small {
   );
 }
 
-/* A bot's accent follows its icon; Bella's and the rest are primary */
-.accent-primary {
-  --accent: var(--primary);
-}
-.accent-amber {
-  --accent: var(--amber);
-}
-.accent-lake {
-  --accent: var(--lake);
-}
-.accent-iris {
-  --accent: var(--iris);
-}
-
-/* A bot is a shape with an icon (shapes.css). Filled with its accent while unread, tinted once
-   read; a new shape morphs from the old, colours change without bounce */
 .bot-avatar {
   flex: none;
   display: flex;
@@ -702,41 +743,29 @@ svg.icon.small {
   justify-content: center;
   width: 56px;
   height: 56px;
-  clip-path: var(--shape);
-  background: var(--accent);
-  color: var(--surface);
-  transition:
-    clip-path var(--spatial-slow),
-    background-color var(--effects-default),
-    color var(--effects-default);
+  border-radius: 50%;
 }
 
-.bot-avatar.tinted {
-  background: color-mix(in srgb, var(--accent) 15%, var(--surface));
-  color: var(--accent);
+.bot-avatar.primary,
+.bot-icon.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.bot-avatar.secondary,
+.bot-icon.secondary {
+  background: var(--secondary);
+  color: var(--on-secondary);
+}
+
+.bot-avatar.tertiary,
+.bot-icon.tertiary {
+  background: var(--tertiary);
+  color: var(--on-tertiary);
 }
 
 .bot-avatar .icon {
   font-size: 28px;
-}
-
-/* a new icon pops in: it grows out of a smaller, clear one */
-.bot-avatar .icon.pop {
-  animation:
-    icon-pop var(--spatial-default),
-    icon-fade var(--effects-default);
-}
-
-@keyframes icon-pop {
-  from {
-    scale: 0.6;
-  }
-}
-
-@keyframes icon-fade {
-  from {
-    opacity: 0;
-  }
 }
 
 /* an outline the font lacks follows the font size, as a glyph does */
@@ -745,438 +774,12 @@ svg.icon.small {
   height: 1em;
 }
 
-/* ---------- Inner screens: head, large title, grouped rows ---------- */
-/* a tonal round Back, then the screen's actions at the end */
-.inner-screen-head {
+.dot {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 56px;
-  padding: 0 calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left));
-  color: var(--on-surface);
-}
-
-.inner-screen-head-space {
-  flex: 1;
-}
-
-.head-back {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: 0;
-  border-radius: 24px;
-  background: var(--surface-container-high);
-  color: var(--on-surface);
-  transition: border-radius var(--spatial-fast);
-}
-
-.head-back:active {
-  border-radius: 12px;
-}
-
-.inner-screen-title {
-  flex: none;
-  margin: 4px calc(16px + env(safe-area-inset-right)) 20px calc(16px + env(safe-area-inset-left));
-  font-size: 42px;
-  line-height: 46px;
-  overflow-wrap: anywhere;
-}
-
-.grouped-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-bottom: 18px;
-}
-
-.grouped-row {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 68px;
-  padding: 10px 16px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--surface-container);
-  color: var(--on-surface);
-  font: inherit;
-  text-align: left;
-}
-
-.grouped-row:first-child {
-  border-top-left-radius: 24px;
-  border-top-right-radius: 24px;
-}
-
-.grouped-row:last-child {
-  border-bottom-left-radius: 24px;
-  border-bottom-right-radius: 24px;
-}
-
-.grouped-row:has(> .segmented-choice) {
-  padding-bottom: 14px;
-}
-
-.grouped-row.clickable:active:not([disabled]) {
-  background-image: linear-gradient(
-    color-mix(in srgb, currentColor 10%, transparent),
-    color-mix(in srgb, currentColor 10%, transparent)
-  );
-}
-
-.grouped-row-main {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: 48px;
-}
-
-.grouped-row-badge {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-}
-
-.grouped-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-wrap: anywhere;
-}
-
-.grouped-row-title {
-  font-weight: 500;
-  line-height: 22px;
-}
-
-.grouped-row-supporting {
-  color: var(--on-surface-variant);
-  font-size: 14px;
-  line-height: 19px;
-}
-
-/* a row that unfolds in place: the value folds away as the content unfolds under the head, and
-   the content stays in view while the row closes over it */
-.grouped-row.unfolding-row {
-  display: block;
-  padding: 0;
-  transition: background-color var(--effects-default);
-}
-
-.grouped-row.unfolding-row.open {
-  background: var(--surface-container-high);
-}
-
-.unfolding-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 68px;
-  padding: 10px 16px 10px 20px;
-  border: 0;
-  border-radius: inherit;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.unfolding-head > .icon {
-  transition: rotate var(--spatial-default);
-}
-
-.unfolding-row.open .unfolding-head > .icon {
-  rotate: 180deg;
-}
-
-.unfolding-value,
-.unfolding-fold {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--spatial-default);
-}
-
-.unfolding-value > span {
-  min-height: 0;
-  overflow: hidden;
-}
-
-.unfolding-fold > div {
-  min-height: 0;
-}
-
-.unfolding-value {
-  transition:
-    grid-template-rows var(--spatial-default),
-    opacity var(--effects-fast);
-}
-
-.unfolding-row.open .unfolding-value {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
-
-/* hidden once folded, so its controls leave the tab order; visible all through a fold. The fold
-   clips, not its track: a track under 1fr grows slower than the fold around it */
-.unfolding-fold {
-  overflow: hidden;
-  grid-template-rows: 0fr;
-  transition:
-    grid-template-rows var(--spatial-default),
-    visibility 410ms linear;
-}
-
-.unfolding-row:not(.open) .unfolding-fold {
-  visibility: hidden;
-}
-
-.unfolding-row.open .unfolding-fold {
-  grid-template-rows: 1fr;
-}
-
-.unfolding-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 2px 12px 14px;
-}
-
-/* ---------- Choices: connected segments and an option list ---------- */
-/* the radio is the segment's or the option's input; the label draws it */
-.segment input,
-.option input,
-.toggle-switch input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  opacity: 0;
-}
-
-/* choices that do not fit keep their own widths and scroll sideways */
-.segmented-choice {
-  display: flex;
-  gap: 3px;
-  width: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.segment {
-  position: relative;
-  flex: 1 0 0;
-  min-width: max-content;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 48px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 550;
-  white-space: nowrap;
-  transition:
-    border-radius var(--spatial-fast),
-    flex-grow var(--spatial-fast),
-    background-color var(--effects-default),
-    color var(--effects-default);
-}
-
-.segment:first-child {
-  border-radius: 24px 8px 8px 24px;
-}
-
-.segment:last-child {
-  border-radius: 8px 24px 24px 8px;
-}
-
-.segment.picked {
-  flex-grow: 1.16;
-  border-radius: 24px;
   background: var(--primary);
-  color: var(--on-primary);
-}
-
-.option-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.option {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 50px;
-  padding: 12px 20px;
-  border-radius: 8px;
-  background: var(--surface-container-highest);
-  color: var(--on-surface);
-  font-weight: 500;
-  transition:
-    border-radius var(--spatial-fast),
-    background-color var(--effects-default),
-    color var(--effects-default);
-}
-
-.option:first-child {
-  border-top-left-radius: 20px;
-  border-top-right-radius: 20px;
-}
-
-.option:last-child {
-  border-bottom-left-radius: 20px;
-  border-bottom-right-radius: 20px;
-}
-
-.option.picked {
-  border-radius: 25px;
-  background: var(--primary);
-  color: var(--on-primary);
-}
-
-.option-text {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.option .icon {
-  opacity: 0;
-  transition: opacity var(--effects-default);
-}
-
-.option.picked .icon {
-  opacity: 1;
-}
-
-.segment:has(input:focus-visible),
-.option:has(input:focus-visible),
-.toggle-switch:has(input:focus-visible) {
-  outline: 3px solid var(--primary);
-  outline-offset: 2px;
-}
-
-.segment:has(input:disabled),
-.option:has(input:disabled) {
-  opacity: 0.38;
-}
-
-/* ---------- Tonal button and switch ---------- */
-.tonal-button {
-  flex: none;
-  height: 48px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 24px;
-  background: var(--secondary-container);
-  color: var(--on-secondary-container);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: border-radius var(--spatial-fast);
-}
-
-.tonal-button:active:not([disabled]) {
-  border-radius: 12px;
-}
-
-.tonal-button[disabled] {
-  background: color-mix(in srgb, var(--on-surface) 12%, transparent);
-  color: color-mix(in srgb, var(--on-surface) 38%, transparent);
-}
-
-/* Material's switch: a small outlined thumb when off, a large one with a tick on the primary track
-   when on; the thumb moves with the fast spring */
-.toggle-switch {
-  position: relative;
-  flex: none;
-  width: 52px;
-  height: 32px;
-  border: 2px solid var(--outline);
-  border-radius: 16px;
-  background: var(--surface-container-highest);
-  transition:
-    background-color var(--effects-fast),
-    border-color var(--effects-fast);
-}
-
-.toggle-switch::after {
-  content: "";
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--outline);
-  transition:
-    top var(--spatial-fast),
-    left var(--spatial-fast),
-    width var(--spatial-fast),
-    height var(--spatial-fast),
-    background-color var(--effects-fast);
-}
-
-.toggle-switch .icon {
-  position: absolute;
-  z-index: 1;
-  top: 5px;
-  left: 26px;
-  font-size: 16px;
-  color: var(--primary);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--effects-fast);
-}
-
-.toggle-switch svg.icon {
-  width: 16px;
-  height: 16px;
-}
-
-.toggle-switch:has(input:checked) {
-  border-color: var(--primary);
-  background: var(--primary);
-}
-
-.toggle-switch:has(input:checked)::after {
-  top: 2px;
-  left: 22px;
-  width: 24px;
-  height: 24px;
-  background: var(--on-primary);
-}
-
-.toggle-switch:has(input:checked) .icon {
-  opacity: 1;
-}
-
-.toggle-switch:has(input:disabled) {
-  opacity: 0.38;
 }
 
 /* ---------- Install card (Chrome) and Add to Home Screen sheet (Safari on iPhone) ---------- */
@@ -1184,7 +787,7 @@ svg.icon.small {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin: 24px 4px 0;
+  margin: 4px 16px 8px;
   padding: 4px 16px 16px;
   border-radius: 12px;
   background: var(--secondary-container);
@@ -1209,6 +812,7 @@ svg.icon.small {
 .install-card-actions {
   display: flex;
   justify-content: flex-end;
+  margin-top: 12px;
 }
 
 .sheet-scrim {

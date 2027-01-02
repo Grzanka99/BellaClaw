@@ -185,7 +185,7 @@ fun FactSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text(fact.text, style = MaterialTheme.typography.bodyLarge.merge(FactStyle), modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+                Text(fact.text, style = FactStyle, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,

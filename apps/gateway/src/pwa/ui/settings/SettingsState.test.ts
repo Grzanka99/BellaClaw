@@ -73,31 +73,23 @@ async function botSettings(
 }
 
 describe("SettingsViewModelTest", () => {
-  test("summarises provider, main model and theme once they load", async () => {
+  test("summarises provider, main model, personality and theme once they load", async () => {
     const pwa = createPwaTest();
     const app = await pwa.startSignedIn();
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
 
     app.settings.setThemeMode(EThemeMode.Dark);
-    const ui = await waitFor(state.uiState, (it) => it.models.kind === "loaded");
+    const ui = await waitFor(
+      state.uiState,
+      (it) => it.models.kind === "loaded" && it.personalityInChats.kind === "loaded",
+    );
 
     expect(ui.models).toEqual({
       kind: "loaded",
       value: { provider: "opencode-go", mainModel: "Kimi K3.1 Pro" },
     });
+    expect(ui.personalityInChats).toEqual({ kind: "loaded", value: true });
     expect(ui.themeMode).toBe(EThemeMode.Dark);
-  });
-
-  test("the theme applies at once and survives a restart", async () => {
-    const pwa = createPwaTest();
-    const app = await pwa.startSignedIn();
-    const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
-    expect(state.uiState.value.themeMode).toBe(EThemeMode.System);
-
-    state.selectThemeMode(EThemeMode.Dark);
-
-    expect(state.uiState.value.themeMode).toBe(EThemeMode.Dark);
-    expect(pwa.start().settings.settings.value.theme).toEqual({ mode: EThemeMode.Dark });
   });
 
   test("signing out drops the account's settings and keeps the theme", async () => {
@@ -106,8 +98,8 @@ describe("SettingsViewModelTest", () => {
     const state = new SettingsState(app.settings, app.accounts, app.push, app.server);
     app.settings.setThemeMode(EThemeMode.Dark);
     await waitFor(
-      app.settings.settings,
-      (it) => it.models.kind === "loaded" && it.personality.kind === "loaded",
+      state.uiState,
+      (it) => it.models.kind === "loaded" && it.personalityInChats.kind === "loaded",
     );
 
     await state.signOut();
@@ -172,12 +164,14 @@ describe("SettingsViewModelTest", () => {
   });
 
   test("a new bot starts from Main's model and is created once its three texts are filled", async () => {
-    const { pwa, key, state } = await botSettings(undefined);
+    const { pwa, key, state } = await botSettings(undefined, async ({ addBot }) => {
+      await addBot("cook", "Cook", 1);
+    });
     pwa.gateway.assistant.internalApi.createAgent = async () => ({
       data: { conversationKey: key("new-1"), createdAt: 1_000 },
     });
 
-    const empty = await waitFor(state.uiState, (it) => !it.isLoading);
+    const empty = await waitFor(state.uiState, (it) => !it.isLoading && it.position === 1);
     expect(empty.draft).toEqual({
       name: "",
       icon: EBotIcon.BakeryDining,
@@ -254,11 +248,13 @@ describe("SettingsViewModelTest", () => {
 
   test("a bot's settings save once something changed", async () => {
     const { pwa, key, state } = await botSettings("promo", async ({ addBot }) => {
+      await addBot("cook", "Cook", 1);
       await addBot("promo", "Promotion detector", 2, EAgentIcon.Sell);
     });
 
     const shown = await waitFor(state.uiState, (it) => !it.isLoading);
     expect(shown.title).toBe("Promotion detector");
+    expect(shown.position).toBe(1);
     expect(shown.draft.icon).toBe(EBotIcon.Sell);
     expect(shown.draft.description).toBe("Cooking without gluten.");
     expect(shown.canSave).toBe(false);

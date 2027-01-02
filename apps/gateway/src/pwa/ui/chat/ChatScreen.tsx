@@ -2,7 +2,6 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "hono/jsx/dom";
-import type { TTodoList } from "../../model/TodoList";
 import { strings } from "../../strings";
 import { useBackCloses } from "../components/useBackCloses";
 import { useFitViewport } from "../components/useFitViewport";
@@ -11,13 +10,14 @@ import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
 import type { ChatState } from "./ChatState";
 import { BellaClawTopBar, BotTopBar, PlainChatTopBar } from "./ChatTopBars";
 import { Composer } from "./Composer";
-import { Fold } from "./Fold";
-import { LiveBlock } from "./LiveBlock";
+import { ListPill } from "./ListPill";
 import { ImageViewer, type TImageLoader } from "./MessageImages";
 import { MessageList } from "./MessageList";
-import { ModelPickerPanel } from "./ModelPicker";
+import { ModelPickerSheet } from "./ModelPickerSheet";
 import { NotificationAskCard } from "./NotificationAskCard";
 import type { NotificationAskState } from "./NotificationAskState";
+import { ReminderStack } from "./ReminderCard";
+import { ResearchPill } from "./ResearchPill";
 
 type TChatScreenProps = {
   state: ChatState;
@@ -34,10 +34,10 @@ type TChatScreenProps = {
 };
 
 // One chat: its bar, the conversation, which scrolls under it, and the composer over its bottom.
-// The bar is frosted glass, and so is what hangs under it: BellaClaw's and a bot's live block
-// (BellaClaw's list, the due reminders, a research), or a plain chat's model picker, which opens in
-// place. A tap on the Done research tile scrolls to the answer. An image opens full screen, and
-// Back closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
+// BellaClaw's and a bot's bar are frosted glass, BellaClaw's list pill, the due reminders' cards and
+// a research pill float; a
+// tap on the Done research pill scrolls to the answer. An image opens full screen, and Back
+// closes it, as it closes the model picker. The screen fits the visual viewport, so the composer
 // stays above the keyboard, which on iPhone resizes only that viewport. The ask to turn
 // notifications on shows under the bar, and on iPhone outside the Home Screen its Turn on opens
 // the Add to Home Screen steps
@@ -56,7 +56,7 @@ export function ChatScreen({
   const composer = useRef<HTMLDivElement>(null);
   const loader: TImageLoader = useMemo(() => (mediaId: string) => state.image(mediaId), []);
   const isViewing = ui.viewedImage !== undefined;
-  // the message the Answer tile was tapped to show, until the list scrolled to it
+  // the message the Done research pill was tapped to show, until the list scrolled to it
   const [jumpTo, setJumpTo] = useState<TOption<string>>(undefined);
 
   useEffect(() => state.open(), []);
@@ -91,7 +91,7 @@ export function ChatScreen({
 
   useFitViewport(screen);
 
-  useBackCloses(ui.isPickerOpen, () => state.dismissModelPicker());
+  useBackCloses(ui.picker !== undefined, () => state.dismissModelPicker());
   useBackCloses(askUi.isSheetShown, () => ask.closeSheet());
 
   // the open image is a history entry, so Back closes it
@@ -121,92 +121,71 @@ export function ChatScreen({
     );
   }
 
-  let bar: Child;
+  let bars: Child;
 
-  if (ui.botIcon !== undefined) {
-    bar = (
-      <BotTopBar
-        name={ui.title ?? ""}
-        icon={ui.botIcon}
-        isStreamOpen={ui.isStreamOpen}
-        onOpenMenu={onOpenMenu}
-        onOpenSettings={() => onOpenBotSettings(state.chatId.value)}
-      />
-    );
-  } else if (ui.kind === "bellaclaw") {
-    bar = <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onOpenMenu={onOpenMenu} />;
-  } else {
-    bar = (
-      <PlainChatTopBar
-        title={ui.title ?? strings.new_chat_title}
-        picker={ui.picker}
-        isPickerOpen={ui.isPickerOpen}
-        onOpenMenu={onOpenMenu}
-        onToggleModelPicker={() => {
-          if (ui.isPickerOpen) {
-            state.dismissModelPicker();
-          } else {
-            state.openModelPicker();
-          }
-        }}
-      />
-    );
-  }
+  if (ui.botIcon !== undefined || ui.kind === "bellaclaw") {
+    let bar: Child;
+    let listPill: Child = null;
 
-  let under: Child;
-  const picker = ui.picker;
-
-  if (picker === undefined) {
-    let lists: TTodoList[] = [];
-
-    if (ui.kind === "bellaclaw") {
-      lists = ui.lists;
+    if (ui.botIcon !== undefined) {
+      bar = (
+        <BotTopBar
+          name={ui.title ?? ""}
+          icon={ui.botIcon}
+          position={ui.botPosition}
+          isStreamOpen={ui.isStreamOpen}
+          onOpenMenu={onOpenMenu}
+          onOpenSettings={() => onOpenBotSettings(state.chatId.value)}
+        />
+      );
+    } else {
+      bar = <BellaClawTopBar isStreamOpen={ui.isStreamOpen} onOpenMenu={onOpenMenu} />;
     }
 
-    under = (
-      <LiveBlock
-        lists={lists}
-        reminders={ui.reminders}
-        isRemindersOpen={ui.isRemindersOpen}
-        research={ui.research}
-        isResearchOpen={ui.isResearchOpen}
-        events={{
-          onOpenList,
-          onDismissList: (list) => state.dismissList(list),
-          onToggleReminders: () => state.toggleReminders(),
-          onSnoozeReminder: (id) => state.snoozeReminder(id),
-          onReminderDone: (id) => state.markReminderDone(id),
-          onToggleResearch: () => state.toggleResearch(),
-          onCancelResearch: () => state.cancelResearch(),
-          onDismissResearch: (runId) => state.dismissResearch(runId),
-          onOpenAnswer: setJumpTo,
-        }}
-      />
+    if (ui.kind === "bellaclaw") {
+      listPill = (
+        <ListPill
+          lists={ui.lists}
+          onOpen={onOpenList}
+          onDismiss={(list) => state.dismissList(list)}
+        />
+      );
+    }
+
+    bars = (
+      <div ref={header} class="chat-header">
+        <div class="chat-header-glass">{bar}</div>
+        {askCard}
+        {listPill}
+        <ReminderStack
+          reminders={ui.reminders}
+          isOpen={ui.isRemindersOpen}
+          onToggle={() => state.toggleReminders()}
+          onSnooze={(id) => state.snoozeReminder(id)}
+          onDone={(id) => state.markReminderDone(id)}
+        />
+        <ResearchPill
+          pill={ui.research}
+          isOpen={ui.isResearchOpen}
+          onToggle={() => state.toggleResearch()}
+          onCancel={() => state.cancelResearch()}
+          onDismiss={(runId) => state.dismissResearch(runId)}
+          onOpenAnswer={setJumpTo}
+        />
+      </div>
     );
   } else {
-    under = (
-      <div class="picker-scroll">
-        <Fold open={ui.isPickerOpen} bottom="28px" classes="picker-fold">
-          <ModelPickerPanel
-            state={picker}
-            events={{
-              onModel: (providerId, model) => state.onPickerModel(providerId, model),
-              onEffort: (effort) => state.onPickerEffort(effort),
-              onRetry: () => state.retryModelPicker(),
-            }}
-          />
-        </Fold>
+    bars = (
+      <div ref={header} class="chat-header plain">
+        <PlainChatTopBar
+          title={ui.title ?? strings.new_chat_title}
+          onOpenMenu={onOpenMenu}
+          onOpenModelPicker={() => state.openModelPicker()}
+        />
+        {askCard}
       </div>
     );
   }
-
-  const bars = (
-    <div ref={header} class="chat-header">
-      {bar}
-      {askCard}
-      {under}
-    </div>
-  );
 
   let placeholder = strings.composer_hint_chat;
 
@@ -230,7 +209,6 @@ export function ChatScreen({
         mentions={ui.mentions}
         jumpTo={jumpTo}
         onJumped={() => setJumpTo(undefined)}
-        showGreeting={ui.isNewChat && ui.rows.length === 0}
       />
       <div ref={composer} class="composer">
         <Composer
@@ -247,6 +225,18 @@ export function ChatScreen({
           onSend={() => state.send()}
         />
       </div>
+      {ui.picker !== undefined && (
+        <ModelPickerSheet
+          state={ui.picker}
+          events={{
+            onModel: (providerId, model) => state.onPickerModel(providerId, model),
+            onEffort: (effort) => state.onPickerEffort(effort),
+            onRetry: () => state.retryModelPicker(),
+            onDone: () => state.confirmModelPicker(),
+            onDismiss: () => state.dismissModelPicker(),
+          }}
+        />
+      )}
       {askUi.isSheetShown && (
         <AddToHomeScreenSheet
           onNotNow={() => ask.closeSheet()}

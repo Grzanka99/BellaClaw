@@ -41,10 +41,8 @@ type TComposerProps = {
 };
 
 // The message box: attach button, text, the picked images in a row that scrolls sideways and why
-// the last pick was refused above them, and the send button beside it. Empty, the box is round
-// toward the edge and tight toward the button, and the button is off; with something to send both
-// turn round and the button turns primary, its arrow popping in. The box floats over the
-// conversation as frosted glass, ringed in the primary colour while it has focus. A draft starting with "!" offers the commands palette, and a recognised command its usage
+// the last pick was refused above them, and the send button, which an empty box leaves out. Its box floats over the conversation as frosted
+// glass. A draft starting with "!" offers the commands palette, and a recognised command its usage
 // and choices. An "@" starting a word offers the matching mentions; a known mention shows in the
 // primary colour. The field grows to five lines, then scrolls. It is a contenteditable, not a
 // textarea: iOS offers Paste for a copied photo only in rich text. Pasted images are attached
@@ -108,11 +106,6 @@ export function Composer({
   };
 
   let boxClasses = "composer-box";
-  let rowClasses = "composer-row";
-
-  if (!isEmpty) {
-    rowClasses += " typing";
-  }
 
   if (command.kind === "recognised") {
     boxClasses += " recognised";
@@ -132,7 +125,7 @@ export function Composer({
           }}
         />
       )}
-      <div class={rowClasses}>
+      <div class="composer-row">
         <div class={boxClasses}>
           {command.kind === "palette" && (
             <CommandPalette
@@ -217,17 +210,19 @@ export function Composer({
             </div>
           </div>
         </div>
-        <button
-          class="send-button"
-          type="button"
-          disabled={isEmpty || !canSend}
-          aria-label={strings.action_send}
-          title={strings.action_send}
-          onMouseDown={keepFocus}
-          onClick={onSend}
-        >
-          <Icon name="arrow_upward" />
-        </button>
+        {!isEmpty && (
+          <button
+            class="send-button"
+            type="button"
+            disabled={!canSend}
+            aria-label={strings.action_send}
+            title={strings.action_send}
+            onMouseDown={keepFocus}
+            onClick={onSend}
+          >
+            <Icon name="send" filled={true} />
+          </button>
+        )}
       </div>
       <input
         ref={picker}

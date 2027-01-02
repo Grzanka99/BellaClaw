@@ -1,6 +1,6 @@
 import type { TOption } from "@bellaclaw/shared";
 import type { SettingsRepository } from "../../../data/SettingsRepository";
-import { derived, type TState } from "../../../data/State";
+import { derived, MutableState, type TState } from "../../../data/State";
 import type { TAccountError } from "../../../model/Account";
 import {
   type EEffort,
@@ -8,56 +8,70 @@ import {
   type EServiceTier,
   modelName,
   type TAiModel,
+  type TModelSettings,
   type TRoleModel,
 } from "../../../model/Models";
+import type { TLoadable } from "../../../model/Settings";
 
-// A role as the server has it: its model by id with its modelName, its effort (undefined: the
-// model's own default) and service tier, and what its row offers: efforts, the model's own default
-// (undefined) then those the model supports, and the tier only when showsServiceTier
+// model is the model's name; effort undefined is the model's own default
 export type TRoleRow = {
   role: EModelRole;
   model: string;
-  modelName: string;
+  effort: TOption<EEffort>;
+  serviceTier: EServiceTier;
+};
+
+// The role sheet's unsaved choice of one of models by id; Save sends it, Reset restores the
+// provider's default. efforts: the model's own default (undefined), then the efforts the model
+// supports. showsServiceTier: the tier is offered only for a model that supports one
+export type TRoleEditorState = {
+  role: EModelRole;
+  models: TAiModel[];
+  model: string;
   effort: TOption<EEffort>;
   serviceTier: EServiceTier;
   efforts: TOption<EEffort>[];
   showsServiceTier: boolean;
 };
 
-// models: the provider's models, which every role's row offers. isChanging: the server verifies a
-// change; the screen takes no other. changeError: why the server refused the last change
+// isChanging: the server verifies a change; the screen takes no other. changeError: why the
+// server refused the last change
 export type TModelsUiState = {
   isLoading: boolean;
   loadError: TOption<TAccountError>;
   providers: string[];
   providerId: string;
-  models: TAiModel[];
   roles: TRoleRow[];
   isChanging: boolean;
   changeError: TOption<TAccountError>;
+  editor: TOption<TRoleEditorState>;
 };
+
+// The open role sheet's unsaved choice, and the models it was opened on; the sheet's model list
+// comes from the settings
+type TEditorDraft = { role: EModelRole; model: TRoleModel; models: TLoadable<TModelSettings> };
 
 const EMPTY: TModelsUiState = {
   isLoading: true,
   loadError: undefined,
   providers: [],
   providerId: "",
-  models: [],
   roles: [],
   isChanging: false,
   changeError: undefined,
+  editor: undefined,
 };
 
 // Reads the models again when the screen opens; shows what the server answered, never what was
-// asked for. A tap on a role's model, effort or tier sends it at once; none is taken while a change
-// is being verified.
+// asked for.
 export class ModelsState {
   readonly #settings: SettingsRepository;
+  readonly #editor = new MutableState<TOption<TEditorDraft>>(undefined);
   readonly uiState: TState<TModelsUiState>;
 
   constructor(settings: SettingsRepository) {
     this.#settings = settings;
-    this.uiState = derived([settings.settings], () => {
+    this.uiState = derived([settings.settings, this.#editor], () => {
       const snapshot = settings.settings.value;
       const loaded = snapshot.models;
 
@@ -73,18 +87,25 @@ export class ModelsState {
       const roles: TRoleRow[] = [];
 
       for (const role of Object.values(EModelRole)) {
-        const current = models.roles[role];
+        const model = models.roles[role];
 
-        if (current !== undefined) {
-          const model = models.models.find((it) => it.id === current.model);
-          roles.push({
-            role,
-            ...current,
-            modelName: modelName(models, current.model),
-            efforts: [undefined, ...(model?.efforts ?? [])],
-            showsServiceTier: model?.supportsServiceTier === true,
-          });
+        if (model !== undefined) {
+          roles.push({ role, ...model, model: modelName(models, model.model) });
         }
+      }
+
+      let editor: TOption<TRoleEditorState>;
+      const draft = this.#openDraft();
+
+      if (draft !== undefined) {
+        const selected = models.models.find((model) => model.id === draft.model.model);
+        editor = {
+          role: draft.role,
+          models: models.models,
+          ...draft.model,
+          efforts: [undefined, ...(selected?.efforts ?? [])],
+          showsServiceTier: selected?.supportsServiceTier === true,
+        };
       }
 
       return {
@@ -92,10 +113,10 @@ export class ModelsState {
         loadError: undefined,
         providers: models.providers,
         providerId: models.providerId,
-        models: models.models,
         roles,
         isChanging: snapshot.isChangingModels,
         changeError: snapshot.modelsChangeError,
+        editor,
       };
     });
     this.retry();
@@ -109,51 +130,96 @@ export class ModelsState {
     this.#settings.setProvider(providerId);
   }
 
+  // no sheet opens while a change is being verified
+  openRole(role: EModelRole) {
+    const snapshot = this.#settings.settings.value;
+
+    if (snapshot.isChangingModels || snapshot.models.kind !== "loaded") {
+      return;
+    }
+
+    const model = snapshot.models.value.roles[role];
+
+    if (model !== undefined) {
+      this.#editor.value = { role, model, models: snapshot.models };
+    }
+  }
+
   // an effort the new model does not support falls back to the model's own default
-  selectModel(role: EModelRole, modelId: string) {
-    const models = this.#settings.settings.value.models;
+  onEditorModel(modelId: string) {
+    const draft = this.#editor.value;
+    const models = this.#loadedModels();
 
-    if (models.kind !== "loaded") {
+    if (draft === undefined || models === undefined) {
       return;
     }
 
-    const efforts = models.value.models.find((model) => model.id === modelId)?.efforts ?? [];
-    this.#change(role, (current) => {
-      let effort = current.effort;
+    const efforts = models.models.find((model) => model.id === modelId)?.efforts ?? [];
+    let effort = draft.model.effort;
 
-      if (effort !== undefined && !efforts.includes(effort)) {
-        effort = undefined;
-      }
+    if (effort !== undefined && !efforts.includes(effort)) {
+      effort = undefined;
+    }
 
-      return { ...current, model: modelId, effort };
-    });
+    this.#editor.value = { ...draft, model: { ...draft.model, model: modelId, effort } };
   }
 
-  selectEffort(role: EModelRole, effort: TOption<EEffort>) {
-    this.#change(role, (current) => ({ ...current, effort }));
+  onEditorEffort(effort: TOption<EEffort>) {
+    const draft = this.#editor.value;
+
+    if (draft !== undefined) {
+      this.#editor.value = { ...draft, model: { ...draft.model, effort } };
+    }
   }
 
-  selectServiceTier(role: EModelRole, serviceTier: EServiceTier) {
-    this.#change(role, (current) => ({ ...current, serviceTier }));
+  onEditorServiceTier(serviceTier: EServiceTier) {
+    const draft = this.#editor.value;
+
+    if (draft !== undefined) {
+      this.#editor.value = { ...draft, model: { ...draft.model, serviceTier } };
+    }
   }
 
-  resetRole(role: EModelRole) {
-    this.#settings.resetRole(role);
+  saveRole() {
+    const draft = this.#openDraft();
+    this.#editor.value = undefined;
+
+    if (draft !== undefined) {
+      this.#settings.setRoleModel(draft.role, draft.model);
+    }
   }
 
-  // sends the role's model as the server has it, changed by edit; the repository sends only what
-  // differs
-  #change(role: EModelRole, edit: (current: TRoleModel) => TRoleModel) {
+  resetRole() {
+    const draft = this.#openDraft();
+    this.#editor.value = undefined;
+
+    if (draft !== undefined) {
+      this.#settings.resetRole(draft.role);
+    }
+  }
+
+  dismissEditor() {
+    this.#editor.value = undefined;
+  }
+
+  #loadedModels(): TOption<TModelSettings> {
     const models = this.#settings.settings.value.models;
 
-    if (models.kind !== "loaded") {
-      return;
+    if (models.kind === "loaded") {
+      return models.value;
     }
 
-    const current = models.value.roles[role];
+    return undefined;
+  }
 
-    if (current !== undefined) {
-      this.#settings.setRoleModel(role, edit(current));
+  // The draft while its sheet is open: new models, or none, close the sheet for good.
+  #openDraft(): TOption<TEditorDraft> {
+    const draft = this.#editor.value;
+
+    if (draft?.models !== this.#settings.settings.value.models) {
+      return undefined;
     }
+
+    return draft;
   }
 }

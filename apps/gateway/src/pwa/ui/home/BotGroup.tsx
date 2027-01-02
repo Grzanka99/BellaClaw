@@ -1,14 +1,16 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { TOption } from "@bellaclaw/shared";
-import type { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { BellaClawAvatar, BotAvatar } from "../components/BotAvatar";
+import { BotAvatar, botColors, Dot, type TAvatarColor } from "../components/BellaClawAvatar";
 import { Icon } from "../components/Icon";
 import { plainText } from "../components/StyledText";
 import type { THomeUiState } from "./HomeState";
 
 // the --k at which the New bot plus has faded out: past it, taps go to the card under it
 export const PLUS_GONE = 0.38;
+
+// what a card loses in height as --k goes from 0 to 1, as .bot-card's height says
+export const CARD_SHRINK = 28;
 
 type TBotGroupProps = {
   state: THomeUiState;
@@ -19,21 +21,16 @@ type TBotGroupProps = {
 };
 
 // BellaClaw's card, then a card per bot, oldest first, and the New bot plus on the group's
-// bottom-end corner. The card in front is a rounded panel in the primary container. With --k the
-// cards shrink, the plus loses its ring and its sign, takes the last card's colour and turns into
-// a drop of liquid that pulls away on a neck and is drawn back into the last card. The liquid is
-// the design's SVG filter, blur and alpha threshold, over a copy of the last card's bottom and the
-// drop, under the cards
+// bottom-end corner. With --k the cards shrink, the plus loses its ring and its sign, takes the
+// last card's colour and turns into a drop of liquid that pulls away on a neck and is drawn back
+// into the last card. The liquid is the design's SVG filter, blur and alpha threshold, over a copy
+// of the last card's bottom and the drop, under the cards
 export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroupProps) {
   const lastId = state.bots.at(-1)?.id ?? state.bellaClaw.id;
   let classes = "drawer-bots";
 
   if (frontChatId === lastId) {
     classes += " last-selected";
-  }
-
-  if (state.bots.length === 0) {
-    classes += " bella-only";
   }
 
   return (
@@ -54,19 +51,26 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
       </div>
       <BotCard
         name={strings.bellaclaw_name}
+        icon="smart_toy"
+        color="primary"
         lastMessage={state.bellaClaw.lastMessage}
         isUnread={state.bellaClaw.isUnread}
         isSelected={frontChatId === state.bellaClaw.id}
+        isFirst
+        isLast={state.bots.length === 0}
         onClick={() => onOpenChat(state.bellaClaw.id)}
       />
-      {state.bots.map((bot) => (
+      {state.bots.map((bot, index) => (
         <BotCard
           key={bot.id}
           name={bot.name}
           icon={bot.icon}
+          color={botColors(index)}
           lastMessage={bot.lastMessage}
           isUnread={bot.isUnread}
           isSelected={frontChatId === bot.id}
+          isFirst={false}
+          isLast={index === state.bots.length - 1}
           onClick={() => onOpenChat(bot.id)}
         />
       ))}
@@ -79,45 +83,42 @@ export function BotGroup({ state, frontChatId, onOpenChat, onNewBot }: TBotGroup
 
 type TBotCardProps = {
   name: string;
-  // undefined: BellaClaw's
-  icon?: EBotIcon;
+  icon: string;
+  color: TAvatarColor;
   lastMessage: TOption<string>;
   isUnread: boolean;
   isSelected: boolean;
+  // its place in the group, which rounds the group's outer corners
+  isFirst: boolean;
+  isLast: boolean;
   onClick: () => void;
 };
 
-// A card in the group pinned at the top: avatar, name and last message, BellaClaw's larger and
-// loud. While it is unread and not in front its avatar is filled and its text bold. It shrinks
-// with --k
-function BotCard({ name, icon, lastMessage, isUnread, isSelected, onClick }: TBotCardProps) {
+// A card in the group pinned under the title: avatar, name, last message, and a dot while it is
+// unread and not in front. It shrinks with --k
+function BotCard({
+  name,
+  icon,
+  color,
+  lastMessage,
+  isUnread,
+  isSelected,
+  isFirst,
+  isLast,
+  onClick,
+}: TBotCardProps) {
   let classes = "bot-card";
-  let nameClasses = "bot-card-name";
 
-  if (icon === undefined) {
-    classes += " bella";
-    nameClasses += " loud";
+  if (isFirst) {
+    classes += " first";
+  }
+
+  if (isLast) {
+    classes += " last";
   }
 
   if (isSelected) {
     classes += " selected";
-  }
-
-  const isFilled = isUnread && !isSelected;
-
-  if (isFilled) {
-    classes += " unread";
-  }
-  let label: TOption<string>;
-
-  if (isFilled) {
-    label = strings.unread;
-  }
-
-  let avatar = <BellaClawAvatar filled={isFilled} label={label} />;
-
-  if (icon !== undefined) {
-    avatar = <BotAvatar icon={icon} filled={isFilled} label={label} />;
   }
 
   let current: TOption<"page">;
@@ -128,13 +129,14 @@ function BotCard({ name, icon, lastMessage, isUnread, isSelected, onClick }: TBo
 
   return (
     <button class={classes} type="button" aria-current={current} onClick={onClick}>
-      {avatar}
+      <BotAvatar icon={icon} color={color} />
       <span class="bot-card-text">
-        <span class={nameClasses}>{name}</span>
+        <span class="bot-card-name">{name}</span>
         {lastMessage !== undefined && (
           <span class="bot-card-message">{plainText(lastMessage)}</span>
         )}
       </span>
+      {isUnread && !isSelected && <Dot label={strings.unread} />}
     </button>
   );
 }

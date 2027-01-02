@@ -65,10 +65,11 @@ class BotSettingsViewModel(
 
     val uiState: StateFlow<BotSettingsUiState> = combine(
         bot,
+        chatRepository.bots,
         settingsRepository.settings,
         draft,
         request,
-    ) { bot, settings, draft, request ->
+    ) { bot, bots, settings, draft, request ->
         val isNew = chatId == null
         val models = when (val loaded = settings.models) {
             Loadable.Loading -> return@combine BotSettingsUiState(isNew = isNew)
@@ -90,6 +91,7 @@ class BotSettingsViewModel(
             isLoading = false,
             title = stored?.name.orEmpty(),
             draft = shown,
+            position = if (stored == null) bots.size else bots.indexOfFirst { it.id == stored.id }.coerceAtLeast(0),
             models = models.models,
             efforts = if (shown.providerId == models.providerId) {
                 models.models

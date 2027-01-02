@@ -3,9 +3,6 @@ package one.scary.bellaclaw.model
 import java.time.Duration
 import java.time.Instant
 
-/** The id prefix of an item added in the app until the server's answer gives it one. */
-const val UNSAVED_ID_PREFIX = "pending-"
-
 /** An item of a [TodoList]. */
 data class TodoItem(val id: String, val text: String, val done: Boolean)
 

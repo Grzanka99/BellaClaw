@@ -412,24 +412,6 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a sent message keeps its key once the server has it`() = runTest {
-        val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
-        viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
-
-        viewModel.onDraftChange("Ship it")
-        viewModel.send()
-
-        val pending = viewModel.uiState.first { state -> state.messages().any { it.sendState == SendState.PENDING } }
-        val body = takeSend()
-        gateway.addRow(BELLA_KEY, "user", "Ship it", clientMessageId = body.clientMessageId())
-        gateway.push("changed", """{"conversationKey":"$BELLA_KEY","revision":1,"rewriteRevision":0}""")
-
-        // History's row, with the server's id, in place of the sent copy.
-        val stored = viewModel.uiState.first { state -> state.messages().singleOrNull()?.let { it.id != body.clientMessageId() } == true }
-        assertEquals(pending.rows.map { it.key }, stored.rows.map { it.key })
-    }
-
-    @Test
     fun `a reply's live card shows its steps as they run and end, and stays the same card below the reply`() = runTest {
         val viewModel = viewModel(BELLACLAW_CHAT_ID, repository())
         viewModel.uiState.first { it.isReadyToSend && it.isStreamOpen }
@@ -529,11 +511,13 @@ class ChatViewModelTest {
 
     @Test
     fun `a bot's chat shows under its name and icon and its sends name no model`() = runTest {
+        gateway.addBot("agent:ada:promo", "Promotion detector", createdAt = 1, icon = "sell")
         gateway.addBot("agent:ada:cook", "Cook", createdAt = 2)
         val viewModel = viewModel("agent:ada:cook", repository())
         val state = viewModel.uiState.first { it.title == "Cook" && it.isReadyToSend }
         assertEquals(ChatKind.BOT, state.kind)
         assertEquals(BotIcon.BAKERY_DINING, state.botIcon)
+        assertEquals(1, state.botPosition)
 
         viewModel.onDraftChange("Soup tonight?")
         viewModel.send()
@@ -847,11 +831,11 @@ class ChatViewModelTest {
     /** Opens the model picker and waits for its list. */
     private suspend fun ChatViewModel.openedPicker(): ModelPickerState {
         openModelPicker()
-        return checkNotNull(uiState.first { it.isPickerOpen && it.picker.loaded() != null }.picker)
+        return checkNotNull(uiState.first { it.picker.loaded() != null }.picker)
     }
 
     @Test
-    fun `the picker lists every provider's models, and a tap puts the pick on the chat, kept on the phone and going with its sends`() = runTest {
+    fun `the picker lists every provider's models, and the pick is kept on the phone and goes with the chat's sends`() = runTest {
         testServer.route("GET", "/api/models", 200, chatModelsAnswer(codexReason = null))
         val repository = repository()
         val viewModel = kotlinChat(repository)
@@ -868,6 +852,7 @@ class ChatViewModelTest {
         assertEquals(Effort.LOW, glm.selection?.effort)
         assertEquals(listOf(Effort.LOW, Effort.HIGH), glm.efforts)
         viewModel.onPickerEffort(Effort.HIGH)
+        viewModel.confirmModelPicker()
         val picked = ModelChoice("opencode-go", "glm-5", Effort.HIGH)
         // Stored once the chat shows it.
         repository.chat("plain:ada:k1").first { (it as? PlainChat)?.model == picked }
@@ -888,6 +873,7 @@ class ChatViewModelTest {
         val first = kotlinChat(repository)
         first.openedPicker()
         first.onPickerModel("opencode-go", "glm-5")
+        first.confirmModelPicker()
         repository.chat("plain:ada:k1").first { (it as? PlainChat)?.model?.model == "glm-5" }
 
         val second = viewModel("plain:ada:k2", repository)
@@ -899,34 +885,27 @@ class ChatViewModelTest {
     }
 
     @Test
-    fun `a pick the list no longer offers shows nothing picked, and a tap on a model puts it on the chat and its sends`() = runTest {
+    fun `a pick the list no longer allows stays on the chat, and the picker starts from a valid choice`() = runTest {
         testServer.route("GET", "/api/models", 200, chatModelsAnswer(codexReason = null))
         val repository = repository()
         val viewModel = kotlinChat(repository)
         viewModel.openedPicker()
         viewModel.onPickerModel("openai-codex", "gpt-5.5")
-        // The effort is tapped once the pick shows.
-        viewModel.uiState.first { it.picker?.selection?.model == "gpt-5.5" }
         viewModel.onPickerEffort(Effort.XHIGH)
+        viewModel.confirmModelPicker()
         val codex = ModelChoice("openai-codex", "gpt-5.5", Effort.XHIGH)
         repository.chat("plain:ada:k1").first { (it as? PlainChat)?.model == codex }
-        viewModel.dismissModelPicker()
-        viewModel.uiState.first { !it.isPickerOpen }
+        viewModel.uiState.first { it.picker == null }
 
         testServer.route("GET", "/api/models", 200, chatModelsAnswer())
         viewModel.openModelPicker()
 
-        // Codex is no longer connected, so the picker leaves it out and picks nothing, as the chat still holds Codex.
+        // Codex is no longer connected, so the picker leaves it out.
         val reopened = viewModel.uiState.first { state -> state.picker.loaded()?.map { it.id } == listOf("opencode-go") }.picker!!
-        assertNull(reopened.selection)
-        assertEquals(codex, (repository.chat("plain:ada:k1").first() as PlainChat).model)
-        viewModel.onPickerModel("opencode-go", "kimi-k3.1-pro")
-        val kimi = ModelChoice("opencode-go", "kimi-k3.1-pro", Effort.MEDIUM)
-        assertEquals(kimi, viewModel.uiState.first { it.picker?.selection != null }.picker?.selection)
+        assertEquals(ModelChoice("opencode-go", "kimi-k3.1-pro", Effort.MEDIUM), reopened.selection)
         viewModel.dismissModelPicker()
-        viewModel.onDraftChange("Hi")
-        viewModel.send()
-        assertEquals("""{"provider":"opencode-go","model":"kimi-k3.1-pro","effort":"medium"}""", takeSend().getValue("model").toString())
+        viewModel.uiState.first { it.picker == null }
+        assertEquals(codex, (repository.chat("plain:ada:k1").first() as PlainChat).model)
     }
 
     @Test
@@ -940,7 +919,7 @@ class ChatViewModelTest {
 
         viewModel.openModelPicker()
 
-        val held = viewModel.uiState.first { it.isPickerOpen }.picker
+        val held = viewModel.uiState.first { it.picker != null }.picker
         assertEquals(listOf("opencode-go"), held.loaded()?.map { it.id })
         hold.complete(Unit)
         viewModel.uiState.first { it.picker.loaded()?.map { provider -> provider.id } == listOf("opencode-go", "openai-codex") }

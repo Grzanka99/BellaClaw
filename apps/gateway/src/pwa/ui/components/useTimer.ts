@@ -1,5 +1,5 @@
 import type { TOption } from "@bellaclaw/shared";
-import { useEffect, useState } from "hono/jsx/dom";
+import { useState } from "hono/jsx/dom";
 
 export type TTimer = { start: (ms: number, run: () => void) => void; stop: () => void };
 
@@ -7,7 +7,7 @@ export type TTimer = { start: (ms: number, run: () => void) => void; stop: () =>
 // its deps change, so an effect queued by an earlier render can still run after a later render
 // replaced it, and the cleanup it returns, kept on the replaced entry, is never called. Effects that
 // set state chain renders and hit this; a timer kept in the effect would keep firing on a removed
-// component, which hono then draws again. It stops when the component goes away
+// component, which hono then draws again
 export function useTimer(): TTimer {
   const [timer] = useState<TTimer>(() => {
     let id: TOption<ReturnType<typeof setTimeout>>;
@@ -23,8 +23,6 @@ export function useTimer(): TTimer {
       },
     };
   });
-
-  useEffect(() => timer.stop, []);
 
   return timer;
 }

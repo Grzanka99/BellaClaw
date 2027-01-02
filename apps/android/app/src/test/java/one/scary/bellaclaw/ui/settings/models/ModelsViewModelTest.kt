@@ -53,80 +53,74 @@ class ModelsViewModelTest {
 
         assertEquals(listOf("opencode-go", "openai-codex"), state.providers)
         assertEquals("opencode-go", state.providerId)
-        assertEquals(listOf("kimi-k3.1-pro", "glm-5"), state.models.map { it.id })
         assertEquals(ModelRole.entries, state.roles.map { it.role })
-        assertEquals(
-            RoleRow(ModelRole.UTILITY, "glm-5", "GLM 5", Effort.LOW, ServiceTier.DEFAULT, listOf(null, Effort.LOW, Effort.HIGH), false),
-            state.row(ModelRole.UTILITY),
-        )
-        assertEquals(
-            RoleRow(ModelRole.MAIN, "kimi-k3.1-pro", "Kimi K3.1 Pro", null, ServiceTier.DEFAULT, listOf(null, Effort.LOW, Effort.MEDIUM, Effort.HIGH), true),
-            state.row(ModelRole.MAIN),
-        )
+        assertEquals(RoleRow(ModelRole.UTILITY, "GLM 5", Effort.LOW, ServiceTier.DEFAULT), state.row(ModelRole.UTILITY))
+        assertEquals(RoleRow(ModelRole.MAIN, "Kimi K3.1 Pro", null, ServiceTier.DEFAULT), state.row(ModelRole.MAIN))
         assertEquals("Bearer t0", gateway.takeRequest("GET", "/api/model").headers["Authorization"])
     }
 
     @Test
-    fun `a tapped model is sent at once and shown once the server verified it`() = runTest {
+    fun `a role change shows the server's answer once it is verified`() = runTest {
         val viewModel = loadedModels()
+        // The server keeps the model's default effort, not the high one asked for.
         gateway.route("PUT", "/api/model", 200, modelAnswer(mainModel = "glm-5"))
 
-        viewModel.selectModel(ModelRole.MAIN, "glm-5")
+        viewModel.openRole(ModelRole.MAIN)
+        val editor = viewModel.uiState.first { it.editor != null }.editor
+        assertEquals(listOf(null, Effort.LOW, Effort.MEDIUM, Effort.HIGH), editor?.efforts)
+        viewModel.onEditorEffort(Effort.MEDIUM)
+        viewModel.onEditorModel("glm-5")
+        // GLM 5 has no medium effort: the model's default instead.
+        assertNull(viewModel.uiState.first { it.editor?.model == "glm-5" }.editor?.effort)
+        viewModel.onEditorEffort(Effort.HIGH)
+        viewModel.saveRole()
 
         val changing = viewModel.uiState.first { it.isChanging }
-        assertEquals("Kimi K3.1 Pro", changing.row(ModelRole.MAIN).modelName)
+        assertNull(changing.editor)
+        assertEquals("Kimi K3.1 Pro", changing.row(ModelRole.MAIN).model)
         val state = viewModel.uiState.first { !it.isChanging }
-        assertEquals("GLM 5", state.row(ModelRole.MAIN).modelName)
-        assertEquals(listOf(null, Effort.LOW, Effort.HIGH), state.row(ModelRole.MAIN).efforts)
+        assertEquals(RoleRow(ModelRole.MAIN, "GLM 5", null, ServiceTier.DEFAULT), state.row(ModelRole.MAIN))
         assertNull(state.changeError)
         val body = gateway.takeRequest("PUT", "/api/model").json()
         assertEquals("Main", body["aiModelPurpose"]?.jsonPrimitive?.content)
         assertEquals("glm-5", body["aiModel"]?.jsonPrimitive?.content)
-        assertNull(body["aiReasoningEffort"])
+        assertEquals("high", body["aiReasoningEffort"]?.jsonPrimitive?.content)
     }
 
     @Test
-    fun `a model without the role's effort takes the model's own default`() = runTest {
-        // Main runs Kimi at medium, which GLM 5 lacks.
-        gateway.route("GET", "/api/model", 200, modelAnswer().replace(""""purpose":"Main","model":"kimi-k3.1-pro","effort":"default"""", """"purpose":"Main","model":"kimi-k3.1-pro","effort":"medium""""))
+    fun `the service tier is offered only for a model that supports one`() = runTest {
         val viewModel = loadedModels()
-        viewModel.uiState.first { it.roles.isNotEmpty() && it.row(ModelRole.MAIN).effort == Effort.MEDIUM }
         gateway.route("PUT", "/api/model", 200, modelAnswer(mainModel = "glm-5"))
 
-        viewModel.selectModel(ModelRole.MAIN, "glm-5")
-        viewModel.uiState.first { !it.isChanging && it.row(ModelRole.MAIN).model == "glm-5" }
-
-        val body = gateway.takeRequest("PUT", "/api/model").json()
-        assertEquals("glm-5", body["aiModel"]?.jsonPrimitive?.content)
-        assertTrue(body["resetAiReasoningEffort"]?.jsonPrimitive?.boolean == true)
-    }
-
-    @Test
-    fun `a tapped effort is sent at once`() = runTest {
-        val viewModel = loadedModels()
-        gateway.route("PUT", "/api/model", 200, modelAnswer())
-
-        viewModel.selectEffort(ModelRole.UTILITY, Effort.HIGH)
+        viewModel.openRole(ModelRole.MAIN)
+        assertTrue(viewModel.uiState.first { it.editor != null }.editor?.showsServiceTier == true)
+        viewModel.onEditorServiceTier(ServiceTier.FLEX)
+        viewModel.onEditorModel("glm-5")
+        assertFalse(viewModel.uiState.first { it.editor?.model == "glm-5" }.editor?.showsServiceTier == true)
+        viewModel.saveRole()
         viewModel.uiState.first { it.isChanging }
         viewModel.uiState.first { !it.isChanging }
 
+        // GLM 5 takes no tier: none is sent.
         val body = gateway.takeRequest("PUT", "/api/model").json()
-        assertEquals("Utility", body["aiModelPurpose"]?.jsonPrimitive?.content)
-        assertEquals("high", body["aiReasoningEffort"]?.jsonPrimitive?.content)
-        assertNull(body["aiModel"])
+        assertEquals("glm-5", body["aiModel"]?.jsonPrimitive?.content)
+        assertNull(body["aiServiceTier"])
     }
 
     @Test
     fun `a changed service tier is sent and shown once verified`() = runTest {
         val viewModel = loadedModels()
         gateway.route("PUT", "/api/model", 200, modelAnswer(mainServiceTier = "flex"))
-        assertFalse(viewModel.uiState.value.row(ModelRole.UTILITY).showsServiceTier)
 
-        viewModel.selectServiceTier(ModelRole.MAIN, ServiceTier.FLEX)
+        viewModel.openRole(ModelRole.MAIN)
+        assertEquals(ServiceTier.DEFAULT, viewModel.uiState.first { it.editor != null }.editor?.serviceTier)
+        viewModel.onEditorServiceTier(ServiceTier.FLEX)
+        viewModel.uiState.first { it.editor?.serviceTier == ServiceTier.FLEX }
+        viewModel.saveRole()
         viewModel.uiState.first { it.isChanging }
 
         val state = viewModel.uiState.first { !it.isChanging }
-        assertEquals(ServiceTier.FLEX, state.row(ModelRole.MAIN).serviceTier)
+        assertEquals(RoleRow(ModelRole.MAIN, "Kimi K3.1 Pro", null, ServiceTier.FLEX), state.row(ModelRole.MAIN))
         val body = gateway.takeRequest("PUT", "/api/model").json()
         assertEquals("Main", body["aiModelPurpose"]?.jsonPrimitive?.content)
         assertEquals("flex", body["aiServiceTier"]?.jsonPrimitive?.content)
@@ -134,13 +128,15 @@ class ModelsViewModelTest {
     }
 
     @Test
-    fun `tapping what the role has sends nothing`() = runTest {
+    fun `saving an unchanged role sends nothing`() = runTest {
         val repository = gateway.settingsRepository(gateway.signedInStore(), backgroundScope)
         val viewModel = loadedModels(repository)
 
-        viewModel.selectModel(ModelRole.MAIN, "kimi-k3.1-pro")
-        viewModel.selectEffort(ModelRole.MAIN, null)
+        viewModel.openRole(ModelRole.MAIN)
+        viewModel.uiState.first { it.editor != null }
+        viewModel.saveRole()
 
+        viewModel.uiState.first { it.editor == null }
         assertFalse(repository.settings.value.isChangingModels)
     }
 
@@ -172,20 +168,31 @@ class ModelsViewModelTest {
         val reopened = ModelsViewModel(repository)
         collectIn(reopened.uiState)
 
-        val state = reopened.uiState.first { !it.isLoading && it.row(ModelRole.MAIN).modelName == "GLM 5" }
+        val state = reopened.uiState.first { !it.isLoading && it.row(ModelRole.MAIN).model == "GLM 5" }
         assertEquals(AccountError.Server(400, "Provider openai-codex is not connected"), state.changeError)
     }
 
     @Test
-    fun `a role whose model the provider no longer lists shows it by its id`() = runTest {
-        gateway.route("GET", "/api/model", 200, modelAnswer(mainModel = "kimi-k2"))
+    fun `the role sheet closes when a reload no longer has its model`() = runTest {
         val viewModel = loadedModels()
+        viewModel.openRole(ModelRole.MAIN)
+        viewModel.uiState.first { it.editor != null }
+        // The provider was changed on another device: its catalog has no Kimi.
+        val purposes = listOf("Utility", "Main", "Specialist", "SpecialistAccurate", "ScheduledTask").joinToString(",") {
+            """{"purpose":"$it","model":"gpt-6","effort":"high","serviceTier":"default"}"""
+        }
+        gateway.route(
+            "GET",
+            "/api/model",
+            200,
+            """{"provider":"openai-codex","providers":["opencode-go","openai-codex"],"purposes":[$purposes],""" +
+                """"availableModels":[{"id":"gpt-6","name":"GPT 6","supportedEfforts":["low","high"],"supportsServiceTier":false}]}""",
+        )
 
-        val main = viewModel.uiState.first { it.roles.isNotEmpty() && it.row(ModelRole.MAIN).model == "kimi-k2" }.row(ModelRole.MAIN)
+        viewModel.retry()
 
-        assertEquals("kimi-k2", main.modelName)
-        assertEquals(listOf(null), main.efforts)
-        assertFalse(main.showsServiceTier)
+        val state = viewModel.uiState.first { it.providerId == "openai-codex" && it.editor == null }
+        assertEquals(RoleRow(ModelRole.MAIN, "GPT 6", Effort.HIGH, ServiceTier.DEFAULT), state.row(ModelRole.MAIN))
     }
 
     @Test
@@ -193,7 +200,9 @@ class ModelsViewModelTest {
         val viewModel = loadedModels()
         gateway.route("PUT", "/api/model", 200, modelAnswer())
 
-        viewModel.resetRole(ModelRole.UTILITY)
+        viewModel.openRole(ModelRole.UTILITY)
+        viewModel.uiState.first { it.editor != null }
+        viewModel.resetRole()
         viewModel.uiState.first { !it.isChanging }
 
         val body = withContext(Dispatchers.IO) { gateway.takeRequest("PUT", "/api/model") }.json()

@@ -15,6 +15,7 @@ export function InstallCard({ onInstall, onDismiss }: TInstallCardProps) {
         <h2 class="title-medium bold">{webStrings.install_title}</h2>
         <IconButton icon="close" label={strings.action_close} onClick={onDismiss} />
       </div>
+      <p class="body-medium">{webStrings.install_text}</p>
       <div class="install-card-actions">
         <button class="button filled" type="button" onClick={onInstall}>
           {webStrings.install_action}

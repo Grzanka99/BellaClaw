@@ -19,6 +19,7 @@ export function NotificationAskCard({ error, onTurnOn, onNotNow }: TNotification
       <Icon name="notifications" />
       <div class="notification-ask-body">
         <h2 class="title-medium bold">{webStrings.notification_ask_title}</h2>
+        <p class="body-medium">{webStrings.notification_ask_text}</p>
         {error !== undefined && <p class="body-medium error-text">{pushErrorText(error)}</p>}
         <div class="notification-ask-actions">
           <button class="button filled" type="button" onClick={onTurnOn}>

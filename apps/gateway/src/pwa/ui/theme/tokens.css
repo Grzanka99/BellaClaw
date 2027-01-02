@@ -43,9 +43,6 @@
   --on-done-container: #0D3B22;
   --warning-container: #FFE0B2;
   --on-warning-container: #4A2800;
-  --amber: #92460C;
-  --lake: #00666D;
-  --iris: #414BA0;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -91,9 +88,6 @@
     --on-done-container: #C9F2DA;
     --warning-container: #4F3500;
     --on-warning-container: #FFDDB0;
-    --amber: #FFB77C;
-    --lake: #75D7DB;
-    --iris: #B9BFFF;
   }
 }
 
@@ -139,7 +133,4 @@
   --on-done-container: #C9F2DA;
   --warning-container: #4F3500;
   --on-warning-container: #FFDDB0;
-  --amber: #FFB77C;
-  --lake: #75D7DB;
-  --iris: #B9BFFF;
 }

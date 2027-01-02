@@ -1,259 +1,203 @@
 package one.scary.bellaclaw.ui.chat
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import one.scary.bellaclaw.R
 import one.scary.bellaclaw.model.Reminder
 import one.scary.bellaclaw.ui.components.formatTime
 import one.scary.bellaclaw.ui.theme.BellaClawThemeTokens
-import one.scary.bellaclaw.ui.theme.emph
+
+private val CardShape = RoundedCornerShape(24.dp)
+
+private val ExpandEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val CollapseEasing = CubicBezierEasing(0.35f, 0f, 0.45f, 1f)
 
 /**
- * The chat's due [reminders], the live block's first part: the first one's row, and while [isOpen] a row for each of
- * the others below it, 3 dp apart. With more than one, "+N" on the first row shows or folds the others with
- * [onToggle]. Each row snoozes its reminder with [onSnooze] and marks it done with [onDone]. A row that comes or goes
- * changes height with its gap, and one that goes keeps showing while it closes. The group's top corners are round,
- * its bottom ones too when nothing follows ([isLast]).
+ * The chat's due [reminders] pinned under the pills: the first one's card, and while [isOpen] a card for each of the
+ * others below it. With more than one, "+N" on the first card shows or folds the others with [onToggle]. Each card
+ * snoozes its reminder with [onSnooze] and marks it done with [onDone]. The first card stays put; the others end
+ * above the screen's bottom [bottomCover] px (the composer and what follows the stack) and scroll within.
  */
 @Composable
 fun ReminderStack(
     reminders: List<Reminder>,
     isOpen: Boolean,
-    isLast: Boolean,
     onToggle: () -> Unit,
     onSnooze: (Long) -> Unit,
     onDone: (Long) -> Unit,
+    bottomCover: () -> Int,
+    modifier: Modifier = Modifier,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val bottom by animateDpAsState(if (isLast) OUTER else INNER, motion.defaultSpatialSpec(), label = "reminders bottom")
-    val items = rememberLeavingItems(reminders, key = { it.id }, shown = { index, _ -> index == 0 || isOpen })
-    val lead = items.firstOrNull { it.isPresent }?.key
-    Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(OUTER, OUTER, bottom, bottom))) {
-        var shownBefore = false
-        items.forEach { item ->
-            key(item.key) {
-                // A leaving row keeps the look it had, so it closes as it was.
-                val look = remember { RowLook() }
-                if (item.isPresent) {
-                    look.isLead = item.key == lead
-                    look.others = if (look.isLead) reminders.size - 1 else 0
+    val first = reminders.firstOrNull() ?: return
+    val slide = with(LocalDensity.current) { SLIDE.roundToPx() }
+    Column(modifier = modifier) {
+        ReminderCard(
+            reminder = first,
+            others = reminders.size - 1,
+            isOpen = isOpen,
+            onToggle = onToggle,
+            onSnooze = { onSnooze(first.id) },
+            onDone = { onDone(first.id) },
+        )
+        Column(
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    // The stack starts below the bars, so the room below the first card reaches the screen's bottom.
+                    val room = (constraints.maxHeight - bottomCover() - COVER_GAP.roundToPx()).coerceAtLeast(0)
+                    val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = room))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                 }
-                // No gap above the first row showing; the gap changes with the rows, so nothing jumps.
-                val gap by animateDpAsState(if (shownBefore) GAP else 0.dp, motion.defaultSpatialSpec(), label = "reminder gap")
-                AnimatedVisibility(
-                    visibleState = item.visible,
-                    enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top),
-                    exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top),
-                ) {
-                    Column {
-                        Spacer(Modifier.height(gap))
-                        ReminderRow(
-                            reminder = item.value,
-                            others = look.others,
+                .verticalScroll(rememberScrollState()),
+        ) {
+            reminders.drop(1).forEach { reminder ->
+                key(reminder.id) {
+                    AnimatedVisibility(
+                        visible = isOpen,
+                        enter = expandVertically(tween(MOVE_MILLIS, easing = ExpandEasing), expandFrom = Alignment.Top) +
+                            fadeIn(tween(FADE_IN_MILLIS, delayMillis = FADE_IN_DELAY_MILLIS, easing = LinearEasing)) +
+                            slideInVertically(tween(SLIDE_IN_MILLIS, easing = ExpandEasing)) { -slide },
+                        exit = shrinkVertically(tween(MOVE_MILLIS, easing = CollapseEasing), shrinkTowards = Alignment.Top) +
+                            fadeOut(tween(FADE_OUT_MILLIS, delayMillis = FADE_OUT_DELAY_MILLIS, easing = LinearEasing)) +
+                            slideOutVertically(tween(MOVE_MILLIS, easing = CollapseEasing)) { -slide },
+                    ) {
+                        ReminderCard(
+                            reminder = reminder,
+                            others = 0,
                             isOpen = isOpen,
-                            isLead = look.isLead,
                             onToggle = onToggle,
-                            onSnooze = { onSnooze(item.value.id) },
-                            onDone = { onDone(item.value.id) },
+                            onSnooze = { onSnooze(reminder.id) },
+                            onDone = { onDone(reminder.id) },
                         )
                     }
                 }
-            }
-            if (item.visible.targetState) {
-                shownBefore = true
             }
         }
     }
 }
 
-/**
- * One reminder in rose: its title, "+N" when it leads others, Snooze and the tick in one row; a title too long for
- * that row takes its own line above them.
- */
 @Composable
-private fun ReminderRow(
+private fun ReminderCard(
     reminder: Reminder,
     others: Int,
     isOpen: Boolean,
-    isLead: Boolean,
     onToggle: () -> Unit,
     onSnooze: () -> Unit,
     onDone: () -> Unit,
 ) {
     // The design's urgent rose, whatever the wallpaper.
     val colors = BellaClawThemeTokens.staticColors
-    val motion = MaterialTheme.motionScheme
-    val top by animateDpAsState(if (isLead) OUTER else INNER, motion.defaultSpatialSpec(), label = "reminder top")
     Surface(
-        shape = RoundedCornerShape(top, top, INNER, INNER),
+        shape = CardShape,
         color = colors.tertiaryContainer,
         contentColor = colors.onTertiaryContainer,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
-        ReminderLayout(
-            title = {
-                Text(
-                    text = reminder.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 24.sp).emph(),
-                )
-            },
-            more = if (others > 0) {
-                { StackToggle(others, isOpen, onToggle) }
-            } else {
-                null
-            },
-            actions = {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SnoozeButton(onSnooze)
-                    TickButton(reminder.title, onDone)
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (others > 0) {
+                    StackToggle(others, isOpen, onToggle)
+                } else {
+                    Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
-            },
-        )
-    }
-}
-
-/**
- * The title, then "+N" and the actions at the end, in one 72 dp row when the title fits on one line beside them;
- * otherwise the title fills its own line and "+N" starts the row below, the actions at its end.
- */
-@Composable
-private fun ReminderLayout(title: @Composable () -> Unit, more: (@Composable () -> Unit)?, actions: @Composable () -> Unit) {
-    Layout(
-        content = {
-            title()
-            actions()
-            more?.invoke()
-        },
-    ) { measurables, constraints ->
-        val gap = 8.dp.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val actions = measurables[1].measure(loose)
-        val more = measurables.getOrNull(2)?.measure(loose)
-        val moreWidth = more?.let { it.width + gap } ?: 0
-        val single = constraints.maxWidth - (20 + 12).dp.roundToPx()
-        val room = single - actions.width - moreWidth - gap
-        if (measurables[0].maxIntrinsicWidth(constraints.maxHeight) <= room) {
-            val title = measurables[0].measure(loose.copy(maxWidth = room))
-            val height = maxOf(72.dp.roundToPx(), actions.height + 20.dp.roundToPx(), title.height + 20.dp.roundToPx())
-            layout(constraints.maxWidth, height) {
-                val start = 20.dp.roundToPx()
-                val end = constraints.maxWidth - 12.dp.roundToPx()
-                title.placeRelative(start, (height - title.height) / 2)
-                actions.placeRelative(end - actions.width, (height - actions.height) / 2)
-                more?.placeRelative(end - actions.width - gap - more.width, (height - more.height) / 2)
+                Text(text = reminder.title, style = TitleStyle)
             }
-        } else {
-            val start = 18.dp.roundToPx()
-            val title = measurables[0].measure(loose.copy(maxWidth = constraints.maxWidth - (18 + 14).dp.roundToPx()))
-            val top = 14.dp.roundToPx()
-            val actionsTop = top + title.height + gap
-            val height = actionsTop + actions.height + 12.dp.roundToPx()
-            layout(constraints.maxWidth, height) {
-                val end = constraints.maxWidth - 14.dp.roundToPx()
-                title.placeRelative(start, top)
-                actions.placeRelative(end - actions.width, actionsTop)
-                more?.placeRelative(start - 6.dp.roundToPx(), actionsTop + (actions.height - more.height) / 2)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(
+                    onClick = onSnooze,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.onTertiaryContainer, contentColor = colors.tertiaryContainer),
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.reminder_snooze), style = MaterialTheme.typography.labelLarge)
+                }
+                FinishButton(reminder.title, onDone)
             }
         }
     }
 }
 
-/** "+N" and a chevron that turns over while the stack is open; 48 dp of touch. */
+/** "+N" and a chevron that turns over while the stack is open. It takes 28 dp of the row and 48 dp of touch. */
 @Composable
 private fun StackToggle(others: Int, isOpen: Boolean, onToggle: () -> Unit) {
-    val turn by animateFloatAsState(if (isOpen) HALF_TURN else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chevron")
+    val turn by animateFloatAsState(if (isOpen) HALF_TURN else 0f, tween(CHEVRON_MILLIS, easing = ExpandEasing), label = "chevron")
     val label = stringResource(if (isOpen) R.string.reminders_collapse else R.string.reminders_show)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClick = onToggle)
-            .semantics { contentDescription = label }
-            .padding(horizontal = 6.dp),
-    ) {
-        Text(
-            stringResource(R.string.reminders_more, others),
-            style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, fontWeight = FontWeight(650)),
-        )
-        Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.size(18.dp).rotate(turn))
-    }
-}
-
-/** Snooze: a 48 dp pill in the rose's ink that squares off a little while pressed. */
-@Composable
-private fun SnoozeButton(onSnooze: () -> Unit) {
-    val colors = BellaClawThemeTokens.staticColors
-    val press = remember { MutableInteractionSource() }
-    Surface(
-        onClick = onSnooze,
-        shape = pressedShape(press, rest = 24.dp, pressed = 12.dp),
-        color = colors.onTertiaryContainer,
-        contentColor = colors.tertiaryContainer,
-        interactionSource = press,
-        modifier = Modifier.height(48.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 18.dp)) {
-            Text(stringResource(R.string.reminder_snooze), style = MaterialTheme.typography.labelLarge.emph())
+    Box(modifier = Modifier.height(28.dp).wrapContentHeight(unbounded = true)) {
+        Surface(
+            onClick = onToggle,
+            shape = CircleShape,
+            color = LocalContentColor.current.copy(alpha = TONAL_ALPHA),
+            modifier = Modifier.width(62.dp).height(36.dp).semantics { contentDescription = label },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+            ) {
+                Text(stringResource(R.string.reminders_more, others), style = TitleStyle)
+                Icon(Icons.Outlined.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
+            }
         }
     }
 }
 
-/** The 48 dp tick that marks the reminder [title] done; its label names the reminder. It rounds while pressed. */
+/** The 48 dp round checkmark that marks the reminder [title] done; its label names the reminder. */
 @Composable
-private fun TickButton(title: String, onDone: () -> Unit) {
-    val press = remember { MutableInteractionSource() }
+private fun FinishButton(title: String, onDone: () -> Unit) {
     Surface(
         onClick = onDone,
-        shape = pressedShape(press, rest = 16.dp, pressed = 24.dp),
+        shape = CircleShape,
         color = LocalContentColor.current.copy(alpha = TONAL_ALPHA),
-        interactionSource = press,
         modifier = Modifier.size(48.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -262,22 +206,14 @@ private fun TickButton(title: String, onDone: () -> Unit) {
     }
 }
 
-/** Corners of [rest] that move to [pressed] with the fast spring while [press] is pressed. */
-@Composable
-internal fun pressedShape(press: MutableInteractionSource, rest: Dp, pressed: Dp): Shape {
-    val isPressed by press.collectIsPressedAsState()
-    val corner by animateDpAsState(if (isPressed) pressed else rest, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
-    return RoundedCornerShape(corner)
-}
-
-/** A snoozed [reminder] at the end of the chat: its title, when it comes again, and its tick. */
+/** A snoozed [reminder] at the end of the chat: its title, when it comes again, and its checkmark. */
 @Composable
 fun SnoozedReminderRow(reminder: Reminder, onDone: (Long) -> Unit, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
+    Surface(shape = CardShape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(16.dp)) {
             Text(
                 text = reminder.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp).emph(),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold),
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
@@ -285,15 +221,22 @@ fun SnoozedReminderRow(reminder: Reminder, onDone: (Long) -> Unit, modifier: Mod
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                     modifier = Modifier.weight(1f),
                 )
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                    TickButton(reminder.title) { onDone(reminder.id) }
-                }
+                FinishButton(reminder.title) { onDone(reminder.id) }
             }
         }
     }
 }
 
-private const val TONAL_ALPHA = 0.14f
+private val TitleStyle = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
 
-/** What a reminder row last showed while present: whether it led, and the "+N" it had. */
-private class RowLook(var isLead: Boolean = false, var others: Int = 0)
+private val SLIDE = 6.dp
+private val COVER_GAP = 8.dp
+private const val MOVE_MILLIS = 260
+private const val SLIDE_IN_MILLIS = 240
+private const val FADE_IN_MILLIS = 140
+private const val FADE_IN_DELAY_MILLIS = 35
+private const val FADE_OUT_MILLIS = 150
+private const val FADE_OUT_DELAY_MILLIS = 80
+private const val CHEVRON_MILLIS = 220
+private const val HALF_TURN = 180f
+private const val TONAL_ALPHA = 0.14f

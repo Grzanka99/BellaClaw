@@ -3,11 +3,9 @@ import type { TOption } from "@bellaclaw/shared";
 import { flushSync, useLayoutEffect, useRef, useState } from "hono/jsx/dom";
 import { isUnsaved, type TTodoItem } from "../../model/TodoList";
 import { strings } from "../../strings";
+import { EMPHASIZED } from "../chat/FoldingCard";
 import { Icon } from "../components/Icon";
-import { keepRendered } from "../components/keepRendered";
-import { motionSpec } from "../theme/MotionSpec";
 import type { TItemEdit } from "./ListsState";
-import type { TShownRow } from "./ShownRows";
 
 // a finger moves this far before a swipe or a drag starts, as Compose's touch slop
 const TOUCH_SLOP = 8;
@@ -32,15 +30,12 @@ export type TListsEvents = {
   onDismissDialog: () => void;
 };
 
-// An item: its tick, its text (a tap edits it in place; Done or leaving the field saves it) and a
-// handle to drag it. A swipe either way deletes it. isFirst and isLast round its outer corners; a
-// ticked row is a pill. The dragged row is drawn dragOffset off its place, above the others; the
-// drag follows the pointer anywhere on the page. An item the server has not answered yet, or whose
-// row is closing, takes no tick, swipe or drag
+// An item: its checkbox, its text (a tap edits it in place; Done or leaving the field saves it)
+// and a handle to drag it. A swipe either way deletes it. The dragged row is drawn dragOffset off
+// its place, above the others; the drag follows the pointer anywhere on the page. An item the
+// server has not answered yet takes no tick, swipe or drag
 export function ItemRow({
-  row,
-  isFirst,
-  isLast,
+  item,
   edit,
   isDragged,
   dragOffset,
@@ -49,9 +44,7 @@ export function ItemRow({
   onDrag,
   onDragEnd,
 }: {
-  row: TShownRow;
-  isFirst: boolean;
-  isLast: boolean;
+  item: TTodoItem;
   edit: TOption<TItemEdit>;
   isDragged: boolean;
   dragOffset: number;
@@ -60,25 +53,14 @@ export function ItemRow({
   onDrag: (dy: number) => void;
   onDragEnd: () => void;
 }) {
-  const item = row.item;
   const slot = useRef<HTMLDivElement>(null);
-  // the face of the row, which a swipe slides
-  const front = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLDivElement>(null);
   // the swipe under way; swiped: the last gesture was a swipe, so its click is no tap
   const [swipe] = useState<{
     current: TOption<{ pointerId: number; startX: number; startY: number; dx: number }>;
     isSwiping: boolean;
     swiped: boolean;
   }>(() => ({ current: undefined, isSwiping: false, swiped: false }));
-
-  // a row back after a refused delete sits in place again
-  useLayoutEffect(() => {
-    if (!row.isLeaving) {
-      for (const animation of front.current?.getAnimations() ?? []) {
-        animation.cancel();
-      }
-    }
-  }, [row.isLeaving]);
 
   // a custom transform set through the CSSOM, which the CSP allows
   useLayoutEffect(() => {
@@ -96,7 +78,7 @@ export function ItemRow({
   }, [isDragged, dragOffset]);
 
   const settle = (dx: number) => {
-    const element = front.current;
+    const element = row.current;
     swipe.current = undefined;
     swipe.isSwiping = false;
 
@@ -104,13 +86,12 @@ export function ItemRow({
       return;
     }
 
-    // the animations hold the row where it goes, so a row back after a refused delete sits in place
-    element.style.transform = "";
-
     if (Math.abs(dx) < DISMISS_DISTANCE) {
       element.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], {
-        ...motionSpec("--spatial-fast"),
+        duration: 200,
+        easing: EMPHASIZED,
       });
+      element.style.transform = "";
       return;
     }
 
@@ -118,13 +99,14 @@ export function ItemRow({
     element.animate(
       [{ transform: `translateX(${dx}px)` }, { transform: `translateX(${away}px)` }],
       {
-        ...motionSpec("--spatial-fast"),
+        duration: 200,
+        easing: EMPHASIZED,
         fill: "forwards",
       },
     ).onfinish = () => events.onDelete(item);
   };
 
-  const unsaved = isUnsaved(item) || row.isLeaving;
+  const unsaved = isUnsaved(item);
 
   const startDrag = (event: PointerEvent) => {
     const pointerId = event.pointerId;
@@ -174,30 +156,23 @@ export function ItemRow({
     slotClasses += " dragged";
   }
 
-  if (isFirst) {
-    slotClasses += " first";
-  }
-
-  if (isLast) {
-    slotClasses += " last";
-  }
+  let textClasses = "list-row-text body-large";
 
   if (item.done) {
-    slotClasses += " done";
+    textClasses += " done";
   }
 
   let text = (
     <button
-      class="list-row-text"
+      class={textClasses}
       type="button"
-      disabled={row.isLeaving}
       onClick={() => {
         // the editor is drawn and focused in the tap's own handler, else iPhone shows no keyboard
         flushSync(() => events.onStartEdit(item));
         slot.current?.querySelector<HTMLInputElement>(".list-row-edit")?.focus();
       }}
     >
-      <span>{item.text}</span>
+      {item.text}
     </button>
   );
 
@@ -206,12 +181,12 @@ export function ItemRow({
   }
 
   return (
-    <div ref={slot} class={slotClasses} data-key={row.key}>
+    <div ref={slot} class={slotClasses} data-item-id={item.id}>
       <span class="list-row-behind" aria-hidden="true">
         <Icon name="delete" />
       </span>
       <div
-        ref={front}
+        ref={row}
         class="list-row"
         onPointerDown={(event: PointerEvent) => {
           if (edit === undefined && !isDragged && !unsaved && swipe.current === undefined) {
@@ -226,7 +201,7 @@ export function ItemRow({
         }}
         onPointerMove={(event: PointerEvent) => {
           const current = swipe.current;
-          const element = front.current;
+          const element = row.current;
 
           if (current === undefined || current.pointerId !== event.pointerId || element === null) {
             return;
@@ -278,15 +253,12 @@ export function ItemRow({
         }}
       >
         <input
-          class="list-tick"
+          class="checkbox"
           type="checkbox"
           checked={item.done}
           disabled={unsaved}
           aria-label={item.text}
-          onChange={(event: Event) => {
-            keepRendered(event);
-            events.onToggle(item);
-          }}
+          onChange={() => events.onToggle(item)}
         />
         {text}
         <button
@@ -309,10 +281,8 @@ export function ItemRow({
   );
 }
 
-// The field to add an item, fixed at the bottom above the keyboard, and its button; while something
-// is typed both round off and the button fills. Done or the button adds the item and keeps the
-// field open for the next
-export function AddBar({
+// "Add…": Done adds the typed item and keeps the field open for the next
+export function AddRow({
   draft,
   onDraftChange,
   onAdd,
@@ -321,48 +291,30 @@ export function AddBar({
   onDraftChange: (text: string) => void;
   onAdd: () => void;
 }) {
-  let classes = "list-add-bar";
-
-  if (draft.trim() !== "") {
-    classes += " typing";
-  }
-
   return (
-    <div class={classes}>
-      <label class="list-add-field">
-        <input
-          class="list-text-field body-large"
-          type="text"
-          value={draft}
-          placeholder={strings.list_add}
-          enterkeyhint="done"
-          autocapitalize="sentences"
-          autocomplete="off"
-          onInput={(event: InputEvent) => {
-            if (event.currentTarget instanceof HTMLInputElement) {
-              onDraftChange(event.currentTarget.value);
-            }
-          }}
-          onKeyDown={(event: KeyboardEvent) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              onAdd();
-            }
-          }}
-        />
-      </label>
-      <button
-        class="list-add-button"
-        type="button"
-        aria-label={strings.list_add_button}
-        title={strings.list_add_button}
-        // the field keeps the keyboard open for the next item
-        onPointerDown={(event: PointerEvent) => event.preventDefault()}
-        onClick={onAdd}
-      >
-        <Icon name="add" />
-      </button>
-    </div>
+    <label class="list-add">
+      <Icon name="add" />
+      <input
+        class="list-text-field body-large"
+        type="text"
+        value={draft}
+        placeholder={strings.list_add}
+        enterkeyhint="done"
+        autocapitalize="sentences"
+        autocomplete="off"
+        onInput={(event: InputEvent) => {
+          if (event.currentTarget instanceof HTMLInputElement) {
+            onDraftChange(event.currentTarget.value);
+          }
+        }}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onAdd();
+          }
+        }}
+      />
+    </label>
   );
 }
 
@@ -370,7 +322,7 @@ export function AddBar({
 function EditField({ text, events }: { text: string; events: TListsEvents }) {
   return (
     <input
-      class="list-text-field list-row-edit"
+      class="list-text-field list-row-edit body-large"
       type="text"
       value={text}
       enterkeyhint="done"

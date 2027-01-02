@@ -4,7 +4,7 @@ import java.time.Instant
 
 /**
  * A due nagging reminder: firing again every interval until marked done. It delivers to the chat [conversationKey];
- * [isSnoozed] hides its row until its next fire, at [nextRunAt].
+ * [isSnoozed] hides its card until its next fire, at [nextRunAt].
  */
 data class Reminder(
     val id: Long,
