@@ -27,7 +27,6 @@ import one.scary.bellaclaw.model.ListChange
 import one.scary.bellaclaw.model.Session
 import one.scary.bellaclaw.model.TodoItem
 import one.scary.bellaclaw.model.TodoList
-import one.scary.bellaclaw.model.UNSAVED_ID_PREFIX
 
 /**
  * The account's to-do lists from the gateway, held in memory for the current [session]. They are read
@@ -152,7 +151,7 @@ class ListsRepository(
                     }
                 }
                 is ListChange.AddItem -> if (list.id == change.listId) {
-                    list.copy(items = items + TodoItem("$UNSAVED_ID_PREFIX${pending.id}", change.text, done = false))
+                    list.copy(items = items + TodoItem("pending-${pending.id}", change.text, done = false))
                 } else {
                     list
                 }

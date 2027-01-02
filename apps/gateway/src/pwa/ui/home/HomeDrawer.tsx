@@ -2,16 +2,19 @@
 import type { TOption } from "@bellaclaw/shared";
 import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
+import { Dot } from "../components/BellaClawAvatar";
+import { IconButton } from "../components/Buttons";
 import { CHAT_ICON_SYMBOLS } from "../components/ChatIcons";
 import { Icon } from "../components/Icon";
 import { useStateValue } from "../components/useStateValue";
-import { BotGroup, PLUS_GONE } from "./BotGroup";
-import { CARD_SHRINK, cardShrink, type HomeState } from "./HomeState";
+import { BotGroup, CARD_SHRINK, PLUS_GONE } from "./BotGroup";
+import { cardShrink, type HomeState } from "./HomeState";
 import { InstallCard } from "./InstallCard";
 import type { InstallState } from "./InstallState";
 
-// the list fades in under the cards over up to 40 px, as far as it has gone under them
-const TOP_FADE = 40;
+// the cards shrink over the list's first 120 px of scroll, or over the 28 px each card loses when that is more, so
+// the group never shrinks further than the list has scrolled; a list that cannot scroll 120 px leaves them full
+const SHRINK_RANGE = 120;
 
 type THomeDrawerProps = {
   state: HomeState;
@@ -25,10 +28,10 @@ type THomeDrawerProps = {
   onClose: () => void;
 };
 
-// The full-screen drawer under the chat: the bot group pinned at the top, the plain chats newest
-// first scrolling under it, and Close with Settings and New chat floating over the list's bottom.
-// Scrolling the list shrinks the cards through --k. The item of frontChatId is highlighted; an
-// unread one is bold. Chrome's install card is the list's first item
+// The full-screen drawer under the chat: the bot group pinned under the title, the plain chats
+// newest first scrolling under it, and Settings and New chat floating over the list's bottom.
+// Scrolling the list shrinks the cards through --k. The item of frontChatId is highlighted; the
+// others show a dot while unread. Chrome's install card is the list's first item
 export function HomeDrawer({
   state,
   install,
@@ -41,67 +44,77 @@ export function HomeDrawer({
 }: THomeDrawerProps) {
   const ui = useStateValue(state.uiState);
   const offer = useStateValue(install.uiState);
+  const drawer = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const cards = 1 + ui.bots.length;
 
   // set straight on the element, as the drawer drag sets its progress: no render per frame
   function updateShrink() {
     const element = list.current;
+    const root = drawer.current;
 
-    if (element === null) {
+    if (element === null || root === null) {
       return;
     }
 
-    const k = cardShrink(element.scrollTop, cards);
-    element.style.setProperty("--k", String(k));
-    // nothing goes under the cards until they have shrunk, so the fade grows only with the scroll past that
-    const fade = Math.min(Math.max(element.scrollTop - CARD_SHRINK * cards, 0), TOP_FADE);
-    element.style.setProperty("--fade", `${fade}px`);
-    element.classList.toggle("plus-gone", k >= PLUS_GONE);
+    const k = cardShrink(
+      element.scrollTop,
+      element.scrollHeight - element.clientHeight,
+      Math.max(SHRINK_RANGE, CARD_SHRINK * cards),
+      SHRINK_RANGE,
+    );
+    root.style.setProperty("--k", String(k));
+    root.classList.toggle("plus-gone", k >= PLUS_GONE);
   }
 
+  // the list's room for the group
   useEffect(() => {
-    list.current?.style.setProperty("--cards", String(cards));
-    updateShrink();
+    drawer.current?.style.setProperty("--cards", String(cards));
   }, [cards]);
 
+  // the list's length and its room for the group change what it can scroll
+  useEffect(updateShrink, [ui.chats.length, cards, offer.showCard]);
+
   return (
-    <div class="home-drawer">
-      <div ref={list} class="drawer-list" onScroll={updateShrink}>
-        <BotGroup
-          state={ui}
-          frontChatId={frontChatId}
-          onOpenChat={onOpenChat}
-          onNewBot={onNewBot}
-        />
-        {offer.showCard && (
-          <InstallCard
-            onInstall={() => install.install()}
-            onDismiss={() => install.dismissCard()}
-          />
-        )}
-        <h2 class="drawer-section">{strings.home_chats}</h2>
-        {ui.chats.map((chat) => (
-          <DrawerItem
-            key={chat.id}
-            icon={CHAT_ICON_SYMBOLS[chat.icon]}
-            label={chat.title ?? strings.new_chat_title}
-            isSelected={frontChatId === chat.id}
-            isUnread={chat.isUnread}
-            onClick={() => onOpenChat(chat.id)}
-          />
-        ))}
+    <div ref={drawer} class="home-drawer">
+      <div class="drawer-head">
+        <h1 class="drawer-title">{strings.bellaclaw_name}</h1>
+        <IconButton icon="close" label={strings.action_close_menu} onClick={onClose} />
       </div>
-      <div class="drawer-fade" />
-      <div class="drawer-foot">
-        <button
-          class="drawer-close"
-          type="button"
-          aria-label={strings.action_close_menu}
-          onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
+      {/* the list fills the rest and never moves; the cards are drawn over its top, from inside
+          it, so a drag on them scrolls it */}
+      <div class="drawer-body">
+        <div ref={list} class="drawer-list" onScroll={updateShrink}>
+          <div class="drawer-top">
+            <div class="drawer-top-fade" />
+            <BotGroup
+              state={ui}
+              frontChatId={frontChatId}
+              onOpenChat={onOpenChat}
+              onNewBot={onNewBot}
+            />
+          </div>
+          <div class="drawer-items">
+            {offer.showCard && (
+              <InstallCard
+                onInstall={() => install.install()}
+                onDismiss={() => install.dismissCard()}
+              />
+            )}
+            <h2 class="drawer-section">{strings.home_chats}</h2>
+            {ui.chats.map((chat) => (
+              <DrawerItem
+                key={chat.id}
+                icon={CHAT_ICON_SYMBOLS[chat.icon]}
+                label={chat.title ?? strings.new_chat_title}
+                isSelected={frontChatId === chat.id}
+                isUnread={chat.isUnread}
+                onClick={() => onOpenChat(chat.id)}
+              />
+            ))}
+          </div>
+        </div>
+        <div class="drawer-fade" />
         <button
           class="drawer-settings"
           type="button"
@@ -110,7 +123,7 @@ export function HomeDrawer({
         >
           <Icon name="settings" />
         </button>
-        <button class="drawer-new-chat emph" type="button" onClick={onNewChat}>
+        <button class="drawer-new-chat" type="button" onClick={onNewChat}>
           <Icon name="edit_note" />
           {strings.action_new_chat}
         </button>
@@ -127,19 +140,13 @@ type TDrawerItemProps = {
   onClick: () => void;
 };
 
-// A chat's 54 px pill; while it is unread and not in front it is bold with a primary icon, and
-// screen readers hear "unread"
+// A chat's 56 px pill, in the chat's own colours and regular weight; a dot shows while it is
+// unread and not in front
 function DrawerItem({ icon, label, isSelected, isUnread, onClick }: TDrawerItemProps) {
   let classes = "drawer-item";
 
   if (isSelected) {
     classes += " selected";
-  }
-
-  const isBold = isUnread && !isSelected;
-
-  if (isBold) {
-    classes += " unread";
   }
 
   let current: TOption<"page">;
@@ -148,21 +155,11 @@ function DrawerItem({ icon, label, isSelected, isUnread, onClick }: TDrawerItemP
     current = "page";
   }
 
-  let role: TOption<string>;
-  let unread: TOption<string>;
-
-  if (isBold) {
-    role = "img";
-    unread = strings.unread;
-  }
-
   return (
     <button class={classes} type="button" aria-current={current} onClick={onClick}>
-      {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: role is img whenever the label is set */}
-      <span class="drawer-item-icon" role={role} aria-label={unread}>
-        <Icon name={icon} />
-      </span>
+      <Icon name={icon} />
       <span class="drawer-item-label">{label}</span>
+      {isUnread && !isSelected && <Dot label={strings.unread} />}
     </button>
   );
 }

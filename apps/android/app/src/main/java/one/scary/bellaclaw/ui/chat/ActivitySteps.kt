@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -38,7 +36,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.Instant
@@ -50,7 +47,7 @@ private val IconCircle = 36.dp
 private val RowGap = 12.dp
 
 /**
- * A reply's activity in one card, folded until tapped. While [isLive] its header shows Bella's thinking gem and its
+ * A reply's activity in one card, folded until tapped. While [isLive] its header shows the typing dots and its
  * [rows] come as they happen; done, the header shows the step count and [seconds]. [onResize] follows a tapped open or
  * close, as in [FoldingCard].
  */
@@ -73,40 +70,29 @@ fun ActivityCard(
         modifier = modifier,
         color = Color.Transparent,
         header = {
-            val motion = MaterialTheme.motionScheme
-            AnimatedContent(
-                targetState = isLive,
-                transitionSpec = { fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
-                contentAlignment = Alignment.CenterStart,
-                label = "header",
-            ) { live ->
-                Row(
-                    modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(if (live) 12.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp),
+                )
+                AnimatedContent(targetState = isLive, contentAlignment = Alignment.CenterStart, label = "header") { live ->
                     if (live) {
-                        // Bella's gem thinks while the reply is on its way; the steps so far open under it.
-                        ThinkingShape(size = 40.dp)
-                        Text(
-                            text = stringResource(R.string.activity_thinking),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        FoldChevron(expanded, stringResource(if (expanded) R.string.activity_hide else R.string.activity_show))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TypingIndicator()
+                            FoldChevron(expanded, stringResource(if (expanded) R.string.activity_hide else R.string.activity_show))
+                        }
                     } else {
-                        Icon(
-                            Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
                         val steps = rows.count { it is ActivityRow.Step }
                         val summary = pluralStringResource(R.plurals.activity_summary, steps, steps, seconds)
                         Text(
                             text = summary + (sentAt?.let { " · ${formatTime(it)}" } ?: ""),
-                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
                         )
                     }
                 }

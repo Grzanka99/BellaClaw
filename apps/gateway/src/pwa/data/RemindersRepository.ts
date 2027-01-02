@@ -36,7 +36,7 @@ export class RemindersRepository {
     this.#act(id, "done");
   }
 
-  // hides the reminder id's row until its next fire
+  // hides the reminder id's card until its next fire
   snooze(id: number) {
     this.#act(id, "snooze");
   }

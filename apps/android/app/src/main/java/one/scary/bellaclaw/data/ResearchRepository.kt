@@ -28,7 +28,7 @@ import one.scary.bellaclaw.model.Session
  * key, held in memory for the current [session]. A chat's run is read once [researchKeys] names its key, and again
  * whenever [refresh] is called: the live stream's `check` and its chat's `research` events; and, while a completed run
  * has no answer yet, on a change of its conversation ([refreshMissingAnswer]). Reads and cancels go one request at
- * a time in the application [scope]. A Answer tile dismissed is remembered through [chatStore], on this phone only.
+ * a time in the application [scope]. A Done pill dismissed is remembered through [chatStore], on this phone only.
  */
 class ResearchRepository(
     private val api: ApiClient,
@@ -114,7 +114,7 @@ class ResearchRepository(
         }
     }
 
-    /** Hides the Answer tile of the run [runId] in the chat [conversationKey] on this phone. */
+    /** Hides the Done pill of the run [runId] in the chat [conversationKey] on this phone. */
     fun dismiss(conversationKey: String, runId: String) {
         scope.launch { chatStore.dismissResearch(conversationKey, runId) }
     }

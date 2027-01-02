@@ -18,13 +18,6 @@ fun pendingSendKey(rows: List<ChatRow>): String? = rows.firstOrNull {
 }?.key
 
 /**
- * [message]'s id in its rows, the same for its pending and stored copies: the author and client message id of a send
- * from the app or a confidential reply to one, else its id.
- */
-internal fun rowId(message: Message): String =
-    message.clientMessageId?.let { "${message.author.name.lowercase()}-$it" } ?: message.id
-
-/**
  * [messages] (oldest first) as list rows, newest first, with a [ChatRow.Day] above each day's messages in [zone]
  * and a [ChatRow.Activity] below each reply that took steps, keyed by [activityKeys] for its first step's start
  * when it has one there. The rows of a command's run are one [ChatRow.Command] where its first row is.
@@ -52,7 +45,7 @@ fun chatRows(messages: List<Message>, zone: ZoneId, activityKeys: Map<Instant, S
             val date = message.sentAt.atZone(zone).toLocalDate()
             if (date != day) {
                 day = date
-                add(ChatRow.Day(date, rowId(message)))
+                add(ChatRow.Day(date, message.id))
             }
             val command = message.command
             if (command != null) {

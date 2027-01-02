@@ -18,7 +18,8 @@ export type TBotDraft = {
 };
 
 // The New bot screen, or the settings of a bot: isNew tells which. title: the bot's name as stored;
-// empty on New bot. models: the account's provider's models. efforts: the efforts of
+// empty on New bot. position: the bot's place among the bots, oldest first (a new bot's comes
+// last), which picks its colour. models: the account's provider's models. efforts: the efforts of
 // the draft's model, from the catalog entry of the draft's own provider. canSave: name,
 // instructions and description are filled and, for a stored bot, something changed; no request
 // runs. isSaving: a create, save or delete runs. saveError: why the server refused the last create,
@@ -33,6 +34,7 @@ export type TBotSettingsUiState = {
   loadError: TOption<TAccountError>;
   title: string;
   draft: TBotDraft;
+  position: number;
   models: TAiModel[];
   efforts: EEffort[];
   canSave: boolean;
@@ -74,6 +76,7 @@ const EMPTY: TBotSettingsUiState = {
   loadError: undefined,
   title: "",
   draft: EMPTY_DRAFT,
+  position: 0,
   models: [],
   efforts: [],
   canSave: false,
@@ -108,7 +111,7 @@ export class BotSettingsState {
     const isNew = chatId === undefined;
     // the stored bot: none on New bot
     let lookup: TOption<ReturnType<ChatRepository["chat"]>>;
-    const sources: TState<unknown>[] = [settings.settings, this.#draft, this.#request];
+    const sources: TState<unknown>[] = [chats.bots, settings.settings, this.#draft, this.#request];
 
     if (chatId !== undefined) {
       lookup = chats.chat(chatId);
@@ -147,6 +150,7 @@ export class BotSettingsState {
       }
 
       let saved = newDraft(models);
+      let position = chats.bots.value.length;
 
       if (stored !== undefined) {
         const bot = stored;
@@ -159,6 +163,10 @@ export class BotSettingsState {
           instructions: bot.instructions,
           description: bot.description,
         };
+        position = Math.max(
+          0,
+          chats.bots.value.findIndex((it) => it.id === bot.id),
+        );
       }
 
       const shown = this.#draft.value ?? saved;
@@ -193,6 +201,7 @@ export class BotSettingsState {
         loadError: undefined,
         title: stored?.name ?? "",
         draft: shown,
+        position,
         models: models.models,
         efforts: providerModels?.find((model) => model.id === shown.model)?.efforts ?? [],
         canSave: isFilled && (isNew || differs) && !request.isRunning,

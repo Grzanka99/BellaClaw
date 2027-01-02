@@ -14,28 +14,26 @@ fun SettingsRoute(
     onOpenModels: () -> Unit,
     onOpenPersonality: () -> Unit,
     onOpenMemories: () -> Unit,
+    onOpenTheme: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     SettingsScreen(
         state = state,
-        events = SettingsEvents(
-            onBack = onBack,
-            onOpenModels = onOpenModels,
-            onOpenPersonality = onOpenPersonality,
-            onOpenMemories = onOpenMemories,
-            onSelectThemeMode = viewModel::selectThemeMode,
-            onDynamicColorChange = viewModel::setDynamicColor,
-            onOpenNotifications = {
-                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                context.startActivity(intent)
-            },
-            onSignOut = viewModel::signOut,
-            onUpdate = viewModel::update,
-            onRetryUpdate = viewModel::retryUpdate,
-            onUpdateServer = viewModel::updateServer,
-        ),
+        onBack = onBack,
+        onOpenModels = onOpenModels,
+        onOpenPersonality = onOpenPersonality,
+        onOpenMemories = onOpenMemories,
+        onOpenTheme = onOpenTheme,
+        onOpenNotifications = {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            context.startActivity(intent)
+        },
+        onSignOut = viewModel::signOut,
+        onUpdate = viewModel::update,
+        onRetryUpdate = viewModel::retryUpdate,
+        onUpdateServer = viewModel::updateServer,
     )
 }

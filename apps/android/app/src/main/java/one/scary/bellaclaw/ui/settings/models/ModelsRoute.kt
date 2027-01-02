@@ -13,14 +13,17 @@ fun ModelsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ModelsScreen(
         state = state,
-        events = ModelsEvents(
-            onBack = onBack,
-            onRetry = viewModel::retry,
-            onSelectProvider = viewModel::selectProvider,
-            onModel = viewModel::selectModel,
-            onEffort = viewModel::selectEffort,
-            onServiceTier = viewModel::selectServiceTier,
+        onBack = onBack,
+        onRetry = viewModel::retry,
+        onSelectProvider = viewModel::selectProvider,
+        onOpenRole = viewModel::openRole,
+        editorEvents = RoleEditorEvents(
+            onModel = viewModel::onEditorModel,
+            onEffort = viewModel::onEditorEffort,
+            onServiceTier = viewModel::onEditorServiceTier,
+            onSave = viewModel::saveRole,
             onReset = viewModel::resetRole,
+            onDismiss = viewModel::dismissEditor,
         ),
     )
 }

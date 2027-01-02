@@ -24,10 +24,10 @@ data class ChatUiState(
     val kind: ChatKind = ChatKind.PLAIN,
     /** Null for BellaClaw and for a new plain chat; a bot's name. */
     val title: String? = null,
-    /** Whether this is New chat, not created yet: the only chat that opens with the greeting. */
-    val isNewChat: Boolean = false,
     /** A bot's icon, null in any other chat. */
     val botIcon: BotIcon? = null,
+    /** A bot's place among the bots, oldest first, which picks its avatar's colour. */
+    val botPosition: Int = 0,
     /**
      * The conversation newest first, as the bottom-up list lays it out, with a day row above each day's
      * messages, the live activity card while a reply is in progress, and first a row for each snoozed reminder.
@@ -43,25 +43,23 @@ data class ChatUiState(
     val isCheckingAttachment: Boolean = false,
     /** The image open full screen, or null. */
     val viewedImage: MessageImage? = null,
-    /** The model picker in the bar, open or not; only plain chats have one. */
+    /** The open model picker, or null when it is closed. Only plain chats have one. */
     val picker: ModelPickerState? = null,
-    /** Whether the model picker shows under the bar. */
-    val isPickerOpen: Boolean = false,
     /** True when no chat has this screen's id; BellaClaw's chat then takes its place. */
     val isMissing: Boolean = false,
     /** Whether the chat's conversation is known and, for a plain chat, its model; until then nothing can be sent. */
     val isReadyToSend: Boolean = false,
     /** The language last picked for dictation, as a BCP 47 tag; null means the phone's language. */
     val dictationLanguage: String? = null,
-    /** The account's lists for BellaClaw's list tile, the one it shows first. */
+    /** The account's lists for BellaClaw's pill, the one it shows first. */
     val lists: List<TodoList> = emptyList(),
-    /** The research tile of BellaClaw's or a bot's chat, beside the list tile; null when there is none to show. */
-    val research: ResearchTileState? = null,
-    /** Whether the research tile's details are open. */
+    /** The research pill of BellaClaw's or a bot's chat, under the lists' one; null when there is none to show. */
+    val research: ResearchPillState? = null,
+    /** Whether the research pill is unwrapped into its card. */
     val isResearchOpen: Boolean = false,
-    /** The chat's due reminders not snoozed, by first fire: the first one's row leads the live block. */
+    /** The chat's due reminders not snoozed, by first fire: the first one's card is pinned under the pills. */
     val reminders: List<Reminder> = emptyList(),
-    /** Whether the reminders after the first show their rows too; only while there are two or more. */
+    /** Whether the reminders after the first show their cards too; only while there are two or more. */
     val isRemindersOpen: Boolean = false,
     /** The command catalog, in BellaClaw's and a bot's chat; empty until read. */
     val commands: List<CommandEntry> = emptyList(),
@@ -76,13 +74,13 @@ data class ChatUiState(
 sealed interface ChatRow {
     val key: String
 
-    /** Keyed by [firstRowId], the [rowId] of the oldest message of its section, since one date can head two sections. */
-    data class Day(val date: LocalDate, val firstRowId: String) : ChatRow {
-        override val key: String = "day-$firstRowId"
+    /** Keyed by [firstMessageId], the oldest message of its section, since one date can head two sections. */
+    data class Day(val date: LocalDate, val firstMessageId: String) : ChatRow {
+        override val key: String = "day-$firstMessageId"
     }
 
     data class Item(val message: Message, val repeat: Boolean) : ChatRow {
-        override val key: String = "message-${rowId(message)}"
+        override val key: String = "message-${message.id}"
     }
 
     /** A snoozed reminder at the end of the chat, drawn from its state until its next fire. */
@@ -142,9 +140,9 @@ sealed interface ActivityRow {
 }
 
 /**
- * The picker's providers usable now, of the last list read while it is read again, and the chat's model as
- * [selection], the one its sends use, while one of their usable models offers it at its effort (null while the list
- * is not loaded or the chat's model is not offered, so nothing shows as picked). A tap stores a new one on the chat.
+ * The picker's providers usable now, of the last list read while it is read again, and its unsaved [selection],
+ * one of their usable models at an effort it supports (null while the list is not loaded or none is
+ * usable). Done stores it on the chat.
  */
 data class ModelPickerState(
     val providers: Loadable<List<ChatProvider>>,

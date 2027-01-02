@@ -19,7 +19,7 @@ import one.scary.bellaclaw.model.ModelChoice
  * seen with its screen open; the model a plain chat was last set to or sent with ([lastModel]); and the
  * language last picked for dictation, as a BCP 47 tag ([dictationLanguage]); and the finished lists swiped
  * away, by list id, each with the list's last change then, epoch ms ([dismissedLists]); and per conversation key, the
- * research run whose Answer tile was dismissed last ([dismissedResearchRuns]).
+ * research run whose Done pill was dismissed last ([dismissedResearchRuns]).
  */
 data class LocalChats(
     val models: Map<String, ModelChoice> = emptyMap(),
@@ -54,7 +54,7 @@ class ChatStore(
         change { it.copy(dismissedLists = it.dismissedLists + (listId to updatedAt)) }
     }
 
-    /** Hides the Answer tile of the research run [runId] in the chat [conversationKey]. */
+    /** Hides the Done pill of the research run [runId] in the chat [conversationKey]. */
     suspend fun dismissResearch(conversationKey: String, runId: String) {
         change { it.copy(dismissedResearchRuns = it.dismissedResearchRuns + (conversationKey to runId)) }
     }

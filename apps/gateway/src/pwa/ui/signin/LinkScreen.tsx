@@ -1,7 +1,8 @@
 /** @jsxImportSource hono/jsx/dom */
 import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../strings";
-import { InnerScreenHead, InnerScreenTitle } from "../components/InnerScreenHead";
+import { IconButton } from "../components/Buttons";
+import { TopBar } from "../components/TopBar";
 import { useFitViewport } from "../components/useFitViewport";
 import { useStateValue } from "../components/useStateValue";
 import { SignInColumn } from "./AccountFields";
@@ -52,12 +53,12 @@ export function LinkScreen({ state, onClose }: { state: LinkState; onClose: () =
 
   return (
     <div ref={screen} class="screen fits-viewport">
-      <InnerScreenHead
-        onBack={() => state.dismiss()}
-        backIcon="close"
-        backLabel={strings.action_cancel}
+      <TopBar
+        title={strings.link_title}
+        navigation={
+          <IconButton icon="close" label={strings.action_cancel} onClick={() => state.dismiss()} />
+        }
       />
-      <InnerScreenTitle text={strings.link_title} />
       <SignInColumn>{content}</SignInColumn>
     </div>
   );

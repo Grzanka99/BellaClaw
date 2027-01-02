@@ -54,7 +54,7 @@ class RemindersRepository(
         act(id, "done")
     }
 
-    /** Hides the reminder [id]'s row until its next fire. */
+    /** Hides the reminder [id]'s card until its next fire. */
     fun snooze(id: Long) {
         act(id, "snooze")
     }

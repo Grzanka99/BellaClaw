@@ -73,13 +73,13 @@ class ChatResearchTest {
         gateway.research = researchAnswer("r0", state = "completed", endedAt = FakeGateway.CREATED_AT + 60_000)
         val (chats, research) = repositories()
         val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
-        assertTrue(viewModel.uiState.first { it.research != null }.research is ResearchTileState.Done)
+        assertTrue(viewModel.uiState.first { it.research != null }.research is ResearchPillState.Done)
 
         gateway.research = researchAnswer("r1")
         gateway.push("research", RESEARCH_EVENT)
 
         val pill = viewModel.uiState.first { it.research?.runId == "r1" }.research
-        assertEquals(ResearchPhase.Starting, (pill as ResearchTileState.Running).phase)
+        assertEquals(ResearchPhase.Starting, (pill as ResearchPillState.Running).phase)
     }
 
     @Test
@@ -87,7 +87,7 @@ class ChatResearchTest {
         gateway.research = researchAnswer()
         val (chats, research) = repositories()
         val viewModel = viewModel(BELLACLAW_CHAT_ID, chats, research)
-        viewModel.uiState.first { it.isReadyToSend && it.research is ResearchTileState.Running }
+        viewModel.uiState.first { it.isReadyToSend && it.research is ResearchPillState.Running }
         withContext(Dispatchers.IO) { testServer.takeRequest("GET", RESEARCH_PATH) }
 
         // The run completes, and its answer's row lands while that read is still on its way.
@@ -101,8 +101,8 @@ class ChatResearchTest {
         testServer.route("GET", RESEARCH_PATH, 200, researchAnswer(state = "completed", endedAt = endedAt, answerMessageId = "7"))
         completion.complete(Unit)
 
-        val done = viewModel.uiState.first { (it.research as? ResearchTileState.Done)?.answerMessageId != null }.research
-        assertEquals("7", (done as ResearchTileState.Done).answerMessageId)
+        val done = viewModel.uiState.first { (it.research as? ResearchPillState.Done)?.answerMessageId != null }.research
+        assertEquals("7", (done as ResearchPillState.Done).answerMessageId)
     }
 
     @Test
@@ -177,7 +177,7 @@ class ChatResearchTest {
 
         bot.cancelResearch()
 
-        val pill = bot.uiState.first { (it.research as? ResearchTileState.Running)?.phase == ResearchPhase.Stopping }.research
+        val pill = bot.uiState.first { (it.research as? ResearchPillState.Running)?.phase == ResearchPhase.Stopping }.research
         assertEquals("b1", pill?.runId)
         withContext(Dispatchers.IO) { testServer.takeRequest("POST", "/api/conversations/$BOT_KEY/research/cancel") }
     }
@@ -189,12 +189,12 @@ class ChatResearchTest {
         gateway.botResearch[BOT_KEY] = researchAnswer("b1", state = "completed", endedAt = endedAt)
         val (chats, research) = repositories()
         val bot = viewModel(BOT_KEY, chats, research)
-        bot.uiState.first { it.research is ResearchTileState.Done }
+        bot.uiState.first { it.research is ResearchPillState.Done }
 
         gateway.botResearch[BOT_KEY] = researchAnswer("b1", state = "completed", endedAt = endedAt, answerMessageId = "7")
         gateway.push("changed", """{"conversationKey":"$BOT_KEY"}""")
 
-        bot.uiState.first { (it.research as? ResearchTileState.Done)?.answerMessageId == "7" }
+        bot.uiState.first { (it.research as? ResearchPillState.Done)?.answerMessageId == "7" }
     }
 
     @Test

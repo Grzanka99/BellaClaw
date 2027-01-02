@@ -14,6 +14,8 @@ import { ModelsScreen } from "../settings/models/ModelsScreen";
 import { ModelsState } from "../settings/models/ModelsState";
 import { PersonalityScreen } from "../settings/personality/PersonalityScreen";
 import { PersonalityState } from "../settings/personality/PersonalityState";
+import { ThemeSettingsScreen } from "../settings/theme/ThemeSettingsScreen";
+import { ThemeSettingsState } from "../settings/theme/ThemeSettingsState";
 import { LinkScreen } from "../signin/LinkScreen";
 import { LinkState } from "../signin/LinkState";
 import { ListsScreen } from "../lists/ListsScreen";
@@ -26,6 +28,7 @@ import { usePendingLink } from "./PendingLinkEffect";
 type TBellaClawEntry =
   | { id: number; name: "home"; state: HomeState }
   | { id: number; name: "settings"; state: SettingsState }
+  | { id: number; name: "theme"; state: ThemeSettingsState }
   | { id: number; name: "link"; state: LinkState }
   | { id: number; name: "models"; state: ModelsState }
   | { id: number; name: "personality"; state: PersonalityState }
@@ -124,6 +127,13 @@ export function BellaClawNavHost({
             <SettingsScreen
               state={entry.state}
               onBack={() => navigator.back(entry)}
+              onOpenTheme={() =>
+                navigator.push(entry, {
+                  id: newEntryId(),
+                  name: "theme",
+                  state: new ThemeSettingsState(settings),
+                })
+              }
               onOpenModels={() =>
                 navigator.push(entry, {
                   id: newEntryId(),
@@ -147,6 +157,10 @@ export function BellaClawNavHost({
               }
             />
           );
+        }
+
+        if (entry.name === "theme") {
+          return <ThemeSettingsScreen state={entry.state} onBack={() => navigator.back(entry)} />;
         }
 
         if (entry.name === "models") {

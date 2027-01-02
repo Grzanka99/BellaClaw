@@ -11,8 +11,8 @@ one lands in its twin in the same pull request.
 
 ## Steps
 
-1. **Find the twin**: the file of the same name, other extension (`ui/chat/ListTile.kt` ↔
-   `ui/chat/ListTile.tsx`); where names differ, the file with the same role in the same folder. A
+1. **Find the twin**: the file of the same name, other extension (`ui/chat/ListPill.kt` ↔
+   `ui/chat/ListPill.tsx`); where names differ, the file with the same role in the same folder. A
    screen's `XViewModel.kt` with its `XUiState.kt` ↔ `XState.ts` (pure, tested); `XRoute.kt` with
    `XScreen.kt` ↔ `XScreen.tsx`. Done when you hold both paths.
 2. **Logic, test first, in both.** Add the case to both suites under the same name: the Android
@@ -43,23 +43,21 @@ Behaviour that differs between the twins. Android test classes without a twin ar
 | Server address field on sign-in; a login code names its server | None; a code naming another server is refused | The server is the page's origin |
 | Bearer token in `SessionStore`, no idle expiry | HttpOnly cookie, ends 90 days after the last request | Script never holds the session |
 | On disk: drafts, image cache, model per chat, last model, last seen row, swiped finished lists, personality draft | Memory only; gone on reload. Nothing is unread right after a load; swiped lists come back | Nothing about chats is stored in the browser |
-| Theme and the research runs whose Answer tiles were dismissed kept across sign-out; a deleted conversation's run dropped | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Answer tile was dismissed, by id, per chat); sign-out or a session the server ends clears it, theme back to System; a deleted conversation's run stays until then | Sign-out clears site data |
+| Theme and the research runs whose Done pills were dismissed kept across sign-out; a deleted conversation's run dropped | `localStorage` holds the theme mode and four dismissed flags (install card, Add to Home Screen sheet, notification ask, the research run whose Done pill was dismissed, by id, per chat); sign-out or a session the server ends clears it, theme back to System; a deleted conversation's run stays until then | Sign-out clears site data |
 | A session that ends shows sign-in | The page reloads, unless a login link waits: then it stays on the link's signed-out step | Leaves nothing of the session in memory |
 | Session read from disk at start | The network error as a snackbar while the server is unreachable and the session unknown | Only the server knows the session |
-| Dictation: an empty composer shows the mic in Send's place | None: an empty composer shows Send, off | The browser's speech API sends audio to Google or Apple |
+| Dictation, mic button | None | The browser's speech API sends audio to Google or Apple |
 | Dynamic color | None | Reads the Android wallpaper |
 | The device's monospace font | Roboto Mono, served by the gateway | No third-party fonts |
 | Picked image shows a checking state | Checked at once | The browser has the file's type and size at once |
+| Removed list rows fade out | Removed at once | Not built |
 | The drawer list's fading edges blur progressively; the conversation turns into the bar's frosted glass behind the composer | Gradient only, to the opaque background behind the composer | The user's decision |
-| Predictive Back shrinks the screen into what was tapped under the finger | The screen shrinks once Back happens | The browser gives a page no Back progress |
-| While a screen closes, only a tap on what it shrinks into reaches Home, and opens the screen again | Every tap passes through to Home | Compose passes a touch to a sibling only from the navigation host's own content |
-| A screen opened again while it closes is a new one, its content loaded afresh | The closing screen turns round as it was | Navigation cannot take a pop back |
-| A released drag settles with the finger's speed | Settles on the fixed 520 ms curve | A CSS transition takes no starting speed |
-| Only a touch on the moving chat page holds the layers | A touch on the drawer holds them too, and its tap or scroll still works | Compose gives a touch to one gesture, so a hold on the drawer would take its taps and scrolling |
+| A released drag settles with the finger's speed | Settles on the fixed 484 ms curve | A CSS transition takes no starting speed |
 | Drags from the system gesture zones stay with Back | Drags from 24 px at either side stay with Back | The browser does not say where its Back zones are |
 | A selection's own drags never reach the drawer | While text is selected no drag moves the drawer, nor does one starting in the focused composer | The browser sends the page the selection's and the cursor's drags too |
 | BellaClaw's chat stays under a plain chat and comes back as it was | BellaClaw's chat opens afresh | A chat left open underneath would read its new replies |
 | A tap anywhere on an open card folds it | Only its header | The header is the card's one button |
+| Model picker can reach the top; it and the role editor close on a drag down | Model picker keeps a 48 px gap at the top; a sheet's handle is only drawn: the scrim and Back close these two, Back and its buttons the Add to Home Screen sheet | Not built |
 | A fact's long text, scrolled to its top, closes the sheet on a drag down | A fact's long text only scrolls; a drag down on the rest of the sheet closes it | A scrolling element does not hand its overscroll to the page |
 | Screen readers step through the memory cloud with the canvas's Next and Previous actions | A hidden slider steps through the facts | Each platform's own means; the web has no custom actions |
 | FCM data message; BellaClaw and Chats channels, each switched off in Android settings | Web Push; the service worker shows it, one notification per chat (tagged) | Platform |

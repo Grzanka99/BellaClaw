@@ -2,9 +2,7 @@ package one.scary.bellaclaw.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
@@ -16,14 +14,7 @@ import one.scary.bellaclaw.model.ThemeMode
 
 private val LocalExtraColors = staticCompositionLocalOf { LightExtraColors }
 private val LocalStaticColors = staticCompositionLocalOf { LightColors }
-private val LocalAccentColors = staticCompositionLocalOf { LightAccentColors }
 
-/**
- * The app's colours, Roboto Flex type and Material 3 Expressive motion. `MaterialTheme.motionScheme`'s spatial specs move
- * things: fast for buttons, switches and ticks, default for tiles, rows and what unfolds, slow for a screen that opens.
- * Colour and opacity take its effects specs, which never bounce.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BellaClawTheme(
     mode: ThemeMode = ThemeMode.SYSTEM,
@@ -40,22 +31,8 @@ fun BellaClawTheme(
     }
     val extraColors = if (dark) DarkExtraColors else LightExtraColors
     val staticColors = if (dark) DarkColors else LightColors
-    val accentColors = when {
-        dynamicColor -> AccentColors(amber = colors.primary, lake = colors.primary, iris = colors.primary)
-        dark -> DarkAccentColors
-        else -> LightAccentColors
-    }
-    CompositionLocalProvider(
-        LocalExtraColors provides extraColors,
-        LocalStaticColors provides staticColors,
-        LocalAccentColors provides accentColors,
-    ) {
-        MaterialTheme(
-            colorScheme = colors,
-            motionScheme = MotionScheme.expressive(),
-            typography = BellaClawTypography,
-            content = content,
-        )
+    CompositionLocalProvider(LocalExtraColors provides extraColors, LocalStaticColors provides staticColors) {
+        MaterialTheme(colorScheme = colors, typography = BellaClawTypography, content = content)
     }
 }
 
@@ -78,10 +55,4 @@ object BellaClawThemeTokens {
         @Composable
         @ReadOnlyComposable
         get() = LocalStaticColors.current
-
-    /** Bots' accents by icon; the dynamic primary with Dynamic color. */
-    val accentColors: AccentColors
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalAccentColors.current
 }

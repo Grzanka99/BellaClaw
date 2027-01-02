@@ -10,14 +10,14 @@ module; every dependency and plugin version lives in `gradle/libs.versions.toml`
 | Package (`one.scary.bellaclaw.…`) | Holds |
 | --- | --- |
 | `model` | Plain Kotlin types (`Chat`, `Message`, `ActivityStep`, `MessageImage`, `PickedImage`, `ImageCheck`, `SendState`, `ModelChoice`, `ModelSettings`, `AiModel`, `ChatProvider`, `Personality`, `SettingsSnapshot`, `Loadable`, `Session`, `LoginLink`, `PendingLink`, `LinkStatus`, `AccountError`, `AppPush`, `AppUpdate`, `ChatNotification`, `TodoList`, `TodoItem`, `ListChange`, `FinishedList`, `Mention`, `Research`, `ResearchRun`, `ResearchStep`, …), and every type a ViewModel gets from a repository. No Android or Compose imports. |
-| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (the latest research run of BellaClaw's chat and of each bot's, its cancel, and the Answer tile dismissed on this phone), `FactsRepository` (the facts BellaClaw remembers about the account, read fresh for each visit, and a fact's forget). `ServerUrls.kt`: the server address rule and the login link parser. |
+| `data` | One repository per kind of data: `ChatRepository` (chats, messages, sends and their images, typing, unread, the live stream, the contacts to mention; its state in `ChatState`; the live stream and its events in `ChatStream`; the list and history reads in `ChatSync`; sends in `ChatSends`; images in `ChatImages`), `SettingsRepository` (one `SettingsSnapshot` flow: the account's models and personality and the plain chats' model list from the server, the phone's theme), `UpdateRepository` (the app's own update from the GitHub release), `AccountRepository` (the session, sign-in, sign-out, the pending login link), `ListsRepository` (the account's to-do lists and the app's changes to them), `ResearchRepository` (the latest research run of BellaClaw's chat and of each bot's, its cancel, and the Done pill dismissed on this phone), `FactsRepository` (the facts BellaClaw remembers about the account, read fresh for each visit, and a fact's forget). `ServerUrls.kt`: the server address rule and the login link parser. |
 | `data.remote` | `ApiClient`, the one HTTP client of the gateway's app API (OkHttp, kotlinx.serialization JSON), its request and answer bodies (one file per area: `ApiBodies.kt`, `ChatBodies.kt` for conversations and the stream, `DeviceBodies.kt`, `SettingsBodies.kt`, `ListBodies.kt`, `ResearchBodies.kt`), and `ApiResult`. |
 | `data.push` | `PushRepository` (device registration, decrypted pushes as a flow), `PushNotifications` (a notification per push, behind the `Notifier` seam), the device keys (`loadDeviceKeys`, `DeviceKeys`), RFC 8291 decryption (`decryptPush`), `PushTokens` (FCM's token, `FirebasePushTokens`). |
-| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and per conversation, the research run whose Answer tile was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes, and copies a pasted one (`ContentPickedImages`, on the `ContentResolver`). |
-| `ui.<feature>` | `signin`, `home`, `chat`, `lists`, `settings` (with a bot's settings), `settings.models`, `settings.personality`, `settings.memories`. `chat` also holds `Dictation`, speech to text on the phone's `SpeechRecognizer`, which `ChatRoute` creates along with the microphone permission request. |
+| `data.local` | `SessionStore`: the server address, session token and username in one app-private file. `ThemeStore`: the theme mode and Dynamic color in another. `ChatStore`: per conversation, the model picked for a plain chat and the newest row seen; the model used last on this phone; the dictation language picked last; the finished lists swiped away; and per conversation, the research run whose Done pill was dismissed last. `ImageCache`: history's images in the cache directory. `PickedImages`: reads a picked image, at most a given number of bytes, and copies a pasted one (`ContentPickedImages`, on the `ContentResolver`). |
+| `ui.<feature>` | `signin`, `home`, `chat`, `lists`, `settings`, `settings.models`, `settings.personality`, `settings.theme`, `settings.memories`. `chat` also holds `Dictation`, speech to text on the phone's `SpeechRecognizer`, which `ChatRoute` creates along with the microphone permission request. |
 | `ui.components` | Composables and label mappings used by more than one feature. |
 | `ui.theme` | Colour schemes, extra colour tokens, typography, `BellaClawTheme`. |
-| `ui.navigation` | Typed destinations, the two graphs, the chats' own graph in `DrawerHost`, and the screen motion. |
+| `ui.navigation` | Typed destinations and the two `NavHost`s. |
 | `ui` (root) | `MainActivity`, `AppViewModel` (theme, signed in or not, a waiting login link, the chat a tapped notification opens), `AskNotificationPermission`, `appContainer()` for factories. |
 | root | `BellaClawApplication` and `AppContainer` (wiring only), `PushService` (FCM's entry point), `AndroidNotifier` (the notifications and their channels in Android), `UpdateReceiver` (the installer's outcome, and `installApk`). |
 
@@ -47,7 +47,7 @@ business logic, never touch a repository, and never see the `NavController`. A o
 then tells the ViewModel it was handled.
 
 A state that only lasts while the data says so (a chat id with no chat: `ChatUiState.isMissing`) is a
-plain UI state field; the Route reacts to it (back to BellaClaw's chat) without acknowledging it.
+plain UI state field; the Route reacts to it (back to Home) without acknowledging it.
 
 Settings screens and the chat's model picker build their state from the one `SettingsSnapshot`, never
 from separately read settings flows, so the provider list always matches the selection.
@@ -61,27 +61,24 @@ resources in `ui.components.Labels`.
 Destinations are `@Serializable` types in `ui.navigation.Destinations`. `MainActivity` shows one of
 two graphs: `SignInNavHost` while signed out (sign-in, create account) and `BellaClawNavHost` while
 signed in. Switching graphs drops the other's back stack, so a session that starts or ends (sign-in,
-sign-out, a `401`) leaves nothing to go back to. `BellaClawNavHost` starts at Home (`DrawerHost`: the chat
-in front, the drawer under it), drawn under the graph's other screens (`HomeUnderScreens`). The chats
-have their own graph in `DrawerHost`: BellaClaw's chat at its start and at most one plain chat above it,
-so Back from a plain chat lands on BellaClaw's. New chat opens the chat destination with a new chat id
-(`newChatId()`) at once, with no request. Both graphs hold the login link confirmation
+sign-out, a `401`) leaves nothing to go back to. `BellaClawNavHost` starts at Home and pushes the
+BellaClaw chat once, so Back from it lands on Home. New chat pushes the chat destination with a new chat
+id (`newChatId()`) at once, with no request. Both graphs hold the login link confirmation
 (`LinkDestination`, no arguments) and push it whenever a link starts waiting (`PendingLinkEffect`);
 every way out of it (Cancel, Done, Back) dismisses the link, and the screen closes once its link no longer waits.
 A tapped notification names its chat in the intent (`MainActivity.EXTRA_CHAT_ID`); `MainActivity` hands it to
 `AppViewModel` (only while signed in, and not for an intent relaunched from Recents), whose
-`chatToOpen` pops whatever is above Home (that screen fades) and puts that chat in front with the
-drawer closed (a chat already in front stays, with its draft), and then reports opened.
+`chatToOpen` `BellaClawNavHost` opens above Home, replacing what was there (a chat already on top
+stays, with its draft), and then reports opened.
 
-Both graphs take the same screen motion (`NavTransitions.kt`): a screen grows out of the thing tapped to
-open it (marked with `screenOrigin`) and shrinks back into it (`GrowingScreen`); the screen under it stays
-still. The back gesture shrinks it with the finger, and an interrupted motion turns round from where it
-is. A screen whose thing is not on screen, or that the app closes (a tapped notification, a list gone),
-fades, and so does the login link's screen. Screens get navigation as lambdas, and those lambdas act
-only while their back stack entry is on top (`ifOnTop`), so repeated taps push or pop once, while Back
-during an opening, or a tap on the thing during a closing, turns the motion round. The missing-chat and
-gone-list returns are not gated: a restored entry reports them before it resumes, and the pop is
-idempotent. A destination's arguments reach its
+Both `NavHost`s take the same transitions (`NavTransitions.kt`): forward, the new screen slides in from
+the right over the old one, which moves a quarter to the left (400 ms, emphasized decelerate); back, the
+reverse (300 ms, standard). The back gesture seeks the predictive pair
+(`predictivePopEnterTransition`/`predictivePopExitTransition`, which otherwise default to Navigation's
+own fade and scale), set to the same slide with linear easing, so the screen follows the finger.
+Screens get navigation as lambdas, and those lambdas act only while their back stack entry is
+resumed, so taps during a transition push or pop once. The one exception is the missing-chat return
+to Home, which a restored entry reports before it resumes. A destination's arguments reach its
 ViewModel through the factory (`createSavedStateHandle().toRoute<…>()`); the ViewModel constructor
 takes plain values plus, where it keeps drafts, that `SavedStateHandle`.
 
@@ -209,9 +206,10 @@ else from Firebase; the manifest turns off Firebase's default data collection an
   no second change starts; the answer replaces the models, a refusal leaves them and sets
   `modelsChangeError` to the server's text, which stays through reloads until the next change
   starts. A role change sends only what differs from the server's current selection; an effort the
-  newly picked model lacks falls back to the model's default. A role's row unfolds in place and offers
-  the service tier (Default, Flex, Priority) only for a model that takes one, and only then is a changed
-  tier sent; the row labels any effort, so no value the catalog lacks breaks it.
+  newly picked model lacks falls back to the model's default. The sheet offers the service tier
+  (Default, Flex, Priority) only for a model that takes one, and only then is a changed tier sent. New models that lack the open role
+  sheet's model, or its effort, close the sheet; the sheet labels any effort, so no value the
+  catalog lacks breaks it.
 - The personality saves with `PUT /api/personality` (all three fields) from the screen's scope; a
   refusal keeps the draft and shows the server's text. The fields take no input while the save runs
   and, after a success, until the screen has closed. The theme is written to `files/theme.json`
@@ -296,14 +294,14 @@ Everything it holds is one immutable `ChatState` in a `MutableStateFlow`, change
   model used last, so a chat keeps the model it started with. While none of these is known (no pick,
   none used last, the account's models loading or failed) a plain chat has no model and Send waits.
   The Bella conversation's send names none.
-- **The model picker** opens under a plain chat's bar on the chat's model, if it has one, and shows
-  `chatModels`: loading, or the error with Retry, until a list is held. A tap on a model or an effort
-  stores it on the chat at once, made valid for the list (`pickerSelection`): a usable provider (the
-  chat's, else the first usable), a model it lists (the chat's, else its first), an effort the model
-  supports (the chat's, else MEDIUM if listed, else the first). With no usable model nothing is stored.
-  So a pick the list no longer allows stays on the chat until a tap stores another, and picking another
-  model keeps the effort when it can. It lists only the providers usable now, as a connected choice
-  that opens on the chat's provider; choosing a provider there picks nothing.
+- **The model picker** opens on the chat's model, if it has one, and shows `chatModels`: loading, or
+  the error with Retry, until a list is held. Its selection is always made valid for the list
+  (`pickerSelection`): a usable provider (the chat's, else the first usable), a model it lists (the
+  chat's, else its first), an effort the model supports (the chat's, else MEDIUM if listed, else the
+  first). With no usable model there is no selection and Done only closes. So a pick the list
+  no longer allows stays on the chat until Done stores another, and picking another model keeps the
+  effort when it can. It lists only the providers usable now, one at a time behind a provider select
+  that opens on the selection's provider; choosing a provider there picks nothing.
 - **Images.** The composer's attach button opens Android's photo picker (images only, several at once, no
   permission). Pasting into the text attaches the images on the clipboard or from the keyboard (`contentReceiver`), from
   copies in the cache directory (`ChatImages.copyPasted`), since the access to a pasted image ends with the next
@@ -358,9 +356,9 @@ sets `error` (the lists screen shows it under the progress until the next change
   through `ChatStore` until its last change moves past the one it had. The lists are shown at the time
   a minute ticker gives (`now`, which tests set), so a list leaves on time while the screen is open.
   Ordered by end, the nearest first, lists without an end last, then oldest first.
-- **The tile** (`ListTile`), BellaClaw's chat only, in the live block under its bar: the first list, its progress
-  ring, end and count, "+N" for the others; green (`ExtraColors.doneContainer`) once every item is ticked, and only
-  then swipeable. A tap opens the lists screen (`ListsDestination`) on that list.
+- **The pill** (`ListPill`), BellaClaw's chat only, under its bar: the first list, its progress ring,
+  end and count, "+N" for the others; green (`ExtraColors.doneContainer`) once every item is ticked,
+  and only then swipeable. A tap opens the lists screen (`ListsDestination`) on that list.
 - **The lists screen** (`ui.lists`): the picked list, else the first, and a chip per list when there are
   more; ticking, editing an item in place (a tap; Done or leaving the field saves a changed, non-blank
   text), adding (`Add…`), a swipe to delete an item, a drag handle to reorder (`ReorderState`: the
@@ -379,15 +377,17 @@ such chat) and a chat's `research` event have it read that chat's run again (`Ch
 `onResearchChanged`), and so does a `changed` of the chat's conversation while its held run completed without its
 answer, whose row is written after the run ends (`onResearchChatChanged`). Reads and the cancel go one request at a time, in the application scope.
 Cancel (`POST /api/conversations/{key}/research/cancel`) marks the run cancelling until a read shows it ended; a refused or failed cancel
-clears the mark and reads again. An Answer tile dismissed is remembered in `ChatStore` (one run id per conversation), on this phone only.
+clears the mark and reads again. A Done pill dismissed is remembered in `ChatStore` (one run id per conversation), on this phone only.
 
-- **What shows** (`researchTile`, BellaClaw's and the bots' chats, each its own run): a running run, its phase from its latest started step
+- **What shows** (`researchPill`, BellaClaw's and the bots' chats, each its own run): a running run, its phase from its latest started step
   (Starting with no step, Searching or Reading by tool, Writing while no tool runs, Stopping
   while cancelling); a completed run not dismissed, as Done. A run ended any other way shows nothing.
-- **The tile** (`ResearchTile`), beside the list tile in the live block (`LiveBlock`; a bot's chat: alone under its
-  bar): the thinking shape, the phase and the time; a tap unfolds the details (`ResearchDetails`: topic, steps,
-  Cancel) under the tiles. Done: the green Answer tile with time and sources; a tap scrolls to the answer, × or a
-  swipe dismisses. Which run's details are open is `ChatViewModel`'s screen state.
+- **The pill** (`ResearchPill`), under the list pill (a bot's chat: under its bar): a 40 dp strip that a tap unwraps into a card floating over
+  the conversation (the bar keeps the strip's height). One element morphs between strip, card and Done pill: one
+  `Transition` of its form drives every size, colour and fade, all moves 450 ms on `CubicBezierEasing(0.2, 0, 0, 1)`,
+  the fades linear as the design's CSS has them. An open card folds before it turns Done. It comes and goes folding up
+  (height, fade, rise, scale). Done: a tap scrolls to the answer, × or a swipe dismisses. Which run's card is open is
+  `ChatViewModel`'s screen state.
 
 ## In-app update
 
@@ -401,7 +401,7 @@ version code is the workflow's run number, `versionName` is `0.1.<versionCode>`.
   (`installApk`, root), with no user action required, and commits it to `UpdateReceiver` (not
   exported). It starts Android's confirmation when the installer asks for one, and reports any other
   failure; a success replaces the app. Android checks the signature; the app adds no check.
-- Settings' version row shows the version and one state: checking, up to date, Update to N,
+- Settings' last row shows the version and one state: checking, up to date, Update to N,
   downloading, failed (a tap retries the install once a newer release was seen, else the check).
 
 ## Wiring

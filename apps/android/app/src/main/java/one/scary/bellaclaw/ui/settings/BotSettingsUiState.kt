@@ -24,6 +24,8 @@ data class BotSettingsUiState(
     /** The bot's name as stored; empty on New bot. */
     val title: String = "",
     val draft: BotDraft = BotDraft(),
+    /** The bot's place among the bots, oldest first (a new bot's comes last), which picks its colour. */
+    val position: Int = 0,
     /** The account's provider's models. */
     val models: List<AiModel> = emptyList(),
     /** The efforts of the draft's model, from the catalog entry of the draft's own provider. */

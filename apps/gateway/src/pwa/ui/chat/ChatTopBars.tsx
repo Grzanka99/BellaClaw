@@ -1,14 +1,12 @@
 /** @jsxImportSource hono/jsx/dom */
-import type { TOption } from "@bellaclaw/shared";
-import type { Child } from "hono/jsx";
+
 import type { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { BellaClawAvatar, BotAvatar } from "../components/BotAvatar";
+import { BellaClawAvatar, BotAvatar, botColors } from "../components/BellaClawAvatar";
 import { IconButton } from "../components/Buttons";
-import { ModelLine, type TModelPickerState } from "./ModelPicker";
+import { TopBar } from "../components/TopBar";
 
-// BellaClaw's bar: the menu button, her gem, her name and the stream dot. Transparent: it sits on
-// the header's glass
+// BellaClaw's bar: the menu button, avatar, name and the stream dot. Transparent: it sits on the frosted header
 export function BellaClawTopBar({
   isStreamOpen,
   onOpenMenu,
@@ -17,87 +15,64 @@ export function BellaClawTopBar({
   onOpenMenu: () => void;
 }) {
   return (
-    <BarRow onOpenMenu={onOpenMenu}>
+    <header class="top-bar with-navigation bellaclaw-top-bar">
+      <IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />
       <BellaClawAvatar />
-      <h1 class="chat-bar-name emph">{strings.bellaclaw_name}</h1>
-      <StreamDot isStreamOpen={isStreamOpen} />
-    </BarRow>
+      <h1 class="top-bar-title">{strings.bellaclaw_name}</h1>
+      {isStreamOpen && <span class="dot online" aria-hidden="true" />}
+    </header>
   );
 }
 
-// A bot's bar, as BellaClaw's with the bot's avatar (its icon's shape and accent) and name; a tap
-// on them opens its settings
+// A bot's bar, as BellaClaw's with the bot's avatar (its icon, in the colour of its position) and
+// name, and the stream dot before the settings button
 export function BotTopBar({
   name,
   icon,
+  position,
   isStreamOpen,
   onOpenMenu,
   onOpenSettings,
 }: {
   name: string;
   icon: EBotIcon;
+  position: number;
   isStreamOpen: boolean;
   onOpenMenu: () => void;
   onOpenSettings: () => void;
 }) {
   return (
-    <BarRow onOpenMenu={onOpenMenu}>
-      <button
-        class="chat-bar-bot"
-        type="button"
-        aria-label={`${name}, ${strings.action_bot_settings}`}
-        onClick={onOpenSettings}
-      >
-        <BotAvatar icon={icon} />
-        <h1 class="chat-bar-name emph">{name}</h1>
-      </button>
-      <StreamDot isStreamOpen={isStreamOpen} />
-    </BarRow>
-  );
-}
-
-// A plain chat's bar: the menu button, the title and under it the model line, which opens and
-// closes the model picker in place
-export function PlainChatTopBar({
-  title,
-  picker,
-  isPickerOpen,
-  onOpenMenu,
-  onToggleModelPicker,
-}: {
-  title: string;
-  picker: TOption<TModelPickerState>;
-  isPickerOpen: boolean;
-  onOpenMenu: () => void;
-  onToggleModelPicker: () => void;
-}) {
-  return (
-    <BarRow onOpenMenu={onOpenMenu}>
-      <div class="chat-bar-title">
-        <h1 class="chat-bar-name emph">{title}</h1>
-        {picker !== undefined && (
-          <ModelLine picker={picker} isOpen={isPickerOpen} onToggle={onToggleModelPicker} />
-        )}
-      </div>
-    </BarRow>
-  );
-}
-
-// the bar's row: 64 px under the status bar, the menu button first
-function BarRow({ onOpenMenu, children }: { onOpenMenu: () => void; children: Child }) {
-  return (
-    <header class="chat-bar">
+    <header class="top-bar with-navigation bot-top-bar">
       <IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />
-      {children}
+      <BotAvatar icon={icon} color={botColors(position)} />
+      <h1 class="top-bar-title">{name}</h1>
+      {isStreamOpen && <span class="dot online" aria-hidden="true" />}
+      <IconButton icon="settings" label={strings.action_bot_settings} onClick={onOpenSettings} />
     </header>
   );
 }
 
-// green while the stream is open, ringed so it reads on any wallpaper
-function StreamDot({ isStreamOpen }: { isStreamOpen: boolean }) {
-  if (!isStreamOpen) {
-    return null;
-  }
-
-  return <span class="stream-dot" aria-hidden="true" />;
+// A plain chat's bar: the menu button, title and the model action
+export function PlainChatTopBar({
+  title,
+  onOpenMenu,
+  onOpenModelPicker,
+}: {
+  title: string;
+  onOpenMenu: () => void;
+  onOpenModelPicker: () => void;
+}) {
+  return (
+    <TopBar
+      title={title}
+      navigation={<IconButton icon="menu" label={strings.action_open_menu} onClick={onOpenMenu} />}
+      actions={
+        <IconButton
+          icon="psychology"
+          label={strings.action_choose_model}
+          onClick={onOpenModelPicker}
+        />
+      }
+    />
+  );
 }

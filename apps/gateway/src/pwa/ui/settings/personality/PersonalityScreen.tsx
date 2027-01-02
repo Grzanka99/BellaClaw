@@ -3,12 +3,10 @@ import { useEffect, useRef } from "hono/jsx/dom";
 import { strings } from "../../../strings";
 import { accountErrorText } from "../../components/AccountErrors";
 import { Spinner, TextButton } from "../../components/Buttons";
-import { GroupedRow, GroupedRows } from "../../components/GroupedRows";
-import { InnerScreenHead, InnerScreenTitle } from "../../components/InnerScreenHead";
-import { SectionHeader } from "../../components/ListItem";
+import { Divider, SectionHeader } from "../../components/ListItem";
 import { LoadFailedContent, LoadingContent } from "../../components/LoadState";
 import { OutlinedTextField } from "../../components/OutlinedTextField";
-import { ToggleSwitch } from "../../components/ToggleSwitch";
+import { BackTopBar } from "../../components/TopBar";
 import { useFitViewport } from "../../components/useFitViewport";
 import { useStateValue } from "../../components/useStateValue";
 import type { PersonalityState, TPersonalityUiState } from "./PersonalityState";
@@ -54,7 +52,7 @@ export function PersonalityScreen({
 
   return (
     <div ref={screen} class="screen fits-viewport">
-      <InnerScreenHead onBack={onBack} actions={action} />
+      <BackTopBar title={strings.personality_title} onBack={onBack} actions={action} />
       {content}
     </div>
   );
@@ -62,10 +60,16 @@ export function PersonalityScreen({
 
 function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPersonalityUiState }) {
   const enabled = !ui.isSaving && !ui.isSaved;
+  let useInChatsText = strings.personality_use_in_chats_off;
+  let chatsHelp = strings.personality_chats_help_off;
+
+  if (ui.useInChats) {
+    useInChatsText = strings.personality_use_in_chats_on;
+    chatsHelp = strings.personality_chats_help_on;
+  }
 
   return (
     <div class="screen-content personality">
-      <InnerScreenTitle text={strings.personality_title} />
       {ui.saveError !== undefined && (
         <p class="body-medium error-text change-status">{accountErrorText(ui.saveError)}</p>
       )}
@@ -79,22 +83,27 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
           minLines={4}
         />
       </div>
+      <Divider inset />
       <SectionHeader text={strings.home_chats} />
-      <div class="personality-field">
-        <GroupedRows>
-          <GroupedRow
-            title={strings.personality_use_in_chats}
-            trailing={
-              <ToggleSwitch
-                checked={ui.useInChats}
-                onCheckedChange={(checked) => state.onUseInChatsChange(checked)}
-                enabled={enabled}
-              />
+      <label class="list-item clickable switch-row">
+        <span class="list-item-text">
+          <span class="list-item-headline">{strings.personality_use_in_chats}</span>
+          <span class="list-item-supporting">{useInChatsText}</span>
+        </span>
+        <input
+          class="switch"
+          type="checkbox"
+          role="switch"
+          checked={ui.useInChats}
+          aria-checked={String(ui.useInChats)}
+          disabled={!enabled}
+          onChange={(event: Event) => {
+            if (event.currentTarget instanceof HTMLInputElement) {
+              state.onUseInChatsChange(event.currentTarget.checked);
             }
-            labelsControl
-          />
-        </GroupedRows>
-      </div>
+          }}
+        />
+      </label>
       <div class="personality-field">
         <OutlinedTextField
           label={strings.personality_chats_label}
@@ -102,6 +111,8 @@ function PersonalityFields({ state, ui }: { state: PersonalityState; ui: TPerson
           onValueChange={(text) => state.onChatsChange(text)}
           enabled={enabled}
           minLines={3}
+          placeholder={strings.personality_chats_placeholder}
+          supporting={chatsHelp}
         />
       </div>
     </div>
