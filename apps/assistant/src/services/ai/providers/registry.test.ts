@@ -12,9 +12,11 @@ import {
 } from "./registry";
 
 const ORIGINAL_OPENROUTER_API_KEY = Bun.env.OPENROUTER_API_KEY;
+const ORIGINAL_ANTHROPIC_API_KEY = Bun.env.ANTHROPIC_API_KEY;
 
 afterEach(() => {
   restoreEnv("OPENROUTER_API_KEY", ORIGINAL_OPENROUTER_API_KEY);
+  restoreEnv("ANTHROPIC_API_KEY", ORIGINAL_ANTHROPIC_API_KEY);
 });
 
 describe("AI provider registry", () => {
@@ -65,6 +67,13 @@ describe("AI provider registry", () => {
       [EModelPurpose.Specialist]: { model: "minimax-m2.7:cloud" },
       [EModelPurpose.SpecialistAccurate]: { model: "minimax-m2.7:cloud" },
       [EModelPurpose.ScheduledTask]: { model: "minimax-m2.7:cloud" },
+    });
+    expect(getAiModelConfigs(EAiProvider.Anthropic, {})).toMatchObject({
+      [EModelPurpose.Utility]: { model: "claude-haiku-5-5", effort: "low" },
+      [EModelPurpose.Main]: { model: "claude-sonnet-5-6", effort: "medium" },
+      [EModelPurpose.Specialist]: { model: "claude-haiku-5-5", effort: "medium" },
+      [EModelPurpose.SpecialistAccurate]: { model: "claude-sonnet-5-6", effort: "high" },
+      [EModelPurpose.ScheduledTask]: { model: "claude-haiku-5-5", effort: "medium" },
     });
   });
 
@@ -119,6 +128,17 @@ describe("AI provider registry", () => {
     delete Bun.env.OPENROUTER_API_KEY;
 
     expect(() => getAiApiKey(EAiProvider.Openrouter)).toThrow("OPENROUTER_API_KEY");
+  });
+
+  test("takes an Anthropic API key and refuses a Claude subscription token", () => {
+    Bun.env.ANTHROPIC_API_KEY = "sk-ant-api03-test";
+    expect(getAiApiKey(EAiProvider.Anthropic)).toBe("sk-ant-api03-test");
+
+    Bun.env.ANTHROPIC_API_KEY = "sk-ant-oat01-test";
+    expect(() => getAiApiKey(EAiProvider.Anthropic)).toThrow("subscription token");
+
+    delete Bun.env.ANTHROPIC_API_KEY;
+    expect(() => getAiApiKey(EAiProvider.Anthropic)).toThrow("ANTHROPIC_API_KEY");
   });
 
   test("stores static Ollama metadata and keyless compatibility auth", async () => {

@@ -25,6 +25,7 @@ import {
 } from "../model-preferences";
 import {
   aiModels,
+  describeAiProviderError,
   getAiApiKey,
   getAiModelConfig,
   refreshAiModels,
@@ -210,6 +211,13 @@ export class LlmClient {
     trace: TBehaviorTraceContext;
     signal?: AbortSignal;
   }): Promise<TOption<string>> {
+    return (await this.completeDirect(args)).text;
+  }
+
+  // the reply text, undefined when the model failed or answered blank, and the model's message
+  private async completeDirect(
+    args: Parameters<LlmClient["completeText"]>[0],
+  ): Promise<{ text: TOption<string>; message: AssistantMessage }> {
     const requestSpan = startSpan(args.trace, "model.request.completed", "agent-harness");
     const completionSpan = startSpan(args.trace, "direct-completion.completed", "agent-harness");
     const modelConfig = await this.resolveModel(args.settings, args.purpose, args.signal);
@@ -277,7 +285,7 @@ export class LlmClient {
       },
       result.errorMessage,
     );
-    return text;
+    return { text, message: result };
   }
 
   public async completeJson<T>(
@@ -318,7 +326,7 @@ export class LlmClient {
     trace: TBehaviorTraceContext,
   ): Promise<TOption<string>> {
     for (const purpose of purposes) {
-      const response = await this.completeText({
+      const { text, message } = await this.completeDirect({
         prompt: "Reply with ok.",
         instructions: "Reply with ok.",
         settings,
@@ -327,8 +335,11 @@ export class LlmClient {
         signal: AbortSignal.timeout(60_000),
       });
 
-      if (response === undefined) {
-        return `Provider returned no response for ${purpose}`;
+      if (text === undefined) {
+        return (
+          describeAiProviderError(message.provider, message.errorMessage ?? "") ??
+          `Provider returned no response for ${purpose}`
+        );
       }
     }
 

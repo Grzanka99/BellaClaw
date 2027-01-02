@@ -12,6 +12,7 @@ import { openrouterProvider } from "@earendil-works/pi-ai/providers/openrouter";
 import type { TAiModelPreference, TAiModelPreferences, TAiServiceTier } from "../model-preferences";
 import { getAiModelPreference } from "../model-preferences";
 import { EAiProvider, EModelPurpose } from "../types";
+import { anthropicProvider, describeAnthropicError, getAnthropicApiKey } from "./anthropic";
 import { FileCredentialStore } from "./file-credential-store";
 import { ollamaProvider } from "./ollama";
 import { opencodeGoProvider } from "./opencode-go";
@@ -105,6 +106,17 @@ const AI_PROVIDER_REGISTRY: Record<EAiProvider, TAiProviderRegistration> = {
       [EModelPurpose.ScheduledTask]: { model: "deepseek-v4-pro", effort: "high" },
     },
     getApiKey: () => undefined,
+  },
+  [EAiProvider.Anthropic]: {
+    createProvider: anthropicProvider,
+    modelByPurpose: {
+      [EModelPurpose.Utility]: { model: "claude-haiku-5-5", effort: "low" },
+      [EModelPurpose.Main]: { model: "claude-sonnet-5-6", effort: "medium" },
+      [EModelPurpose.Specialist]: { model: "claude-haiku-5-5", effort: "medium" },
+      [EModelPurpose.SpecialistAccurate]: { model: "claude-sonnet-5-6", effort: "high" },
+      [EModelPurpose.ScheduledTask]: { model: "claude-haiku-5-5", effort: "medium" },
+    },
+    getApiKey: getAnthropicApiKey,
   },
 };
 
@@ -297,4 +309,14 @@ export function getAiModelConfigs(
 
 export function getAiApiKey(provider: EAiProvider): TOption<string> {
   return AI_PROVIDER_REGISTRY[provider].getApiKey();
+}
+
+// the reply for a failed model request whose cause the user must fix outside the chat, such as a
+// rejected API key or used-up credit
+export function describeAiProviderError(provider: string, errorMessage: string): TOption<string> {
+  if (provider === EAiProvider.Anthropic) {
+    return describeAnthropicError(errorMessage);
+  }
+
+  return undefined;
 }
