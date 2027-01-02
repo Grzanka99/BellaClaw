@@ -17,10 +17,11 @@
     <string name="action_retry">Retry</string>
 
     <string name="home_chats">Chats</string>
+    <string name="new_chat_greeting">Ask anything</string>
     <string name="new_chat_title">New chat</string>
 
     <string name="composer_hint_bellaclaw">Message BellaClaw</string>
-    <string name="composer_hint_chat">Ask anything</string>
+    <string name="composer_hint_chat">New message</string>
     <string name="composer_hint_bot">Message %1$s</string>
     <string name="action_bot_settings">Bot settings</string>
     <string name="attached_image">Attached image</string>
@@ -33,7 +34,6 @@
     <string name="dictation_language_current">Current language</string>
     <string name="error_dictation_language">Dictation isn\'t available in this language.</string>
     <string name="error_dictation">Dictation stopped. Try again.</string>
-    <string name="typing">Typing</string>
     <plurals name="activity_summary">
         <item quantity="one">%1$d step · %2$d s</item>
         <item quantity="other">%1$d steps · %2$d s</item>
@@ -50,14 +50,11 @@
     <string name="research_reading">Reading</string>
     <string name="research_read">Read</string>
     <string name="research_writing">Writing</string>
-    <string name="research_the_answer">the answer</string>
     <string name="research_stopping">Stopping…</string>
     <string name="research_quoted">“%1$s”</string>
     <string name="research_time">%1$d:%2$02d</string>
-    <string name="research_meta">%1$s\u00A0·\u00A0%2$d</string>
     <string name="research_separator">\u00A0·\u00A0</string>
-    <string name="research_answer_posted">Answer posted below</string>
-    <string name="research_elapsed">elapsed</string>
+    <string name="research_answer">Answer</string>
     <string name="research_cancel">Cancel research</string>
     <string name="research_show">Show the research</string>
     <string name="research_hide">Hide the research</string>
@@ -65,14 +62,6 @@
     <plurals name="research_sources">
         <item quantity="one">%1$d source</item>
         <item quantity="other">%1$d sources</item>
-    </plurals>
-    <plurals name="research_sources_read">
-        <item quantity="one">source read</item>
-        <item quantity="other">sources read</item>
-    </plurals>
-    <plurals name="research_steps">
-        <item quantity="one">step</item>
-        <item quantity="other">steps</item>
     </plurals>
     <plurals name="research_earlier">
         <item quantity="one">%1$d earlier step</item>
@@ -83,7 +72,8 @@
     <string name="day_today">Today</string>
     <string name="day_yesterday">Yesterday</string>
 
-    <string name="picker_title">Model for this chat</string>
+    <string name="picker_choose">Choose model</string>
+    <string name="picker_line">%1$s · %2$s</string>
     <string name="picker_no_provider">No provider is connected.</string>
     <string name="label_provider">Provider</string>
     <string name="label_model">Model</string>
@@ -102,12 +92,10 @@
     <string name="service_tier_priority">Priority</string>
 
     <string name="settings_title">Settings</string>
-    <string name="settings_app">App</string>
     <string name="settings_loading">Loading…</string>
     <string name="settings_load_failed">Couldn\'t load the settings</string>
     <string name="models_title">Models</string>
     <string name="models_summary">%1$s · %2$s</string>
-    <string name="models_roles">Roles</string>
     <string name="models_verifying">Checking the change with the provider. This can take a few minutes.</string>
     <string name="model_and_effort">%1$s · %2$s</string>
     <string name="model_effort_and_tier">%1$s · %2$s · %3$s</string>
@@ -118,19 +106,11 @@
     <string name="role_scheduled_task">Scheduled Task</string>
 
     <string name="personality_title">Personality</string>
-    <string name="personality_summary_shared">BellaClaw\'s personality is used in chats too</string>
-    <string name="personality_summary_separate">Chats use their own personality</string>
     <string name="personality_bellaclaw_label">BellaClaw\'s personality</string>
     <string name="personality_use_in_chats">Use BellaClaw\'s personality in chats</string>
-    <string name="personality_use_in_chats_on">Quick chats start from BellaClaw\'s personality</string>
-    <string name="personality_use_in_chats_off">Off: chats use only the text below</string>
     <string name="personality_chats_label">Chats personality</string>
-    <string name="personality_chats_placeholder">Empty = plain assistant, no personality</string>
-    <string name="personality_chats_help_on">Added after BellaClaw\'s personality. Optional.</string>
-    <string name="personality_chats_help_off">Replaces BellaClaw\'s personality in chats. Optional.</string>
 
     <string name="memories_title">Memories</string>
-    <string name="memories_summary">What BellaClaw remembers about you</string>
     <string name="memories_load_failed">Couldn\'t load memories</string>
     <string name="memories_cloud">Memory cloud. Drag to spin, pinch to zoom, tap a dot to read a memory.</string>
     <string name="memories_next">Next memory</string>
@@ -143,21 +123,16 @@
     <string name="memories_forgetting">Forgetting</string>
     <string name="memories_forget_failed">Couldn\'t forget this fact. Try again.</string>
     <string name="memories_forget_title">Forget this fact?</string>
-    <string name="memories_forget_text">BellaClaw will forget this fact. Your messages stay.</string>
+    <string name="memories_forget_text">Your messages stay.</string>
     <string name="memories_empty_title">No memories yet</string>
-    <string name="memories_empty_text">As we chat, things I learn about you will appear here.</string>
 
     <string name="theme_title">Theme</string>
-    <string name="theme_mode">Mode</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="theme_summary_dynamic">%1$s · Dynamic color</string>
     <string name="theme_dynamic_color">Dynamic color</string>
-    <string name="theme_dynamic_color_summary">Colors from your wallpaper</string>
 
     <string name="notifications_title">Notifications</string>
-    <string name="notifications_summary">Open Android notification settings</string>
     <string name="app_version">Version %1$s</string>
     <string name="update_checking">Checking for updates…</string>
     <string name="update_up_to_date">Up to date</string>
@@ -169,12 +144,9 @@
     <string name="channel_bellaclaw">BellaClaw</string>
     <string name="channel_chats">Chats</string>
 
-    <string name="account_title">Account</string>
     <string name="sign_out">Sign out</string>
-    <string name="sign_out_summary">End this session on the server</string>
 
     <string name="sign_in_title">Sign in</string>
-    <string name="sign_in_intro">Sign in to your BellaClaw server.</string>
     <string name="label_server_url">Server address</string>
     <string name="hint_server_url">https://bellaclaw.example.com</string>
     <string name="label_username">Username</string>
@@ -188,7 +160,6 @@
     <string name="label_login_code">Login code</string>
     <string name="action_use_code">Use code</string>
     <string name="register_title">Create account</string>
-    <string name="register_intro">Create an account with the activation code of your server.</string>
 
     <string name="link_title">Sign in from a chat</string>
     <string name="link_confirm">This link is for the server:</string>
@@ -226,15 +197,14 @@
     <string name="time_tomorrow">tomorrow %1$s</string>
     <string name="time_day">%1$s %2$s</string>
 
-    <string name="list_open">Open the list</string>
     <string name="list_until">Until %1$s</string>
     <string name="list_done_disappears">Done · disappears %1$s</string>
     <string name="list_count">%1$d/%2$d</string>
     <string name="list_more">+%1$d</string>
     <string name="list_progress">%1$d of %2$d</string>
-    <string name="list_progress_until">%1$d of %2$d · until %3$s</string>
     <string name="list_add">Add…</string>
-    <string name="list_chip">%1$s %2$d/%3$d</string>
+    <string name="list_add_button">Add</string>
+    <string name="list_lists">Lists</string>
     <string name="list_reorder">Drag to reorder</string>
     <string name="list_actions">List actions</string>
     <string name="list_rename">Rename</string>
@@ -242,7 +212,6 @@
     <string name="list_delete">Delete</string>
     <string name="list_delete_title">Delete “%1$s”?</string>
     <string name="list_delete_text">The list and its items are deleted for good, for Bella too.</string>
-    <string name="action_create">Create</string>
     <string name="label_name">Name</string>
     <string name="label_icon">Icon</string>
     <string name="bot_instructions_label">System instruction</string>
@@ -251,6 +220,19 @@
     <string name="bot_description_help">One line the other assistants see about this bot</string>
     <string name="bot_delete">Delete bot</string>
     <string name="bot_delete_text">Its chat and history are deleted for good. Its reminders keep running and arrive in BellaClaw\'s chat.</string>
+    <string name="bot_create">Create bot</string>
+    <string name="bot_icon_bakery_dining">Food</string>
+    <string name="bot_icon_sell">Deals</string>
+    <string name="bot_icon_fitness_center">Training</string>
+    <string name="bot_icon_savings">Money</string>
+    <string name="bot_icon_school">Study</string>
+    <string name="bot_icon_pets">Pets</string>
+    <string name="bot_icon_music_note">Music</string>
+    <string name="bot_icon_lightbulb">Ideas</string>
+    <string name="bot_icon_code">Code</string>
+    <string name="bot_icon_flight">Travel</string>
+    <string name="bot_icon_science">Science</string>
+    <string name="bot_icon_local_florist">Plants</string>
     <string name="list_finished_title">%1$s · %2$d/%2$d</string>
     <string name="list_finished_text">Finished %1$s</string>
     <string name="reminder_snooze">Snooze</string>

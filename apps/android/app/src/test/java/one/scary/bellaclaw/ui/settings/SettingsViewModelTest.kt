@@ -24,6 +24,7 @@ import one.scary.bellaclaw.model.Server
 import one.scary.bellaclaw.model.ServerUpdate
 import one.scary.bellaclaw.model.ServerUpdateState
 import one.scary.bellaclaw.model.ThemeMode
+import one.scary.bellaclaw.model.ThemeSettings
 import one.scary.bellaclaw.ui.MainDispatcherRule
 import one.scary.bellaclaw.ui.collectIn
 import org.junit.Assert.assertEquals
@@ -52,18 +53,33 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `summarises provider, main model, personality and theme once they load`() = runTest {
+    fun `summarises provider, main model and theme once they load`() = runTest {
         val store = gateway.signedInStore()
         val repository = gateway.settingsRepository(store, backgroundScope)
         val viewModel = viewModel(store, repository)
         assertEquals(Loadable.Loading, viewModel.uiState.value.models)
 
         repository.setThemeMode(ThemeMode.DARK)
-        val state = viewModel.uiState.first { it.models is Loadable.Loaded && it.personalityInChats is Loadable.Loaded }
+        val state = viewModel.uiState.first { it.models is Loadable.Loaded }
 
         assertEquals(Loadable.Loaded(ModelsSummary("opencode-go", "Kimi K3.1 Pro")), state.models)
-        assertEquals(Loadable.Loaded(true), state.personalityInChats)
         assertEquals(ThemeMode.DARK, state.themeMode)
+    }
+
+    @Test
+    fun `the theme applies at once and survives a restart`() = runTest {
+        val store = gateway.signedInStore()
+        val viewModel = viewModel(store)
+        assertEquals(ThemeMode.SYSTEM, viewModel.uiState.value.themeMode)
+        assertFalse(viewModel.uiState.value.dynamicColor)
+
+        viewModel.selectThemeMode(ThemeMode.DARK)
+        viewModel.setDynamicColor(true)
+
+        val state = viewModel.uiState.first { it.dynamicColor }
+        assertEquals(ThemeMode.DARK, state.themeMode)
+        val restarted = gateway.settingsRepository(store, backgroundScope)
+        assertEquals(ThemeSettings(ThemeMode.DARK, dynamicColor = true), restarted.settings.value.theme)
     }
 
     @Test
@@ -72,7 +88,7 @@ class SettingsViewModelTest {
         val repository = gateway.settingsRepository(store, backgroundScope)
         val viewModel = viewModel(store, repository)
         repository.setThemeMode(ThemeMode.DARK)
-        viewModel.uiState.first { it.models is Loadable.Loaded && it.personalityInChats is Loadable.Loaded }
+        repository.settings.first { it.models is Loadable.Loaded && it.personality is Loadable.Loaded }
         gateway.route("POST", "/api/logout", 200, """{"ok":true}""")
 
         viewModel.signOut()
@@ -192,9 +208,9 @@ class SettingsViewModelTest {
 
     @Test
     fun `a new bot starts from Main's model and is created once its three texts are filled`() = runTest {
-        val viewModel = botSettings(null) { addBot("agent:ada:cook", "Cook", createdAt = 1) }
+        val viewModel = botSettings(null)
 
-        val empty = viewModel.uiState.first { !it.isLoading && it.position == 1 }
+        val empty = viewModel.uiState.first { !it.isLoading }
         assertEquals(BotDraft(providerId = "opencode-go", model = "kimi-k3.1-pro", effort = Effort.MEDIUM), empty.draft)
         assertFalse(empty.canSave)
         viewModel.onNameChange("Fitness coach")
@@ -262,13 +278,11 @@ class SettingsViewModelTest {
     @Test
     fun `a bot's settings save once something changed`() = runTest {
         val viewModel = botSettings("agent:ada:promo") {
-            addBot("agent:ada:cook", "Cook", createdAt = 1)
             addBot("agent:ada:promo", "Promotion detector", createdAt = 2, icon = "sell")
         }
 
         val shown = viewModel.uiState.first { !it.isLoading }
         assertEquals("Promotion detector", shown.title)
-        assertEquals(1, shown.position)
         assertEquals(BotIcon.SELL, shown.draft.icon)
         assertEquals("Plans meals.", shown.draft.description)
         assertFalse(shown.canSave)

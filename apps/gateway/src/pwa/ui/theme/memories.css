@@ -1,24 +1,5 @@
-/* Memories ("Drift"): the large title, the cloud with its counts, and a fact's sheet over it. Sizes
-   are the design's. */
-
-.memories-bar {
-  flex: none;
-  padding: 0 calc(4px + env(safe-area-inset-right)) 10px calc(4px + env(safe-area-inset-left));
-  color: var(--on-surface);
-}
-
-.memories-bar .icon-button {
-  color: var(--on-surface);
-}
-
-.memories-title {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 38px;
-  line-height: 48px;
-  letter-spacing: -1px;
-  font-weight: 500;
-}
+/* Memories ("Drift"): the cloud with its counts, and a fact's sheet over it. Sizes are the
+   design's. */
 
 .memories-live {
   position: relative;
@@ -265,18 +246,10 @@
 }
 
 .memories-empty h2 {
-  margin: 26px 0 8px;
+  margin: 26px 0 0;
   font-size: 24px;
   line-height: 32px;
   font-weight: 500;
-}
-
-.memories-empty p {
-  max-width: 260px;
-  margin: 0;
-  color: var(--on-surface-variant);
-  font-size: 16px;
-  line-height: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {

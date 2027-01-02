@@ -63,12 +63,13 @@ function isTextGesture(target: EventTarget): boolean {
   );
 }
 
-// The main screen: the chat in front, the drawer underneath. Opening slides the chat off to the
-// end while the drawer grows to full size; closing runs it back. BellaClaw is in front at start, and
-// a plain chat put in front is a Back step over it, as the open drawer is over the chat: Back
-// closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag nothing inside
-// takes moves both layers with the finger, unless it starts at a side's edge, which belongs to
-// Back, or selects text; on release the drawer settles by fling or by passing halfway
+// The main screen: the chat in front, the drawer underneath. Opening pushes the chat off to the
+// end while the drawer grows to full size and fades in; closing runs it back. BellaClaw is in
+// front at start, and a plain chat put in front is a Back step over it, as the open drawer is over
+// the chat: Back closes the drawer, then goes from a plain chat to BellaClaw. A horizontal drag
+// nothing inside takes moves both layers with the finger, unless it starts at a side's edge, which
+// belongs to Back, or selects text; on release the drawer settles by fling or by passing halfway.
+// A touch on the moving layers holds them, and a drag takes them on from there
 export function DrawerHost({
   container,
   home,
@@ -217,11 +218,23 @@ export function DrawerHost({
       velocity: number;
     }>;
 
-    // a drag abandoned midway lets the layers back to the open or closed state
+    // a drag abandoned midway, or a touch that caught the layers and did not drag, lets them go on
+    // to the open or closed state from where they are
     const onCancel = () => {
       drag = undefined;
       element.classList.remove("dragging");
       element.style.removeProperty("--drawer-progress");
+    };
+
+    // where the chat is now, from 0 (in front) to 1 (pushed off), even halfway through a push
+    const progressNow = () => {
+      const chat = element.querySelector<HTMLElement>(".drawer-chat");
+
+      if (chat === null) {
+        return 0;
+      }
+
+      return new DOMMatrix(getComputedStyle(chat).transform).m41 / chat.offsetWidth;
     };
 
     const onStart = (event: TouchEvent) => {
@@ -236,13 +249,13 @@ export function DrawerHost({
         return;
       }
 
-      // a sheet, the image viewer, pills that swipe away and content that scrolls sideways keep
+      // a sheet, the image viewer, tiles that swipe away and content that scrolls sideways keep
       // their own gestures
       for (let node = event.target; node instanceof Element && node !== element; ) {
         const overflow = getComputedStyle(node).overflowX;
 
         if (
-          node.matches(".sheet-scrim, .image-viewer, .list-pill.finished, .research-slot.done") ||
+          node.matches(".sheet-scrim, .image-viewer, .list-tile.finished, .research-tile.done") ||
           ((overflow === "auto" || overflow === "scroll") && node.scrollWidth > node.clientWidth)
         ) {
           return;
@@ -251,10 +264,17 @@ export function DrawerHost({
         node = node.parentElement;
       }
 
-      let from = 0;
+      // a touch on a moving page holds it where it is, and a drag takes it from there
+      const from = progressNow();
+      let rest = 0;
 
       if (latest.isOpen) {
-        from = 1;
+        rest = 1;
+      }
+
+      if (Math.abs(from - rest) > 0.001) {
+        element.classList.add("dragging");
+        element.style.setProperty("--drawer-progress", String(from));
       }
 
       drag = {
@@ -282,7 +302,7 @@ export function DrawerHost({
       if (!drag.isTaken) {
         if (Math.abs(dx) <= Math.abs(dy)) {
           if (Math.abs(dy) > SLOP_PX) {
-            drag = undefined;
+            onCancel();
           }
 
           return;
@@ -294,7 +314,7 @@ export function DrawerHost({
 
         // a long press selects its word only after the touch starts, so this waits for the drag
         if (isTextGesture(touch.target)) {
-          drag = undefined;
+          onCancel();
           return;
         }
 
@@ -330,7 +350,7 @@ export function DrawerHost({
 
     const onEnd = (event: TouchEvent) => {
       if (drag?.isTaken !== true) {
-        drag = undefined;
+        onCancel();
         return;
       }
 

@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   appMediaTable,
-  conversationsTable,
   cronEngineJobsTable,
-  EAgentIcon,
   ECronJobStatus,
   ECronJobType,
   EResearchState,
@@ -36,7 +34,7 @@ import { createPwaTest, modelAnswer, PASSWORD } from "../../test-utils";
 import { HomeState } from "../home/HomeState";
 import { chatRows, pendingSendKey, type TActivityRow } from "./ChatRows";
 import { ChatState, type TChatUiState } from "./ChatState";
-import type { TModelPickerState } from "./ModelPickerSheet";
+import type { TModelPickerState } from "./ModelPicker";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 
@@ -97,7 +95,10 @@ function loaded(picker: TModelPickerState | undefined): TChatProvider[] {
 // opens chat's model picker and waits for its list
 async function openedPicker(chat: ChatState): Promise<TModelPickerState> {
   chat.openModelPicker();
-  const ui = await until(chat.uiState, (state) => loaded(state.picker).length > 0);
+  const ui = await until(
+    chat.uiState,
+    (state) => state.isPickerOpen && loaded(state.picker).length > 0,
+  );
 
   return ui.picker as TModelPickerState;
 }
@@ -1041,22 +1042,40 @@ describe("ChatViewModelTest", () => {
     );
   });
 
+  test("a sent message keeps its key once the server has it", async () => {
+    const { bella, addRow, changed, sent, screen } = await signedIn();
+    const chat = screen(BELLACLAW_CHAT_ID);
+    await until(chat.uiState, (ui) => ui.isStreamOpen);
+
+    chat.onDraftChange("Ship it");
+    chat.send();
+
+    const pending = await until(chat.uiState, (ui) =>
+      messages(ui).some((message) => message.sendState === ESendState.Pending),
+    );
+    const body = await sent(1);
+    await addRow(bella, "user", "Ship it", { clientMessageId: body.clientMessageId });
+    await changed();
+
+    // history's row, with the server's id, in place of the sent copy
+    const stored = await until(chat.uiState, (ui) => {
+      const message = messages(ui)[0];
+      return (
+        messages(ui).length === 1 && message !== undefined && message.id !== body.clientMessageId
+      );
+    });
+    expect(stored.rows.map((row) => row.key)).toEqual(pending.rows.map((row) => row.key));
+  });
+
   test("a bot's chat shows under its name and icon and its sends name no model", async () => {
     const { chats, database, owner, accountId, sent, screen } = await signedIn();
-    const promo = `agent:${accountId}:promo`;
     const key = `agent:${accountId}:cook`;
-    await database.createAgent(promo, owner, "Promotion detector");
     await database.createAgent(key, owner, "Cook");
-    await database.db
-      .update(conversationsTable)
-      .set({ icon: EAgentIcon.Sell, createdAt: new Date(400) })
-      .where(eq(conversationsTable.conversationKey, promo));
     await chats.refreshList();
     const chat = screen(key);
     const state = await until(chat.uiState, (ui) => ui.title === "Cook" && ui.isReadyToSend);
     expect(state.kind).toBe("bot");
     expect(state.botIcon).toBe(EBotIcon.BakeryDining);
-    expect(state.botPosition).toBe(1);
 
     chat.onDraftChange("Soup tonight?");
     chat.send();
@@ -1429,7 +1448,7 @@ describe("ChatViewModelTest", () => {
     expect(chat.uiState.value.mentions).toEqual([]);
   });
 
-  test("the picker lists every provider's models, and the pick is kept on the page and goes with the chat's sends", async () => {
+  test("the picker lists every provider's models, and a tap puts the pick on the chat, kept on the page and going with its sends", async () => {
     const { chats, sent, plainChat, screen } = await signedIn({ isCodexUsable: true });
     const chatId = await plainChat("k1");
     const chat = screen(chatId);
@@ -1454,7 +1473,6 @@ describe("ChatViewModelTest", () => {
     expect(glm.picker?.selection?.effort).toBe(EEffort.Low);
     expect(glm.picker?.efforts).toEqual([EEffort.Low, EEffort.High]);
     chat.onPickerEffort(EEffort.High);
-    chat.confirmModelPicker();
     const picked: TModelChoice = {
       providerId: "opencode-go",
       model: "glm-5",
@@ -1482,7 +1500,6 @@ describe("ChatViewModelTest", () => {
     const first = screen(firstId);
     await openedPicker(first);
     first.onPickerModel("opencode-go", "glm-5");
-    first.confirmModelPicker();
     await until(chats.chat(firstId), (lookup) => modelOf(lookup)?.model === "glm-5");
 
     const second = screen(secondId);
@@ -1497,40 +1514,54 @@ describe("ChatViewModelTest", () => {
     });
   });
 
-  test("a pick the list no longer allows stays on the chat, and the picker starts from a valid choice", async () => {
-    const { chats, chatModels, plainChat, screen } = await signedIn({ isCodexUsable: true });
+  test("a pick the list no longer offers shows nothing picked, and a tap on a model puts it on the chat and its sends", async () => {
+    const { chats, chatModels, plainChat, screen, sent } = await signedIn({ isCodexUsable: true });
     const chatId = await plainChat("k1");
     const chat = screen(chatId);
     await openedPicker(chat);
     chat.onPickerModel("openai-codex", "gpt-5.5");
+    // the effort is tapped once the pick shows
+    await until(chat.uiState, (ui) => ui.picker?.selection?.model === "gpt-5.5");
     chat.onPickerEffort(EEffort.Xhigh);
-    chat.confirmModelPicker();
     const codex: TModelChoice = {
       providerId: "openai-codex",
       model: "gpt-5.5",
       effort: EEffort.Xhigh,
     };
     await until(chats.chat(chatId), (lookup) => Bun.deepEquals(modelOf(lookup), codex));
-    await until(chat.uiState, (ui) => ui.picker === undefined);
+    chat.dismissModelPicker();
+    await until(chat.uiState, (ui) => !ui.isPickerOpen);
 
     chatModels.answer = { data: catalog() };
     chat.openModelPicker();
 
-    // Codex is no longer connected, so the picker leaves it out
+    // Codex is no longer connected, so the picker leaves it out and picks nothing, as the chat
+    // still holds Codex
     const reopened = await until(
       chat.uiState,
       (ui) =>
-        ui.picker !== undefined &&
+        ui.isPickerOpen &&
         JSON.stringify(loaded(ui.picker).map((provider) => provider.id)) === '["opencode-go"]',
     );
-    expect(reopened.picker?.selection).toEqual({
+    expect(reopened.picker?.selection).toBeUndefined();
+    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onPickerModel("opencode-go", "kimi-k3.1-pro");
+    const kimi: TModelChoice = {
       providerId: "opencode-go",
       model: "kimi-k3.1-pro",
       effort: EEffort.Medium,
-    });
+    };
+    const picked = await until(chat.uiState, (ui) => ui.picker?.selection !== undefined);
+    expect(picked.picker?.selection).toEqual(kimi);
     chat.dismissModelPicker();
-    await until(chat.uiState, (ui) => ui.picker === undefined);
-    expect(modelOf(chats.chat(chatId).value)).toEqual(codex);
+    chat.onDraftChange("Hi");
+    await until(chat.uiState, (ui) => ui.canSend);
+    chat.send();
+    expect((await sent(1)).model).toEqual({
+      provider: "opencode-go",
+      model: "kimi-k3.1-pro",
+      effort: "medium",
+    });
   });
 
   test("the picker shows the list it holds at once while reading it again", async () => {
@@ -1550,7 +1581,7 @@ describe("ChatViewModelTest", () => {
 
     chat.openModelPicker();
 
-    const shown = await until(chat.uiState, (ui) => ui.picker !== undefined);
+    const shown = await until(chat.uiState, (ui) => ui.isPickerOpen);
     expect(loaded(shown.picker).map((provider) => provider.id)).toEqual(["opencode-go"]);
     release();
     await until(chat.uiState, (ui) => loaded(ui.picker).length === 2);
@@ -2159,8 +2190,8 @@ describe("NewChatTest", () => {
     expect(opened.title).toBeUndefined();
     await openedPicker(chat);
     chat.onPickerModel("opencode-go", "glm-5");
-    chat.confirmModelPicker();
-    await until(chat.uiState, (ui) => ui.picker === undefined);
+    await until(chat.uiState, (ui) => ui.picker?.selection?.model === "glm-5");
+    chat.dismissModelPicker();
     chat.onDraftChange("Half a thought");
     await until(chat.uiState, (ui) => ui.canSend);
     expect(creates).toBe(0);
@@ -2172,6 +2203,25 @@ describe("NewChatTest", () => {
       effort: "low",
     });
     expect(creates).toBe(1);
+  });
+
+  test("only New chat opens as new, and an existing chat never does, even while its history loads", async () => {
+    const test = await signedIn();
+    const chatId = await test.plainChat("k1");
+    await test.addRow(chatId, "user", "Hi");
+
+    const existing = test.screen(chatId);
+    const loading: boolean[] = [];
+    const stop = existing.uiState.subscribe(() => {
+      if (messages(existing.uiState.value).length === 0) {
+        loading.push(existing.uiState.value.isNewChat);
+      }
+    });
+    loading.push(existing.uiState.value.isNewChat);
+    await until(existing.uiState, (ui) => messages(ui).length === 1);
+    stop();
+    expect(loading).not.toContain(true);
+    expect(test.screen(newChatId()).uiState.value.isNewChat).toBe(true);
   });
 
   test("the first send shows at once, creates the chat, then sends, and the screen and the drawer then have that chat", async () => {

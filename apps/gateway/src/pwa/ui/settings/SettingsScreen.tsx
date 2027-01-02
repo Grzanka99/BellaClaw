@@ -3,14 +3,17 @@ import type { TOption } from "@bellaclaw/shared";
 import type { Child } from "hono/jsx";
 import { EPushState } from "../../model/Push";
 import { EServerUpdateState, type TServer } from "../../model/Server";
+import { EThemeMode } from "../../model/Settings";
 import { strings } from "../../strings";
 import { webStrings } from "../../webStrings";
 import { accountErrorText, pushErrorText } from "../components/AccountErrors";
-import { Spinner, TonalButton } from "../components/Buttons";
+import { Spinner } from "../components/Buttons";
+import { GroupedRow, GroupedRows } from "../components/GroupedRows";
 import { Icon } from "../components/Icon";
+import { InnerScreenHead, InnerScreenTitle } from "../components/InnerScreenHead";
 import { THEME_MODE_LABELS } from "../components/Labels";
-import { Divider, ListItem, SectionHeader, SettingsRow } from "../components/ListItem";
-import { BackTopBar } from "../components/TopBar";
+import { SegmentedChoice } from "../components/SegmentedChoice";
+import { TonalButton } from "../components/TonalButton";
 import { useBackCloses } from "../components/useBackCloses";
 import { useStateValue } from "../components/useStateValue";
 import { AddToHomeScreenSheet } from "../home/AddToHomeScreenSheet";
@@ -28,19 +31,19 @@ const NOTIFICATIONS_SUMMARIES: Record<EPushState, string> = {
 type TSettingsScreenProps = {
   state: SettingsState;
   onBack: () => void;
-  onOpenTheme: () => void;
   onOpenModels: () => void;
   onOpenPersonality: () => void;
   onOpenMemories: () => void;
 };
 
-// The models, the personality and the memories, the theme and notifications rows, the account and, when the
-// account may update it, the server. On iPhone outside the Home Screen, the Notifications row
-// opens the Add to Home Screen steps
+const chevron = <Icon name="chevron_right" />;
+
+// Groups of rows: BellaClaw's models, personality and memories; the theme, chosen in its row, and
+// notifications; the server, when the account may update it; the account. On iPhone outside the
+// Home Screen, the Notifications row opens the Add to Home Screen steps
 export function SettingsScreen({
   state,
   onBack,
-  onOpenTheme,
   onOpenModels,
   onOpenPersonality,
   onOpenMemories,
@@ -57,18 +60,6 @@ export function SettingsScreen({
     modelsSummary = strings.models_summary(ui.models.value.provider, ui.models.value.mainModel);
   }
 
-  let personalitySummary = strings.settings_loading;
-
-  if (ui.personalityInChats.kind === "failed") {
-    personalitySummary = accountErrorText(ui.personalityInChats.error);
-  } else if (ui.personalityInChats.kind === "loaded") {
-    personalitySummary = strings.personality_summary_separate;
-
-    if (ui.personalityInChats.value) {
-      personalitySummary = strings.personality_summary_shared;
-    }
-  }
-
   let notificationsSummary: Child = NOTIFICATIONS_SUMMARIES[ui.notifications];
 
   if (ui.notifications === EPushState.Off && ui.notificationsError !== undefined) {
@@ -77,49 +68,62 @@ export function SettingsScreen({
 
   return (
     <div class="screen">
-      <BackTopBar title={strings.settings_title} onBack={onBack} />
+      <InnerScreenHead onBack={onBack} />
       <div class="screen-content">
-        <SectionHeader text={strings.bellaclaw_name} />
-        <SettingsRow
-          icon="psychology"
-          title={strings.models_title}
-          subtitle={modelsSummary}
-          onClick={onOpenModels}
-        />
-        <SettingsRow
-          icon="face"
-          title={strings.personality_title}
-          subtitle={personalitySummary}
-          onClick={onOpenPersonality}
-        />
-        <SettingsRow
-          icon="auto_awesome"
-          title={strings.memories_title}
-          subtitle={strings.memories_summary}
-          onClick={onOpenMemories}
-        />
-        <Divider inset />
-        <SectionHeader text={strings.settings_app} />
-        <SettingsRow
-          icon="palette"
-          title={strings.theme_title}
-          subtitle={THEME_MODE_LABELS[ui.themeMode]}
-          onClick={onOpenTheme}
-        />
-        <SettingsRow
-          icon="notifications"
-          title={strings.notifications_title}
-          subtitle={notificationsSummary}
-          onClick={() => state.onNotifications()}
-        />
-        <Divider inset />
-        <AccountSection ui={ui} onSignOut={() => state.signOut()} />
-        {ui.server !== undefined && (
-          <>
-            <Divider inset />
-            <ServerRow server={ui.server} onUpdate={() => state.updateServer()} />
-          </>
-        )}
+        <InnerScreenTitle text={strings.settings_title} />
+        <div class="settings-groups">
+          <GroupedRows>
+            <GroupedRow
+              icon="psychology"
+              title={strings.models_title}
+              supporting={modelsSummary}
+              trailing={chevron}
+              onClick={onOpenModels}
+            />
+            <GroupedRow
+              icon="face"
+              title={strings.personality_title}
+              trailing={chevron}
+              onClick={onOpenPersonality}
+            />
+            <GroupedRow
+              icon="hub"
+              title={strings.memories_title}
+              trailing={chevron}
+              onClick={onOpenMemories}
+            />
+          </GroupedRows>
+          <GroupedRows>
+            <GroupedRow
+              icon="palette"
+              title={strings.theme_title}
+              below={
+                <SegmentedChoice
+                  options={Object.values(EThemeMode)}
+                  selected={ui.themeMode}
+                  label={(mode) => THEME_MODE_LABELS[mode]}
+                  onSelect={(mode) => state.selectThemeMode(mode)}
+                  name={strings.theme_title}
+                />
+              }
+            />
+            <GroupedRow
+              icon="notifications"
+              title={strings.notifications_title}
+              supporting={notificationsSummary}
+              trailing={chevron}
+              onClick={() => state.onNotifications()}
+            />
+          </GroupedRows>
+          {ui.server !== undefined && (
+            <GroupedRows>
+              <ServerRow server={ui.server} onUpdate={() => state.updateServer()} />
+            </GroupedRows>
+          )}
+          <GroupedRows>
+            <AccountRow ui={ui} onSignOut={() => state.signOut()} />
+          </GroupedRows>
+        </div>
       </div>
       {ui.isHomeScreenSheetShown && (
         <AddToHomeScreenSheet
@@ -132,40 +136,35 @@ export function SettingsScreen({
 }
 
 // The signed-in account and its server, and Sign out with its failure
-function AccountSection({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: () => void }) {
-  let summary = <>{strings.sign_out_summary}</>;
-
-  if (ui.signOutError !== undefined) {
-    summary = <span class="error-text">{accountErrorText(ui.signOutError)}</span>;
-  }
-
-  let trailing: TOption<Child>;
+function AccountRow({ ui, onSignOut }: { ui: TSettingsUiState; onSignOut: () => void }) {
+  let trailing = <TonalButton text={strings.sign_out} onClick={onSignOut} />;
 
   if (ui.isSigningOut) {
-    trailing = <Spinner />;
+    trailing = (
+      <span class="settings-progress">
+        <Spinner />
+      </span>
+    );
   }
 
   return (
-    <>
-      <SectionHeader text={strings.account_title} />
-      <ListItem
-        headline={ui.username}
-        supporting={ui.serverUrl}
-        leading={<Icon name="account_circle" />}
-      />
-      <ListItem
-        headline={strings.sign_out}
-        supporting={summary}
-        leading={<Icon name="logout" />}
-        trailing={trailing}
-        enabled={!ui.isSigningOut}
-        onClick={onSignOut}
-      />
-    </>
+    <GroupedRow
+      icon="account_circle"
+      title={ui.username}
+      supporting={
+        <>
+          <span>{ui.serverUrl}</span>
+          {ui.signOutError !== undefined && (
+            <span class="error-text">{accountErrorText(ui.signOutError)}</span>
+          )}
+        </>
+      }
+      trailing={trailing}
+    />
   );
 }
 
-// The server's commit, its update's latest step, and the Update button, off while a run runs
+// The server's commit, its update's latest step, and Update, off while a run runs
 function ServerRow({ server, onUpdate }: { server: TServer; onUpdate: () => void }) {
   let supporting: TOption<Child>;
 
@@ -178,10 +177,10 @@ function ServerRow({ server, onUpdate }: { server: TServer; onUpdate: () => void
   }
 
   return (
-    <ListItem
-      headline={strings.server_version(server.commit)}
+    <GroupedRow
+      icon="dns"
+      title={strings.server_version(server.commit)}
       supporting={supporting}
-      leading={<Icon name="dns" />}
       trailing={
         <TonalButton
           text={strings.server_update}

@@ -107,3 +107,24 @@ internal val DarkExtraColors = ExtraColors(
     warningContainer = Color(0xFF4F3500),
     onWarningContainer = Color(0xFFFFDDB0),
 )
+
+/**
+ * A bot's accent, which follows its icon; the rest take primary. Bot accents are decorative: with Dynamic color all three
+ * become the dynamic primary.
+ */
+data class AccentColors(
+    val amber: Color,
+    val lake: Color,
+    val iris: Color,
+)
+
+internal val LightAccentColors = AccentColors(
+    amber = Color(0xFF92460C),
+    lake = Color(0xFF00666D),
+    iris = Color(0xFF414BA0),
+)
+internal val DarkAccentColors = AccentColors(
+    amber = Color(0xFFFFB77C),
+    lake = Color(0xFF75D7DB),
+    iris = Color(0xFFB9BFFF),
+)

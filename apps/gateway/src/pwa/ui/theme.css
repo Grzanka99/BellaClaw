@@ -5,6 +5,8 @@
    import of ./ui/App then fails to resolve */
 @import "../fonts/fonts.css";
 @import "./theme/tokens.css";
+@import "./theme/motion.css";
+@import "./theme/shapes.css";
 @import "./theme/components.css";
 @import "./theme/chat.css";
 @import "./theme/settings.css";
@@ -27,7 +29,7 @@ body {
 body {
   background: var(--background);
   color: var(--on-background);
-  font-family: "Roboto", system-ui, sans-serif;
+  font-family: "Roboto Flex", system-ui, sans-serif;
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
@@ -110,6 +112,19 @@ ol {
   color: var(--primary);
 }
 
+/* Two voices for any size, as Type.kt's loud() and emph(), after the scale so they win over it:
+   loud for large titles, emph for names and main actions */
+.loud {
+  font-stretch: 122%;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+}
+.emph {
+  font-stretch: 108%;
+  font-weight: 620;
+  letter-spacing: -0.005em;
+}
+
 /* ---------- Screens and their motion ---------- */
 .nav-host,
 .nav-entry {
@@ -117,8 +132,10 @@ ol {
   inset: 0;
 }
 
+/* its own stacking context, so its veil stays inside it */
 .nav-entry {
   background: var(--background);
+  isolation: isolate;
 }
 
 /* a screen under the top one keeps its layout and scroll, unseen */
@@ -126,62 +143,15 @@ ol {
   visibility: hidden;
 }
 
-/* Forward: the new screen slides in from the right over the old one, which moves a quarter to the
-   left (400 ms, emphasized decelerate). Back: the reverse, a bit faster (300 ms, standard) */
-.enter-forward {
-  animation: slide-in-right 400ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
+/* what was tapped, over the colours behind it, while a screen grows out of it or shrinks into it */
+.nav-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
 }
-.exit-forward {
-  animation: slide-out-quarter-left 400ms cubic-bezier(0.05, 0.7, 0.1, 1) both;
-}
-.enter-back {
-  animation: slide-in-quarter-left 300ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-.exit-back {
-  animation: slide-out-right 300ms cubic-bezier(0.2, 0, 0, 1) both;
-}
-
-@keyframes slide-in-right {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes slide-out-quarter-left {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(-25%);
-  }
-}
-@keyframes slide-in-quarter-left {
-  from {
-    transform: translateX(-25%);
-  }
-  to {
-    transform: none;
-  }
-}
-@keyframes slide-out-right {
-  from {
-    transform: none;
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
-
-/* still an animation, so its end still ends the transition */
-@media (prefers-reduced-motion: reduce) {
-  .enter-forward,
-  .exit-forward,
-  .enter-back,
-  .exit-back {
-    animation-duration: 1ms;
-  }
+.nav-veil:empty {
+  display: none;
 }
 
 /* A screen: its top bar under the status bar, its content scrolling between the side insets */
@@ -194,8 +164,7 @@ ol {
 }
 
 /* A screen with a text field fits the visual viewport, which the keyboard shrinks on iPhone without
-   moving the layout; a relative offset, not a transform, keeps fixed layers (a dropdown's
-   dismissal) on the page */
+   moving the layout; a relative offset, not a transform, keeps fixed layers on the page */
 .screen.fits-viewport {
   top: var(--viewport-top, 0px);
   height: var(--viewport-height, 100%);
@@ -219,15 +188,20 @@ ol {
     calc(16px + env(safe-area-inset-left));
 }
 
+/* the first screen: its title has no Back above it */
+.screen.sign-in > .inner-screen-title {
+  margin-top: 28px;
+}
+
 /* a column shorter than its controls scrolls: they keep their size, the form's included */
 .sign-in-column > *,
 .sign-in-column > .contents > * {
   flex-shrink: 0;
 }
 
-/* The main screen: the chat over the full-screen drawer. Opening slides the chat off to the end
-   while the drawer grows from 96% to full size; nothing dims. Material's slow spatial spring
-   (damping 0.9, stiffness 300), sampled into linear() over its 484 ms settle. A drag sets
+/* The main screen: the chat over the full-screen drawer. Opening pushes the chat off to the end
+   while the drawer grows from 94% to full size and fades in; nothing dims. The push spring
+   never bounces, as a bounce would show what is behind the page's edge. A drag sets
    --drawer-progress itself, with no transition */
 .drawer-host {
   position: absolute;
@@ -246,34 +220,9 @@ ol {
 .drawer-chat {
   position: absolute;
   inset: 0;
-  transition: transform 484ms
-    linear(
-      0,
-      0.05,
-      0.161,
-      0.296,
-      0.431,
-      0.554,
-      0.659,
-      0.746,
-      0.815,
-      0.869,
-      0.909,
-      0.939,
-      0.96,
-      0.975,
-      0.985,
-      0.992,
-      0.996,
-      0.999,
-      1,
-      1.001,
-      1.001,
-      1.002,
-      1.001,
-      1.001,
-      1
-    );
+  transition:
+    transform var(--push),
+    opacity var(--push);
 }
 
 .drawer-host.dragging > .drawer-layer,
@@ -283,7 +232,8 @@ ol {
 
 .drawer-layer {
   background: var(--surface-container-low);
-  transform: scale(calc(0.96 + 0.04 * var(--drawer-progress)));
+  transform: scale(calc(0.94 + 0.06 * var(--drawer-progress)));
+  opacity: var(--drawer-progress);
 }
 
 .drawer-chat {

@@ -64,7 +64,7 @@ test("every PWA answer carries its CSP, and no API answer does", async () => {
     pathOf(/^\/chunk-.*\.js$/),
     pathOf(/^\/chunk-.*\.css$/),
     "/icons/icon-192.png",
-    "/fonts/Roboto-latin.woff2",
+    "/fonts/RobotoFlex-latin.woff2",
   ];
 
   for (const path of paths) {
@@ -102,6 +102,6 @@ test("the service worker precaches the page and every file of the build, and the
   }
 
   expect(worker).toContain('"/"');
-  expect(css).toContain("url(/fonts/Roboto-latin.woff2)");
+  expect(css).toContain("url(/fonts/RobotoFlex-latin.woff2)");
   expect(css).not.toContain("data:");
 });

@@ -23,7 +23,7 @@ type TResearchState = {
 // gateway, by conversation key, held in memory for the current session. A chat's run is read once
 // researchKeys names its key, and again whenever refresh is called: the live stream's `check` and
 // its chat's `research` events; and, while a completed run has no answer yet, on a change of its
-// conversation (refreshMissingAnswer). Reads and cancels go one request at a time. A Done pill
+// conversation (refreshMissingAnswer). Reads and cancels go one request at a time. A Answer tile
 // dismissed is remembered through chatStore, in this browser only
 export class ResearchRepository {
   readonly #api: ApiClient;
@@ -33,7 +33,7 @@ export class ResearchRepository {
     runs: new Map(),
     cancelling: new Set(),
   });
-  // per conversation key, the run whose Done pill was dismissed last
+  // per conversation key, the run whose Answer tile was dismissed last
   readonly #dismissed: MutableState<ReadonlyMap<string, string>>;
   #requests: Promise<void> = Promise.resolve();
 
@@ -152,7 +152,7 @@ export class ResearchRepository {
     });
   }
 
-  // hides the Done pill of the run runId in the chat conversationKey
+  // hides the Answer tile of the run runId in the chat conversationKey
   dismiss(conversationKey: string, runId: string) {
     this.#chatStore.dismissResearch(conversationKey, runId);
     this.#dismissed.value = new Map(this.#dismissed.value).set(conversationKey, runId);

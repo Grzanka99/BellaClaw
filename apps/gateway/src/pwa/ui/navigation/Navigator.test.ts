@@ -26,6 +26,9 @@ const fakeHistory = {
   back() {
     fakeHistory.go(-1);
   },
+  forward() {
+    fakeHistory.go(1);
+  },
   go(delta: number) {
     page.index += delta;
     setTimeout(() => {
@@ -132,5 +135,52 @@ describe("Navigator", () => {
     navigator.pushNow({ id: 2, name: "chat" });
 
     expect(page.watchers.length).toBe(1);
+  });
+  test("a tapped screen grows out of the tap and shrinks back; Back while it opens and a tap while it closes turn it round", async () => {
+    const navigator = start();
+    const home = navigator.stack.value[0] as TNavEntry;
+    const settings = { id: 1, name: "settings" };
+    page.isActivated = true;
+
+    navigator.push(home, settings);
+    navigator.push(home, { id: 2, name: "settings" });
+    expect(navigator.stack.value).toEqual([home, settings]);
+    expect(navigator.transition.value).toEqual({
+      direction: "forward",
+      leaving: home,
+      fades: false,
+    });
+
+    navigator.back(settings);
+    expect(navigator.stack.value).toEqual([home]);
+    expect(navigator.transition.value).toEqual({
+      direction: "back",
+      leaving: settings,
+      fades: false,
+    });
+
+    navigator.push(home, { id: 3, name: "settings" });
+    expect(navigator.stack.value).toEqual([home, settings]);
+    await popped();
+    await popped();
+    expect(page.index).toBe(1);
+
+    navigator.endTransition();
+    fakeHistory.back();
+    await popped();
+    expect(navigator.stack.value).toEqual([home]);
+  });
+
+  test("a screen the app opens or closes by itself fades", async () => {
+    const navigator = start();
+    const link = { id: 1, name: "link" };
+
+    navigator.pushNow(link);
+    expect(navigator.transition.value?.fades).toBe(true);
+
+    navigator.endTransition();
+    navigator.close(link);
+    await popped();
+    expect(navigator.transition.value).toEqual({ direction: "back", leaving: link, fades: true });
   });
 });

@@ -1,21 +1,18 @@
 package one.scary.bellaclaw.ui.signin
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import one.scary.bellaclaw.R
+import one.scary.bellaclaw.ui.components.InnerScreenHead
+import one.scary.bellaclaw.ui.components.InnerScreenTitle
 import one.scary.bellaclaw.ui.theme.BellaClawTheme
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LinkScreen(
     state: LinkUiState,
@@ -32,14 +29,10 @@ fun LinkScreen(
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.link_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_cancel))
-                    }
-                },
-            )
+            Column {
+                InnerScreenHead(onDismiss, backIcon = Icons.Filled.Close, backLabel = stringResource(R.string.action_cancel))
+                InnerScreenTitle(stringResource(R.string.link_title))
+            }
         },
     ) { padding ->
         SignInColumn(padding) {

@@ -2,52 +2,65 @@
 import { useId } from "hono/jsx/dom";
 import { EBotIcon } from "../../model/Chat";
 import { strings } from "../../strings";
-import { botColors } from "../components/BellaClawAvatar";
+import { accentClass, shapeClass } from "../components/BotAvatar";
 import { Icon } from "../components/Icon";
+import { keepRendered } from "../components/keepRendered";
 
-// The twelve icons in rows of six round buttons under their label; the selected one is filled, in
-// the bot's colour by position
+// what screen readers call each icon
+const ICON_LABELS: Record<EBotIcon, string> = {
+  [EBotIcon.BakeryDining]: strings.bot_icon_bakery_dining,
+  [EBotIcon.Sell]: strings.bot_icon_sell,
+  [EBotIcon.FitnessCenter]: strings.bot_icon_fitness_center,
+  [EBotIcon.Savings]: strings.bot_icon_savings,
+  [EBotIcon.School]: strings.bot_icon_school,
+  [EBotIcon.Pets]: strings.bot_icon_pets,
+  [EBotIcon.MusicNote]: strings.bot_icon_music_note,
+  [EBotIcon.Lightbulb]: strings.bot_icon_lightbulb,
+  [EBotIcon.Code]: strings.bot_icon_code,
+  [EBotIcon.Flight]: strings.bot_icon_flight,
+  [EBotIcon.Science]: strings.bot_icon_science,
+  [EBotIcon.LocalFlorist]: strings.bot_icon_local_florist,
+};
+
+// The twelve icons in two rows of six, each in its own shape and accent: tinted, and the selected
+// one filled and a little larger, with the fast spring
 export function BotIconGrid({
   selected,
-  position,
   enabled,
   onSelect,
 }: {
   selected: EBotIcon;
-  position: number;
   enabled: boolean;
   onSelect: (icon: EBotIcon) => void;
 }) {
   const id = useId();
 
   return (
-    <div class="bot-icons">
-      <p class="bot-icons-label" id={id}>
-        {strings.label_icon}
-      </p>
-      <div class="bot-icon-grid" role="radiogroup" aria-labelledby={id}>
-        {Object.values(EBotIcon).map((icon) => {
-          const isPicked = icon === selected;
-          let classes = "bot-icon";
+    <div class="bot-icon-grid" role="radiogroup" aria-label={strings.label_icon}>
+      {Object.values(EBotIcon).map((icon) => {
+        let classes = `bot-icon ${shapeClass(icon)} ${accentClass(icon)}`;
 
-          if (isPicked) {
-            classes += ` ${botColors(position)}`;
-          }
+        if (icon === selected) {
+          classes += " picked";
+        }
 
-          return (
-            <label key={icon} class={classes}>
-              <input
-                type="radio"
-                name={id}
-                checked={isPicked}
-                disabled={!enabled}
-                onChange={() => onSelect(icon)}
-              />
-              <Icon name={icon} filled={isPicked} />
-            </label>
-          );
-        })}
-      </div>
+        return (
+          <label key={icon} class={classes}>
+            <input
+              type="radio"
+              name={id}
+              checked={icon === selected}
+              disabled={!enabled}
+              aria-label={ICON_LABELS[icon]}
+              onChange={(event: Event) => {
+                keepRendered(event);
+                onSelect(icon);
+              }}
+            />
+            <Icon name={icon} filled />
+          </label>
+        );
+      })}
     </div>
   );
 }

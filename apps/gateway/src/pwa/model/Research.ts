@@ -42,7 +42,7 @@ export type TResearchRun = {
 };
 
 // BellaClaw's chat's latest research run, undefined when there is none or before the first read.
-// isCancelling from a tap on Cancel until the run ends; isDismissed once its Done pill was
+// isCancelling from a tap on Cancel until the run ends; isDismissed once its Answer tile was
 // dismissed in this browser
 export type TResearch = {
   run: TOption<TResearchRun>;
